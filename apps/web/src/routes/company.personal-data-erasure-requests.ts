@@ -73,10 +73,10 @@ export const POST = factory.createHandlers(
     }
     return context.json(
       {
-        application_id: result.proposal.number,
-        request_id: result.proposal.seriesId,
-        status: result.proposal.status,
-        current_step: result.proposal.currentTaskKey,
+        application_id: result.number,
+        request_id: result.seriesId,
+        status: result.status,
+        current_step: result.currentTaskKey,
       },
       201,
     )

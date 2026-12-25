@@ -2,7 +2,6 @@ import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/em
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
-import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
 import {
   ConflictError,
   ForbiddenError,
@@ -38,9 +37,8 @@ export async function reviseSystemApplication(
     return new ForbiddenError("not the applicant", "not_applicant")
   }
   const policy = parseSystemProcedurePolicy(current.decisionPolicyJson)
-  const schema = parseJsonValue(current.inputSchemaJson)
-  if (policy instanceof Error || schema instanceof Error) {
-    return new UnexpectedError("invalid application procedure")
+  if (policy instanceof Error) {
+    return new UnexpectedError("invalid application procedure", { cause: policy })
   }
   if (current.completionOperationKey !== null) {
     return new ConflictError(
@@ -62,12 +60,11 @@ export async function reviseSystemApplication(
     return new ConflictError("application is not returned", "not_returned")
   }
 
+  // 手続きは今の版を使うので、差し戻した後に手続きを直しても出し直せる。
   return startSystemApplication(c, {
     applicantId: input.applicantId,
-    schema: schema.value,
-    policy,
     procedureKey: current.procedureKey,
-    procedureRevision: current.procedureRevision,
+    completionOperationKey: null,
     payload: input.payload,
     createdAt: input.revisedAt,
     previousCaseId: current.caseId,

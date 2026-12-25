@@ -9,6 +9,7 @@
 - 各所有者が自分のドメインを持つ。識別子、値、規則を公開するときも、別の所有者のEntityや保存の実装を公開する形に含めない。
 - 人、従業員、雇用、定義、会社の情報、アカウントとの対応、組織、役員等の任期の登録・更新・取消は `change` に置く。一つの会社版に複数の種類の記録が入り、全体の整合を確かめて保存するため、記録の種類ごとの所有者より後に置く。種類ごとの値、規則、照会は元の所有者に残す。
 - 上長、責任者、役職、決裁規程のような会社上の資格を誰が持つかは、`organization` の公開の照会（`ReadOrganizationalAuthorityCandidates` と `ReadCompanyGovernanceAuthority`）が答える。手続きのどの段階でどの資格を求め、判断の時にどう確かめ直すかは `procedure` が持つ。`organization` は手続きを知らない。
+- 会社の手続きで申請を出す文は `PrepareProcedureStart`、判断を足す文は `PrepareProcedureDecision` で作り、業務の文と並べて保存する。判断できる人、代理、外す人、次の段階の決め方を、業務や入口に書き写さない。
 - 会社台帳の変更は `change` のドメインで検証し、`CompanyChangeRepository.save` にその集約だけを渡す。保存する関数を渡したり、整合の検査を省いたりする経路を作らない。
 - 台帳の整合（参照先の期間、任期や主務の重なり、上下の輪、変えられない持ち主）は、`CompanyResourceJournal.prepare` の中で `CompanyChangeConsistencyValue` だけが確かめる。触れた記録とその周りだけを読み、新しくできた食い違いだけを断る。台帳に載らないチームと同じ識別子の部署だけは、`CompanyChangeConsistencyAdapter` が今日の部署の表を読んで断る。記録の種別を足すときは、求めるもの、与えるもの、占めるもの、取り消しを止めるものを `CompanyResourceClaimsValue` に書く。データベースのtriggerに規則を書き足さない。判断は `.docs/decisions/026-check-company-changes-around-the-touched-records.md` に書く。
 

@@ -1,13 +1,13 @@
-import { expect, test, vi } from "vitest"
+import { expect, test } from "vitest"
 import { z } from "zod"
-import { ResolveCompanyProcedureTask } from "@open-base/core/company/procedure/interface/queries/resolve-company-procedure-task"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { captureMethod } from "@tests/capture-method"
 import { decideSystemApplication } from "@/api/http/application-requests/decide-system-application"
 import { reviseSystemApplication } from "@/api/http/application-requests/revise-system-application"
 import { submitSystemAttachmentErasure } from "@/api/http/application-requests/submit-system-attachment-erasure"
 import { withdrawSystemApplication } from "@/api/http/application-requests/withdraw-system-application"
 import { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { crowdDecisionTask } from "@tests/company/crowd-decision-task.test-support"
+import { createProcedureCandidatesTestContext } from "@tests/company/procedure-candidates.test-support"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
@@ -220,7 +220,7 @@ async function setupReassigned(
       )
       .bind(rejection),
   ])
-  const as = (index: number, path: string, body?: unknown, method?: "DELETE") =>
+  const as = (index: number, path: string, body?: unknown, method?: "DELETE" | "PUT") =>
     call(path, body, undefined, undefined, undefined, fixture.people[index]!, undefined, {}, method)
   const submitted =
     key === "health_review"
@@ -404,23 +404,7 @@ test("次の段階の候補が多すぎるときは、段階を閉じる承認�
   const f = await setupCommittee()
   await f.decide(1, "approve")
   await f.decide(2, "approve")
-  const original = captureMethod(
-    ResolveCompanyProcedureTask.prototype,
-    "resolveCompanyProcedureTask",
-  )
-  const resolver = vi
-    .spyOn(ResolveCompanyProcedureTask.prototype, "resolveCompanyProcedureTask")
-    .mockImplementation(async function (this: ResolveCompanyProcedureTask, input) {
-      const next = await original(this, input)
-      if (next === null || next instanceof Error) {
-        throw new Error("next task missing")
-      }
-      const candidates = Array.from({ length: 101 }, () => ({
-        ...next.task.candidates[0]!,
-        accountId: new AccountIdValue({ value: crypto.randomUUID() }).value,
-      }))
-      return { ...next, task: { ...next.task, candidates } }
-    })
+  const resolver = crowdDecisionTask()
 
   const decided = await f.decide(3, "approve")
   resolver.mockRestore()
@@ -430,26 +414,26 @@ test("次の段階の候補が多すぎるときは、段階を閉じる承認�
   expect(await f.steps()).toEqual([{ task_key: "committee", outcome: null }])
 })
 
-test("条件の項目が無いまま出してあった申請は、承認を断り、却下で終わる", async () => {
+test("条件の項目が無いまま出してあった申請は、段階を閉じる承認を断り、却下で終わる", async () => {
   const f = await setupOverlap()
   await f.fixture.database.batch([
     f.fixture.database.prepare("DROP TRIGGER system_procedure_definition_revisions_prevent_update"),
     f.fixture.database.prepare(
       `UPDATE system_procedure_definition_revisions
        SET decision_policy_json = json_set(
-         decision_policy_json, '$.workflow.steps[0].approval_mode', 'any',
-         '$.workflow.steps[1]', json_set(
+         decision_policy_json, '$.workflow.steps[1]', json_set(
            json_extract(decision_policy_json, '$.workflow.steps[0]'), '$.key', 'second',
            '$.conditions', json('[{"source":"payload","field":"amount","operator":"gt","value":1000}]')))
        WHERE procedure_key = 'health_review'`,
     ),
   ])
 
-  expect(await f.decide("approve")).toMatchObject({
+  expect(await f.decide("approve")).toEqual({ status: "pending" })
+  expect(await f.decide("approve", undefined, 2)).toMatchObject({
     name: "UnprocessableError",
     code: "workflow_unresolvable",
   })
-  expect(await f.decide("reject")).toEqual({ status: "pending" })
+  expect(await f.decide("reject", undefined, 2)).toEqual({ status: "pending" })
 })
 
 test("実行し直しても別の判断と重なったら、判断済みではなく対象が変わったと返す", async () => {
@@ -506,6 +490,29 @@ test("判断者を付け替えた申請は、却下、差し戻しと出し直�
   expect(await withdrawn.status()).toEqual([["cancelled"]])
 })
 
+test("差し戻した後に手続きを直しても、直した後の判断者で出し直せる", async () => {
+  const f = await setupReassigned()
+  await f.decide(1, "reject")
+  const revised = await f.as(
+    3,
+    "company/application-templates/health_review/workflow",
+    {
+      version: 1,
+      expected_revision: 1,
+      steps: [
+        { key: "review", name: "Review", approvers: [{ type: "employee", employee_code: "R3" }] },
+      ],
+    },
+    "PUT",
+  )
+  expect(revised.status).toBe(200)
+
+  const resubmitted = await f.as(0, `${f.path}/resubmit`, { payload: terms })
+  expect(resubmitted.status).toBe(200)
+  expect(await f.status()).toEqual([["returned"], ["pending"]])
+  expect(await f.decide(2, "approve")).toMatchObject({ status: "approved" })
+})
+
 type Fixture = Awaited<ReturnType<typeof employedApiFixture>>["fixture"]
 
 /** 入口の実行し直しを通さずに、操作だけを呼ぶ実行環境。 */
@@ -554,10 +561,10 @@ async function setupOverlap() {
       task_round: z.number(),
     })
     .parse(application.decision_target)
-  const decide = (action: "approve" | "reject", database?: D1Database) =>
-    decideSystemApplication(contextOf(fixture, 1, database), {
+  const decide = (action: "approve" | "reject", database?: D1Database, index = 1) =>
+    decideSystemApplication(contextOf(fixture, index, database), {
       number: application.id,
-      actorEmployeeId: fixture.people[1]!.employeeId,
+      actorEmployeeId: fixture.people[index]!.employeeId,
       action,
       decisionTarget: {
         proposalVersion: target.proposal_version,
@@ -668,7 +675,74 @@ test("同じ添付への消去の申請が重なったら、後の要求は重�
   )
 
   expect(await submit(database)).toMatchObject({ name: "ConflictError", code: "erasure_duplicate" })
-  expect(await submit()).toMatchObject({ proposal: { seriesId: input.requestId } })
+  expect(await submit()).toMatchObject({ seriesId: input.requestId })
+})
+
+test("消去の申請も、申請した人の上長が判断できる", async () => {
+  const { call, fixture } = await employedApiFixture(
+    "/",
+    "",
+    ["application_template:manage", "personal_data:erase"],
+    0,
+    {},
+    async (database) => {
+      const company = await createProcedureCandidatesTestContext(database)
+      await company.write([
+        {
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
+          type: "reporting-relation",
+          id: "report:applicant",
+          revision: 1,
+          state: "active",
+          effectiveFrom: CalendarDateValue.restore(company.resources[0]!.effectiveFrom),
+          effectiveTo: null,
+          attributes: {
+            employeeId: company.creator.employeeId,
+            managerEmployeeId: company.reviewer.employeeId,
+            organizationUnitId: company.organizationUnitId,
+          },
+        },
+      ])
+      return company
+    },
+  )
+  const put = (path: string, body: unknown) =>
+    call(path, body, undefined, undefined, undefined, undefined, undefined, {}, "PUT")
+  const responses = [
+    await call("company/application-templates", {
+      code: "erasure",
+      name: "Erasure",
+      category: "review",
+      schema_json: { fields: [] },
+      completion_operation_key: "system.attachment.erase",
+    }),
+    await put("company/application-templates/erasure/workflow", {
+      version: 1,
+      expected_revision: 0,
+      steps: [{ key: "review", name: "Review", approvers: [{ type: "direct_manager" }] }],
+    }),
+    await call("company/personal-data-erasure-requests", {
+      request_id: crypto.randomUUID(),
+      template_code: "erasure",
+      reason: "Requested by the owner",
+      target: { kind: "attachment", attachment_id: await insertAttachment(fixture) },
+    }),
+  ]
+  expect(responses.map((response) => response.status)).toEqual([201, 200, 201])
+
+  const path = "company/application-requests/1"
+  const { decision_target } = z
+    .object({ decision_target: z.unknown() })
+    .parse(await (await call(path)).json())
+  const approved = await call(
+    `${path}/approve`,
+    { decision_target, comment: "Reviewed" },
+    undefined,
+    undefined,
+    undefined,
+    fixture.people[1]!,
+  )
+  expect(await approved.json()).toMatchObject({ status: "approved" })
 })
 
 test.each([

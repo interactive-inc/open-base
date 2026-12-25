@@ -1,8 +1,6 @@
-import { expect, test, vi } from "vitest"
+import { expect, test } from "vitest"
 import { z } from "zod"
-import { ResolveCompanyProcedureTask } from "@open-base/core/company/procedure/interface/queries/resolve-company-procedure-task"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { captureMethod } from "@tests/capture-method"
+import { crowdDecisionTask } from "@tests/company/crowd-decision-task.test-support"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 
@@ -41,12 +39,12 @@ async function setup() {
       schema_json: { fields },
       completion_operation_key: completion,
     })
-  const publishWorkflow = (code: string, field: string, revision = 0) =>
+  const publishWorkflow = (code: string, field: string) =>
     send(
       `${templates}/${code}/workflow`,
       {
         version: 1,
-        expected_revision: revision,
+        expected_revision: 0,
         steps: [
           { key: "first", name: "First", approvers: [{ type: "employee", employee_code: "R2" }] },
           {
@@ -131,23 +129,7 @@ test("最初の段階の候補が多すぎる申請は、何も残さずに断�
   const f = await setup()
   await f.create("spending", [title, amount])
   await f.publishWorkflow("spending", "amount")
-  const original = captureMethod(
-    ResolveCompanyProcedureTask.prototype,
-    "resolveCompanyProcedureTask",
-  )
-  const resolver = vi
-    .spyOn(ResolveCompanyProcedureTask.prototype, "resolveCompanyProcedureTask")
-    .mockImplementation(async function (this: ResolveCompanyProcedureTask, input) {
-      const first = await original(this, input)
-      if (first === null || first instanceof Error) {
-        throw new Error("first task missing")
-      }
-      const candidates = Array.from({ length: 101 }, () => ({
-        ...first.task.candidates[0]!,
-        accountId: new AccountIdValue({ value: crypto.randomUUID() }).value,
-      }))
-      return { ...first, task: { ...first.task, candidates } }
-    })
+  const resolver = crowdDecisionTask()
 
   const refused = await f.submit("spending", { title: "Example", amount: 1000 })
   resolver.mockRestore()

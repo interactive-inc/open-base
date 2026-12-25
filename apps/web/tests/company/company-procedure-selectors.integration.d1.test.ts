@@ -110,11 +110,14 @@ test("every accepted selector resolves a canonical candidate with its original i
   for (const candidateSelectors of [step.approvers, step.escalation_approvers]) {
     const matches = await new ResolveCompanyProcedureApproverMatchesAdapter(
       fixture.context,
-    ).resolveWorkflowApproverMatches({
-      applicantEmployeeId: fixture.creator.employeeId,
+    ).execute({
+      authoritySubject: {
+        employeeId: fixture.creator.employeeId,
+        departmentCode: rootCode,
+        excludedEmployeeIds: new Set(),
+      },
       selectors: candidateSelectors,
       resolvedAt: fixture.at.toISOString(),
-      targetDepartmentCode: rootCode,
     })
 
     if (matches instanceof Error) {

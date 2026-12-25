@@ -11,11 +11,12 @@ import { z } from "zod"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { ResolveOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-organization-authority.adapter"
 import { ReadOrganizationalAuthorityCandidates } from "@open-base/core/company/organization/interface/queries/read-organizational-authority-candidates"
-import { ResolveCompanyProcedureTask } from "@open-base/core/company/procedure/interface/queries/resolve-company-procedure-task"
+import { ResolveCompanyProcedureTaskAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-procedure-task.adapter"
 import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-procedure-approver-matches.adapter"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/procedure/interface/queries/revalidate-company-procedure-authority"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import * as organizationChanges from "@/routes/company.organization-changes"
@@ -473,10 +474,13 @@ describe("Company reporting graph through organization changes", () => {
     if (step === undefined) {
       throw new Error("procedure step is missing")
     }
-    const matches = await new ResolveCompanyProcedureApproverMatchesAdapter(
-      f.context,
-    ).resolveWorkflowApproverMatches({
-      applicantEmployeeId: f.people[0]!.employeeId,
+    const authoritySubject = {
+      employeeId: f.people[0]!.employeeId,
+      departmentCode: null,
+      excludedEmployeeIds: new Set<never>(),
+    }
+    const matches = await new ResolveCompanyProcedureApproverMatchesAdapter(f.context).execute({
+      authoritySubject,
       selectors: step.approvers,
       resolvedAt: "2030-06-01T00:00:00Z",
     })
@@ -489,20 +493,20 @@ describe("Company reporting graph through organization changes", () => {
       reporting_relation_revision: 1,
       authority_snapshot: { company_revision: f.revision + 1 },
     })
-    const task = await new ResolveCompanyProcedureTask(f.context).resolveCompanyProcedureTask({
+    const applicant = await new CompanyEmployeeDirectory(f.context).findById(
+      f.people[0]!.employeeId,
+    )
+    if (applicant === null || applicant instanceof Error) {
+      throw applicant ?? new Error("applicant missing")
+    }
+    const openedAt = new Date("2030-06-01T00:00:00Z")
+    const task = await new ResolveCompanyProcedureTaskAdapter(f.context).execute({
       policy,
       payload: {},
+      applicant,
+      authoritySubject: null,
       afterTaskKey: null,
-      activatedAt: new Date("2030-06-01T00:00:00Z"),
-      applicant: {
-        employeeId: f.people[0]!.employeeId,
-        employeeCode: null,
-        employmentStatus: "active",
-        organizationUnitId: null,
-        organizationUnitCode: null,
-        organizationUnitName: null,
-        positionTitle: null,
-      },
+      openedAt,
     })
     if (task === null || task instanceof Error) {
       throw task ?? new Error("task missing")
@@ -546,16 +550,22 @@ describe("Company reporting graph through organization changes", () => {
         .bind(employeeId)
         .first<string>("name"),
     ).toBe(before)
-    const current = new RevalidateCompanyProcedureAuthority(f.context)
     expect(
-      await current.revalidate({
+      await new RevalidateCompanyProcedureAuthority(f.context).execute({
         step,
+        task: {
+          openedAt,
+          dueAt: null,
+          requiredApprovals: 1,
+          requiredParticipants: 1,
+          negativeDecisionRule: "any-reject",
+          delegationPolicy: "allowed",
+          returnPolicy: "allowed",
+        },
+        payload: {},
         representedAccountId: f.people[1]!.accountId,
-        subjectEmployeeId: employeeId,
-        targetDepartmentCode: null,
-        excludedEmployeeIds: new Set(),
-        dueAt: null,
-        decidedAt: new Date("2030-06-01T00:00:00Z"),
+        authoritySubject,
+        decidedAt: openedAt,
       }),
     ).toBe(false)
   })

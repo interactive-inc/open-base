@@ -165,6 +165,26 @@ describe("判断を足す", () => {
     expect(attest(task, [{ by: "b", decidedAt: later }])).toMatchObject({ outcome: "approved" })
   })
 
+  test("判断した人は、代わりに判断した人と、委ねた人の両方を答える", () => {
+    expect(attest(open(), [{ by: "c", for: "b" }])).toMatchObject({
+      deciderAccountIds: [account("c"), account("b")],
+    })
+    expect(open()).toMatchObject({ deciderAccountIds: [] })
+  })
+
+  test("その時刻に判断できる候補は、期限を過ぎてから加わる人を期限まで入れない", () => {
+    const later = new Date(at.getTime() + 1000)
+    const task = open({
+      requiredApprovals: 1,
+      candidates: [candidate("a"), candidate("b", later)],
+    })
+    if (task instanceof Error) {
+      throw task
+    }
+    expect(task.candidateAccountIdsAt(at)).toEqual([account("a")])
+    expect(task.candidateAccountIdsAt(later)).toEqual([account("a"), account("b")])
+  })
+
   test("段階が許さない代理と差し戻しを断る", () => {
     expect(attest(open({ delegationPolicy: "forbidden" }), [{ by: "c", for: "a" }])).toMatchObject({
       reason: "attestation_mismatch",

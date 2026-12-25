@@ -64,9 +64,7 @@ export class ReviewReadAuthorityAdapter {
 
     const guard = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       accountIds: [...candidates, session.actor.accountId, proposal.createdByAccountId],
-      employeeCodes: [...step.approvers, ...step.escalation_approvers].flatMap((selector) =>
-        selector.type === "employee" ? [selector.employee_code] : [],
-      ),
+      employeeCodes: policy.employeeCodes,
     })
 
     if (guard instanceof Error) {
@@ -99,29 +97,46 @@ export class ReviewReadAuthorityAdapter {
 
     const people = await new CompanyEmployeeDirectory(this.c).findForAccountIds([
       representedAccountId,
+      proposal.createdByAccountId,
     ])
 
     if (people instanceof Error) {
       return new UnavailableError("review_authority_unavailable", undefined, { cause: people })
     }
 
-    const represented = people.find((person) => person.accountId === representedAccountId)?.employee
+    // 判断できる人と同じ範囲にする。休職している人も、判断をほかの人に任せられる。
+    const employed = new Map(
+      people
+        .filter((person) =>
+          ["ACTIVE", "ON_LEAVE"].includes(person.employee.employment?.status ?? ""),
+        )
+        .map((person) => [person.accountId, person.employee]),
+    )
 
-    if (represented?.employment?.status !== "ACTIVE" || represented.id === sheet.employeeId) {
+    const represented = employed.get(representedAccountId)
+
+    if (represented === undefined || represented.id === sheet.employeeId) {
       return new ForbiddenError("review_not_visible")
+    }
+
+    // 出した人が退職すると、上長を引く相手が居ないので今の資格を確かめられない。却下して片付けられるように、段階を
+    // 開いた時に固定した候補には、判断を待つ間だけ見せる。
+    if (proposal.status === "pending" && !employed.has(proposal.createdByAccountId)) {
+      return [guard]
     }
 
     const subjectEmployeeId = WorkforceIdValue.restore("employee", sheet.employeeId)
 
-    const valid = await new RevalidateCompanyProcedureAuthority(this.c).revalidate({
+    const valid = await new RevalidateCompanyProcedureAuthority(this.c).execute({
       step,
       task,
       payload: JSON.parse(proposal.bodyJson),
       representedAccountId,
-      subjectEmployeeId,
-      targetDepartmentCode: null,
-      excludedEmployeeIds: new Set([subjectEmployeeId]),
-      dueAt: task.dueAt,
+      authoritySubject: {
+        employeeId: subjectEmployeeId,
+        departmentCode: null,
+        excludedEmployeeIds: new Set([subjectEmployeeId]),
+      },
       decidedAt: session.now(),
     })
 

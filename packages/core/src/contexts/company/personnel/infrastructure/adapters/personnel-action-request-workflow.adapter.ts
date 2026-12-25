@@ -1,22 +1,14 @@
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  type ApplicationError,
-  UnexpectedError,
-  UnprocessableError,
-} from "@open-base/core/lib/errors"
-import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
-import { ResolveCompanyProcedureTask } from "@open-base/core/company/procedure/interface/queries/resolve-company-procedure-task"
-import { PrepareWorkflowStart } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-start"
+import { ConflictError, NotFoundError, UnprocessableError } from "@open-base/core/lib/errors"
+import { PrepareProcedureStart } from "@open-base/core/company/procedure/interface/operations/prepare-procedure-start"
 import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
-import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { PersonnelActionRequestRecordAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-request-record.adapter"
 import { CompanyRevisionGuard } from "@open-base/core/company/revision/interface/operations/company-revision-guard"
-import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
 
 type PersonnelActionRequest = Readonly<{
   id: string
@@ -33,23 +25,15 @@ type PersonnelActionRequest = Readonly<{
   createdAt: number
 }>
 
-type FirstTaskProps = Omit<
-  Parameters<ResolveCompanyProcedureTask["resolveCompanyProcedureTask"]>[0],
-  "afterTaskKey"
->
-
 type StartProps = Readonly<{
-  procedure: Readonly<{ key: string; revision: number }>
   body: unknown
   accountId: AccountIdValue["value"]
   createdAt: Date
-  firstTask: ResolvedDecisionTask
   request: PersonnelActionRequest
   effectiveOn: string
-  authorityGuards: ReadonlyArray<D1PreparedStatement>
 }>
 
-/** 人事変更の申請が使う手続きを読み、Systemの提案と同じD1 batchで、申請、確認した会社版、監査を保存する。 */
+/** 人事変更の申請を会社の手続きで始め、同じD1 batchで、申請、確認した会社版、監査を保存する。 */
 export class PersonnelActionRequestWorkflowAdapter {
   private static readonly procedureKey = new ProcedureKeyValue({
     value: "personnel_action_request",
@@ -60,79 +44,49 @@ export class PersonnelActionRequestWorkflowAdapter {
     Object.freeze(this)
   }
 
-  /** 公開中の人事変更申請の手続きを、会社の判断方針に読み替えて返す。 */
-  async readProcedure(): Promise<
-    | Readonly<{ key: string; revision: number; policy: CompanyProcedureDecisionValue }>
-    | ApplicationError
-  > {
-    const procedure = await new ReadSystemProcedure(this.c).execute({
-      key: PersonnelActionRequestWorkflowAdapter.procedureKey,
-    })
-
-    if (procedure instanceof Error) {
-      return new UnexpectedError("人事変更申請手続を取得できません", { cause: procedure })
-    }
-
-    if (
-      procedure === null ||
-      procedure.completionOperationKey !== PersonnelActionRequestWorkflowAdapter.operationKey
-    ) {
-      return new UnprocessableError("人事変更申請手続が構成されていません", "workflow_unresolvable")
-    }
-
-    let policyInput: unknown
-
-    try {
-      policyInput = JSON.parse(procedure.decisionPolicyJson)
-    } catch (cause) {
-      return new UnexpectedError("人事変更申請手続が不正です", { cause })
-    }
-
-    const policy = CompanyProcedureDecisionValue.parse(policyInput)
-
-    return policy instanceof Error
-      ? new UnexpectedError("人事変更申請手続が不正です", { cause: policy })
-      : { key: procedure.key, revision: procedure.revision, policy }
-  }
-
-  /** 最初に判断する人と、その資格の証拠を決める。 */
-  async resolveFirstTask(props: FirstTaskProps) {
-    const task = await new ResolveCompanyProcedureTask(this.c).resolveCompanyProcedureTask({
-      ...props,
-      afterTaskKey: null,
-    })
-
-    return task instanceof Error || task === null
-      ? new UnprocessableError("適用可能な承認手順がありません", "workflow_unresolvable", {
-          cause: task instanceof Error ? task : undefined,
-        })
-      : task
-  }
-
-  /** 保存できた申請の番号を返す。 */
-  async start(props: StartProps): Promise<number | Error> {
+  /** 保存できた申請の番号と、最初の段階を返す。 */
+  async start(
+    props: StartProps,
+  ): Promise<Readonly<{ applicationId: number; currentStep: string | null }> | Error> {
     const guards = this.prepareCompanyRevisionGuards(props.request.baseCompanyRevision)
 
     if (guards instanceof Error) {
       return guards
     }
 
-    const started = await new PrepareWorkflowStart(this.c).execute({
-      seriesId: props.request.systemProposalSeriesId,
-      previous: null,
-      procedureKey: props.procedure.key,
-      procedureRevision: props.procedure.revision,
+    const started = await new PrepareProcedureStart(this.c).execute({
+      procedureKey: PersonnelActionRequestWorkflowAdapter.procedureKey,
+      completionOperationKey: PersonnelActionRequestWorkflowAdapter.operationKey,
       body: props.body,
-      createdByAccountId: props.accountId,
-      createdAt: props.createdAt,
-      firstTask: props.firstTask,
       subject: {
         context: "company",
         kind: "personnel-action-request",
         id: props.request.id,
         version: "1",
       },
+      seriesId: props.request.systemProposalSeriesId,
+      previousCaseId: null,
+      applicant: {
+        accountId: props.accountId,
+        employeeId: props.request.requestedByEmployeeId,
+      },
+      authoritySubject: {
+        employeeId: props.request.targetEmployeeId,
+        departmentCode: props.request.targetDepartmentCode,
+        excludedEmployeeIds: new Set(
+          props.request.targetEmployeeId === null ? [] : [props.request.targetEmployeeId],
+        ),
+      },
+      startedAt: props.createdAt,
     })
+
+    if (started instanceof NotFoundError || started instanceof ConflictError) {
+      return new UnprocessableError(
+        "人事変更申請手続が構成されていません",
+        "workflow_unresolvable",
+        { cause: started },
+      )
+    }
 
     if (started instanceof Error) {
       return started
@@ -141,7 +95,7 @@ export class PersonnelActionRequestWorkflowAdapter {
     const records = new PersonnelActionRequestRecordAdapter(this.c)
 
     const saved = await new SaveWorkflowCase(this.c).execute({
-      before: [...this.c.var.revisions.access.guards, ...guards, ...props.authorityGuards],
+      before: [...this.c.var.revisions.access.guards, ...guards, ...started.guards],
       statements: started.statements,
       after: [
         // DBが、提案の本文と一字も違わないことを確かめる。
@@ -160,7 +114,15 @@ export class PersonnelActionRequestWorkflowAdapter {
       ],
     })
 
-    return saved instanceof Error ? saved : records.readApplicationId(props.request.id)
+    if (saved instanceof Error) {
+      return saved
+    }
+
+    const applicationId = await records.readApplicationId(props.request.id)
+
+    return applicationId instanceof Error
+      ? applicationId
+      : { applicationId, currentStep: started.workflowCase.pendingTask?.key ?? null }
   }
 
   private prepareCompanyRevisionGuards(

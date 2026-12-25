@@ -105,6 +105,14 @@ export class DecisionTaskEntity {
     return task.refusalToOpen() ?? task
   }
 
+  /** この段階で判断した人。代理の判断は、委ねた人も判断したことになる。 */
+  get deciderAccountIds(): ReadonlyArray<string> {
+    return this.attestations.flatMap((attestation) => [
+      attestation.actorAccountId,
+      attestation.representedAccountId,
+    ])
+  }
+
   /**
    * 判断を一つ足し、結果が決まれば段階を閉じる。段階が許さない委任と差し戻し、同じ人の二度目の判断、
    * 今は判断できない候補と外した人の判断は断る。
@@ -147,12 +155,17 @@ export class DecisionTaskEntity {
     return new DecisionTaskEntity({ ...this, outcome: "cancelled", closedAt: at })
   }
 
+  /** その時刻に判断できる候補。期限を過ぎてから代わりに判断する候補は、期限までは入れない。 */
+  candidateAccountIdsAt(at: Date): ReadonlyArray<string> {
+    return this.candidates
+      .filter((candidate) => candidate.eligibleFrom === null || candidate.eligibleFrom <= at)
+      .map((candidate) => candidate.accountId)
+  }
+
   private isDecidable(attestation: HumanAttestationEntity): boolean {
     return (
-      this.candidates.some(
-        (candidate) =>
-          candidate.accountId === attestation.representedAccountId &&
-          (candidate.eligibleFrom === null || candidate.eligibleFrom <= attestation.decidedAt),
+      this.candidateAccountIdsAt(attestation.decidedAt).includes(
+        attestation.representedAccountId,
       ) &&
       !this.exclusions.some(
         (exclusion) =>

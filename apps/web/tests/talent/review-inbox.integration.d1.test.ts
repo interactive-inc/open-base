@@ -1,4 +1,6 @@
-import { expect, test } from "vitest"
+import { PrepareProcedureDecision } from "@open-base/core/company/procedure/interface/operations/prepare-procedure-decision"
+import { UnexpectedError } from "@open-base/core/lib/errors"
+import { expect, test, vi } from "vitest"
 import { reviewHttpFixture } from "@tests/talent/review-http.test-support"
 
 type Page = { data: { id: string }[]; next_offset: number | null }
@@ -66,4 +68,16 @@ test("判断できるシートが百件より後ろにあっても、最初の�
     ids: [last.id],
     next: null,
   })
+})
+
+test("判断できるかを読めなかったシートを、判断待ちから黙って外さない", async () => {
+  const f = await submittedFixture(1)
+  const unreadable = vi
+    .spyOn(PrepareProcedureDecision.prototype, "execute")
+    .mockResolvedValue(new UnexpectedError("database unavailable"))
+  const response = await f.call(1, "/talent/reviews/sheets?scope=inbox")
+  unreadable.mockRestore()
+
+  expect(response.status).toBe(503)
+  expect(await response.json()).toMatchObject({ code: "review_inbox_unavailable" })
 })

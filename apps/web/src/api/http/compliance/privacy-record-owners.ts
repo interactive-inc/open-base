@@ -182,11 +182,11 @@ export class PrivacyRecordOwnersGateway implements PrivacyRecordOwners {
       return result
     }
 
-    const body = JSON.parse(result.proposal.bodyJson) as { preservedAttachmentIds?: unknown }
+    const body = JSON.parse(result.bodyJson) as { preservedAttachmentIds?: unknown }
 
     return {
       type: "handed_off",
-      application_number: result.proposal.number,
+      application_number: result.number,
       preserved_count: Array.isArray(body.preservedAttachmentIds)
         ? body.preservedAttachmentIds.length
         : 0,

@@ -89,6 +89,30 @@ test.each([role, { type: "technical_role", roleKey: "reviewer" }, { type: "unkno
   },
 )
 
+test("名指しした従業員番号を、全ての段階と期限を過ぎてから加わる人から集める", () => {
+  const named = (code: string) => ({ type: "employee", employee_code: code })
+  const policy = CompanyProcedureDecisionValue.create({
+    approverRoles: [],
+    workflow: {
+      version: 1,
+      steps: [
+        {
+          key: "first",
+          name: "First",
+          approvers: [named("A"), { type: "direct_manager" }],
+          escalation_approvers: [named("B")],
+        },
+        { key: "second", name: "Second", approvers: [named("C")] },
+      ],
+    },
+  })
+
+  expect(policy).toMatchObject({ employeeCodes: ["A", "B", "C"] })
+  expect(CompanyProcedureDecisionValue.create({ approverRoles: [], workflow: null })).toMatchObject(
+    { employeeCodes: [] },
+  )
+})
+
 type Condition = Readonly<{
   source?: "payload" | "applicant"
   field: string

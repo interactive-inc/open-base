@@ -6,8 +6,8 @@ import { RevisionFixture } from "@open-base/core/company/revision/test/revision-
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /** 従業員codeは投影tableではなく公開Company変更として準備する。 */
-export async function createProcedureCandidatesTestContext() {
-  const fixture = await createGovernanceTaskTestContext()
+export async function createProcedureCandidatesTestContext(databaseOverride?: D1Database) {
+  const fixture = await createGovernanceTaskTestContext(databaseOverride)
   const snapshot = await new RevisionFixture({ database: fixture.database }).findMany({
     organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["employee"],

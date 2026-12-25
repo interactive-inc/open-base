@@ -4,14 +4,23 @@
 
 ## 未リリース
 
+- 互換性のない変更。会社の手続きで申請を出すときと判断するときの確かめを一つにし、申請、人事変更、評価が同じ物を使うようにした。migrationは無い。
+  - 休職している人の承認を、人事変更の発令でも数える。これまでは、承認を済ませた後の発令が403になった。休職している評価者から判断を任された人も、評価票を読んで判断できる。
+  - 差し戻された申請を、手続きを公開し直した後でも出し直せる。段階と判断者は、手続きの今の版で決め直す。これまでは500になった。
+  - 個人データの消去の申請を、申請した人の上長や部署の責任者が判断できる。これまでは403になった。
+  - 本人が退職した評価票を、段階に固定した評価者が、判断を待つ間だけ読んで却下できる。承認は409の `applicant_inactive` で断る。
+  - 評価の判断待ちの一覧は、資格を読めなかった評価票を黙って外さず、503の `review_inbox_unavailable` で断る。
+  - 次の段階の判断者を決められないことを理由に断るのは、今の段階を閉じる承認だけにした。必要な人数が揃う前の承認は残る。
+  - 評価の提出と判断のエラーを、申請とそろえた。`approval_authority_unresolvable` は `workflow_unresolvable` に、`decision_not_authorized` は理由に応じて `forbidden`、`already_decided`、`applicant_inactive` になる。次の段階の判断者を決められない承認は、409の `review_decision_conflict` ではなく、422の `workflow_unresolvable` で断る。
+  - Coreを直接呼ぶ利用側は、無くした `ResolveCompanyProcedureTask` と `AuthorizeCompanyProcedureDecision` の代わりに、`PrepareProcedureStart` と `PrepareProcedureDecision` を使い、返る文を `SaveWorkflowCase` で保存する。`RevalidateCompanyProcedureAuthority` と `RevalidateCompanyProcedureExecution` は `execute` で呼び、資格を見る相手、部署、外す人を `authoritySubject` にまとめて渡す。
 - 互換性のない変更。承認の段階の条件を本文から決められないときは、段階を飛ばさずに、申請と承認を422の `workflow_unresolvable` で断る。これまでは、条件の項目が本文に無いか、数の大小を数でない値と比べると、条件が成り立たない（`neq` は成り立つ）ものとして進み、要る承認が黙って抜けることがあった。migrationは無い。
   - `all` は成り立たない条件が一つ、`any` は成り立つ条件が一つあれば、決められない条件が残っていても断らない。`exists` と、申請者の属性の条件の答えは変わらない。
   - 条件の項目は、配列を添字でたどれる（`goals.0.weight`）。`eq`、`neq`、`in` は、配列や入れ子の値もJSONの形で比べる。
   - 承認の後の操作の無い手続きは、条件の項目が様式に無ければ、承認の流れも様式も公開できない（422の `workflow_condition_field_unknown`）。
   - 更新の前に、公開済みの手続きの条件が読む項目を確かめる。省ける項目を読む条件は、`all` で `exists` の条件と並べ直す。条件の項目が無いまま判断を待っている申請は、承認できない。却下か取り下げの後に、出し直す。
 - 承認の候補が100人を超える段階のある申請と、その前の段階を閉じる承認を、500ではなく422の `workflow_unresolvable` で断る。
-- 互換性のない変更。Coreの、手続きの承認者を決めるコードを `company/organization` から `company/procedure` に移した。動きは変わらず、migrationも無い。importしている利用側は、次のように直す。
-  - `ResolveCompanyProcedureTask`、`RevalidateCompanyProcedureAuthority`、`AuthorizeCompanyProcedureDecision`、`RevalidateCompanyProcedureExecution`、`CompanyProcedureDecisionValue` と、`UnresolvableWorkflowStepError`、`UndecidableWorkflowStepError` の置き場所の `company/organization` を `company/procedure` に替える。
+- 互換性のない変更。Coreの、手続きの承認者を決めるコードを `company/organization` から `company/procedure` に移した。migrationは無い。importしている利用側は、次のように直す。
+  - `RevalidateCompanyProcedureAuthority`、`RevalidateCompanyProcedureExecution`、`CompanyProcedureDecisionValue`、`UnresolvableWorkflowStepError` の置き場所の `company/organization` を `company/procedure` に替える。
   - 会社上の資格を誰が持つかは `company/organization` に残り、公開の照会の `ReadOrganizationalAuthorityCandidates` と `ReadCompanyGovernanceAuthority` で読む。
 - 互換性のない変更。商談や取引先などの記録に、提案書のようなファイルを付けられるようにした（`.docs/features/knowledge/files.md`、`.docs/decisions/043-open-files-through-the-records-they-are-on.md`。危険度は中、`ENABLED_OPT_IN_APPS` に `file` を足して使う）。一つのファイルを版で持ち、差し替えても前の版を取り出せる。更新の前に、名前が `record_files` で終わるmigrationを当てる。表を足すだけで、これまでの行は変わらず、前の版もそのまま動く。当てないと、ファイルを使わない配備でも、下に挙げる記録を消す操作が失敗する。
   - 付けられるのは、活動、組織、人物、リード、商談、見積、契約、購買、案件、キャンペーン、備品と施設、取引前の確認。一つのファイルをいくつもの記録に付けられ、最後の一つは外せない（409の `file_last_link`）。

@@ -7,6 +7,8 @@ import { PersonnelActionRequestWorkflowAdapter } from "@open-base/core/company/p
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
 import { captureMethod } from "@tests/capture-method"
+import { crowdDecisionTask } from "@tests/company/crowd-decision-task.test-support"
+import { startLeave } from "@tests/company/start-leave.test-support"
 import { employedApiFixture } from "@tests/employed-api"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 
@@ -76,19 +78,24 @@ async function setup() {
       .prepare(sql)
       .bind(...values)
       .first<number>("value")
-  const body = {
-    action: leave,
-    base_company_revision: await first(
-      "SELECT revision AS value FROM company_organizations WHERE id = ?",
-      CompanyOrganizationIdValue.DEFAULT,
-    ),
-    base_employee_revision: await first(
-      "SELECT revision AS value FROM company_employee_lifecycle_revisions WHERE employee_id = ?",
-      api.fixture.people[target]!.employeeId,
-    ),
-    base_organization_revision: null,
-  }
-  const request = (key?: string) => api.call("company/personnel-action-requests", body, key)
+  /** 今の会社を見て、対象の人の休職を申請する。 */
+  const request = async (key?: string) =>
+    api.call(
+      "company/personnel-action-requests",
+      {
+        action: leave,
+        base_company_revision: await first(
+          "SELECT revision AS value FROM company_organizations WHERE id = ?",
+          CompanyOrganizationIdValue.DEFAULT,
+        ),
+        base_employee_revision: await first(
+          "SELECT revision AS value FROM company_employee_lifecycle_revisions WHERE employee_id = ?",
+          api.fixture.people[target]!.employeeId,
+        ),
+        base_organization_revision: null,
+      },
+      key,
+    )
   const approve = async (applicationId: number) => {
     const path = `company/application-requests/${applicationId}`
     const as = (route: string, record?: unknown) =>
@@ -199,6 +206,26 @@ test("申請の途中で権限を外された人の申請は、何も残さず�
     await f.db.prepare("SELECT count(*) AS total FROM company_personnel_action_requests").first(),
   ).toEqual({ total: 0 })
   expect(await f.audits("employee.lifecycle.requested")).toEqual([])
+})
+
+test("休職している承認者が認めた人事変更も、発令まで進む", async () => {
+  const f = await setup()
+  await startLeave(f.fixture, f.fixture.people[approver]!.employeeId)
+  const { application_id } = createdSchema.parse(await (await f.request()).json())
+
+  const approved = await f.approve(application_id)
+  expect(approved.status, await approved.clone().text()).toBe(200)
+  expect(await f.actions()).toHaveLength(1)
+})
+
+test("判断者の候補が多すぎる人事変更の申請は、何も残さずに断る", async () => {
+  const f = await setup()
+  crowdDecisionTask()
+
+  const refused = await f.request()
+  expect(refused.status).toBe(422)
+  expect(await refused.json()).toMatchObject({ code: "workflow_unresolvable" })
+  expect(await f.db.prepare("SELECT count(*) AS n FROM system_cases").first("n")).toBe(0)
 })
 
 /** 承認した後、発令を保存する直前に一度だけ、判断した人の資格を変える。 */

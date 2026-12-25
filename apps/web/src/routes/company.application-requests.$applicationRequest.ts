@@ -209,15 +209,15 @@ export const PUT = factory.createHandlers(
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }
-    const payload = parseJsonValue(result.proposal.bodyJson)
+    const payload = parseJsonValue(result.bodyJson)
     if (payload instanceof Error) {
       throw new InternalError("invalid application payload", { cause: payload })
     }
 
     return c.json(
       zAppApplicationUpdated.parse({
-        id: result.proposal.number,
-        status: toApplicationStatus(result.proposal.status),
+        id: result.number,
+        status: toApplicationStatus(result.status),
         payload: payload.value,
       }),
       200,

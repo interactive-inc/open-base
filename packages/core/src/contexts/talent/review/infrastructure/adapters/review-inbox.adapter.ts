@@ -1,12 +1,11 @@
-import { ApplicationError, UnavailableError } from "@open-base/core/lib/errors"
+import { ApplicationError, UnavailableError, UnexpectedError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
 import { ReviewPhaseValue } from "@open-base/core/talent/review/domain/values/review-phase.value"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
-import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/procedure/interface/queries/authorize-company-procedure-decision"
-import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
+import { PrepareProcedureDecision } from "@open-base/core/company/procedure/interface/operations/prepare-procedure-decision"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 
 type Props = Readonly<{
@@ -113,24 +112,7 @@ export class ReviewInboxAdapter {
       task_round: proposal.currentTaskRound!,
     }
 
-    const attestations = await this.proposals().listAttestations(proposal.caseId)
-
-    if (attestations instanceof Error) {
-      return new UnavailableError("review_inbox_unavailable", undefined, { cause: attestations })
-    }
-
-    const decided = attestations.filter(
-      (attestation) =>
-        attestation.taskKey === target.task_key && attestation.round === target.task_round,
-    )
-
-    // 全員の承認を待つ段階は、判断した後も開いたまま残る。資格の確かめは重いので、自分の判断が済んだものを先に外す。
-    if (
-      decided.some((attestation) => attestation.actorAccountId === props.session.actor.accountId)
-    ) {
-      return null
-    }
-
+    // 判断できるかを見る前に固定し、見てから返すまでの間に案件が変われば止める。
     const caseGuard = await new RequireSystemCaseAccess(this.c).prepare({
       caseId: proposal.caseId,
       accountId: props.session.actor.accountId,
@@ -141,33 +123,29 @@ export class ReviewInboxAdapter {
       return new UnavailableError("review_authority_unavailable", undefined, { cause: caseGuard })
     }
 
-    const prepared = await new AuthorizeCompanyProcedureDecision(this.c).execute({
-      proposal,
+    // 却下できるかで見る。次の段階が決まらない申請と、申請者が退職した申請は、承認できなくても却下できる。
+    const prepared = await new PrepareProcedureDecision(this.c).execute({
+      caseId: proposal.caseId,
+      decisionPolicyJson: proposal.decisionPolicyJson,
+      actor: props.session.actor,
+      action: "reject",
       decisionTarget: {
         proposalVersion: target.proposal_version,
         proposalDigest: target.proposal_digest,
         taskKey: target.task_key,
         taskRound: target.task_round,
       },
-      actorAccountId: props.session.actor.accountId,
-      actorEmployeeId: props.session.actor.employeeId,
-      subjectEmployeeId: sheet.employeeId as typeof props.session.actor.employeeId,
-      targetDepartmentCode: null,
-      excludedEmployeeIds: new Set([sheet.employeeId as typeof props.session.actor.employeeId]),
-      action: "approve",
+      comment: null,
       decidedAt: props.session.now(),
+      authoritySubject: null,
     })
 
-    if (prepared instanceof CompanyOperationError) {
-      return null
+    // 読めなかったシートを、判断できないシートとして黙って外さない。
+    if (prepared instanceof UnexpectedError) {
+      return new UnavailableError("review_inbox_unavailable", undefined, { cause: prepared })
     }
 
-    // 同じ人の代わりも、二度は判断できない。
-    if (
-      decided.some(
-        (attestation) => attestation.representedAccountId === prepared.representedAccountId,
-      )
-    ) {
+    if (prepared instanceof ApplicationError) {
       return null
     }
 

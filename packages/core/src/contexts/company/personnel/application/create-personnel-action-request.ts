@@ -247,38 +247,6 @@ export class CreatePersonnelActionRequest {
       return revision
     }
 
-    const procedure = await this.deps.workflow.readProcedure()
-
-    if (procedure instanceof ApplicationError) {
-      return procedure
-    }
-
-    const task = await this.deps.workflow.resolveFirstTask({
-      policy: procedure.policy,
-      payload: action,
-      applicant: {
-        employeeId: participants.requester.id,
-        employeeCode: participants.requester.employeeCode,
-        employmentStatus: participants.requester.employment?.status ?? null,
-        organizationUnitId: participants.requester.primaryAssignment?.organizationUnitId ?? null,
-        organizationUnitCode:
-          participants.requester.primaryAssignment?.organizationUnitCode ?? null,
-        organizationUnitName:
-          participants.requester.primaryAssignment?.organizationUnitName ?? null,
-        positionTitle: participants.requester.primaryAssignment?.positionTitle ?? null,
-      },
-      activatedAt: props.createdAt,
-      authoritySubjectEmployeeId: targetId,
-      targetDepartmentCode,
-      excludedEmployeeIds: new Set(
-        targetId === null ? [participants.requester.id] : [participants.requester.id, targetId],
-      ),
-    })
-
-    if (task instanceof ApplicationError) {
-      return task
-    }
-
     const fingerprint = await new FingerprintPersonnelActionRequestService().fingerprint({
       employeeId: targetId ?? `prospective:${employeeCode}`,
       action,
@@ -286,11 +254,9 @@ export class CreatePersonnelActionRequest {
     })
 
     const started = await this.deps.workflow.start({
-      procedure: { key: procedure.key, revision: procedure.revision },
       body: action,
       accountId: participants.accountId,
       createdAt: props.createdAt,
-      firstTask: task.task,
       request: {
         id: props.idempotencyKey,
         systemProposalSeriesId: props.idempotencyKey,
@@ -312,7 +278,6 @@ export class CreatePersonnelActionRequest {
         createdAt: Math.floor(props.createdAt.getTime() / 1_000),
       },
       effectiveOn: action.kind === "retired" ? action.retirementOn : action.eventOn,
-      authorityGuards: task.guards,
     })
 
     if (started instanceof Error) {
@@ -327,22 +292,26 @@ export class CreatePersonnelActionRequest {
         return completedAfterRace
       }
 
-      return started instanceof ConflictError || isAbortedByGuard(started)
-        ? new ConflictError(
-            "会社上の判断資格が変わったため申請を作成できません",
-            "authority_changed",
-          )
+      if (started instanceof ConflictError || isAbortedByGuard(started)) {
+        return new ConflictError(
+          "会社上の判断資格が変わったため申請を作成できません",
+          "authority_changed",
+        )
+      }
+
+      return started instanceof ApplicationError
+        ? started
         : new UnexpectedError("人事変更申請を作成できません", { cause: started })
     }
 
     return {
       id: props.idempotencyKey,
-      applicationId: started,
+      applicationId: started.applicationId,
       targetEmployeeId: targetId,
       targetEmployeeCode: employeeCode,
       kind: action.kind,
       status: "pending",
-      currentStep: task.key,
+      currentStep: started.currentStep,
       createdAt: props.createdAt.toISOString(),
       replayed: false,
     }

@@ -2,16 +2,14 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-governance-task.adapter"
-import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/procedure/interface/queries/authorize-company-procedure-decision"
+import { PrepareProcedureDecision } from "@open-base/core/company/procedure/interface/operations/prepare-procedure-decision"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
-import {
-  CompanyForbiddenError,
-  CompanyOperationError,
-} from "@open-base/core/company/kernel/domain/errors"
+import { ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { CreateDelegation } from "@open-base/core/system/workflow/application/create-delegation"
 import { DelegationRepository } from "@open-base/core/system/workflow/infrastructure/repositories/delegation.repository"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
+import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
 
@@ -124,43 +122,35 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
   }
   const prepare = async (person: typeof first) => {
     const proposal = await read()
-    return new AuthorizeCompanyProcedureDecision(c.context).execute({
-      proposal,
+    return new PrepareProcedureDecision(c.context).execute({
+      caseId: started.workflowCase.id,
+      decisionPolicyJson: proposal.decisionPolicyJson,
+      actor: person,
+      action: "approve",
       decisionTarget: {
         proposalVersion: proposal.version,
         proposalDigest: proposal.digest,
         taskKey: proposal.currentTaskKey ?? proposal.lastTaskKey,
         taskRound: proposal.currentTaskRound ?? proposal.lastTaskRound,
       },
-      actorAccountId: person.accountId,
-      actorEmployeeId: person.employeeId,
-      subjectEmployeeId: c.creator.employeeId,
-      targetDepartmentCode: null,
-      excludedEmployeeIds: new Set([c.creator.employeeId]),
-      action: "approve",
+      comment: null,
       decidedAt: c.at,
+      authoritySubject: null,
     })
   }
-  const decide = (
-    prepared: Exclude<Awaited<ReturnType<typeof prepare>>, Error>,
-    comment: string | null = null,
-  ) =>
-    driver.decide({
-      ...prepared,
-      caseId: started.workflowCase.id,
-      comment,
-      decidedAt: c.at,
-    })
   const approve = async (person: typeof first) => {
     const prepared = await prepare(person)
-    if (prepared instanceof CompanyOperationError) {
+    if (prepared instanceof Error) {
       throw prepared
     }
-    const saved = await decide(prepared)
+    const saved = await new SaveWorkflowCase(c.context).execute({
+      before: prepared.guards,
+      statements: prepared.statements,
+    })
     if (saved instanceof Error) {
       throw saved
     }
-    return saved
+    return prepared.workflowCase.status
   }
   return {
     ...c,
@@ -171,7 +161,6 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
     secondDelegation,
     read,
     prepare,
-    decide,
     approve,
     finalStep,
     query,
@@ -183,8 +172,8 @@ test.each([{ decidedDelegatorStartsLater: true }, { decidedDelegatorStartsLater:
   "判断済み委任元を除き未判断の委任元を代表して保存する: %j",
   async (scenario) => {
     const c = await fixture(scenario.decidedDelegatorStartsLater)
-    expect((await c.approve(c.first)).caseStatus).toBe("pending")
-    expect((await c.approve(c.delegate)).caseStatus).toBe("pending")
+    expect(await c.approve(c.first)).toBe("pending")
+    expect(await c.approve(c.delegate)).toBe("pending")
     const attestations = await c.query.listAttestations(c.started.workflowCase.id)
     if (attestations instanceof Error) {
       throw attestations
@@ -202,10 +191,10 @@ test.each([{ decidedDelegatorStartsLater: true }, { decidedDelegatorStartsLater:
 
 test("唯一の委任元が本人として判断済みなら、開いている段階でも代理の判断資格を認めない", async () => {
   const c = await fixture(true, true)
-  expect((await c.approve(c.second)).caseStatus).toBe("pending")
+  expect(await c.approve(c.second)).toBe("pending")
   const current = await c.read()
   expect(current.currentTaskKey).toBe(c.step.key)
-  expect(await c.prepare(c.delegate)).toBeInstanceOf(CompanyForbiddenError)
+  expect(await c.prepare(c.delegate)).toBeInstanceOf(ForbiddenError)
   const votes = await c.query.listAttestations(c.started.workflowCase.id)
   if (votes instanceof Error) {
     throw votes
@@ -213,16 +202,13 @@ test("唯一の委任元が本人として判断済みなら、開いている�
   expect(votes.map((vote) => vote.representedAccountId)).toEqual([c.second.accountId])
 })
 
-test("代理人は未判断の委任元が残っていても同じ段階へ二票目を保存できない", async () => {
+test("代理人は未判断の委任元が残っていても、同じ段階で二度は判断できない", async () => {
   const c = await fixture()
-  expect((await c.approve(c.delegate)).caseStatus).toBe("pending")
-  const prepared = await c.prepare(c.delegate)
-  if (prepared instanceof CompanyOperationError) {
-    throw prepared
-  }
-  // 委任は未判断の委任元から選ばれるが、代理人自身の票は段階ごとに一つしか保存されない。
-  expect(prepared.representedAccountId).toBe(c.second.accountId)
-  expect(await c.decide(prepared)).toBeInstanceOf(Error)
+  expect(await c.approve(c.delegate)).toBe("pending")
+  expect(await c.prepare(c.delegate)).toMatchObject({
+    constructor: ConflictError,
+    code: "already_decided",
+  })
   const votes = await c.query.listAttestations(c.started.workflowCase.id)
   if (votes instanceof Error) {
     throw votes
@@ -260,7 +246,7 @@ test("保存済み代理判断は委任元の後続本人判断後も元の委�
 test("単一の委任と本人判断を維持する", async () => {
   const c = await fixture(true, true)
   const prepared = await c.prepare(c.first)
-  if (prepared instanceof CompanyOperationError) {
+  if (prepared instanceof Error) {
     throw prepared
   }
   expect(prepared.representedAccountId).toBe(c.first.accountId)

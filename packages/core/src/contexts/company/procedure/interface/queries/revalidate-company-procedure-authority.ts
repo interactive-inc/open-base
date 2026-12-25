@@ -1,10 +1,28 @@
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { SystemDecisionTaskView } from "@open-base/core/system/workflow/domain/values/system-decision-task-view.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { CompanyProcedureStep } from "@open-base/core/company/procedure/domain/values/company-procedure-step.value"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { ProcedureAuthoritySubject } from "@open-base/core/company/procedure/domain/values/procedure-authority-subject.value"
 import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-procedure-approver-matches.adapter"
 import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-governance-task.adapter"
+
+type Props = Readonly<{
+  step: CompanyProcedureStep
+  /** 段階を開いた時に固定した期限と、決め方の規則。 */
+  task: Readonly<{
+    openedAt: Date
+    dueAt: Date | null
+    requiredApprovals: number
+    requiredParticipants: number
+    negativeDecisionRule: "any-reject" | "approval-impossible"
+    delegationPolicy: "allowed" | "forbidden"
+    returnPolicy: "allowed" | "forbidden"
+  }>
+  payload: unknown
+  /** 資格を持つはずの人。代理の判断では、委ねた人。 */
+  representedAccountId: AccountIdValue["value"]
+  authoritySubject: ProcedureAuthoritySubject
+  decidedAt: Date
+}>
 
 /** 固定済みTaskの条件を判断時点の会社上の資格へ再適用する。 */
 export class RevalidateCompanyProcedureAuthority {
@@ -12,32 +30,16 @@ export class RevalidateCompanyProcedureAuthority {
     Object.freeze(this)
   }
 
-  async revalidate(
-    input: Readonly<{
-      step: CompanyProcedureStep
-      representedAccountId: AccountIdValue["value"]
-      subjectEmployeeId: EmployeeId | null
-      targetDepartmentCode: string | null
-      excludedEmployeeIds: ReadonlySet<EmployeeId>
-      dueAt: Date | null
-      decidedAt: Date
-      payload?: unknown
-      task?: SystemDecisionTaskView
-    }>,
-  ): Promise<boolean | Error> {
-    if (input.step.governance_authority !== undefined) {
-      if (input.task === undefined) {
-        return new Error("frozen governance task is missing")
-      }
-
+  async execute(props: Props): Promise<boolean | Error> {
+    if (props.step.governance_authority !== undefined) {
       const resolved = await new ResolveCompanyGovernanceTaskAdapter(this.c).resolve({
-        step: input.step,
-        payload: input.payload,
-        subjectEmployeeId: input.subjectEmployeeId,
-        excludedEmployeeIds: input.excludedEmployeeIds,
-        openedAt: input.task.openedAt,
-        dueAt: input.task.dueAt,
-        resolvedAt: input.decidedAt,
+        step: props.step,
+        payload: props.payload,
+        subjectEmployeeId: props.authoritySubject.employeeId,
+        excludedEmployeeIds: props.authoritySubject.excludedEmployeeIds,
+        openedAt: props.task.openedAt,
+        dueAt: props.task.dueAt,
+        resolvedAt: props.decidedAt,
       })
 
       if (resolved instanceof Error) {
@@ -45,31 +47,28 @@ export class RevalidateCompanyProcedureAuthority {
       }
 
       if (
-        resolved.task.requiredApprovals !== input.task.requiredApprovals ||
-        resolved.task.requiredParticipants !== input.task.requiredParticipants ||
-        resolved.task.negativeDecisionRule !== input.task.negativeDecisionRule ||
-        resolved.task.delegationPolicy !== input.task.delegationPolicy ||
-        resolved.task.returnPolicy !== input.task.returnPolicy
+        resolved.task.requiredApprovals !== props.task.requiredApprovals ||
+        resolved.task.requiredParticipants !== props.task.requiredParticipants ||
+        resolved.task.negativeDecisionRule !== props.task.negativeDecisionRule ||
+        resolved.task.delegationPolicy !== props.task.delegationPolicy ||
+        resolved.task.returnPolicy !== props.task.returnPolicy
       ) {
         return new Error("Company decision rules changed after task activation")
       }
 
       return resolved.task.candidates.some(
-        (candidate) => candidate.accountId === input.representedAccountId,
+        (candidate) => candidate.accountId === props.representedAccountId,
       )
     }
 
-    const includeEscalation = input.dueAt !== null && input.decidedAt >= input.dueAt
+    const includesEscalation = props.task.dueAt !== null && props.decidedAt >= props.task.dueAt
 
-    const matches = await new ResolveCompanyProcedureApproverMatchesAdapter(
-      this.c,
-    ).resolveWorkflowApproverMatches({
-      applicantEmployeeId: input.subjectEmployeeId,
-      selectors: includeEscalation
-        ? [...input.step.approvers, ...input.step.escalation_approvers]
-        : input.step.approvers,
-      resolvedAt: input.decidedAt.toISOString(),
-      targetDepartmentCode: input.targetDepartmentCode,
+    const matches = await new ResolveCompanyProcedureApproverMatchesAdapter(this.c).execute({
+      authoritySubject: props.authoritySubject,
+      selectors: includesEscalation
+        ? [...props.step.approvers, ...props.step.escalation_approvers]
+        : props.step.approvers,
+      resolvedAt: props.decidedAt.toISOString(),
     })
 
     if (matches instanceof Error) {
@@ -78,8 +77,8 @@ export class RevalidateCompanyProcedureAuthority {
 
     return matches.some(
       (match) =>
-        match.accountId === input.representedAccountId &&
-        !input.excludedEmployeeIds.has(match.employeeId),
+        match.accountId === props.representedAccountId &&
+        !props.authoritySubject.excludedEmployeeIds.has(match.employeeId),
     )
   }
 }

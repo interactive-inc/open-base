@@ -22,22 +22,23 @@ export class RevalidatePersonnelActionExecutionAdapter {
   }
 
   async prepare(input: Input): Promise<ReadonlyArray<D1PreparedStatement> | CompanyOperationError> {
-    const guards = await new RevalidateCompanyProcedureExecution(this.c).prepare({
+    const guards = await new RevalidateCompanyProcedureExecution(this.c).execute({
       applicationId: input.request.applicationId,
       expectedCaseId: input.request.systemCaseId,
       expectedSeriesId: input.request.systemProposalSeriesId,
       expectedProposalDigest: input.request.proposalDigest,
       expectedPayload: input.request.action,
       completionOperationKey: "company.personnel-action.apply",
-      subjectEmployeeId: input.request.targetEmployeeId,
-      targetDepartmentCode: input.request.targetDepartmentCode,
-      excludedEmployeeIds: new Set(
-        input.request.targetEmployeeId === null
-          ? [input.request.requestedByEmployeeId]
-          : [input.request.requestedByEmployeeId, input.request.targetEmployeeId],
-      ),
-      executorAccountId: input.session.accountId,
-      executorEmployeeId: input.session.employeeId,
+      authoritySubject: {
+        employeeId: input.request.targetEmployeeId,
+        departmentCode: input.request.targetDepartmentCode,
+        excludedEmployeeIds: new Set(
+          input.request.targetEmployeeId === null
+            ? [input.request.requestedByEmployeeId]
+            : [input.request.requestedByEmployeeId, input.request.targetEmployeeId],
+        ),
+      },
+      executor: { accountId: input.session.accountId, employeeId: input.session.employeeId },
       executedAt: input.executedAt,
     })
 

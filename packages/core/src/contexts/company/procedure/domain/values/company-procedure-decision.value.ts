@@ -206,6 +206,13 @@ export class CompanyProcedureDecisionValue {
       : new Error("invalid Company procedure policy", { cause: current.error })
   }
 
+  /** 名指しした承認者の従業員番号。番号の指す人が保存までに変わっていないことを、保存と同時に確かめるために使う。 */
+  get employeeCodes(): ReadonlyArray<string> {
+    return (this.workflow?.steps ?? [])
+      .flatMap((step) => [...step.approvers, ...step.escalation_approvers])
+      .flatMap((selector) => (selector.type === "employee" ? [selector.employee_code] : []))
+  }
+
   /**
    * 申請が通る段階を順に返す。条件の無い段階は必ず通り、`condition_mode` が all なら全て、any なら一つの条件が成り立つと通る。
    * 本文から決められない条件のせいで、通るかどうかが決まらなければ、段階を飛ばさずに断る。

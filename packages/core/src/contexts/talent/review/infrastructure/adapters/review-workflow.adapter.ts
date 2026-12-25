@@ -1,8 +1,6 @@
-import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import {
   ApplicationError,
   ConflictError,
-  ForbiddenError,
   NotFoundError,
   UnavailableError,
   UnprocessableError,
@@ -10,8 +8,6 @@ import {
 import type { BatchStatement } from "@open-base/core/lib/database/batch-statement"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PrepareWorkflowCancellation } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-cancellation"
-import { PrepareWorkflowDecision } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-decision"
-import { PrepareWorkflowStart } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-start"
 import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
 import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
 import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
@@ -22,14 +18,11 @@ import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastruct
 import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
 import { ReviewPhaseValue } from "@open-base/core/talent/review/domain/values/review-phase.value"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
-import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { BuildProcedurePublication } from "@open-base/core/system/workflow/interface/operations/build-procedure-publication"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
-import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { ResolveCompanyProcedureTask } from "@open-base/core/company/procedure/interface/queries/resolve-company-procedure-task"
-import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/procedure/interface/queries/authorize-company-procedure-decision"
-import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
+import { PrepareProcedureDecision } from "@open-base/core/company/procedure/interface/operations/prepare-procedure-decision"
+import { PrepareProcedureStart } from "@open-base/core/company/procedure/interface/operations/prepare-procedure-start"
 
 type ReviewDecisionTarget = {
   proposal_version: number
@@ -103,78 +96,39 @@ export class ReviewWorkflowAdapter {
       return new NotFoundError("cycle_not_found")
     }
 
-    const key = cycle.procedureKeyOf(new ReviewPhaseValue({ value: phase }))
+    const reviewPhase = new ReviewPhaseValue({ value: phase })
 
-    const definition = await new ReadSystemProcedure(this.c).execute({
-      key: new ProcedureKeyValue({ value: key }).value,
-    })
-
-    if (definition instanceof Error || definition === null || definition.revision !== 1) {
-      return new ConflictError("review_procedure_changed")
-    }
-
-    const policy = CompanyProcedureDecisionValue.parse(JSON.parse(definition.decisionPolicyJson))
-
-    if (policy instanceof Error) {
-      return new UnprocessableError("invalid_approval_policy", undefined, { cause: policy })
-    }
-
-    const applicant = await new CompanyEmployeeDirectory(this.c).findById(session.actor.employeeId)
-
-    if (applicant instanceof Error || applicant?.employment?.status !== "ACTIVE") {
-      return new ForbiddenError("applicant_unavailable")
-    }
-
-    const payload = {
-      sheet_id: sheet.id,
-      sheet_revision: next.revision,
-      phase,
-      evaluation_policy: sheet.evaluationPolicy.terms(),
-      goals: sheet.goals,
-      self_assessments: phase === "evaluation" ? sheet.selfAssessments : [],
-    }
-
-    const resolved = await new ResolveCompanyProcedureTask(this.c).resolveCompanyProcedureTask({
-      policy,
-      payload,
-      applicant: {
-        employeeId: applicant.id,
-        employeeCode: applicant.employeeCode,
-        employmentStatus: applicant.employment.status,
-        organizationUnitId: applicant.primaryAssignment?.organizationUnitId ?? null,
-        organizationUnitCode: applicant.primaryAssignment?.organizationUnitCode ?? null,
-        organizationUnitName: applicant.primaryAssignment?.organizationUnitName ?? null,
-        positionTitle: applicant.primaryAssignment?.positionTitle ?? null,
+    const started = await new PrepareProcedureStart(this.c).execute({
+      procedureKey: cycle.procedureKeyOf(reviewPhase),
+      completionOperationKey: reviewPhase.completionOperationKey,
+      body: {
+        sheet_id: sheet.id,
+        sheet_revision: next.revision,
+        phase,
+        evaluation_policy: sheet.evaluationPolicy.terms(),
+        goals: sheet.goals,
+        self_assessments: phase === "evaluation" ? sheet.selfAssessments : [],
       },
-      activatedAt: session.now(),
-      afterTaskKey: null,
-      excludedEmployeeIds: new Set([session.actor.employeeId]),
-    })
-
-    if (resolved instanceof Error || resolved === null) {
-      return new UnprocessableError("approval_authority_unresolvable", undefined, {
-        cause: resolved,
-      })
-    }
-
-    const started = await new PrepareWorkflowStart(this.c).execute({
-      previous: null,
-      procedureKey: definition.key,
-      procedureRevision: definition.revision,
-      body: payload,
-      createdByAccountId: session.actor.accountId,
-      createdAt: session.now(),
-      firstTask: resolved.task,
       subject: {
         context: "performance-review",
         kind: "review-sheet",
         id: sheet.id,
         version: String(next.revision),
       },
+      seriesId: null,
+      previousCaseId: null,
+      applicant: session.actor,
+      authoritySubject: null,
+      startedAt: session.now(),
     })
 
-    if (started instanceof Error) {
-      return this.refuse(session, sheet.id, command, "review_submission_conflict", started)
+    if (started instanceof ApplicationError) {
+      return started
+    }
+
+    // 評価期間の途中で、判断する人の決め方を変えない。
+    if (started.workflowCase.proposal.procedureRevision !== 1) {
+      return new ConflictError("review_procedure_changed")
     }
 
     // 申請の番号は保存した時に決まるので、評価の版には保存の文が書き込む。
@@ -201,7 +155,7 @@ export class ReviewWorkflowAdapter {
       before: [
         ...this.c.var.revisions.access.guards,
         repo.guard(sheet.id, sheet.revision),
-        ...resolved.guards,
+        ...started.guards,
       ],
       statements: started.statements,
       after: records,
@@ -270,30 +224,27 @@ export class ReviewWorkflowAdapter {
       return new ConflictError("proposal_changed")
     }
 
-    const prepared = await new AuthorizeCompanyProcedureDecision(this.c).execute({
-      proposal,
+    const decided = await new PrepareProcedureDecision(this.c).execute({
+      caseId: sheet.approval.case_id,
+      decisionPolicyJson: proposal.decisionPolicyJson,
+      actor: session.actor,
+      action: input.action === "approve" ? "approve" : "reject",
       decisionTarget: {
         proposalVersion: input.target.proposal_version,
         proposalDigest: input.target.proposal_digest,
         taskKey: input.target.task_key,
         taskRound: input.target.task_round,
       },
-      actorAccountId: session.actor.accountId,
-      actorEmployeeId: session.actor.employeeId,
-      subjectEmployeeId: sheet.employeeId as typeof session.actor.employeeId,
-      targetDepartmentCode: null,
-      excludedEmployeeIds: new Set([sheet.employeeId as typeof session.actor.employeeId]),
-      action: input.action === "approve" ? "approve" : "reject",
+      comment: command.reason,
       decidedAt: session.now(),
+      authoritySubject: null,
     })
 
-    if (prepared instanceof CompanyOperationError) {
-      return prepared.code === "decision_target_changed"
-        ? new ConflictError("decision_target_changed", undefined, { cause: prepared })
-        : new ForbiddenError("decision_not_authorized", undefined, { cause: prepared })
+    if (decided instanceof ApplicationError) {
+      return decided
     }
 
-    if (prepared.action !== input.action) {
+    if (decided.action !== input.action) {
       return new UnprocessableError("decision_action_does_not_match_workflow")
     }
 
@@ -304,25 +255,6 @@ export class ReviewWorkflowAdapter {
 
     if (summary instanceof ApplicationError) {
       return summary
-    }
-
-    const workflowCase = await new FindWorkflowCase(this.c).execute({
-      caseId: sheet.approval.case_id,
-    })
-
-    if (workflowCase instanceof Error || workflowCase === null) {
-      return new UnavailableError("workflow_unavailable", undefined, { cause: workflowCase })
-    }
-
-    const decided = new PrepareWorkflowDecision(this.c).execute({
-      ...prepared,
-      workflowCase,
-      comment: command.reason,
-      decidedAt: session.now(),
-    })
-
-    if (decided instanceof Error) {
-      return this.refuse(session, sheet.id, command, "review_decision_conflict", decided)
     }
 
     const status = decided.workflowCase.status
@@ -343,8 +275,8 @@ export class ReviewWorkflowAdapter {
       sheet.revision,
       command.withDetail({
         ...input,
-        represented_account_id: prepared.representedAccountId,
-        delegation_id: prepared.delegationId,
+        represented_account_id: decided.representedAccountId,
+        delegation_id: decided.delegationId,
         ...(summary === null ? {} : { evaluation_summary: summary }),
       }),
     )
@@ -353,7 +285,7 @@ export class ReviewWorkflowAdapter {
       before: [
         ...this.c.var.revisions.access.guards,
         repo.guard(sheet.id, sheet.revision),
-        ...prepared.guards,
+        ...decided.guards,
       ],
       statements: decided.statements,
       after: effects,

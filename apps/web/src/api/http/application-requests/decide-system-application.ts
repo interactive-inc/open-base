@@ -1,14 +1,11 @@
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { ResolveCompanyProcedureTask } from "@open-base/core/company/procedure/interface/queries/resolve-company-procedure-task"
 import { FindPersonnelActionRequest } from "@open-base/core/company/personnel/interface/queries/find-personnel-action-request"
-import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/procedure/interface/queries/revalidate-company-procedure-authority"
-import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
+import type { ProcedureAuthoritySubject } from "@open-base/core/company/procedure/domain/values/procedure-authority-subject.value"
+import { PrepareProcedureDecision } from "@open-base/core/company/procedure/interface/operations/prepare-procedure-decision"
+import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
-import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
-import { IsExcludedDecisionParticipantService } from "@open-base/core/company/procedure/domain/services/is-excluded-decision-participant.service"
 import { completeCompanyApprovedPersonnelActionRequest } from "@/api/http/company/complete-company-approved-personnel-action-request"
 import {
   CompanyOperationError,
@@ -19,7 +16,6 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
-import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
 import { isUniqueConstraintError } from "@open-base/core/lib/d1/is-unique-constraint-error"
 import {
   ApplicationError,
@@ -27,19 +23,14 @@ import {
   ForbiddenError,
   NotFoundError,
   UnexpectedError,
-  UnprocessableError,
   UnavailableError,
 } from "@open-base/core/lib/errors"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
-import { PrepareWorkflowDecision } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-decision"
 import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
-import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
 import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/system-decision-target.value"
 import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
 import { AttachmentErasureDecisionAuditAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-erasure-decision-audit.adapter"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
-import { parseSystemProcedurePolicy } from "@/api/http/application-templates/parse-system-procedure-policy"
-import { toProcedureApplicant } from "@/api/http/application-requests/to-procedure-applicant"
 import { withSystemAccess } from "@/api/http/system/with-system-access"
 import { executeSystemApplicationErasure } from "@/api/http/application-requests/execute-system-application-erasure"
 
@@ -61,8 +52,7 @@ export async function decideSystemApplication(
     decidedAt: Date
   }>,
 ): Promise<Readonly<{ status: "pending" | "approved" | "rejected" }> | ApplicationError> {
-  const query = systemProposalQuery(c)
-  const proposal = await query.findByNumber(input.number)
+  const proposal = await systemProposalQuery(c).findByNumber(input.number)
   if (proposal instanceof Error) {
     return new UnexpectedError("failed to find application", { cause: proposal })
   }
@@ -76,11 +66,7 @@ export async function decideSystemApplication(
     taskKey: proposal.currentTaskKey ?? proposal.lastTaskKey,
     taskRound: proposal.currentTaskRound ?? proposal.lastTaskRound,
   })
-  if (
-    expected instanceof Error ||
-    proposal.version !== input.decisionTarget.proposalVersion ||
-    proposal.digest !== input.decisionTarget.proposalDigest
-  ) {
+  if (expected instanceof Error || current instanceof Error || !expected.equals(current)) {
     return new ConflictError("application decision target changed", "decision_target_changed")
   }
   // 記録の保全は廃止した。承認しても実行する操作が無いので、却下と取り下げだけを受け付ける。
@@ -90,41 +76,12 @@ export async function decideSystemApplication(
       "completion_operation_unavailable",
     )
   }
-  if (current instanceof Error || !expected.equals(current)) {
-    return new ConflictError("application decision target changed", "decision_target_changed")
-  }
   if (
     input.action === "approve" &&
     (proposal.status === "approved" || proposal.status === "executed")
   ) {
     const completed = await completeSystemApplicationIfRequired(c, proposal, input.decidedAt)
     return completed instanceof ApplicationError ? completed : { status: "approved" }
-  }
-  if (
-    proposal.status !== "pending" ||
-    proposal.currentTaskKey === null ||
-    proposal.currentTaskRound === null
-  ) {
-    return new ConflictError("application is already decided", "already_decided")
-  }
-  const policy = parseSystemProcedurePolicy(proposal.decisionPolicyJson)
-  const payload = parseJsonValue(proposal.bodyJson)
-  if (policy instanceof Error || payload instanceof Error) {
-    return new UnexpectedError("invalid application procedure")
-  }
-  const step = policy.workflow?.steps.find((candidate) => candidate.key === proposal.currentTaskKey)
-  if (step === undefined) {
-    return new ForbiddenError("decision authority is undefined", "forbidden")
-  }
-  const tasks = await query.listTasks(proposal.caseId)
-  if (tasks instanceof Error) {
-    return new UnexpectedError("failed to load frozen decision rules", { cause: tasks })
-  }
-  const decisionTask = tasks.find(
-    (task) => task.key === proposal.currentTaskKey && task.round === proposal.currentTaskRound,
-  )
-  if (decisionTask === undefined) {
-    return new ConflictError("current decision task is missing", "already_decided")
   }
   const session = c.var.session
   if (session === null || session.employeeId !== input.actorEmployeeId) {
@@ -136,245 +93,52 @@ export async function decideSystemApplication(
       cause: actorAccountId,
     })
   }
-  const candidateAccountIds = await query.listTaskCandidateAccountIds({
+  const authoritySubject =
+    proposal.completionOperationKey === "company.personnel-action.apply"
+      ? await findPersonnelAuthoritySubject(c, session, proposal.number)
+      : null
+  if (authoritySubject instanceof ApplicationError) {
+    return authoritySubject
+  }
+  const decided = await new PrepareProcedureDecision(c).execute({
     caseId: proposal.caseId,
-    taskKey: proposal.currentTaskKey,
-    round: proposal.currentTaskRound,
-    at: input.decidedAt,
+    decisionPolicyJson: proposal.decisionPolicyJson,
+    actor: { accountId: actorAccountId, employeeId: session.employeeId },
+    action: input.action,
+    decisionTarget: input.decisionTarget,
+    comment: input.comment,
+    decidedAt: input.decidedAt,
+    authoritySubject,
   })
-  if (candidateAccountIds instanceof Error) {
-    return new UnexpectedError("failed to load decision candidates", {
-      cause: candidateAccountIds,
-    })
-  }
-  const authorityGuard = await new CompanyAuthoritySnapshotGuard(c).execute({
-    accountIds: [...candidateAccountIds, proposal.createdByAccountId, actorAccountId],
-    employeeCodes: (policy.workflow?.steps ?? []).flatMap((workflowStep) =>
-      [...workflowStep.approvers, ...workflowStep.escalation_approvers].flatMap((selector) =>
-        selector.type === "employee" ? [selector.employee_code] : [],
-      ),
-    ),
-  })
-  if (authorityGuard instanceof Error) {
-    return new UnexpectedError("failed to capture Company decision authority", {
-      cause: authorityGuard,
-    })
-  }
-  const actor = await resolveActiveCompanyAccountParticipant(c, actorAccountId)
-  if (actor instanceof Error) {
-    return new UnexpectedError("failed to resolve Company workflow actor", { cause: actor })
-  }
-  if (actor === null || actor.employeeId !== input.actorEmployeeId) {
-    return new ForbiddenError("workflow actor is not active", "forbidden")
-  }
-  let representedAccountId = actorAccountId
-  let delegationId: string | null = null
-  if (!candidateAccountIds.includes(actorAccountId)) {
-    if (step.allow_delegation === false || decisionTask.delegationPolicy === "forbidden") {
-      return new ForbiddenError("workflow step does not allow delegation", "forbidden")
-    }
-    const delegation = await query.findDelegation({
-      caseId: proposal.caseId,
-      taskKey: proposal.currentTaskKey,
-      round: proposal.currentTaskRound,
-      actorAccountId,
-      candidateAccountIds,
-      at: input.decidedAt,
-    })
-    if (delegation instanceof Error) {
-      return new UnexpectedError("failed to resolve delegation", { cause: delegation })
-    }
-    if (delegation === null) {
-      return new ForbiddenError("not eligible to decide application", "forbidden")
-    }
-    representedAccountId = delegation.representedAccountId
-    delegationId = delegation.id
-  }
-  const represented = await resolveActiveCompanyAccountParticipant(c, representedAccountId)
-  if (represented instanceof Error) {
-    return new UnexpectedError("failed to revalidate Company decision authority", {
-      cause: represented,
-    })
-  }
-  if (represented === null) {
-    return new ForbiddenError("decision authority is no longer active", "forbidden")
-  }
-  const applicantParticipant = await resolveActiveCompanyAccountParticipant(
-    c,
-    proposal.createdByAccountId,
-  )
-  if (applicantParticipant instanceof Error) {
-    return new UnexpectedError("failed to resolve workflow applicant", {
-      cause: applicantParticipant,
-    })
-  }
-  // 申請者が退職したか、アカウントと従業員の対応が外れていれば null になる。
-  const applicant =
-    applicantParticipant === null
-      ? null
-      : await new CompanyEmployeeDirectory(c).findById(applicantParticipant.employeeId)
-  if (applicant instanceof Error) {
-    return new UnexpectedError("failed to load workflow applicant", { cause: applicant })
-  }
-  let authoritySubjectEmployeeId: EmployeeId | null | undefined
-  let targetDepartmentCode: string | null | undefined
-  let excludedEmployeeIds: ReadonlySet<EmployeeId> | undefined
-  if (
-    proposal.completionOperationKey === "system.record.preserve" ||
-    proposal.completionOperationKey ===
-      AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
-  ) {
-    authoritySubjectEmployeeId = null
-    targetDepartmentCode = null
-  }
-  if (proposal.completionOperationKey === "company.personnel-action.apply") {
-    const personnelRequest = await new FindPersonnelActionRequest(c).execute({
-      session,
-      applicationId: proposal.number,
-    })
-    if (personnelRequest instanceof CompanyConflictError) {
-      return new ConflictError(personnelRequest.message, personnelRequest.code)
-    }
-    if (personnelRequest instanceof Error) {
-      return new UnexpectedError("failed to load personnel request", { cause: personnelRequest })
-    }
-    if (personnelRequest === null) {
-      return new UnexpectedError("Company personnel action association is missing")
-    }
-    authoritySubjectEmployeeId = personnelRequest.targetEmployeeId
-    targetDepartmentCode = personnelRequest.targetDepartmentCode
-    excludedEmployeeIds = new Set(
-      personnelRequest.targetEmployeeId === null
-        ? [personnelRequest.requestedByEmployeeId]
-        : [personnelRequest.requestedByEmployeeId, personnelRequest.targetEmployeeId],
-    )
-  }
-  if (
-    excludedEmployeeIds !== undefined &&
-    new IsExcludedDecisionParticipantService().isExcludedDecisionParticipant({
-      actorEmployeeId: actor.employeeId,
-      representedEmployeeId: represented.employeeId,
-      excludedEmployeeIds,
-    })
-  ) {
-    return new ForbiddenError("excluded from deciding this application", "forbidden")
-  }
-  // 上長のように申請者から決まる資格は、申請者が居ないと確かめ直せない。その申請は承認できず、却下して片付けるだけに
-  // なるので、提出した時に固定した判断者の却下を認める。
-  const hasCurrentAuthority =
-    (applicant === null && authoritySubjectEmployeeId === undefined) ||
-    (await new RevalidateCompanyProcedureAuthority(c).revalidate({
-      step,
-      payload: payload.value,
-      task: decisionTask,
-      representedAccountId,
-      subjectEmployeeId:
-        authoritySubjectEmployeeId === undefined
-          ? (applicant?.id ?? null)
-          : authoritySubjectEmployeeId,
-      targetDepartmentCode: targetDepartmentCode ?? null,
-      excludedEmployeeIds: excludedEmployeeIds ?? new Set(),
-      dueAt: proposal.currentTaskDueAt,
-      decidedAt: input.decidedAt,
-    }))
-  if (hasCurrentAuthority instanceof Error) {
-    return new ForbiddenError("decision authority cannot be revalidated", "forbidden", {
-      cause: hasCurrentAuthority,
-    })
-  }
-  if (!hasCurrentAuthority) {
-    return new ForbiddenError("decision authority no longer applies", "forbidden")
-  }
-  // 申請者が居ない申請を差し戻すと、直して出し直す人が居ないまま残る。
-  const systemAction =
-    input.action === "reject" && step.rejection_behavior === "return" && applicant !== null
-      ? "return"
-      : input.action
-  if (systemAction === "return" && decisionTask.returnPolicy === "forbidden") {
-    return new ForbiddenError("this decision cannot be returned", "forbidden")
-  }
-  // 全員の反対でなければ却下にならない段階では、反対票でも承認に決まることがあるので、次の段階を用意しておく。
-  const resolved =
-    systemAction === "return" ||
-    (systemAction === "reject" && decisionTask.negativeDecisionRule === "any-reject")
-      ? null
-      : applicant === null
-        ? new ConflictError("application owner is no longer an employee", "applicant_inactive")
-        : await new ResolveCompanyProcedureTask(c).resolveCompanyProcedureTask({
-            policy,
-            payload: payload.value,
-            applicant: toProcedureApplicant(applicant),
-            activatedAt: input.decidedAt,
-            afterTaskKey: proposal.currentTaskKey,
-            authoritySubjectEmployeeId,
-            targetDepartmentCode,
-            excludedEmployeeIds,
-          })
-  const next =
-    resolved instanceof Error && !(resolved instanceof ConflictError)
-      ? new UnprocessableError("next workflow step cannot be resolved", "workflow_unresolvable", {
-          cause: resolved,
-        })
-      : resolved
-  if (systemAction === "approve" && next instanceof Error) {
-    return next
+  if (decided instanceof ApplicationError) {
+    return decided
   }
   let decisionEffects: ReadonlyArray<D1PreparedStatement> = []
   if (
     proposal.completionOperationKey ===
     AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
   ) {
-    // 判断できる人かは、判断を保存する文と同じバッチの authorityGuard が確かめる。
+    // 判断できる人かは、判断を保存する文と同じバッチで `guards` が確かめる。
     const audit = new AttachmentErasureDecisionAuditAdapter(
       withSystemAccess(c, {
         accountId: actorAccountId,
         guards: [],
-        authorization: { representedAccountId },
+        authorization: { representedAccountId: decided.representedAccountId },
         now: input.decidedAt,
       }),
     ).build({
       proposal,
-      action: systemAction,
-      taskKey: proposal.currentTaskKey,
-      round: proposal.currentTaskRound,
+      action: decided.action,
+      taskKey: input.decisionTarget.taskKey,
+      round: input.decisionTarget.taskRound,
     })
     if (audit instanceof Error) {
       return new UnexpectedError("failed to prepare erasure decision audit", { cause: audit })
     }
     decisionEffects = audit
   }
-  const workflowCase = await new FindWorkflowCase(c).execute({ caseId: proposal.caseId })
-  if (workflowCase instanceof Error || workflowCase === null) {
-    return new UnexpectedError("failed to load System case", { cause: workflowCase })
-  }
-  const decided = new PrepareWorkflowDecision(c).execute({
-    workflowCase,
-    taskKey: proposal.currentTaskKey,
-    round: proposal.currentTaskRound,
-    actorAccountId,
-    representedAccountId,
-    delegationId,
-    action: systemAction,
-    comment: input.comment,
-    decidedAt: input.decidedAt,
-    nextTask: next === null || next instanceof Error ? next : next.task,
-  })
-  if (decided instanceof Error) {
-    if (decided.reason === "next_task_unresolved") {
-      return next instanceof Error
-        ? next
-        : new UnprocessableError("next workflow step cannot be opened", "workflow_unresolvable", {
-            cause: decided,
-          })
-    }
-    return ["invalid_transition", "duplicate_attestation", "ineligible_decider"].includes(
-      decided.reason,
-    )
-      ? new ConflictError("application is already decided", "already_decided", { cause: decided })
-      : new UnexpectedError("invalid System decision", { cause: decided })
-  }
   const saved = await new SaveWorkflowCase(c).execute({
-    before: [authorityGuard, ...(next === null || next instanceof Error ? [] : next.guards)],
+    before: decided.guards,
     statements: decided.statements,
     after: decisionEffects,
   })
@@ -411,6 +175,33 @@ export async function decideSystemApplication(
   }
 
   return { status: decided.workflowCase.status === "rejected" ? "rejected" : "pending" }
+}
+
+/** 人事変更の申請では、判断する人の資格を申請者でなく対象者と行き先の部署に対して見て、申請者と対象者を外す。 */
+async function findPersonnelAuthoritySubject(
+  c: Context,
+  session: CompanySessionValue,
+  applicationId: number,
+): Promise<ProcedureAuthoritySubject | ApplicationError> {
+  const request = await new FindPersonnelActionRequest(c).execute({ session, applicationId })
+  if (request instanceof CompanyConflictError) {
+    return new ConflictError(request.message, request.code)
+  }
+  if (request instanceof Error) {
+    return new UnexpectedError("failed to load personnel request", { cause: request })
+  }
+  if (request === null) {
+    return new UnexpectedError("Company personnel action association is missing")
+  }
+  return {
+    employeeId: request.targetEmployeeId,
+    departmentCode: request.targetDepartmentCode,
+    excludedEmployeeIds: new Set(
+      request.targetEmployeeId === null
+        ? [request.requestedByEmployeeId]
+        : [request.requestedByEmployeeId, request.targetEmployeeId],
+    ),
+  }
 }
 
 async function completeSystemApplicationIfRequired(

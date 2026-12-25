@@ -2,11 +2,10 @@ import type { AccountIdValue } from "@open-base/core/system/identity/domain/valu
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { RevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/queries/revalidate-system-execution-attestations"
-import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
-import { ReadAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/read-account-employee-link"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
+import type { ProcedureAuthoritySubject } from "@open-base/core/company/procedure/domain/values/procedure-authority-subject.value"
+import { ReadProcedureParticipantsAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/read-procedure-participants.adapter"
 import {
   CompanyForbiddenError,
   CompanyOperationError,
@@ -16,18 +15,16 @@ import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organizat
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/procedure/interface/queries/revalidate-company-procedure-authority"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 
-type Input = Readonly<{
+type Props = Readonly<{
   applicationId: number
   expectedCaseId: string
   expectedSeriesId: string
   expectedProposalDigest: string
   expectedPayload: unknown
   completionOperationKey: string
-  subjectEmployeeId: EmployeeId | null
-  targetDepartmentCode: string | null
-  excludedEmployeeIds: ReadonlySet<EmployeeId>
-  executorAccountId: AccountIdValue["value"]
-  executorEmployeeId: EmployeeId
+  /** 判断のときと同じ相手に対して、資格を見直す。 */
+  authoritySubject: ProcedureAuthoritySubject
+  executor: Readonly<{ accountId: AccountIdValue["value"]; employeeId: EmployeeId }>
   executedAt: Date
 }>
 
@@ -37,33 +34,26 @@ export class RevalidateCompanyProcedureExecution {
     Object.freeze(this)
   }
 
-  async prepare(input: Input): Promise<ReadonlyArray<D1PreparedStatement> | CompanyOperationError> {
-    return this.prepareEvidence(input, true)
-  }
-
-  private async prepareEvidence(
-    input: Omit<Input, "executorEmployeeId"> & Readonly<{ executorEmployeeId?: EmployeeId }>,
-    executorMustApprove: boolean,
-  ): Promise<ReadonlyArray<D1PreparedStatement> | CompanyOperationError> {
+  async execute(props: Props): Promise<ReadonlyArray<D1PreparedStatement> | CompanyOperationError> {
     const proposal = await new SystemProposals(this.c)
       .withVisibility({})
-      .findByNumber(input.applicationId)
+      .findByNumber(props.applicationId)
 
     if (proposal instanceof Error) {
       return new CompanyUnexpectedError("承認証跡を取得できません", { cause: proposal })
     }
 
-    const payload = CanonicalSystemJsonValue.create(input.expectedPayload)
+    const payload = CanonicalSystemJsonValue.create(props.expectedPayload)
 
     if (
       proposal === null ||
       payload instanceof Error ||
       proposal.status !== "approved" ||
-      proposal.caseId !== input.expectedCaseId ||
-      proposal.seriesId !== input.expectedSeriesId ||
-      proposal.digest !== input.expectedProposalDigest ||
+      proposal.caseId !== props.expectedCaseId ||
+      proposal.seriesId !== props.expectedSeriesId ||
+      proposal.digest !== props.expectedProposalDigest ||
       !this.hasSameBody(proposal.bodyJson, payload) ||
-      proposal.completionOperationKey !== input.completionOperationKey
+      proposal.completionOperationKey !== props.completionOperationKey
     ) {
       return new CompanyForbiddenError("承認された業務内容を確認できません")
     }
@@ -76,7 +66,7 @@ export class RevalidateCompanyProcedureExecution {
 
     const evidence = await new RevalidateSystemExecutionAttestations(this.c).prepare({
       caseId: proposal.caseId,
-      executedAt: input.executedAt,
+      executedAt: props.executedAt,
     })
 
     if (evidence instanceof Error) {
@@ -85,25 +75,36 @@ export class RevalidateCompanyProcedureExecution {
 
     const guard = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       accountIds: [
-        input.executorAccountId,
+        props.executor.accountId,
         proposal.createdByAccountId,
         ...evidence.attestations.flatMap((attestation) => [
           attestation.actorAccountId,
           attestation.representedAccountId,
         ]),
       ],
-      employeeCodes: policy.workflow.steps.flatMap((step) =>
-        [...step.approvers, ...step.escalation_approvers].flatMap((selector) =>
-          selector.type === "employee" ? [selector.employee_code] : [],
-        ),
-      ),
+      employeeCodes: policy.employeeCodes,
     })
 
     if (guard instanceof Error) {
       return new CompanyUnexpectedError("会社資格を固定できません", { cause: guard })
     }
 
-    const excluded = input.excludedEmployeeIds
+    // 承認した後に休職した人の承認も、判断したときと同じように認める。
+    const employees = await new ReadProcedureParticipantsAdapter(this.c).execute({
+      accountIds: [
+        props.executor.accountId,
+        ...evidence.attestations.flatMap((attestation) => [
+          attestation.actorAccountId,
+          attestation.representedAccountId,
+        ]),
+      ],
+      at: props.executedAt,
+    })
+
+    if (employees instanceof Error) {
+      return new CompanyUnexpectedError("承認者の在籍を確認できません", { cause: employees })
+    }
+
     const latestTasks = new Map(evidence.tasks.map((task) => [task.key, task]))
 
     if (
@@ -124,7 +125,7 @@ export class RevalidateCompanyProcedureExecution {
         step === undefined ||
         task.outcome !== "approved" ||
         task.closedAt === null ||
-        task.closedAt > input.executedAt
+        task.closedAt > props.executedAt
       ) {
         return new CompanyForbiddenError("承認段階が完了していません")
       }
@@ -136,22 +137,14 @@ export class RevalidateCompanyProcedureExecution {
       for (const attestation of evidence.attestations.filter(
         (candidate) => candidate.taskKey === task.key && candidate.round === task.round,
       )) {
-        const actor = await this.activeEmployee(attestation.actorAccountId, input.executedAt)
-
-        const represented = await this.activeEmployee(
-          attestation.representedAccountId,
-          input.executedAt,
-        )
-
-        if (actor instanceof Error || represented instanceof Error) {
-          return new CompanyUnexpectedError("承認者の在籍を確認できません")
-        }
+        const actor = employees.get(attestation.actorAccountId)?.id
+        const represented = employees.get(attestation.representedAccountId)?.id
 
         if (
-          actor === null ||
-          represented === null ||
-          excluded.has(actor) ||
-          excluded.has(represented)
+          actor === undefined ||
+          represented === undefined ||
+          props.authoritySubject.excludedEmployeeIds.has(actor) ||
+          props.authoritySubject.excludedEmployeeIds.has(represented)
         ) {
           continue
         }
@@ -163,16 +156,13 @@ export class RevalidateCompanyProcedureExecution {
           continue
         }
 
-        const qualified = await new RevalidateCompanyProcedureAuthority(this.c).revalidate({
+        const qualified = await new RevalidateCompanyProcedureAuthority(this.c).execute({
           step,
           task,
-          payload: input.expectedPayload,
+          payload: props.expectedPayload,
           representedAccountId: attestation.representedAccountId,
-          subjectEmployeeId: input.subjectEmployeeId,
-          targetDepartmentCode: input.targetDepartmentCode,
-          excludedEmployeeIds: input.excludedEmployeeIds,
-          dueAt: task.dueAt,
-          decidedAt: input.executedAt,
+          authoritySubject: props.authoritySubject,
+          decidedAt: props.executedAt,
         })
 
         if (qualified instanceof Error) {
@@ -209,12 +199,11 @@ export class RevalidateCompanyProcedureExecution {
       }
     }
 
-    if (executorMustApprove) {
-      const executor = await this.activeEmployee(input.executorAccountId, input.executedAt)
-
-      if (executor !== input.executorEmployeeId || !validExecutors.has(input.executorAccountId)) {
-        return new CompanyForbiddenError("有効な承認者だけが業務の実行を確定できます")
-      }
+    if (
+      employees.get(props.executor.accountId)?.id !== props.executor.employeeId ||
+      !validExecutors.has(props.executor.accountId)
+    ) {
+      return new CompanyForbiddenError("有効な承認者だけが業務の実行を確定できます")
     }
 
     return [guard, evidence.guard]
@@ -235,43 +224,5 @@ export class RevalidateCompanyProcedureExecution {
     } catch (cause) {
       return new Error("invalid Company procedure policy", { cause })
     }
-  }
-
-  private async activeEmployee(
-    accountId: AccountIdValue["value"],
-    executedAt: Date,
-  ): Promise<EmployeeId | null | Error> {
-    const links = await new ReadAccountEmployeeLink({
-      ...this.c,
-      var: { ...this.c.var, now: () => executedAt },
-    }).find({
-      kind: "by_account",
-      accountId: WorkforceIdValue.restore("system_account", accountId),
-    })
-
-    if (!links.ok) {
-      return new Error("Company Account link is unavailable", { cause: links.cause })
-    }
-
-    if (links.records.length !== 1) {
-      return null
-    }
-
-    const employeeId = links.records[0]?.link.employeeId
-
-    if (employeeId === undefined) {
-      return null
-    }
-
-    const access = await new ResolveLiveEmployeeAccess({
-      ...this.c,
-      var: { ...this.c.var, now: () => executedAt },
-    }).resolveLiveEmployeeAccess(employeeId)
-
-    if (access instanceof Error) {
-      return access
-    }
-
-    return access?.status === "ACTIVE" ? employeeId : null
   }
 }

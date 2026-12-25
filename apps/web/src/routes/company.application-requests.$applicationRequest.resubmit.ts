@@ -34,15 +34,15 @@ export const POST = factory.createHandlers(
       throw toHttpException(result)
     }
 
-    const payload = parseJsonValue(result.proposal.bodyJson)
+    const payload = parseJsonValue(result.bodyJson)
     if (payload instanceof Error) {
       throw new InternalError("invalid application payload", { cause: payload })
     }
     return c.json(
       {
-        id: result.proposal.number,
-        status: toApplicationStatus(result.proposal.status),
-        current_step: toApplicationCurrentStep(result.proposal),
+        id: result.number,
+        status: toApplicationStatus(result.status),
+        current_step: toApplicationCurrentStep(result),
         payload: payload.value,
       },
       200,

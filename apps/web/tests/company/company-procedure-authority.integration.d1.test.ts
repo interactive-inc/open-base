@@ -1,7 +1,7 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { createProcedureCandidatesTestContext } from "@tests/company/procedure-candidates.test-support"
-import { ResolveCompanyProcedureTask } from "@open-base/core/company/procedure/interface/queries/resolve-company-procedure-task"
+import { ResolveCompanyProcedureTaskAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-procedure-task.adapter"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
@@ -10,12 +10,48 @@ import { CompanyChangeValue } from "@open-base/core/company/revision/domain/valu
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import { describe, expect, test } from "vitest"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { createExternalIdentityImportTestContext } from "@tests/company/external-identity-import.test-support"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/procedure/interface/queries/revalidate-company-procedure-authority"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import type { CompanyProcedureStep } from "@open-base/core/company/procedure/domain/values/company-procedure-step.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
+
+/** 誰か一人の承認で進み、期限の無い段階。 */
+const anyOneTask = {
+  dueAt: null,
+  requiredApprovals: 1,
+  requiredParticipants: 1,
+  negativeDecisionRule: "any-reject",
+  delegationPolicy: "allowed",
+  returnPolicy: "allowed",
+} as const
+
+/** 最初の段階を、申請者に対して見る資格で開く。 */
+async function resolveFirstTask(
+  c: Awaited<ReturnType<typeof createProcedureCandidatesTestContext>>,
+  policy: CompanyProcedureDecisionValue,
+  excludedEmployeeIds: ReadonlySet<EmployeeId> = new Set(),
+) {
+  const applicant = await new CompanyEmployeeDirectory(c.context).findById(c.creator.employeeId)
+  if (applicant === null || applicant instanceof Error) {
+    throw applicant ?? new Error("applicant missing")
+  }
+  return new ResolveCompanyProcedureTaskAdapter(c.context).execute({
+    policy,
+    payload: {},
+    applicant,
+    authoritySubject: {
+      employeeId: c.creator.employeeId,
+      departmentCode: null,
+      excludedEmployeeIds,
+    },
+    afterTaskKey: null,
+    openedAt: c.at,
+  })
+}
 
 describe("Company Taskの判断時点の資格", () => {
   test("判断者のアカウントが指す従業員の番号が変われば、保存時に検知する", async () => {
@@ -131,16 +167,19 @@ describe("Company Taskの判断時点の資格", () => {
     })
     const input = {
       step,
+      task: { ...anyOneTask, openedAt: fixture.clock.at },
+      payload: {},
       representedAccountId: accountId,
-      subjectEmployeeId: null,
-      targetDepartmentCode: null,
-      excludedEmployeeIds: new Set<never>(),
-      dueAt: null,
+      authoritySubject: {
+        employeeId: null,
+        departmentCode: null,
+        excludedEmployeeIds: new Set<never>(),
+      },
       decidedAt: fixture.clock.at,
     }
-    expect(await resolver.revalidate(input)).toBeInstanceOf(Error)
+    expect(await resolver.execute(input)).toBeInstanceOf(Error)
     await changeCode("REVIEWER")
-    expect(await resolver.revalidate(input)).toBe(true)
+    expect(await resolver.execute(input)).toBe(true)
     const guard = await new CompanyAuthoritySnapshotGuard(createContext(database)).execute({
       employeeCodes: ["REVIEWER"],
       accountIds: [accountId],
@@ -150,7 +189,7 @@ describe("Company Taskの判断時点の資格", () => {
     }
     expect(await database.batch([guard])).toBeInstanceOf(Array)
     await changeCode("REPLACED")
-    expect(await resolver.revalidate(input)).toBeInstanceOf(Error)
+    expect(await resolver.execute(input)).toBeInstanceOf(Error)
     const failure = await database
       .batch([database.prepare("UPDATE company_employees SET name = 'Uncommitted Name'"), guard])
       .then(
@@ -193,21 +232,7 @@ async function startNormalProcedure(step: CompanyProcedureStep) {
   if (published !== true) {
     throw published
   }
-  const resolved = await new ResolveCompanyProcedureTask(c.context).resolveCompanyProcedureTask({
-    policy,
-    payload: {},
-    applicant: {
-      employeeId: c.creator.employeeId,
-      employeeCode: "APPLICANT",
-      employmentStatus: null,
-      organizationUnitId: null,
-      organizationUnitCode: null,
-      organizationUnitName: null,
-      positionTitle: null,
-    },
-    activatedAt: c.at,
-    afterTaskKey: null,
-  })
+  const resolved = await resolveFirstTask(c, policy)
   if (resolved instanceof Error || resolved === null) {
     throw resolved ?? new Error("task missing")
   }
@@ -380,22 +405,11 @@ test.each([
     if (policy instanceof Error) {
       throw policy
     }
-    const resolved = await new ResolveCompanyProcedureTask(c.context).resolveCompanyProcedureTask({
+    const resolved = await resolveFirstTask(
+      c,
       policy,
-      payload: {},
-      applicant: {
-        employeeId: c.creator.employeeId,
-        employeeCode: "APPLICANT",
-        employmentStatus: null,
-        organizationUnitId: null,
-        organizationUnitCode: null,
-        organizationUnitName: null,
-        positionTitle: null,
-      },
-      activatedAt: c.at,
-      afterTaskKey: null,
-      excludedEmployeeIds: new Set(scenario.excluded.map((index) => c.people[index]!.employeeId)),
-    })
+      new Set(scenario.excluded.map((index) => c.people[index]!.employeeId)),
+    )
 
     if (scenario.required === null) {
       expect(resolved).toMatchObject({ name: "UnresolvableWorkflowStepError", stepKey: "review" })
@@ -411,22 +425,48 @@ test.each([
   },
 )
 
+test("代理を許さないことと、判断から外す人のアカウントを、段階に残す", async () => {
+  const c = await createProcedureCandidatesTestContext()
+  const policy = CompanyProcedureDecisionValue.create({
+    approverRoles: [],
+    workflow: {
+      version: 1,
+      steps: [{ ...reviewStep, approvers: named([1]), allow_delegation: false }],
+    },
+  })
+  if (policy instanceof Error) {
+    throw policy
+  }
+  const resolved = await resolveFirstTask(c, policy, new Set([c.people[2]!.employeeId]))
+  if (resolved === null || resolved instanceof Error) {
+    throw resolved ?? new Error("task missing")
+  }
+
+  expect(resolved.task.delegationPolicy).toBe("forbidden")
+  expect(new Set(resolved.task.excludedAccountIds)).toEqual(
+    new Set([c.creator.accountId, c.people[2]!.accountId]),
+  )
+})
+
 test("期限を過ぎてから加わる判断者の資格は、期限になるまで認めない", async () => {
   const c = await createProcedureCandidatesTestContext()
   const dueAt = new Date(c.at.getTime() + 1000)
   const isQualified = (index: number, decidedAt: Date, excluded: ReadonlyArray<number> = []) =>
-    new RevalidateCompanyProcedureAuthority(c.context).revalidate({
+    new RevalidateCompanyProcedureAuthority(c.context).execute({
       step: {
         ...reviewStep,
         approvers: named([1]),
         escalation_approvers: named([2]),
         due_days: 1,
       },
+      task: { ...anyOneTask, openedAt: c.at, dueAt },
+      payload: {},
       representedAccountId: c.people[index]!.accountId,
-      subjectEmployeeId: c.creator.employeeId,
-      targetDepartmentCode: null,
-      excludedEmployeeIds: new Set(excluded.map((each) => c.people[each]!.employeeId)),
-      dueAt,
+      authoritySubject: {
+        employeeId: c.creator.employeeId,
+        departmentCode: null,
+        excludedEmployeeIds: new Set(excluded.map((each) => c.people[each]!.employeeId)),
+      },
       decidedAt,
     })
 

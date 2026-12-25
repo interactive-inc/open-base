@@ -7,6 +7,8 @@ import {
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, vi, test } from "vitest"
 import { rejects } from "node:assert/strict"
+import { endEmployment } from "@tests/company/end-employment.test-support"
+import { startLeave } from "@tests/company/start-leave.test-support"
 import { reviewHttpFixture } from "@tests/talent/review-http.test-support"
 import { REVIEW_PERMISSION_KEYS } from "@open-base/core/talent/review/permissions"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
@@ -154,6 +156,59 @@ test("全社閲覧のない正当な委任先も一覧・詳細・履歴を読�
   expect(await (await fixture.call(3, "/talent/reviews/sheets?scope=inbox")).json()).toMatchObject({
     data: [],
   })
+})
+
+test("休職した評価者が判断を任せた人も、一覧と詳細を読んで判断できる", async () => {
+  const fixture = await delegatedFixture()
+  await startLeave(fixture, fixture.people[1]!.employeeId)
+  const id = fixture.delegatedSheet.id
+
+  expect((await fixture.call(3, `/talent/reviews/sheets/${id}`)).status).toBe(200)
+  const inbox = await fixture.call(3, "/talent/reviews/sheets?scope=inbox")
+  expect(await inbox.json()).toMatchObject({ data: [{ id }] })
+  const decided = await fixture.change(
+    3,
+    {
+      operation: "decide",
+      action: "approve",
+      target: await fixture.target(id),
+      expected_revision: 2,
+      reason: "確認",
+    },
+    crypto.randomUUID(),
+    id,
+  )
+  expect(decided).toMatchObject({ status: "goals_pending", revision: 3 })
+})
+
+test("退職した本人のシートは、評価者が読めて、承認は断り、却下で片付く", async () => {
+  const fixture = await reviewHttpFixture()
+  await fixture.change(0, { operation: "submit_goals", expected_revision: 1, reason: "提出" })
+  await endEmployment(fixture.database, fixture.people[0]!.employeeId)
+  const path = `/talent/reviews/sheets/${fixture.sheet.id}`
+  const decide = async (action: "approve" | "reject" | "return") =>
+    fixture.change(1, {
+      operation: "decide",
+      action,
+      target: await fixture.target(),
+      expected_revision: 2,
+      reason: "確認",
+    })
+
+  expect((await fixture.call(1, path)).status).toBe(200)
+  expect(await (await fixture.call(1, "/talent/reviews/sheets?scope=inbox")).json()).toMatchObject({
+    data: [{ id: fixture.sheet.id }],
+  })
+  // 判断する人でなければ、本人が居なくなっても読めない。
+  await permissions(fixture, 3, ["review:read"])
+  expect((await fixture.call(3, path)).status).toBe(403)
+
+  await expect(decide("approve")).rejects.toMatchObject({ code: "applicant_inactive" })
+  // 直して出し直す人が居ないので、差し戻せない。
+  await expect(decide("return")).rejects.toMatchObject({
+    code: "decision_action_does_not_match_workflow",
+  })
+  expect(await decide("reject")).toMatchObject({ status: "goals_rejected" })
 })
 
 test("本人・評価者・無関係な利用者・全社閲覧者・管理者の閲覧範囲を分ける", async () => {
