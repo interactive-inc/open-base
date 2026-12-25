@@ -34,6 +34,7 @@ BEGIN
 END;
 --> statement-breakpoint
 -- だれがどのグループの一員か。部署は、今日の所属の部署と、その上の部署すべてを数える。チームは自分のチームだけを数える。
+-- 所属がチームのIDを指していても、持ち主が選んだ一員でなければ数えない。
 -- 閉じた部署とチーム、退職した人は入らない。グループの表が違う導入先は、同じ名前と列のviewを自分の表の上に作る。
 -- CROSS JOIN は、人から引いて部署やチームへ進む順を固定するために書く。
 CREATE VIEW system_group_members AS
@@ -54,7 +55,7 @@ CROSS JOIN company_units AS unit ON unit.id IN (
 )
 WHERE employee.account_id IS NOT NULL
   AND employee.status IN ('active', 'leave')
-  AND unit.archived_at IS NULL
+  AND unit.membership = 'appointed' AND unit.archived_at IS NULL
 UNION ALL
 SELECT member.unit_id, member.account_id
 FROM company_unit_members AS member

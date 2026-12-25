@@ -398,6 +398,15 @@ describe("グループの一員", () => {
     expect(await groupRoles(fixture, person.id)).toEqual([{ group_id: team, role_id: roleId }])
   })
 
+  test("所属がチームのIDを指していても、持ち主の選んだ一員でなければ、チームのロールは効かない", async () => {
+    const fixture = await createGroupRoleFixture()
+    const team = await fixture.unit(null, "chosen")
+    const person = await fixture.account()
+    await fixture.employ(person.id, [team])
+    await fixture.bindGroup(team, await fixture.role([permission]))
+    expect(await groupRoles(fixture, person.id)).toEqual([])
+  })
+
   test("兼務の部署が同じ上の部署を持っていても、一つの割り当ては一度だけ数える", async () => {
     const fixture = await createGroupRoleFixture()
     const parent = await fixture.unit()
