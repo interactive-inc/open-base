@@ -28,7 +28,7 @@ function record(state: { latest?: Fields; replay?: Fields; hasPending?: boolean 
   return {
     saved,
     execute: (fields: Fields, isSubjectKnown = true) =>
-      useCase.execute({ ...fields, key: "key", isSubjectKnown }),
+      useCase.execute({ ...fields, key: "key", today: "2027-04-10", isSubjectKnown }),
   }
 }
 
@@ -68,6 +68,9 @@ test("頼まれずに行った確認と、依頼への結果は、結果を待�
     constructor: ConflictError,
     code: "screening_revision_conflict",
   })
+  expect(
+    await record({ latest }).execute({ ...completed, checked_on: "2027-04-11" }),
+  ).toMatchObject({ constructor: ConflictError, code: "screening_checked_in_future" })
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば断る", async () => {

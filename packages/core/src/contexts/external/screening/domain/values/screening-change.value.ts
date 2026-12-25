@@ -76,6 +76,11 @@ export class ScreeningChangeValue {
     return sameJson(this, other)
   }
 
+  /** 確認した日が、渡した日より後か。確認した日を持たない版は偽。 */
+  isCheckedAfter(day: string) {
+    return this.checked_on !== null && this.checked_on > day
+  }
+
   /**
    * 確認した版が結果と確認した日を持ち、ほかの版が結果の項目を一つも持たないか。確認した版では、有効の終わりが確認した日より
    * 前でないことも確かめる。

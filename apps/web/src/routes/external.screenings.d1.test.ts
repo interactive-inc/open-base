@@ -14,7 +14,10 @@ const parties = ["organization:read", "person:read"]
 type Json = Record<string, unknown>
 type Row = Json & { id: string; revision: number }
 type Who = "requester" | "checker" | "reader"
-type Options = Readonly<{ key?: string; features?: string }>
+type Options = Readonly<{ key?: string; features?: string; now?: string }>
+
+/** 試験で使う確認の日（2027-04-01）より後の時刻。確認した日が今日より後の結果は断られる。 */
+const afterCheck = "2027-04-10T00:00:00Z"
 
 /**
  * 組織と人物を一つずつ登録し、依頼だけの人（requester）、確認する人（checker）、確認の権限を一つも持たずに相手と取引先を
@@ -55,7 +58,15 @@ async function setup() {
     ])
   }
   const call = (who: Who, path: string, body?: Json, options: Options = {}) =>
-    api.call(path, body, options.key, options.features, undefined, people[who])
+    api.call(
+      path,
+      body,
+      options.key,
+      options.features,
+      undefined,
+      people[who],
+      options.now ?? afterCheck,
+    )
   const register = async (path: string, body: Json) => {
     const id = crypto.randomUUID()
     const response = await call("reader", path, { id, expected_revision: 0, ...body })
@@ -271,6 +282,19 @@ test("結果を付け、直し、取り消すと、前の結果と理由が履�
     expect((await call("checker", `${root}?${query}`)).status).toBe(400)
   }
   expect((await call("checker", root, other, { key: "not-a-uuid" })).status).toBe(400)
+})
+
+test("確認した日が会社の今日より後の結果を断り、日付が変われば受ける", async () => {
+  const { save, organization } = await setup()
+  const check = screeningOf({ subject: organization, ...cleared, checked_on: "2027-04-11" })
+  expect(await save("checker", check, { now: "2027-04-10T14:59:59Z" })).toMatchObject({
+    status: 409,
+    error: "screening_checked_in_future",
+  })
+  expect(await save("checker", check, { now: "2027-04-10T15:00:00Z" })).toMatchObject({
+    status: 200,
+    revision: 1,
+  })
 })
 
 test("監査には識別子と版だけを残し、残せなければ結果を返さない", async () => {

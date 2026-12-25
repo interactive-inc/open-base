@@ -20,6 +20,7 @@ type Props = Readonly<{
   note: string | null
   reason: string
   key: string
+  today: string
   /** 最初の版で、相手の組織か人物が記録されているか。 */
   isSubjectKnown: boolean
 }>
@@ -59,7 +60,9 @@ export class RecordScreening {
         : new ConflictError("idempotency_key_reused")
     }
 
-    const screening = loaded.latest ? loaded.latest.change(command) : ScreeningEntity.open(command)
+    const screening = loaded.latest
+      ? loaded.latest.change(command, props.today)
+      : ScreeningEntity.open(command, props.today)
 
     if (screening instanceof ApplicationError) {
       return screening

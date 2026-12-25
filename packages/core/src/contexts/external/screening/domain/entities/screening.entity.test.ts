@@ -11,6 +11,7 @@ type Fields = Parameters<typeof screeningOf>[0]
 
 const subject = { type: "organization" as const, id: crypto.randomUUID() }
 const id = crypto.randomUUID()
+const today = "2027-04-10"
 const versionOf = (extra: Fields) =>
   new ScreeningChangeValue(screeningOf({ id, subject, ...extra }))
 const entityOf = (extra: Fields) => new ScreeningEntity({ version: versionOf(extra) })
@@ -20,12 +21,12 @@ const requested = { status: "requested" } as const
 const cancelled = { status: "cancelled" } as const
 
 test("最初の版は、依頼か、頼まれずに行った確認の結果だけを受ける", () => {
-  expect(ScreeningEntity.open(versionOf(requested))).toMatchObject({ revision: 1 })
-  expect(ScreeningEntity.open(versionOf(cleared))).toMatchObject({ revision: 1 })
-  expect(ScreeningEntity.open(versionOf(cancelled))).toMatchObject(
+  expect(ScreeningEntity.open(versionOf(requested), today)).toMatchObject({ revision: 1 })
+  expect(ScreeningEntity.open(versionOf(cleared), today)).toMatchObject({ revision: 1 })
+  expect(ScreeningEntity.open(versionOf(cancelled), today)).toMatchObject(
     refused("invalid_screening_transition"),
   )
-  expect(ScreeningEntity.open(versionOf({ expected_revision: 1 }))).toMatchObject(
+  expect(ScreeningEntity.open(versionOf({ expected_revision: 1 }), today)).toMatchObject(
     refused("screening_revision_conflict"),
   )
 })
@@ -42,9 +43,27 @@ test("結果を付けた後は依頼に戻さず、直すか取り消し、取�
     [cancelled, cleared, false],
     [cancelled, cancelled, false],
   ] as const) {
-    expect(entityOf(from).change(versionOf({ ...to, expected_revision: 1 }))).toMatchObject(
+    expect(entityOf(from).change(versionOf({ ...to, expected_revision: 1 }), today)).toMatchObject(
       allowed ? { revision: 2 } : refused("invalid_screening_transition"),
     )
+  }
+})
+
+test("確認した日は、記録する日より後にしない", () => {
+  for (const [checked_on, allowed] of [
+    [today, true],
+    ["2027-04-11", false],
+  ] as const) {
+    const expected = refused("screening_checked_in_future")
+    expect(ScreeningEntity.open(versionOf({ ...cleared, checked_on }), today)).toMatchObject(
+      allowed ? { revision: 1 } : expected,
+    )
+    expect(
+      entityOf(requested).change(
+        versionOf({ ...cleared, checked_on, expected_revision: 1 }),
+        today,
+      ),
+    ).toMatchObject(allowed ? { revision: 2 } : expected)
   }
 })
 
@@ -54,10 +73,10 @@ test("相手は変えず、読んだ版が古ければ断る", () => {
     { subject: { type: "person" as const, id: subject.id } },
   ]) {
     expect(
-      entityOf(requested).change(versionOf({ ...cleared, expected_revision: 1, ...extra })),
+      entityOf(requested).change(versionOf({ ...cleared, expected_revision: 1, ...extra }), today),
     ).toMatchObject(refused("screening_subject_fixed"))
   }
-  expect(entityOf(requested).change(versionOf({ expected_revision: 2 }))).toMatchObject(
+  expect(entityOf(requested).change(versionOf({ expected_revision: 2 }), today)).toMatchObject(
     refused("screening_revision_conflict"),
   )
 })

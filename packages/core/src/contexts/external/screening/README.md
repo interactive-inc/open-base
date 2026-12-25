@@ -7,6 +7,7 @@
 - `screening_revisions` に版を追記する。依頼（requested）、結果（completed）、取り消し（cancelled）を、どれも次の版で表すので、直す前の結果が理由とともに残る。
 - 相手（`subject`）は社外の組織か人物で、最初の版から変えない。記録されていることは、最初の版だけ、入口が `external/organization` の `read-known-organization` か `external/person` の `read-known-person` で読んで真偽を渡す。
 - 結果の項目を持つのは結果の版だけ。形は `ScreeningChangeValue.isConsistent` が確かめ、入口のスキーマも同じ関数を使う。
+- 確認した日は、記録する日より後にしない。会社の今日は、入口が値で渡す。
 - 同じ相手の結果を待つ依頼は、`ScreeningRepository.hasPending` で保存の前に読んで断るだけにする。同時に二つ登録されても、片方を取り消せば済む。
 - 数が少ないので、最新の版の表は持たず、版の最大と比べる。
 
