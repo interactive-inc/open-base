@@ -289,6 +289,7 @@ test("申請者の属性は、値が無くても決まる", () => {
 test.each([
   { field: "position_title", operator: "eq", value: "Manager" },
   { field: "position_title", operator: "neq", value: "Manager" },
+  { field: "position_title", operator: "exists" },
   { field: "employeeCode", operator: "gt", value: 1 },
   { field: "employeeCode", operator: "in", value: "APPLICANT" },
 ])("申請者の属性が無いか比べられなければ、段階を飛ばさずに断る: %j", (condition) => {

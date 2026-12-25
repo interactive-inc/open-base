@@ -281,12 +281,17 @@ export class CompanyProcedureDecisionValue {
   private answer(condition: Condition, sources: Sources): boolean | null {
     const actual = this.read(condition, sources)
 
+    // 申請者の属性は、値が無くても null で渡る。無いのは、属性の名前が違うとき。
+    if (actual === undefined && condition.source === "applicant") {
+      return null
+    }
+
     if (condition.operator === "exists") {
       return actual !== undefined && actual !== null
     }
 
     // 役職の無い人もいるので、申請者の属性の null は、ほかの値と同じように比べる。
-    if (actual === undefined || (actual === null && condition.source === "payload")) {
+    if (condition.source === "payload" && (actual === undefined || actual === null)) {
       return null
     }
 

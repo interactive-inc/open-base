@@ -48,7 +48,7 @@ reviewed: 2026-12-19
 
 - 段階の条件は、本文の項目か申請者の属性を読む。読む項目が無いか、数の大小を数でない値と、`in` を配列でない値と比べるときは、その条件を決められないとする。それで段階を通るかが決まらなければ、段階を飛ばさずに、申請と承認を422の `workflow_unresolvable` で断る。
 - 条件の組が `all` なら成り立たない条件が一つ、`any` なら成り立つ条件が一つあれば、決められない条件が残っていても決まる。本文の `null` は、項目が無いのと同じに扱う。無い項目にも答えるのは `exists` だけなので、省ける項目を条件に使うときは、`all` で `exists` の条件と並べる。
-- 条件が読める申請者の属性は、`employeeId`、`employeeCode`、`employmentStatus`、`organizationUnitId`、`organizationUnitCode`、`organizationUnitName`、`positionTitle` とする。役職の無い人もいるので、値の無い属性は、項目が無いとはせずに `null` として比べる。
+- 条件が読める申請者の属性は、`employeeId`、`employeeCode`、`employmentStatus`、`organizationUnitId`、`organizationUnitCode`、`organizationUnitName`、`positionTitle` とする。役職の無い人もいるので、値の無い属性は、項目が無いとはせずに `null` として比べる。ほかの名前は、`exists` でも決められない。
 - 条件の項目は、入れ子を `.` で、配列を添字でたどり、値はJSONの形で比べる。承認の後の操作の無い手続きは、様式の項目を全て埋めても決められない条件があれば、承認の流れも様式も公開できない（422の `workflow_condition_undecidable`）。
 - 承認の流れの段階、判断者の選び方、条件に、知らない項目があれば400で断る。つづりの違う設定を捨てて公開すると、承認が思ったより緩くなるため。
 - 次の段階の判断者を決められないか、候補が多すぎるときは、前の段階を閉じる承認を残さずに断る。
