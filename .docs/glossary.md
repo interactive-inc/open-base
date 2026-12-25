@@ -328,7 +328,7 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 指す記録 - ActivityReference
 
-活動の相手、用件、同席した社員。種類（`person`、`organization`、`opportunity`、`contract`、`employee`）と識別子で表し、先頭が主な相手になる。
+活動の相手、用件、同席した従業員。種類（`person`、`organization`、`opportunity`、`contract`、`employee`）と識別子で表し、先頭が主な相手になる。
 
 ## 見積 - Quotation
 
