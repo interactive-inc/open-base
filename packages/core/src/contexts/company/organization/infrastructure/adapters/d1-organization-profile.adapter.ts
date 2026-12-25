@@ -125,7 +125,10 @@ export class D1OrganizationProfileAdapter {
     )
   }
 
-  /** 会社版、公開profileの有効な訂正、移行前の会社情報を一つのsnapshotに固定する。 */
+  /**
+   * 会社版、公開profileの有効な訂正、移行前の会社情報を一つのsnapshotに固定する。`+` は、会社の版の番号の索引で台帳の
+   * 全ての版を読むのを避け、この会社情報の版だけを読ませる。
+   */
   private snapshotSql(organizationId: string, effectiveOn: string): SQL {
     return sql`SELECT json_object(
     'organizationId', organization.id, 'organizationRevision', organization.revision,
@@ -141,7 +144,7 @@ export class D1OrganizationProfileAdapter {
     AND effective.resource_type = 'company-profile' AND effective.resource_id = head.resource_id
     AND effective.revision = (SELECT resource.revision FROM company_resource_revisions resource
       WHERE resource.organization_id = organization.id AND resource.resource_type = 'company-profile'
-        AND resource.resource_id = head.resource_id AND resource.organization_revision <= organization.revision
+        AND resource.resource_id = head.resource_id AND +resource.organization_revision <= organization.revision
         AND resource.effective_from <= ${effectiveOn}
         AND NOT EXISTS (SELECT 1 FROM company_resource_revisions newer
           WHERE newer.organization_id = resource.organization_id
