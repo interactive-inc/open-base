@@ -33,7 +33,7 @@ export class CompanyLedgerDaySql {
       ${this.first(sql`json_extract(link.attributes_json, '$.accountId')`)} AS account_id,
       CASE
         WHEN employment.id IS NULL THEN 'inactive'
-        WHEN employment.effective_to <= asked.date THEN 'retired'
+        WHEN employment.effective_to <= asked.date OR employment.state = 'void' THEN 'retired'
         WHEN json_extract(employment.attributes_json, '$.status') = 'ACTIVE' THEN 'active'
         WHEN json_extract(employment.attributes_json, '$.status') = 'ON_LEAVE' THEN 'leave'
         ELSE 'retired'
@@ -54,7 +54,8 @@ export class CompanyLedgerDaySql {
             AND json_extract(owned.attributes_json, '$.status') IN ('ACTIVE', 'ON_LEAVE') AS is_working,
           CASE WHEN owned.effective_to <= asked.date THEN owned.effective_to ELSE owned.effective_from END AS since
         FROM company_resource_revisions AS owned
-        WHERE ${this.isOwned("employment", "employeeId", sql`record.resource_id`)} AND owned.state = 'active'
+        WHERE ${this.isOwned("employment", "employeeId", sql`record.resource_id`)}
+          AND (owned.state = 'active' OR ${this.hasStarted("owned")})
       ) ORDER BY is_working DESC, since DESC, resource_id DESC LIMIT 1
     )
     LEFT JOIN company_resource_revisions AS link ON link.id = (
@@ -184,6 +185,17 @@ export class CompanyLedgerDaySql {
       AND json_extract(owned.attributes_json, ${sql.raw(`'$.${attribute}'`)}) = +${owner}
       AND +owned.resource_type = ${sql.raw(`'${type}'`)}
       AND owned.id = ${this.version(type, sql`owned.resource_id`)}`
+  }
+
+  /** 途中からの取り消しで終わった記録か。始まる日からの取り消しなら、一日も続いていない。 */
+  private hasStarted(alias: string): SQL {
+    return sql.raw(`EXISTS (
+            SELECT 1 FROM company_resource_revisions AS started
+            WHERE started.organization_id = ${alias}.organization_id AND started.resource_type = ${alias}.resource_type
+              AND started.resource_id = ${alias}.resource_id AND started.state = 'active'
+              AND started.effective_from < ${alias}.effective_from
+              AND ${new CompanyEffectiveResourceRevisionSql().execute({ alias: "started" })}
+          )`)
   }
 
   /** 同じ値を持つ人が複数いれば、識別子の順で最初の人だけに値を残す。 */

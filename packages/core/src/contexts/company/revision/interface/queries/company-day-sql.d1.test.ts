@@ -287,6 +287,38 @@ test("取り消した従業員の行は消さずに外し、台帳に無い行�
   expect(state.day_units).toContainEqual(expect.objectContaining({ code: "OUTSIDE" }))
 })
 
+test("途中から取り消した雇用は退職として残り、始まる日から取り消した雇用は残らない", async () => {
+  const fixture = await CompanyLedgerFixture.create()
+  const attributes = { status: "ACTIVE", employmentType: "FULL_TIME" }
+  await save(fixture, start, [
+    fixture.record("person", "person:a", { officialName: "Person A" }),
+    ...[lead, member].map((id) => fixture.record("employee", id, { personId: "person:a" })),
+    fixture.record("employment", leadWork, { employeeId: lead, ...attributes }),
+    fixture.record("employment", memberWork, { employeeId: member, ...attributes }),
+  ])
+  await save(fixture, start, [
+    fixture.record(
+      "employment",
+      leadWork,
+      { employeeId: lead, ...attributes },
+      { revision: 2, state: "void", from: "2026-04-01" },
+    ),
+    fixture.record(
+      "employment",
+      memberWork,
+      { employeeId: member, ...attributes },
+      { revision: 2, state: "void" },
+    ),
+  ])
+
+  expect((await expectProjected(fixture, start)).day_employees).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: lead, status: "retired", employment_id: leadWork }),
+      expect.objectContaining({ id: member, status: "inactive", employment_id: null }),
+    ]),
+  )
+})
+
 test("続いている社員番号を別の人に付ける変更は断り、空いた番号は付けられる", async () => {
   const fixture = await company()
   const recoded = (id: string, person: string, code: string, revision: number) =>

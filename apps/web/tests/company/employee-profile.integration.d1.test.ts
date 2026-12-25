@@ -413,6 +413,42 @@ describe("employee profile writes share the public Person history", () => {
     expect(await context.rows()).toMatchObject({ name: name })
   })
 
+  test("雇用が無い従業員の詳細は、名簿と同じく在籍と示さない", async () => {
+    const context = await fixture()
+    const detail = async () =>
+      z
+        .object({ status: z.string() })
+        .parse(await (await context.read("/company/employee-directory/PROFILE-001")).json()).status
+    expect(await detail()).toBe("active")
+
+    const cancelled = CompanyChangeValue.create({
+      commandId: "profile:employment-cancelled",
+      expectedRevision: 1,
+      actorAccountId: context.actor.accountId,
+      reason: "Cancel an employment recorded by mistake",
+      recordedAt: 0,
+      resources: [
+        {
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
+          type: "employment",
+          id: "5b1c2d3e-4f50-4a61-8b72-9c8d7e6f5a41",
+          revision: 2,
+          state: "void",
+          effectiveFrom: CalendarDateValue.restore("2026-01-01"),
+          effectiveTo: null,
+          attributes: { employeeId, status: "ACTIVE", employmentType: "FULL_TIME" },
+        },
+      ],
+    })
+    if (cancelled instanceof Error) {
+      throw cancelled
+    }
+    expect(
+      await new RevisionFixture({ database: context.database }).write(cancelled),
+    ).toMatchObject({ kind: "applied" })
+    expect(await detail()).toBe("inactive")
+  })
+
   test("営業日を越えた未保存の編集を拒否し、前日の成功操作は再送できる", async () => {
     const context = await fixture()
     const profile = await context.version()

@@ -96,11 +96,13 @@ export const GET = companyFactory.createHandlers(
         position: employee.primaryAssignment?.positionTitle ?? null,
         email: employee.email ?? "",
         status:
-          employee.employment?.status === "ON_LEAVE"
-            ? "leave"
-            : employee.employment?.status === "TERMINATED"
-              ? "retired"
-              : "active",
+          employee.employment?.status === "ACTIVE"
+            ? "active"
+            : employee.employment?.status === "ON_LEAVE"
+              ? "leave"
+              : employee.employment?.status === "TERMINATED"
+                ? "retired"
+                : "inactive",
         external_accounts: externalAccounts,
       },
       200,
