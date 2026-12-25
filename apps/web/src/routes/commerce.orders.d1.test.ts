@@ -232,6 +232,8 @@ const permissions = [
   "organization:read",
   "offering:read",
   "offering:write",
+  "person:read",
+  "person:write",
   "quotation:read",
   "quotation:write",
   "order:read",
@@ -244,7 +246,7 @@ const reviewed = "quotation_review@1:JPY"
 async function prepareSale() {
   const api = await employedApiFixture(
     "/",
-    "opportunity,activity,quotation,order,counterparty,organization,offering",
+    "opportunity,activity,quotation,order,counterparty,organization,offering,person",
     permissions,
     0,
   )
@@ -396,7 +398,73 @@ test("価格や取引先の情報を後で直しても、出した見積から�
   })
 })
 
-test("省ける項目が無かったころに提出し、承認を待つ見積からも受注できる", async () => {
+test("価格表の単価、値引きの理由、宛先は合意した条件に残り、価格表をやめた後も受注して取り消せる", async () => {
+  const sale = await prepareSale()
+  const priceList = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Wholesale",
+    status: "active",
+  }
+  const person = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Alex Example",
+    kana: null,
+    status: "active",
+  }
+  const price = {
+    currency: "JPY",
+    price_list_id: priceList.id,
+    amount_minor: 100,
+    starts_on: "2020-01-01",
+    ends_on: null,
+  }
+  const plan = { id: crypto.randomUUID(), name: "Standard", prices: [price] }
+  await sale.save("catalog/price-lists", priceList)
+  await sale.save("external/people", person)
+  await sale.save("catalog/offerings", { ...sale.product, expected_revision: 1, plans: [plan] })
+  const terms = {
+    recipient_person_id: person.id,
+    price_list_id: priceList.id,
+    discount_reason: "Annual contract",
+    lines: [
+      {
+        ...sale.quotation.lines[0]!,
+        offering_revision: 2,
+        plan_id: plan.id,
+        list_unit_minor: 100,
+        unit_minor: 90,
+      },
+    ],
+    total_minor: 170,
+  }
+  const quotation = { ...sale.quotation, ...terms }
+  const order = sale.orderOf(quotation.id, await approveQuotation(sale, quotation))
+  await sale.save("catalog/offerings", {
+    ...sale.product,
+    expected_revision: 2,
+    plans: [{ ...plan, prices: [{ ...price, amount_minor: 200 }] }],
+  })
+  await sale.save("catalog/price-lists", {
+    ...priceList,
+    expected_revision: 1,
+    status: "inactive",
+  })
+  expect((await sale.take(order)).status).toBe(200)
+  const cancelled = { ...order, expected_revision: 1, status: "cancelled", reason: "Withdrawn" }
+  expect((await sale.take(cancelled)).status).toBe(200)
+  expect(
+    await (await sale.call(`commerce/orders?id=${order.id}&history=true`)).json(),
+  ).toMatchObject({
+    data: [
+      { status: "cancelled", agreement: terms },
+      { status: "confirmed", agreement: terms },
+    ],
+  })
+})
+
+test("省ける項目が無かったころに提出し、承認を待つ見積からも、受注して取り消せる", async () => {
   const sale = await prepareSale()
   const id = "00000000-0000-4000-8000-000000000001"
   const terms = `{"name":"Offer","opportunity_id":"${sale.deal.id}","customer_id":"${sale.party.id}","customer_revision":1,"customer_name":"Buyer","currency":"JPY","valid_through":"2099-01-01","lines":[{"offering_id":"${sale.product.id}","offering_revision":1,"offering_name":"Example service","quantity":2,"unit_minor":100,"discount_minor":10}],"total_minor":190,"terms":"One delivery"}`
@@ -434,11 +502,13 @@ test("省ける項目が無かったころに提出し、承認を待つ見積�
   await sale.review.approve(application, 2)
   const order = sale.orderOf(id, application.id)
   expect((await sale.take(order)).status).toBe(200)
+  const cancelled = { ...order, expected_revision: 1, status: "cancelled", reason: "Withdrawn" }
+  expect((await sale.take(cancelled)).status).toBe(200)
   const saved = await sale.db
     .prepare(
-      "SELECT json_extract(snapshot_json, '$.agreement') AS agreement FROM order_catalog_revisions WHERE record_id = ?",
+      "SELECT json_extract(snapshot_json, '$.agreement') AS agreement FROM order_catalog_revisions WHERE record_id = ? ORDER BY revision",
     )
     .bind(order.id)
-    .first<{ agreement: string }>()
-  expect(saved?.agreement).toBe(terms)
+    .all()
+  expect(saved.results).toEqual([{ agreement: terms }, { agreement: terms }])
 })

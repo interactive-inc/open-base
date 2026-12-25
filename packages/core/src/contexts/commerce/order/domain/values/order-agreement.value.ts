@@ -6,17 +6,22 @@ type Props = Readonly<{
   customer_id: string
   customer_revision: number
   customer_name: string
+  recipient_person_id?: string | undefined
   currency: string
+  price_list_id?: string | undefined
   valid_through: string
   lines: {
     offering_id: string
     offering_revision: number
     offering_name: string
+    plan_id?: string | undefined
     quantity: number
+    list_unit_minor?: number | undefined
     unit_minor: number
     discount_minor: number
   }[]
   total_minor: number
+  discount_reason?: string | undefined
   terms: string
 }>
 
@@ -32,7 +37,9 @@ const line = z
     offering_id: z.uuid(),
     offering_revision: revision,
     offering_name: text,
+    plan_id: z.uuid().optional(),
     quantity: z.number().int().positive(),
+    list_unit_minor: money.optional(),
     unit_minor: money,
     discount_minor: money,
   })
@@ -50,10 +57,13 @@ const schema = z
     customer_id: z.uuid(),
     customer_revision: revision,
     customer_name: text,
+    recipient_person_id: z.uuid().optional(),
     currency: z.string().regex(/^[A-Z]{3}$/),
+    price_list_id: z.uuid().optional(),
     valid_through: z.iso.date(),
     lines: z.array(line).min(1),
     total_minor: money,
+    discount_reason: z.string().trim().min(1).optional(),
     terms: z.string().trim().min(1),
   })
   .refine(
@@ -65,17 +75,23 @@ const schema = z
     "agreement total mismatch",
   )
 
-/** 受注で合意した取引の条件。承認を受けた見積から写し、取り消しても変えない。総額は明細の合計と一致する。 */
+/**
+ * 受注で合意した取引の条件。承認を受けた見積から写し、取り消しても変えない。総額は明細の合計と一致する。見積の条件と同じ
+ * 項目を持ち、知らない項目は断る。見積に項目を足すときは、ここにも足す。
+ */
 export class OrderAgreementValue {
   readonly name
   readonly opportunity_id
   readonly customer_id
   readonly customer_revision
   readonly customer_name
+  readonly recipient_person_id
   readonly currency
+  readonly price_list_id
   readonly valid_through
   readonly lines
   readonly total_minor
+  readonly discount_reason
   readonly terms
 
   constructor(props: Props) {
@@ -86,10 +102,13 @@ export class OrderAgreementValue {
     this.customer_id = value.customer_id
     this.customer_revision = value.customer_revision
     this.customer_name = value.customer_name
+    this.recipient_person_id = value.recipient_person_id
     this.currency = value.currency
+    this.price_list_id = value.price_list_id
     this.valid_through = value.valid_through
     this.lines = value.lines
     this.total_minor = value.total_minor
+    this.discount_reason = value.discount_reason
     this.terms = value.terms
     Object.freeze(this)
   }

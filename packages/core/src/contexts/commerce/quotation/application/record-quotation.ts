@@ -16,23 +16,32 @@ type Props = Readonly<{
   customer_id: string
   customer_revision: number
   customer_name: string
+  /** 宛先の、社外の人物。 */
+  recipient_person_id?: string | undefined
   currency: string
+  /** 使った価格表。標準価格を使ったなら省く。 */
+  price_list_id?: string | undefined
   valid_through: string
   lines: {
     offering_id: string
     offering_revision: number
     offering_name: string
+    plan_id?: string | undefined
     quantity: number
+    /** 商品の料金から写した、値引きの前の単価。承認する人が、提示する単価と比べる。 */
+    list_unit_minor?: number | undefined
     unit_minor: number
     discount_minor: number
   }[]
   total_minor: number
+  /** 値引きの理由。承認する人が読む。 */
+  discount_reason?: string | undefined
   terms: string
   status: "draft" | "submitted" | "withdrawn"
   reason: string
   key: string
   today: string
-  /** 取引先が利用中で、顧客の役割が今日有効か。取り下げでは以下の四つを使わない。 */
+  /** 取引先が利用中で、顧客の役割が今日有効か。取り下げでは、これより下の答えを使わない。 */
   isCustomerActive: boolean
   /** 取引先の名前と版が最新か。 */
   isCustomerCurrent: boolean
@@ -40,6 +49,12 @@ type Props = Readonly<{
   areOfferingsCurrent: boolean
   /** 商談が取引先のもので、見積を出せる段階か。 */
   isOpportunityQualified: boolean
+  /** 価格表を今も使っているか。価格表が無ければ使わない。 */
+  isPriceListActive: boolean
+  /** 各明細のプランが商品にあり、価格表の単価が今日の料金と同じか。 */
+  areListPricesCorrect: boolean
+  /** 宛先の人物が記録されているか。宛先が無ければ使わない。 */
+  isRecipientKnown: boolean
 }>
 
 export class RecordQuotation {
@@ -59,10 +74,13 @@ export class RecordQuotation {
       customer_id: props.customer_id,
       customer_revision: props.customer_revision,
       customer_name: props.customer_name,
+      recipient_person_id: props.recipient_person_id,
       currency: props.currency,
+      price_list_id: props.price_list_id,
       valid_through: props.valid_through,
       lines: props.lines,
       total_minor: props.total_minor,
+      discount_reason: props.discount_reason,
       terms: props.terms,
       status: props.status,
       reason: props.reason,
@@ -108,6 +126,18 @@ export class RecordQuotation {
 
     if (!props.isOpportunityQualified) {
       return new ConflictError("quotation_opportunity_not_qualified")
+    }
+
+    if (props.price_list_id !== undefined && !props.isPriceListActive) {
+      return new ConflictError("quotation_price_list_unavailable")
+    }
+
+    if (!props.areListPricesCorrect) {
+      return new ConflictError("quotation_list_price_mismatch")
+    }
+
+    if (props.recipient_person_id !== undefined && !props.isRecipientKnown) {
+      return new ConflictError("quotation_recipient_unavailable")
     }
 
     return this.deps.quotationRepository.save(quotation, props.key)

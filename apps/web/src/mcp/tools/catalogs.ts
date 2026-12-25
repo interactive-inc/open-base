@@ -61,7 +61,7 @@ export function registerCatalogTools(server: McpServer) {
     [
       "quotation",
       quotationInputSchema,
-      "sales quotations with versioned items. Start in draft. Submit the identical terms for review or withdraw them. This tool cannot approve a quote.",
+      "sales quotations with versioned items. Start in draft. Submit the identical terms for review or withdraw them. This tool cannot approve a quote. Leave out an optional term that does not apply. recipient_person_id is the external person the quotation is addressed to. A line may name the plan_id of its offering and copy the price in force today as list_unit_minor, so that a reviewer can compare it with the offered unit_minor; it is refused when it differs. price_list_id says which of the price lists those prices come from; without it they are the standard prices. discount_reason tells the reviewer why the price was lowered.",
     ],
     [
       "order",

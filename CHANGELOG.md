@@ -8,6 +8,11 @@
   - 価格表は、名前と使用中かどうかだけを持つ。APIは `GET`・`POST /api/catalog/price-lists` と `DELETE /api/catalog/price-lists/:priceList`、MCPは `price_list_records`、`price_list_save`、`price_list_delete`。機能と権限は、商品・サービスのもの（`offering`、`offering:read`、`offering:write`）を使う。
   - 商品のプランの価格に、省ける `price_list_id` を足した。省いた価格は、これまでどおり標準価格になる。期間の重なりは、通貨と価格表が同じ価格どうしで確かめる。記録の無い価格表は、409の `offering_price_list_unavailable` で断る。
   - 商品か見積のどれかの版が指す価格表は消さない（409の `price_list_referenced`）。
+- 見積に、省ける項目を五つ足した。宛先の人物（`recipient_person_id`）、使った価格表（`price_list_id`）、値引きの理由（`discount_reason`）、明細のプラン（`plan_id`）と値引きの前の単価（`list_unit_minor`）。書いたものだけが、承認に回す条件と、受注の合意した条件に入る。書かない見積の本文は変わらないので、承認を待つ見積も、承認を受けた見積も、そのまま受注できる。
+  - 値引きの前の単価が、明細の指す商品の版で今日有効な価格と違えば409の `quotation_list_price_mismatch`、使わなくなった価格表なら409の `quotation_price_list_unavailable` で断る。
+  - 宛先のある見積を下書きするか提出するには、機能 `person` と権限 `person:read` が要る（403の `person_reference_forbidden`）。記録の無い人物は、409の `quotation_recipient_unavailable` で断る。見積のどれかの版の宛先になった人物は消せない（409の `person_referenced`）。
+  - Coreを直接呼ぶ利用側は、`RecordOffering` に `priceListRepository`、`RecordQuotation` に `isPriceListActive`、`areListPricesCorrect`、`isRecipientKnown` を渡す。見積を使う利用側は、`DeletePerson` の `isReferenced` に `IsPersonReferencedByQuotations` の答えも含める。
+  - 足した項目を書いた商品、見積、受注は、前の版に戻すと扱えない。
 - 見積を提出した後に商品の価格や取引先の名称を直しても、見積を出し直さずに受注できるようにした。受注を確定するときに確かめるのは、見積が期限内の最新の版であること、取引先が有効な顧客であること、商談が失注していないこと、商品を今日も提供していることの四つになる。これまでは、商品を少しでも直すか、取引先の担当と理由のほかを直すと、409の `order_quotation_outdated` になった。見積を保存するときに、商品と取引先の最新の版を写しているかを確かめるのは変わらない。
 - 見積の一覧を商談で絞れるようにした。APIは `GET /api/commerce/quotations` の `opportunity_id`、MCPは `quotation_records` の `opportunity_id`。更新の前に、名前が `quotation_opportunity` で終わるmigrationを当てる。索引を一つ足すだけで、行は変わらず、前の版もそのまま動く。
 - 取引を始める前に相手を確かめたことを、取引前の確認として記録できるようにした（機能キー `screening`、権限 `screening:read`・`screening:request`・`screening:write`、危険度は中）。相手は社外の組織か人物で、取引先に登録する前でも確かめられる。使うには、更新の前に名前が `screenings` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。外部の名簿への照会はせず、取引してよいかも決めない。

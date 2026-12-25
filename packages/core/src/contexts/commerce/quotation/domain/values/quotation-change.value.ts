@@ -9,17 +9,26 @@ type Props = Readonly<{
   customer_id: string
   customer_revision: number
   customer_name: string
+  /** 宛先の、社外の人物。 */
+  recipient_person_id?: string | undefined
   currency: string
+  /** 使った価格表。標準価格を使ったなら省く。 */
+  price_list_id?: string | undefined
   valid_through: string
   lines: {
     offering_id: string
     offering_revision: number
     offering_name: string
+    plan_id?: string | undefined
     quantity: number
+    /** 商品の料金から写した、値引きの前の単価。承認する人が、提示する単価と比べる。 */
+    list_unit_minor?: number | undefined
     unit_minor: number
     discount_minor: number
   }[]
   total_minor: number
+  /** 値引きの理由。承認する人が読む。 */
+  discount_reason?: string | undefined
   terms: string
   status: "draft" | "submitted" | "withdrawn"
   reason: string
@@ -37,10 +46,16 @@ const line = z
     offering_id: z.uuid(),
     offering_revision: revision,
     offering_name: text,
+    plan_id: z.uuid().optional(),
     quantity: z.number().int().positive(),
+    list_unit_minor: money.optional(),
     unit_minor: money,
     discount_minor: money,
   })
+  .refine(
+    (item) => item.list_unit_minor === undefined || item.plan_id !== undefined,
+    "a list price needs a plan",
+  )
   .refine(
     (item) =>
       Number.isSafeInteger(item.quantity * item.unit_minor) &&
@@ -48,6 +63,10 @@ const line = z
     "invalid line amount",
   )
 
+/**
+ * 後から足した項目は、空の値で補わずに省いたままにする。補うと、提出済みの見積から作り直す本文が、承認に回した文字列と
+ * 合わなくなる。
+ */
 const schema = z
   .strictObject({
     id: z.uuid().lowercase(),
@@ -57,10 +76,13 @@ const schema = z
     customer_id: z.uuid(),
     customer_revision: revision,
     customer_name: text,
+    recipient_person_id: z.uuid().optional(),
     currency: z.string().regex(/^[A-Z]{3}$/),
+    price_list_id: z.uuid().optional(),
     valid_through: z.iso.date(),
     lines: z.array(line).min(1),
     total_minor: money,
+    discount_reason: z.string().trim().min(1).optional(),
     terms: z.string().trim().min(1),
     status: z.enum(["draft", "submitted", "withdrawn"]),
     /** 履歴に並べて読む文なので、1000字まで。 */
@@ -84,10 +106,13 @@ export class QuotationChangeValue {
   readonly customer_id
   readonly customer_revision
   readonly customer_name
+  readonly recipient_person_id
   readonly currency
+  readonly price_list_id
   readonly valid_through
   readonly lines
   readonly total_minor
+  readonly discount_reason
   readonly terms
   readonly status
   readonly reason
@@ -102,10 +127,13 @@ export class QuotationChangeValue {
     this.customer_id = value.customer_id
     this.customer_revision = value.customer_revision
     this.customer_name = value.customer_name
+    this.recipient_person_id = value.recipient_person_id
     this.currency = value.currency
+    this.price_list_id = value.price_list_id
     this.valid_through = value.valid_through
     this.lines = value.lines
     this.total_minor = value.total_minor
+    this.discount_reason = value.discount_reason
     this.terms = value.terms
     this.status = value.status
     this.reason = value.reason

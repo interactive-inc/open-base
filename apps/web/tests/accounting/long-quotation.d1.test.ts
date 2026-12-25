@@ -7,7 +7,7 @@ import { countLocalD1Queries } from "@tests/system/count-local-d1-queries.test-s
 
 const reviewed = { order: "quotation_review@1:JPY", invoice: "invoice_review@1" }
 
-/** 取引先、商品、商談、発行者の登録まで済ませ、問い合わせの回数を数える。 */
+/** 取引先、価格表、その料金を持つ商品、商談、発行者の登録まで済ませ、問い合わせの回数を数える。 */
 async function setup() {
   let queries = 0
   const api = await employedApiFixture(
@@ -49,12 +49,32 @@ async function setup() {
     expected_revision: 0,
     reason: "Register",
   }
+  const priceList = {
+    id: crypto.randomUUID(),
+    name: "Wholesale",
+    status: "active",
+    expected_revision: 0,
+  }
+  const plan = {
+    id: crypto.randomUUID(),
+    name: "Standard",
+    prices: [
+      {
+        currency: "JPY",
+        price_list_id: priceList.id,
+        amount_minor: 3000,
+        starts_on: "2020-01-01",
+        ends_on: null,
+      },
+    ],
+  }
   const product = {
     id: crypto.randomUUID(),
     name: "Example service",
     code: "SVC",
     type: "service",
     status: "active",
+    plans: [plan],
     expected_revision: 0,
   }
   const lead = {
@@ -70,6 +90,7 @@ async function setup() {
     reason: "Register",
   }
   await post("external/counterparties", await api.subjectOf(party))
+  await post("catalog/price-lists", priceList)
   await post("catalog/offerings", product)
   await post("commerce/opportunities", lead)
   await post("accounting/taxes/profiles", {
@@ -101,7 +122,7 @@ async function setup() {
     return application.id
   }
 
-  return { ...api, party, product, lead, post, reviews, approve, queries: () => queries }
+  return { ...api, party, product, plan, lead, post, reviews, approve, queries: () => queries }
 }
 
 type Prepared = Awaited<ReturnType<typeof setup>>
@@ -117,7 +138,9 @@ const draftOf = (api: Prepared, count: number, terms: string) => ({
     offering_id: api.product.id,
     offering_revision: 1,
     offering_name: api.product.name,
+    plan_id: api.plan.id,
     quantity: 2,
+    list_unit_minor: 3000,
     unit_minor: 1000 + index,
     discount_minor: 0,
   })),
@@ -126,6 +149,8 @@ const draftOf = (api: Prepared, count: number, terms: string) => ({
     0,
   ),
   currency: "JPY",
+  price_list_id: api.plan.prices[0]!.price_list_id,
+  discount_reason: "Volume",
   terms,
   valid_through: "2099-01-01",
   expected_revision: 0,

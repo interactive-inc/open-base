@@ -8,10 +8,13 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { AreListPricesCorrect } from "@open-base/core/catalog/offering/interface/queries/are-list-prices-correct"
 import { AreOfferingsCurrent } from "@open-base/core/catalog/offering/interface/queries/are-offerings-current"
+import { IsPriceListActive } from "@open-base/core/catalog/offering/interface/queries/is-price-list-active"
 import { IsOpportunityQualified } from "@open-base/core/commerce/opportunity/interface/queries/is-opportunity-qualified"
 import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { quotationInputSchema } from "@/api/http/commerce/quotation-input"
 import { QuotationRepository } from "@open-base/core/commerce/quotation/infrastructure/repositories/quotation.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -36,7 +39,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と見積台帳の変更権限を検査する
+// @authorization permission - 在籍と見積台帳の変更権限を検査し、取り下げのほかは、取引先と商品、宛先のある見積では社外の人物の台帳の参照権限も求める
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", quotationInputSchema),
@@ -61,6 +64,9 @@ export const POST = factory.createHandlers(
         key: "offering",
         message: "offering_reference_forbidden",
       })
+    }
+    if (checksReferences && command.recipient_person_id !== undefined) {
+      requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
     }
     const context = withRevisionAccess(c, actor)
     const repository = new QuotationRepository(context)
@@ -95,6 +101,22 @@ export const POST = factory.createHandlers(
           id: command.opportunity_id,
           customer: command.customer_id,
         })),
+      isPriceListActive:
+        checksReferences &&
+        command.price_list_id !== undefined &&
+        (await new IsPriceListActive(context).execute({ id: command.price_list_id })),
+      areListPricesCorrect:
+        checksReferences &&
+        (await new AreListPricesCorrect(context).execute({
+          currency: command.currency,
+          price_list_id: command.price_list_id,
+          items: command.lines,
+          date: today,
+        })),
+      isRecipientKnown:
+        checksReferences &&
+        command.recipient_person_id !== undefined &&
+        (await new IsKnownPerson(context).execute({ id: command.recipient_person_id })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

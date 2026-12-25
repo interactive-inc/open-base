@@ -20,6 +20,8 @@ features:
   - leads
   - campaigns
   - sales-pipeline
+  - quotations
+  - orders
   - activities
   - inquiries
   - surveys
