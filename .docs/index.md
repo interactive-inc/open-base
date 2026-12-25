@@ -80,6 +80,7 @@
 - [[decisions/028-keep-teams-beside-departments|持ち主が一員を決めるチームを、部署と同じ表に置く]]
 - [[decisions/029-compute-personnel-actions-from-the-ledger|人事発令、雇用、所属、責任を、会社の台帳だけで計算する]]
 - [[decisions/031-leads-before-opportunities|分類marketingを足し、確かめる前の相手をリードとして商談の前に置く]]
+- [[decisions/032-keep-only-limits-with-a-reason|理由を一行で言える上限だけを残す]]
 
 ## 機能の候補
 
