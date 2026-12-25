@@ -18,7 +18,6 @@ const dependencies: Record<string, readonly string[]> = {
     "system/audit",
     "system/identity",
     "system/authorization",
-    "system/notification",
     "system/workflow",
   ],
   "company/kernel": [],
@@ -239,10 +238,7 @@ const statements: Record<string, readonly string[]> = {
     "database/statements/company/employment/lifecycle-changes",
     "database/statements/company/revision",
   ],
-  "system/attachment": [
-    "database/statements/system/delivery",
-    "database/statements/system/identity",
-  ],
+  "system/attachment": ["database/statements/system/identity"],
   "system/authorization": ["database/statements/system/identity"],
 }
 const owners = Object.keys(dependencies)

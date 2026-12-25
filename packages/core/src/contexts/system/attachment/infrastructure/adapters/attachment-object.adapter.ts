@@ -17,16 +17,7 @@ export class AttachmentObjectAdapter {
     Object.freeze(this)
   }
 
-  forStorage(options: OperationOptions) {
-    return Object.freeze({
-      put: this.put.bind(this, options),
-      get: this.get.bind(this, options),
-      exists: this.exists.bind(this, options),
-      delete: this.delete.bind(this, options),
-    })
-  }
-
-  private bucket(options: OperationOptions, objectKey: string): R2Bucket | Error {
+  private bucket(options: OperationOptions, objectKey: string): R2Bucket | SystemAttachmentError {
     const bucket = options.env.ATTACHMENTS
 
     if (bucket === undefined) {
@@ -52,7 +43,7 @@ export class AttachmentObjectAdapter {
     options: OperationOptions,
     objectKey: string,
     ciphertext: AttachmentBytes,
-  ): Promise<void | Error> {
+  ): Promise<void | SystemAttachmentError> {
     const bucket = this.bucket(options, objectKey)
 
     if (bucket instanceof Error) {
@@ -83,7 +74,10 @@ export class AttachmentObjectAdapter {
     }
   }
 
-  async get(options: OperationOptions, objectKey: string): Promise<AttachmentBytes | Error> {
+  async get(
+    options: OperationOptions,
+    objectKey: string,
+  ): Promise<AttachmentBytes | SystemAttachmentError> {
     const bucket = this.bucket(options, objectKey)
 
     if (bucket instanceof Error) {
@@ -112,7 +106,10 @@ export class AttachmentObjectAdapter {
     }
   }
 
-  async exists(options: OperationOptions, objectKey: string): Promise<boolean | Error> {
+  async exists(
+    options: OperationOptions,
+    objectKey: string,
+  ): Promise<boolean | SystemAttachmentError> {
     const bucket = this.bucket(options, objectKey)
 
     if (bucket instanceof Error) {
@@ -132,7 +129,10 @@ export class AttachmentObjectAdapter {
   }
 
   /** 掃除バッチと消去運用専用。通常の業務経路からは呼ばない。 */
-  async delete(options: OperationOptions, objectKey: string): Promise<void | Error> {
+  async delete(
+    options: OperationOptions,
+    objectKey: string,
+  ): Promise<void | SystemAttachmentError> {
     const bucket = this.bucket(options, objectKey)
 
     if (bucket instanceof Error) {

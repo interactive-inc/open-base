@@ -1,5 +1,6 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { AttachmentReconciliationAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-reconciliation.adapter"
+import { ReconcileAttachments } from "@open-base/core/system/attachment/interface/queries/reconcile-attachments"
+import { runScheduledAttachmentReconciliation } from "@/api/scheduled/run-attachment-reconciliation"
 import { describe, expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
@@ -64,18 +65,32 @@ async function createFixture(count: number) {
   }
   await db.batch(statements)
 
-  const reconciliation = new AttachmentReconciliationAdapter(createContext(db))
-  const run = (
-    limits = { chunkSize: 2, maxChunks: 1 },
-    storage: SystemAttachmentTestBucket | R2Bucket = bucket,
-  ) =>
-    reconciliation.run(
-      {
-        env: { DB: db, ATTACHMENTS: storage as unknown as R2Bucket },
-        clock: () => now,
+  const run = async (storage: SystemAttachmentTestBucket | R2Bucket = bucket) => {
+    const outcomes = await runScheduledAttachmentReconciliation({
+      env: {
+        DB: db,
+        ATTACHMENTS: storage as unknown as R2Bucket,
+        ATTACHMENT_RECONCILE_SCHEDULE_ENABLED: "true",
       },
-      limits,
-    )
+      clock: () => now,
+    })
+    return outcomes instanceof Error ? outcomes : outcomes[0]
+  }
+  const reconcile = (cursor: string | null, chunkSize: number, maxChunks: number) =>
+    new ReconcileAttachments(createContext(db)).execute({
+      storage: { env: { ATTACHMENTS: bucket as unknown as R2Bucket } },
+      cursor,
+      chunkSize,
+      maxChunks,
+    })
+  /** 前の実行が残した位置。 */
+  const recordCursor = (nextCursor: string | null) =>
+    db
+      .prepare(
+        "INSERT INTO system_batch_jobs (id, name, status, started_at, finished_at, message) VALUES (?1, 'system.attachment.reconciliation', 'completed', ?2, ?2, ?3)",
+      )
+      .bind(crypto.randomUUID(), now.getTime() - 1_000, JSON.stringify({ nextCursor }))
+      .run()
   const advance = (milliseconds: number) => {
     now = new Date(now.getTime() + milliseconds)
   }
@@ -101,32 +116,33 @@ async function createFixture(count: number) {
         )
         .all<{ recipient: string; title: string; body: string; kind: string }>()
     ).results
-  return { db, bucket, run, advance, jobs, deliveries }
+  return { db, bucket, run, reconcile, recordCursor, advance, jobs, deliveries }
 }
 
 describe("System attachment reconciliation", () => {
-  test("添付行をid順にchunkで辿り、位置をbatch jobへ記録して次の実行が続きから確認する", async () => {
+  test("添付行をid順にchunkで辿り、次に始める位置を返す", async () => {
     const f = await createFixture(5)
 
-    expect(await f.run()).toMatchObject({
-      status: "completed",
+    expect(await f.reconcile(null, 2, 1)).toEqual({
       checked: 2,
       missingAttachmentIds: [],
       nextCursor: attachmentId(2),
+      failure: null,
     })
+    expect(await f.reconcile(attachmentId(2), 2, 5)).toMatchObject({ checked: 3, nextCursor: null })
+  })
+
+  test("記録した位置から続け、一巡したら先頭から確認し直す", async () => {
+    const f = await createFixture(5)
+    await f.recordCursor(attachmentId(2))
+
+    expect(await f.run()).toMatchObject({ status: "completed", checked: 3, nextCursor: null })
     f.advance(1_000)
-    expect(await f.run({ chunkSize: 2, maxChunks: 5 })).toMatchObject({
-      status: "completed",
-      checked: 3,
-      nextCursor: null,
-    })
-    f.advance(1_000)
-    // 一巡したら先頭から確認し直す。
-    expect(await f.run()).toMatchObject({ checked: 2, nextCursor: attachmentId(2) })
-    expect((await f.jobs()).map((job) => [job.status, job.message.nextCursor])).toEqual([
-      ["completed", attachmentId(2)],
-      ["completed", null],
-      ["completed", attachmentId(2)],
+    expect(await f.run()).toMatchObject({ status: "completed", checked: 5, nextCursor: null })
+    expect((await f.jobs()).map((job) => [job.status, job.message.checked])).toEqual([
+      ["completed", undefined],
+      ["completed", 3],
+      ["completed", 5],
     ])
     expect(await f.deliveries()).toEqual([])
   })
@@ -139,7 +155,7 @@ describe("System attachment reconciliation", () => {
       .bind(attachmentId(3))
       .run()
 
-    expect(await f.run({ chunkSize: 10, maxChunks: 1 })).toMatchObject({
+    expect(await f.run()).toMatchObject({
       status: "completed",
       missingAttachmentIds: [attachmentId(2), attachmentId(3)],
       notifiedAccounts: 2,
@@ -161,29 +177,25 @@ describe("System attachment reconciliation", () => {
 
   test("存在確認に失敗したchunkでは位置を進めず、失敗へ変わった時だけ通知する", async () => {
     const f = await createFixture(4)
-    await f.run()
+    await f.recordCursor(attachmentId(2))
     const failing = {
       head: async () => {
         throw new Error("storage unavailable")
       },
     } as unknown as R2Bucket
 
-    f.advance(1_000)
-    expect(await f.run(undefined, failing)).toMatchObject({
+    expect(await f.run(failing)).toMatchObject({
       status: "failed",
       checked: 0,
       nextCursor: attachmentId(2),
       notifiedAccounts: 2,
     })
+    expect((await f.jobs()).at(-1)?.message).toMatchObject({ failure: "attachment_head_failed" })
     f.advance(1_000)
-    expect(await f.run(undefined, failing)).toMatchObject({ status: "failed", notifiedAccounts: 0 })
+    expect(await f.run(failing)).toMatchObject({ status: "failed", notifiedAccounts: 0 })
     f.advance(1_000)
     // 失敗した実行の位置から再開する。
-    expect(await f.run()).toMatchObject({
-      status: "completed",
-      checked: 2,
-      nextCursor: attachmentId(4),
-    })
+    expect(await f.run()).toMatchObject({ status: "completed", checked: 2, nextCursor: null })
     expect((await f.deliveries()).map((row) => row.title)).toEqual([
       "添付本体の照合が失敗しました",
       "添付本体の照合が失敗しました",
@@ -208,17 +220,17 @@ describe("System attachment reconciliation", () => {
     ])
   })
 
-  test("保存先が無い配備と不正な上限では実行を記録しない", async () => {
+  test("保存先が無い配備と、有効にしていない配備では実行を記録しない", async () => {
     const f = await createFixture(1)
+    const start = (enabled: string) =>
+      runScheduledAttachmentReconciliation({
+        env: { DB: f.db, ATTACHMENT_RECONCILE_SCHEDULE_ENABLED: enabled },
+        clock: () => new Date(),
+      })
 
-    const reconciliation = new AttachmentReconciliationAdapter(createContext(f.db))
-    expect(
-      await reconciliation.run(
-        { env: { DB: f.db }, clock: () => new Date() },
-        { chunkSize: 2, maxChunks: 1 },
-      ),
-    ).toBeInstanceOf(Error)
-    expect(await f.run({ chunkSize: 0, maxChunks: 1 })).toBeInstanceOf(Error)
+    expect(await start("true")).toBeInstanceOf(Error)
+    expect(await start("yes")).toBeInstanceOf(Error)
+    expect(await start("false")).toEqual([])
     expect(await f.jobs()).toEqual([])
   })
 })
