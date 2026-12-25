@@ -23,6 +23,9 @@
   - `AuthorizeAuditPolicy` の名前を `AuthorizeAdministratorOperation` に変えた。動きは変わらない。
 - `RevisionAccess` の `audit` に、理由の符号（`reasonCode`）と記録のID（`eventId`）を渡せるようにし、版（`revision`）を省けるようにした。`audit` を自分で作る利用側は、渡された値を残す。
 - 作業の依頼の版を保存するtriggerが、アカウント、主体、機械の資格、再認証、ロール、監査の表を読まないようにした。更新の前に `0086_task_revision_checks.sql` を当てる。`tasks`、`task_revisions`、`task_evidence` を作り直し、主体と監査への外部キーを外す。行は変わらない。同じ条件は、これまでどおり保存と同じバッチで確かめ、受け付けてから保存するまでに資格を失った人の変更は、何も残さずに403で断る。APIとMCPの入力と応答は変わらない。
+- 評価の判断待ちの一覧（`GET /api/talent/reviews/sheets?scope=inbox`、MCPの `review_sheets_list`）を、評価期間と、今判断できるかで絞ってからページを切るようにした。これまでは切った後に絞ったので、続きがあるのに件数が足りないか、空のページが返った。`offset` と `next_offset` は、絞った後の並びで数える。
+  - 全員の承認を待つ段階で、判断を終えた人とその代わりの人の一覧から、その評価票が外れる。これまでは、もう一度判断すると409になる評価票が残っていた。
+  - Core の `ReviewInboxAdapter` は、`list` の代わりに `execute` を持つ。
 - 互換性のない変更。Core の評価は、操作する人の本人確認、権限、在籍を自分で調べない。入口が確かめ、権限の集まりを `ReviewSession` の `actor.permissions` で、確かめる文と要求のIDを `withRevisionAccess` で渡す（`packages/core/README.md`）。`ReviewAccessAdapter` の `prepare` はなくなり、`read` は確かめる文だけを返す。
   - 評価のAPIは、評価票や期間を探す前に、操作の権限と在籍を確かめる。権限の無い人には、無い評価票を指定しても、404でなく403を返す。
   - 権限と在籍で断る応答は、ほかの業務と同じく `error` だけになり、`code` は付かない。会社の資格を読めないときの503の符号は、`company_authority_unavailable` から `employment_unavailable` に変わる。

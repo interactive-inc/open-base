@@ -31,12 +31,12 @@ export const GET = factory.createHandlers(
     )
     if (query.scope === "inbox") {
       const reviewInboxAdapter = new ReviewInboxAdapter(context)
-      const inbox = await reviewInboxAdapter.list(
+      const inbox = await reviewInboxAdapter.execute({
         session,
-        query.limit,
-        query.offset,
-        query.cycle_id,
-      )
+        cycleId: query.cycle_id,
+        limit: query.limit,
+        offset: query.offset,
+      })
       if (inbox instanceof ApplicationError) {
         throw toHttpException(inbox)
       }
@@ -45,8 +45,8 @@ export const GET = factory.createHandlers(
           ...reviewSheetResponse(entry.sheet),
           decision_target: entry.decision_target,
         })),
-        limit: inbox.limit,
-        offset: inbox.offset,
+        limit: query.limit,
+        offset: query.offset,
         next_offset: inbox.next_offset,
       })
     }
