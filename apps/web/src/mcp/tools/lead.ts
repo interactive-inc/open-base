@@ -1,3 +1,4 @@
+import { leadConversionSchema } from "@/api/http/marketing/lead-conversion-input"
 import { leadInputSchema } from "@/api/http/marketing/lead-input"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
@@ -12,7 +13,7 @@ const root = "/marketing/leads"
 export function registerLeadTools(server: McpServer) {
   server.tool(
     "lead_records",
-    "List leads: companies or people you may approach but have not confirmed yet, with how to reach them, where they came from, their status, and whether they refused calls or marketing email. Before saving a new lead, look for the same one by phone, email, organization_id and search. phone matches the whole phone or mobile number ignoring symbols, but not a number written with a country code against one without it; email matches the whole address ignoring case; search matches a part of the company or person name. unassigned returns leads nobody is in charge of. ids returns those leads at once, for example the members of a campaign. organization_id and person_id return the leads that point at that confirmed organization or person. duplicate_of_id returns the leads merged into that one. To read on, pass next_after as after; the history of one lead uses offset instead. Never call a lead that has call_refusal, and never send marketing email after a marketing_email refusal. Reads record the lead IDs and revisions in the audit, never names, numbers, addresses or search words.",
+    "List leads: companies or people you may approach but have not confirmed yet, with how to reach them, where they came from, their status, and whether they refused calls or marketing email. Before saving a new lead, look for the same one by phone, email, organization_id and search. phone matches the whole phone or mobile number ignoring symbols, but not a number written with a country code against one without it; email matches the whole address ignoring case; search matches a part of the company or person name. unassigned returns leads nobody is in charge of. ids returns those leads at once, for example the members of a campaign. organization_id and person_id return the leads that point at that confirmed organization or person. duplicate_of_id returns the leads merged into that one. Status converted means that business started, on converted_on. To read on, pass next_after as after; the history of one lead uses offset instead. Never call a lead that has call_refusal, and never send marketing email after a marketing_email refusal. Reads record the lead IDs and revisions in the audit, never names, numbers, addresses or search words.",
     {
       id: z.uuid().lowercase().optional(),
       ids: z.array(z.uuid().lowercase()).min(1).optional(),
@@ -24,7 +25,7 @@ export function registerLeadTools(server: McpServer) {
       duplicate_of_id: z.uuid().lowercase().optional(),
       owner_employee_id: z.string().trim().min(1).optional(),
       unassigned: z.boolean().optional(),
-      status: z.enum(["new", "working", "nurturing", "excluded"]).optional(),
+      status: z.enum(["new", "working", "nurturing", "excluded", "converted"]).optional(),
       source: z.string().trim().min(1).optional(),
       region: z.string().trim().min(1).optional(),
       industry: z.string().trim().min(1).optional(),
@@ -45,12 +46,30 @@ export function registerLeadTools(server: McpServer) {
   )
   server.tool(
     "lead_save",
-    "Record or correct a lead only with explicit user intent. Expected revision 0 records it. Send every field and null for what is unknown; a company name or a person name is required. organization_id and person_id point at the external organization and person that you confirmed to be this one, never at one that only has the same name. Status: new (not approached), working, nurturing (wait for a better time), excluded (do not approach, with excluded_reason). excluded_reason refused needs call_refusal or a marketing_email refusal; use nurturing for someone who only said not now. Any status can change to any other. To mark a duplicate, set status excluded, excluded_reason duplicate and duplicate_of_id to the lead you keep; that lead cannot itself be a duplicate, it must already hold the refusals of this one with the same or a later date, and leads merged into this one must be pointed elsewhere first. When someone asks not to be called, record call_refusal with the date; when they consent to or refuse marketing email, record marketing_email with the date and evidence. These are never removed and their dates never move back. Put the prefecture or state in address.region and the town in address.city. Retry with the same body and key.",
+    "Record or correct a lead only with explicit user intent. Expected revision 0 records it. Send every field and null for what is unknown; a company name or a person name is required. organization_id and person_id point at the external organization and person that you confirmed to be this one, never at one that only has the same name. Status: new (not approached), working, nurturing (wait for a better time), excluded (do not approach, with excluded_reason), converted (business started). excluded_reason refused needs call_refusal or a marketing_email refusal; use nurturing for someone who only said not now. Any status can change to any other, except that only lead_convert makes a lead converted: send converted back unchanged to correct such a lead, or another status to undo it. To mark a duplicate, set status excluded, excluded_reason duplicate and duplicate_of_id to the lead you keep; that lead cannot itself be a duplicate, it must already hold the refusals of this one with the same or a later date, and leads merged into this one must be pointed elsewhere first. When someone asks not to be called, record call_refusal with the date; when they consent to or refuse marketing email, record marketing_email with the date and evidence. These are never removed and their dates never move back. Put the prefecture or state in address.region and the town in address.city. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: leadInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest(root, { method: "POST", json: record, idempotencyKey: idempotency_key }),
+      ),
+  )
+  server.tool(
+    "lead_convert",
+    "Start business with a lead, only with explicit user intent: create or reuse the external organization, person, affiliation, contacts and counterparty, open an opportunity unless it is null, and mark the lead converted. What the lead says is copied, including a refusal of calls and the consent to or refusal of marketing email. First look for the company with external_organization_records and for the person with external_person_records, and pass the IDs that the user confirms; null uses the one the lead points at, or creates one from the name in the lead. corporate_number is only for a new organization, so leave it out when the lead already points at one. If organizations with the same name or corporate number exist, nothing is written and a 409 organization_ambiguous returns organization_ids: show those to the user with external_organization_records (pass them as ids), then send the chosen one as organization_id, or allow_similar_organization true if none of them is this company. Records that exist are used as they are, and a contact only gains the refusals and consents it lacks. You need write permission for every kind of record to be created, and a 422 lead_unconvertible lists what does not fit those records: in both cases nothing is written. stage_id comes from opportunity_stage_records. Converting again after undoing it uses the same records but opens a new opportunity: send null if the earlier one goes on. If it fails halfway, retry with the same body and key: it continues, and nothing is created twice.",
+    {
+      id: z.uuid().lowercase(),
+      idempotency_key: z.uuid().lowercase(),
+      conversion: leadConversionSchema,
+    },
+    { ...toolAnnotations.write, idempotentHint: true },
+    async ({ id, idempotency_key, conversion }) =>
+      jsonResult(
+        await apiRequest(`${root}/${segment(id)}/conversion`, {
+          method: "POST",
+          json: conversion,
+          idempotencyKey: idempotency_key,
+        }),
       ),
   )
   server.tool(

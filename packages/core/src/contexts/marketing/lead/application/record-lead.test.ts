@@ -9,7 +9,9 @@ import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
 
 type Fields = ReturnType<typeof leadOf>
 
-const entityOf = (fields: Fields) => new LeadEntity({ version: new LeadChangeValue(fields) })
+/** Repositoryと同じく、取引を始めた日を持たない版を null として読む。 */
+const entityOf = (fields: Fields) =>
+  new LeadEntity({ version: new LeadChangeValue({ converted_on: null, ...fields }) })
 const unchecked = {
   key: "key",
   isOwnerActive: false,
@@ -107,6 +109,32 @@ test("重複の印は、断られた記録を引き継いだ重複でないリ�
       refused,
     ),
   ).toEqual({ id: duplicate.id, revision: 2 })
+})
+
+test("取引を始めたリードは、取引を始めたまま直せて、始めた日を引き継ぐ", async () => {
+  const converted = leadOf({ status: "converted", converted_on: "2027-04-01" })
+  const later = leadOf({
+    id: converted.id,
+    expected_revision: 1,
+    status: "converted",
+    note: "Corrected",
+  })
+  const corrected = record({ latest: converted })
+
+  expect(await corrected.useCase.execute({ ...later, ...unchecked })).toEqual({
+    id: converted.id,
+    revision: 2,
+  })
+  expect(corrected.saved[0]?.version).toMatchObject({
+    note: "Corrected",
+    converted_on: "2027-04-01",
+  })
+  expect(
+    await record({ replay: { ...later, converted_on: "2027-04-01" } }).useCase.execute({
+      ...later,
+      ...unchecked,
+    }),
+  ).toEqual({ id: converted.id, revision: 2 })
 })
 
 test("同じ冪等キーの再送は、担当者が退職した後も保存済みの版を返し、内容が違えば断る", async () => {

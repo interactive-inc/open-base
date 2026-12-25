@@ -69,6 +69,20 @@ test("項目ごとの長さは限らず、一件の全体を2万字に収める"
   expect(valid({ note: "a".repeat(19_000) })).toBe(true)
   expect(valid({ note: "a".repeat(20_000) })).toBe(false)
   expect(valid({ note: "a".repeat(10_000), title: "b".repeat(10_000) })).toBe(false)
+
+  // 取引を始めた日は利用者が送らないので、上限ちょうどのリードにも書き足せる。
+  const room = 20_000 - JSON.stringify(leadOf({ status: "converted", note: "" })).length
+  const converted = leadOf({ status: "converted", note: "a".repeat(room) })
+  expect(valid({ ...converted, converted_on: "2027-04-01" })).toBe(true)
+  expect(valid({ ...converted, note: `${converted.note}a` })).toBe(false)
+})
+
+test("取引を始めた日は、取引を始めたリードだけが持つ", () => {
+  const converted_on = "2027-04-01"
+  expect(valid({ status: "converted", converted_on })).toBe(true)
+  expect(valid({ status: "converted" })).toBe(true)
+  expect(valid({ status: "working", converted_on })).toBe(false)
+  expect(valid({ status: "working", converted_on: null })).toBe(true)
 })
 
 test("担当者と組織と人物は、前の版と違う相手を指すときだけ確かめる", () => {
@@ -88,4 +102,50 @@ test("担当者と組織と人物は、前の版と違う相手を指すとき�
   expect(assigned.changesPerson(none)).toBe(true)
   expect(assigned.changesPerson(assigned)).toBe(false)
   expect(none.changesPerson(assigned)).toBe(false)
+})
+
+test("連絡の手段を一件ずつ並べ、電話の拒否は全ての番号に、宣伝のメールの同意と拒否はアドレスに付ける", () => {
+  const call_refusal = { on: "2027-04-01", note: null }
+  const marketing_email = {
+    consent: null,
+    refusal: { on: "2027-04-01", evidence: { kind: "email" as const, reference: null } },
+  }
+  const address = { postal_code: null, region: "Tokyo", city: null, lines: ["1-1 Example"] }
+  const none = { marketing_email: null, call_refusal: null }
+
+  expect(new LeadChangeValue(leadOf({ call_refusal, marketing_email })).contacts).toEqual([])
+  expect(
+    new LeadChangeValue(
+      leadOf({
+        phone: "03-0000-0000",
+        mobile_phone: "090-0000-0000",
+        fax: "03-0000-0001",
+        email: "you@example.com",
+        address,
+        call_refusal,
+        marketing_email,
+      }),
+    ).contacts,
+  ).toEqual([
+    {
+      name: "phone",
+      channel: { type: "phone", number: "03-0000-0000" },
+      marketing_email: null,
+      call_refusal,
+    },
+    {
+      name: "mobile_phone",
+      channel: { type: "phone", number: "090-0000-0000" },
+      marketing_email: null,
+      call_refusal,
+    },
+    { name: "fax", channel: { type: "fax", number: "03-0000-0001" }, ...none },
+    {
+      name: "email",
+      channel: { type: "email", address: "you@example.com" },
+      marketing_email,
+      call_refusal: null,
+    },
+    { name: "address", channel: { type: "address", country: null, ...address }, ...none },
+  ])
 })

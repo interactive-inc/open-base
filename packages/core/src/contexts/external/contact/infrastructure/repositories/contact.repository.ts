@@ -115,7 +115,7 @@ export class ContactRepository {
       on: string
     }>,
   ) {
-    const isLatest = sql`current.revision = (SELECT max(latest.revision) FROM ${contacts} latest WHERE latest.record_id = current.record_id)`
+    const isLatest = this.isLatest()
 
     const statement = toD1Statement(
       this.c.env.DB,
@@ -171,6 +171,24 @@ export class ContactRepository {
     }
   }
 
+  /** 持ち主が持つ全ての連絡先の最新の版を、識別子の順に読む。取り消したものと、期間の終わったものも返す。 */
+  async readOfOwner(owner: z.infer<typeof rowSchema>["owner"]) {
+    const statement = toD1Statement(
+      this.c.env.DB,
+      sql`SELECT current.snapshot_json FROM ${contacts} current
+        WHERE ${this.ownedBy(owner)} AND ${this.isLatest()} ORDER BY current.record_id`,
+    )
+
+    const result = (
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
+        statement,
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
+
+    return (result?.results ?? []).map((row) => this.restore(row))
+  }
+
   save(contact: ContactEntity, key: string) {
     return this.c.var.revisions.save(storage, {
       command: this.toRow(contact),
@@ -187,6 +205,11 @@ export class ContactRepository {
       id: command.id,
       expected_revision: command.expected_revision,
     })
+  }
+
+  /** 連絡先ごとの最新の版に絞る条件。 */
+  private isLatest(): SQL {
+    return sql`current.revision = (SELECT max(latest.revision) FROM ${contacts} latest WHERE latest.record_id = current.record_id)`
   }
 
   /** 持ち主の種類と識別子で絞る条件。部署は組織と部署の両方で照合する。 */

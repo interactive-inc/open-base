@@ -7,6 +7,7 @@ import { LeadChangeValue } from "@open-base/core/marketing/lead/domain/values/le
 import { LeadRepository } from "@open-base/core/marketing/lead/infrastructure/repositories/lead.repository"
 import { ReadLeadRefusals } from "@open-base/core/marketing/lead/interface/queries/read-lead-refusals"
 import { IsPartyReferencedByLeads } from "@open-base/core/marketing/lead/interface/queries/is-party-referenced-by-leads"
+import { ReadLastConvertedRevision } from "@open-base/core/marketing/lead/interface/queries/read-last-converted-revision"
 import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
 
 const page = { history: false, offset: 0, limit: 50 }
@@ -117,16 +118,17 @@ test("担当、状態、地域、業種、経路で絞り、最後の識別子�
   expect(await idsOf({ ids: [] })).toEqual([])
 })
 
-test("確かめた組織と人物で絞り、最新の版が指す相手だけを消せなくする", async () => {
+test("取引を始めた状態と、確かめた組織と人物で絞り、最新の版が指す相手だけを消せなくする", async () => {
   const { context, save, idsOf } = await setup()
   const organization_id = crypto.randomUUID()
   const person_id = crypto.randomUUID()
   const known = await save({ organization_id, person_id })
-  await save({ ...known, expected_revision: 1, status: "working" })
+  const converted = { ...known, expected_revision: 1, converted_on: "2027-04-01" }
+  await save({ ...converted, status: "converted" })
   await save({ status: "new" })
 
   expect(await idsOf({ person_id })).toEqual([known.id])
-  expect(await idsOf({ organization_id, status: "working" })).toEqual([known.id])
+  expect(await idsOf({ organization_id, status: "converted" })).toEqual([known.id])
   expect(await idsOf({ person_id, status: "new" })).toEqual([])
 
   const isReferenced = (type: "organization" | "person", id: string) =>
@@ -140,6 +142,24 @@ test("確かめた組織と人物で絞り、最新の版が指す相手だけ�
   expect(await idsOf({ person_id })).toEqual([])
   expect(await isReferenced("organization", organization_id)).toBe(false)
   expect(await isReferenced("person", person_id)).toBe(false)
+})
+
+test("取引を始めていた最後の版は、始めていない間の訂正では変わらず、始めてから戻すと進む", async () => {
+  const { context, save } = await setup()
+  const lead = await save({})
+  const last = (revision: number) =>
+    new ReadLastConvertedRevision(context).execute({ id: lead.id, revision })
+
+  await save({ ...lead, expected_revision: 1, note: "Corrected" })
+  expect(await last(2)).toBe(0)
+  await save({ ...lead, expected_revision: 2, status: "converted" })
+  await save({ ...lead, expected_revision: 3, status: "converted", note: "Corrected" })
+  await save({ ...lead, expected_revision: 4, status: "working" })
+  expect(await last(5)).toBe(4)
+  await save({ ...lead, expected_revision: 5, status: "nurturing" })
+  expect(await last(6)).toBe(4)
+  // 前の取引開始の再送は、その時より後の版を見ない。
+  expect(await last(2)).toBe(0)
 })
 
 test("一覧と同じ条件に当たる全てのリードの、対象外と、最新の版の電話とメールの拒否だけを返す", async () => {
@@ -164,6 +184,7 @@ test("一覧と同じ条件に当たる全てのリードの、対象外と、�
     expected_revision: 1,
     marketing_email: { consent: event("2027-04-02"), refusal: event("2027-04-01") },
   })
+  const converted = await save({ status: "converted" })
 
   expect(await refusals({})).toEqual(
     new Map([
@@ -171,6 +192,8 @@ test("一覧と同じ条件に当たる全てのリードの、対象外と、�
       [excluded.id, [true, true, false]],
       [refusing.id, [false, false, true]],
       [agreed.id, [false, false, false]],
+      // 取引を始めた相手には、まだ取引の無い相手への声掛けをしない。
+      [converted.id, [true, false, false]],
     ]),
   )
   expect([...(await refusals({ source: "Web" })).keys()]).toEqual([open.id])
@@ -276,6 +299,7 @@ test("どの絞り方も索引で引き、続きを読む一覧は並べ直さ�
   await leads.isSurvivor(id)
   await new IsPartyReferencedByLeads(context).execute({ type: "organization", id })
   await new IsPartyReferencedByLeads(context).execute({ type: "person", id })
+  await new ReadLastConvertedRevision(context).execute({ id, revision: 1 })
 
   const expected = [
     ...ordered.map(([, step]) => step),
@@ -284,6 +308,7 @@ test("どの絞り方も索引で引き、続きを読む一覧は並べ直さ�
     "SEARCH lead_revisions USING INDEX lead_duplicate_of (<expr>=?)",
     "SEARCH lead_revisions USING INDEX lead_organization (<expr>=?)",
     "SEARCH lead_revisions USING INDEX lead_person (<expr>=?)",
+    "SEARCH lead_revisions USING INDEX lead_search (record_id=? AND revision<?)",
   ]
   expect(issued).toHaveLength(expected.length)
 

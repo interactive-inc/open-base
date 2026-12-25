@@ -20,9 +20,18 @@
 
 電話番号の連絡先だけが、電話を断られた日（`on`）と理由（`note`）を `call_refusal` に持つ。断った人にまた掛けないための記録なので、宣伝のメールの同意と拒否と同じく、消さず、日を前に戻さない。省いた版は `null` として扱い、前の版に記録があれば断る。この番号に掛けてよいかを答える操作は持たない。
 
+## 宛先での登録
+
+`application/register-contact` は、持ち主の連絡先を手段と宛先で探し、無ければ作る。リードの取引開始が使い、HTTPとMCPの入口には出さない。
+
+- 宛先が同じかは `ContactChangeValue.destinationOf` が決める。アドレスの大文字と小文字、番号の区切りの記号は無視し、住所は全ての項目が同じものだけを同じとみなす。番号から除く記号は、完全一致で探す `value` と同じにする。
+- 見つけた連絡先には、`ContactEntity.absorb` が、持っているものより日の新しい同意と拒否と、電話を断られた記録だけを足した次の版を作る。用途と有効期間は変えず、足すものが無ければ版を足さない。
+- 取り消した連絡先は使わず、同じ宛先でも新しく作る。
+- 新しい連絡先の識別子は、持ち主と宛先から計算する（`lib/crypto/to-derived-uuid`）。同じ登録が同時に二つ届いても、連絡先は一つになる。読んでから書くまでに別の要求が書けば、3回まで読み直す。
+
 ## 一覧の索引
 
-- 持ち主は `contact_owner_person`、`contact_owner_affiliation`、`contact_owner_organization`、`contact_owner_department` で引く。
+- 持ち主は `contact_owner_person`、`contact_owner_affiliation`、`contact_owner_organization`、`contact_owner_department` で引く。一つの持ち主の全ての連絡先を読む `readOfOwner` も同じ。
 - 値の完全一致（`value`）は `contact_value` で引く。索引の式は、小文字にしたアドレスか、記号を除いた番号。`ContactRepository` の条件と一字でも違うと使われないので、除く記号を変えるときは索引も作り直す。
 - JSON の項目の場所は文に直に書く。束縛した値で渡すと索引が使われない。`infrastructure/repositories/contact.repository.d1.test.ts` が、どの絞り方も索引を使うことを確かめる。
 

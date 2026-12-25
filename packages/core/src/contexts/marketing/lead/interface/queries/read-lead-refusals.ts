@@ -7,7 +7,7 @@ type Props = Readonly<{
   organization_id?: string
   /** 担当の従業員。null は、担当が決まっていないリード。 */
   owner_employee_id?: string | null
-  status?: "new" | "working" | "nurturing" | "excluded"
+  status?: "new" | "working" | "nurturing" | "excluded" | "converted"
   source?: string
   region?: string
   industry?: string
@@ -18,9 +18,10 @@ type Props = Readonly<{
 }>
 
 /**
- * 条件に当たる全てのリードの識別子と、対象外か、電話を断ったか、宣伝のメールを断ったかを返す。同じ番号かアドレスを持つ
- * ほかのリードが断ったことも数える。まとめて声を掛ける名簿を作るときに使う。氏名、連絡先、断った理由は返さない。どの印で
- * 外すかは、手段を知っている使う側が決める。
+ * 条件に当たる全てのリードの識別子と、もう当たらないか、電話を断ったか、宣伝のメールを断ったかを返す。もう当たらないのは、
+ * 対象外のリードと、取引を始めて人物に当たるようになったリード。同じ番号かアドレスを持つほかのリードが断ったことも数える。
+ * まとめて声を掛ける名簿を作るときに使う。氏名、連絡先、断った理由は返さない。どの印で外すかは、手段を知っている使う側が
+ * 決める。
  */
 export class ReadLeadRefusals {
   constructor(private readonly c: Context) {

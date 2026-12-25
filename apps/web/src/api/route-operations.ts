@@ -362,6 +362,7 @@ export const routeOperations = {
   "GET /marketing/leads": "permission",
   "POST /marketing/leads": "permission",
   "DELETE /marketing/leads/:lead": "permission",
+  "POST /marketing/leads/:lead/conversion": "permission",
   "GET /safety/accidents": "permission",
   "POST /safety/accidents": "permission",
   "GET /safety/accidents/reports": "permission",

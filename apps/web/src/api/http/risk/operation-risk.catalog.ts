@@ -154,6 +154,7 @@ export const operationRiskCatalog = {
   "GET /marketing/leads": { feature: "leads", level: "medium" },
   "POST /marketing/leads": { feature: "leads", level: "medium" },
   "DELETE /marketing/leads/:lead": { feature: "leads", level: "medium" },
+  "POST /marketing/leads/:lead/conversion": { feature: "leads", level: "medium" },
   "GET /marketing/campaigns": { feature: "campaigns", level: "low" },
   "POST /marketing/campaigns": { feature: "campaigns", level: "low" },
   "DELETE /marketing/campaigns/:campaign": { feature: "campaigns", level: "low" },

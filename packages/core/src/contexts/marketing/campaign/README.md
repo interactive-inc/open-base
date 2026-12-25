@@ -14,7 +14,7 @@
 
 - `campaign_members` に、相手とキャンペーンの組ごとに一行を持つ。版は足さず、今の行だけを書き換える（`.docs/decisions/030-keep-only-the-current-row.md`）。監査は残さない。主キーは相手から始まるので、相手がどのキャンペーンに居るかも主キーで引く。
 - まとめて足すときは、相手の並びをJSONの一つの値で渡し、一文で1万人までを足す。もう居る相手は `ON CONFLICT DO NOTHING` で飛ばし、足した数はその文が書いた行の数で数える。再送かは見分けず、送られた中身の通りに足す。キャンペーンがまだあるかは同じバッチで読み、消えていれば `campaign_not_found` で断る。
-- 足さない相手は `domain/values/campaign-channel.value` が決める。入口が `marketing/lead`、`external/person`、`external/contact` の公開の照会で、対象外と、電話とメールの拒否を読んで渡す。名簿には、断られたことも理由も写さない。
+- 足さない相手は `domain/values/campaign-channel.value` が決める。入口が `marketing/lead`、`external/person`、`external/contact` の公開の照会で、対象外（取引を始めたリードと、利用を止めた人物を含む）と、電話とメールの拒否を読んで渡す。名簿には、断られたことも理由も写さない。
 - 一人を直すときと外すときは、読んだ番号が今も同じことを、書き込みと同じバッチの `batchGuard` で確かめる。
 - 人数は、親からたどった全ての下のキャンペーンを合わせて、索引 `campaign_members_campaign` だけで数える。同じ相手が下の二つに居れば二回数える。
 - キャンペーンを消すと、名簿の行を同じバッチで消す。活動と、商談の最新の版が指しているかは、入口が `commerce/activity` と `commerce/opportunity` の公開の照会で読んで真偽を渡す。リードか人物を消す入口は、`interface/queries/is-campaign-member` で名簿に居るかを確かめる。

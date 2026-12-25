@@ -36,7 +36,7 @@ const querySchema = catalogQuerySchema
       .enum(["true", "false"])
       .default("false")
       .transform((value) => value === "true"),
-    status: z.enum(["new", "working", "nurturing", "excluded"]).optional(),
+    status: z.enum(["new", "working", "nurturing", "excluded", "converted"]).optional(),
     source: text,
     region: text,
     industry: text,

@@ -57,8 +57,10 @@
 
 所属は `external/affiliation`、組織と部署の連絡先は `external/contact`、取引先の主体は `external/counterparty` が持ち、部署の期間は `interface/queries/read-department-periods` で渡す。組織の最新の版の法人番号は `interface/queries/read-organization-corporate-number` の `ReadOrganizationCorporateNumber` で読む。問い合わせの台帳にいない相手を法人番号の一致で組織に結び付けるときに `support/inquiry` が使う。
 
+`interface/queries/read-similar-organizations` は、渡した名称か法人番号と同じかもしれない組織の識別子を全て返す。最新の版の法人番号か、名称か別名の全体が一致する組織で、名称は空白と英字の大文字と小文字の違いを無視する。索引 `organization_search` を一度だけ端から読む。どれが同じ相手かは決めず、使う側が人に選ばせる。リードの取引開始が、新しい組織を作る前に使う。
+
 ## 検証
 
 命令の形、木の検査、組織図は `domain` の隣の単体試験、確かめる順序と並べる文は `application` の型付きの偽物で、権限、版の競合、冪等な再送、循環、期間の包含、別の組織の親、木の変化の検出、メモの監査とtriggerは `apps/web/src/routes/external.organizations.d1.test.ts` でローカルD1に対して確かめる。相手の仕事と規模の引き継ぎも同じ試験で確かめる。外部リンクの引き継ぎ、一意、登録の作成、吸収、版を足さない受付、別々の組織、再送、権限とtriggerは `apps/web/src/routes/external.organizations.registrations.d1.test.ts` で確かめる。最新の版の表の埋め方と、進め方、戻らないこと、削除で消えることは `apps/web/src/api/http/catalog-heads-migration.d1.test.ts` で確かめる。
 
-検索と絞り込みの当たり方、並び、使う索引は `infrastructure/repositories/organization.repository.d1.test.ts`、取引先とリードによる絞り込みの権限、当たり方、続きの読み方、使う索引は `apps/web/src/routes/external.organizations.d1.test.ts` で確かめる。組織どうしの関係は、日と向きの絞り込み、期間の重なり、使う索引を `infrastructure/repositories/organization-relation.repository.d1.test.ts` で、権限、再送、同時の訂正と登録、削除を `apps/web/src/routes/external.organizations.relations.d1.test.ts` で確かめる。行のあるDBへの移行は `apps/web/src/api/http/external` の `organization-relations-migration.d1.test.ts` と `organization-search-migration.d1.test.ts` で確かめる。
+検索と絞り込みの当たり方、並び、使う索引は `infrastructure/repositories/organization.repository.d1.test.ts`、似た組織の当たり方と索引は `interface/queries/read-similar-organizations.d1.test.ts`、取引先とリードによる絞り込みの権限、当たり方、続きの読み方、使う索引は `apps/web/src/routes/external.organizations.d1.test.ts` で確かめる。組織どうしの関係は、日と向きの絞り込み、期間の重なり、使う索引を `infrastructure/repositories/organization-relation.repository.d1.test.ts` で、権限、再送、同時の訂正と登録、削除を `apps/web/src/routes/external.organizations.relations.d1.test.ts` で確かめる。行のあるDBへの移行は `apps/web/src/api/http/external` の `organization-relations-migration.d1.test.ts` と `organization-search-migration.d1.test.ts` で確かめる。

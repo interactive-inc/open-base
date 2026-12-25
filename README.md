@@ -29,7 +29,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [与信の限度額](.docs/features/external/credit-limits.md)                  | `credit-limit`                                     | 掛けで売る額の申請と本人以外の承認、見直す日、ある日に効く額                     |
 | [取引前の確認](.docs/features/external/screenings.md)                     | `screening`                                        | 相手を確かめる依頼と結果、いつまで有効か、確認が済んでいるかの真偽               |
 | [社外の組織と人物](.docs/features/external/external-organizations.md)     | `organization`、`person`、`affiliation`、`contact` | 社外の組織と部署の木、組織図、人物、所属と決裁の役割、連絡先と宣伝のメールの同意 |
-| [リード](.docs/features/marketing/leads.md)                               | `lead`                                             | 取引の前の相手、担当と状態、重複の印、電話と宣伝の拒否                           |
+| [リード](.docs/features/marketing/leads.md)                               | `lead`                                             | 取引の前の相手、担当と状態、重複の印、電話と宣伝の拒否、取引開始                 |
 | [キャンペーン](.docs/features/marketing/campaigns.md)                     | `campaign`                                         | 声掛けの企画、手段と期間、相手の名簿と進み具合                                   |
 | [営業](.docs/features/commerce/sales-pipeline.md)                         | `opportunity`、`quotation`、`order`                | 会社が決める段階と商談、見積、受注と取消                                         |
 | [活動](.docs/features/commerce/activities.md)                             | `activity`                                         | 電話、メール、打合せ、訪問の予定と記録、電話の結果                               |

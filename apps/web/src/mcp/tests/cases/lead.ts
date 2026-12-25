@@ -29,6 +29,23 @@ const lead = {
   note: null,
 }
 
+const conversion = {
+  expected_revision: 1,
+  organization_id: null,
+  corporate_number: null,
+  allow_similar_organization: true,
+  person_id: crypto.randomUUID(),
+  opportunity: {
+    name: "First order",
+    stage_id: crypto.randomUUID(),
+    close_on: null,
+    amount_yen: 300_000,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    campaign_id: null,
+  },
+}
+
 export const leadCases: ToolCase[] = [
   {
     tool: "lead_records",
@@ -56,6 +73,26 @@ export const leadCases: ToolCase[] = [
     method: "POST",
     path: "/marketing/leads",
     body: lead,
+    headers: { "idempotency-key": key },
+  },
+  {
+    tool: "lead_convert",
+    args: { id: lead.id, idempotency_key: key, conversion },
+    rejectedArgs: [
+      { id: lead.id, idempotency_key: key, conversion: { ...conversion, expected_revision: 0 } },
+      {
+        id: lead.id,
+        idempotency_key: key,
+        conversion: {
+          ...conversion,
+          organization_id: crypto.randomUUID(),
+          corporate_number: "9999999999990",
+        },
+      },
+    ],
+    method: "POST",
+    path: `/marketing/leads/${lead.id}/conversion`,
+    body: conversion,
     headers: { "idempotency-key": key },
   },
   {

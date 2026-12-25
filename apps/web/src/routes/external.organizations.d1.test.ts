@@ -584,7 +584,7 @@ test("取引先でない組織と、進行中のリードが無い組織に、�
     status: "excluded",
     excluded_reason: "unreachable",
   })
-  await lead({ organization_id: waiting, status: "nurturing" })
+  const nurturing = await lead({ organization_id: waiting, status: "nurturing" })
   await lead({ organization_id: null })
 
   const sorted = (...ids: string[]) => ids.toSorted()
@@ -613,6 +613,16 @@ test("取引先でない組織と、進行中のリードが無い組織に、�
   await post("marketing/leads", { ...working, expected_revision: 1, organization_id: untouched })
   expect(await found(prospects)).toEqual([approached])
   expect((await deleteRecord(call, `marketing/leads/${working.id}`, 2)).status).toBe(200)
+  expect(await found(prospects)).toEqual(sorted(untouched, approached))
+
+  // 取引を始めたリードは進行中に数えず、その組織は取引先になって営業先から外れる。
+  await post(`marketing/leads/${nurturing.id}/conversion`, {
+    expected_revision: 1,
+    organization_id: null,
+    person_id: null,
+    opportunity: null,
+  })
+  expect(await found("without_open_lead=true")).toContain(waiting)
   expect(await found(prospects)).toEqual(sorted(untouched, approached))
 })
 

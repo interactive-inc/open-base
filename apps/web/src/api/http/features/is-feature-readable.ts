@@ -5,6 +5,7 @@ import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled
 type Actor = Readonly<{ permissionKeys: ReadonlySet<string> }>
 
 type FeatureKey =
+  | "affiliation"
   | "bank-account"
   | "campaign"
   | "contact"

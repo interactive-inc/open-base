@@ -3,9 +3,17 @@ import type { LeadChangeValue } from "@open-base/core/marketing/lead/domain/valu
 
 type Props = Readonly<{ version: LeadChangeValue }>
 
+/** 取引開始の依頼。相手の組織と人物は、記録したか、確かめたもの。 */
+type Conversion = Readonly<{
+  expected_revision: number
+  organization_id: string | null
+  person_id: string | null
+}>
+
 /**
- * リードの版。対象外にした相手が後で問い合わせてくることがあるので、状態はどの向きにも直せる。電話を断られた記録と、宣伝の
- * メールの同意と拒否は、もう一度声を掛けてしまうことを防ぐために、一度記録したものを消さず、日を前に戻さない。
+ * リードの版。対象外にした相手が後で問い合わせてくることがあるので、状態はどの向きにも直せる。取引を始めた状態にするのは
+ * 取引開始（`convert`）だけで、相手を記録しないまま始めたことにするのを防ぐ。電話を断られた記録と、宣伝のメールの同意と
+ * 拒否は、もう一度声を掛けてしまうことを防ぐために、一度記録したものを消さず、日を前に戻さない。
  */
 export class LeadEntity {
   readonly version
@@ -21,7 +29,11 @@ export class LeadEntity {
       return new ConflictError("lead_revision_conflict")
     }
 
-    return new LeadEntity({ version: command })
+    if (command.status === "converted") {
+      return new ConflictError("lead_conversion_required")
+    }
+
+    return new LeadEntity({ version: command.carriedFrom(null) })
   }
 
   get id() {
@@ -51,6 +63,10 @@ export class LeadEntity {
       return new ConflictError("lead_revision_conflict")
     }
 
+    if (command.status === "converted" && this.version.status !== "converted") {
+      return new ConflictError("lead_conversion_required")
+    }
+
     if (!this.isKept(this.version.call_refusal, command.call_refusal)) {
       return new ConflictError("lead_call_refusal_removed")
     }
@@ -62,7 +78,47 @@ export class LeadEntity {
       return new ConflictError("lead_marketing_record_removed")
     }
 
-    return new LeadEntity({ version: command })
+    return new LeadEntity({ version: command.carriedFrom(this.version) })
+  }
+
+  /** この版を足した依頼の再送か。取引を始めた日は依頼に入らないので、この版が引き継いだ日と比べる。 */
+  isRecordOf(command: LeadChangeValue) {
+    return this.version.equals(command.carriedFrom(this.version))
+  }
+
+  /**
+   * 取引を始められない理由。始められれば null。対象外のリードは、理由を外して状態を戻すまで始められない。相手や商談を記録
+   * する前に確かめ、閉じるときにもう一度確かめる。
+   */
+  refuseConversion(expectedRevision: number) {
+    if (this.version.status === "converted") {
+      return new ConflictError("lead_converted")
+    }
+
+    if (expectedRevision !== this.revision) {
+      return new ConflictError("lead_revision_conflict")
+    }
+
+    return this.version.status === "excluded" ? new ConflictError("lead_excluded") : null
+  }
+
+  /** 取引を始めた次の版。 */
+  convert(conversion: Conversion & Readonly<{ converted_on: string }>) {
+    return (
+      this.refuseConversion(conversion.expected_revision) ??
+      new LeadEntity({ version: this.version.converted(conversion) })
+    )
+  }
+
+  /** この版を足した取引開始の再送か。日付の変わった後の再送も見分けるために、取引を始めた日は比べない。 */
+  isConversionOf(conversion: Conversion & Readonly<{ id: string }>) {
+    return (
+      this.id === conversion.id &&
+      this.version.status === "converted" &&
+      this.version.expected_revision === conversion.expected_revision &&
+      this.version.organization_id === conversion.organization_id &&
+      this.version.person_id === conversion.person_id
+    )
   }
 
   /** 電話か宣伝のメールを断られた記録を、残した方も持つか。残した方だけを見て、断られた相手にまた声を掛けることを防ぐ。 */

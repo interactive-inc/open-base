@@ -22,7 +22,10 @@ const marketingEvent = z.strictObject({
   }),
 })
 
-/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。確かめた人物は、それを持つ前の版には無い。 */
+/**
+ * 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。確かめた人物と取引を始めた日は、それらを持つ前の版には
+ * 無い。
+ */
 const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
@@ -49,7 +52,7 @@ const rowSchema = z.strictObject({
   employee_count: z.number().nullable(),
   source: z.string().nullable(),
   acquired_on: z.string().nullable(),
-  status: z.enum(["new", "working", "nurturing", "excluded"]),
+  status: z.enum(["new", "working", "nurturing", "excluded", "converted"]),
   excluded_reason: z
     .enum(["duplicate", "refused", "unreachable", "not_target", "closed", "other"])
     .nullable(),
@@ -60,6 +63,7 @@ const rowSchema = z.strictObject({
     .nullable(),
   owner_employee_id: z.string().nullable(),
   note: z.string().nullable(),
+  converted_on: z.string().nullable().default(null),
   /** 理由。省ける。書いたときは版に残す。 */
   reason: z.string().optional(),
 })
@@ -123,10 +127,11 @@ export class LeadRepository {
   }
 
   /**
-   * 一覧と同じ条件に当たるリードの、声を掛けてはいけない印だけを、件数によらず全て読む。氏名や連絡先は返さない。名簿を入れ直すと、
-   * 断った相手が新しいリードとして入るので、同じ番号かアドレスを持つほかのリードが断っていても、断られたとみなす。電話は、
-   * 断られていない番号がほかにあれば、断られていないとみなす。宣伝のメールは、拒否より後の日に改めて同意を受けていれば、
-   * 断られていないとみなす。
+   * 一覧と同じ条件に当たるリードの、声を掛けてはいけない印だけを、件数によらず全て読む。氏名や連絡先は返さない。取引を始めた
+   * リードは、その後の拒否が社外の連絡先に残り、リードだけを見ると見落とすので、対象外と同じに数える。名簿を入れ直すと、断った
+   * 相手が新しいリードとして入るので、同じ番号かアドレスを持つほかのリードが断っていても、断られたとみなす。電話は、断られて
+   * いない番号がほかにあれば、断られていないとみなす。宣伝のメールは、拒否より後の日に改めて同意を受けていれば、断られていない
+   * とみなす。
    */
   async refusals(filter: LeadFilter) {
     const latest = sql`${leads} current JOIN ${heads} head ON head.record_id = current.record_id AND head.revision = current.revision`
@@ -140,7 +145,7 @@ export class LeadRepository {
     const statement = toD1Statement(
       this.c.env.DB,
       sql`WITH chosen AS MATERIALIZED (
-          SELECT current.record_id AS id, ${this.at("current", "$.status")} = 'excluded' AS is_excluded,
+          SELECT current.record_id AS id, ${this.at("current", "$.status")} IN ('excluded', 'converted') AS is_excluded,
             ${refusesCalls} AS refuses_calls, coalesce(${refusal} >= coalesce(${consent}, ''), 0) AS refuses_email,
             nullif(${phone}, '') AS phone, nullif(${mobilePhone}, '') AS mobile_phone, ${email} AS email
           FROM ${latest} WHERE ${this.conditions(filter) ?? sql`1`}
@@ -357,6 +362,7 @@ export class LeadRepository {
       marketing_email: lead.version.marketing_email,
       owner_employee_id: lead.version.owner_employee_id,
       note: lead.version.note,
+      converted_on: lead.version.converted_on ?? null,
       reason: lead.version.reason,
     }
   }

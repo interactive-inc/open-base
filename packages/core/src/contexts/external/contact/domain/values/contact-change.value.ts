@@ -156,6 +156,61 @@ export class ContactChangeValue {
   }
 
   /**
+   * 登録で受けた宣伝のメールの同意と拒否と、電話を断られた記録のうち、この版より新しいものを足した次の版。ほかの項目は
+   * 変えない。足すものが無ければ null を返す。
+   */
+  absorb(
+    registration: Pick<ContactChangeValue, "marketing_email" | "call_refusal">,
+  ): ContactChangeValue | null {
+    const consent = this.later(this.marketing_email?.consent, registration.marketing_email?.consent)
+    const refusal = this.later(this.marketing_email?.refusal, registration.marketing_email?.refusal)
+    const callRefusal = this.later(this.call_refusal, registration.call_refusal)
+
+    if (
+      consent === (this.marketing_email?.consent ?? null) &&
+      refusal === (this.marketing_email?.refusal ?? null) &&
+      callRefusal === this.call_refusal
+    ) {
+      return null
+    }
+
+    return new ContactChangeValue({
+      id: this.id,
+      expected_revision: this.revision,
+      owner: this.owner,
+      channel: this.channel,
+      purpose: this.purpose,
+      valid_from: this.valid_from,
+      valid_until: this.valid_until,
+      marketing_email: consent || refusal ? { consent, refusal } : null,
+      call_refusal: callRefusal,
+      status: this.status,
+    })
+  }
+
+  /**
+   * 手段と宛先が同じ連絡先を見分ける文字列。メールアドレスは大文字と小文字を、番号は `ContactRepository` の完全一致と同じ
+   * 記号を区別しない。住所は、全ての項目が同じものだけを同じとみなす。
+   */
+  static destinationOf(this: void, channel: Props["channel"]) {
+    switch (channel.type) {
+      case "email":
+        return `${channel.type}:${channel.address.toLowerCase()}`
+      case "phone":
+      case "fax":
+        return `${channel.type}:${ContactChangeValue.plainNumber(channel.number).replace(/[ \-()+./ー]/gu, "")}`
+      case "address":
+        return `${channel.type}:${JSON.stringify([
+          channel.country,
+          channel.postal_code?.trim() ?? null,
+          channel.region?.trim() ?? null,
+          channel.city?.trim() ?? null,
+          ...channel.lines.map((line) => line.trim()),
+        ])}`
+    }
+  }
+
+  /**
    * 番号の書き方をそろえ、書き方が違っても同じ番号として引けるようにする。全角の数字と記号を半角に、ハイフンの代わりに
    * 使われるダッシュ、マイナス、罫線をハイフンにし、画面から写したときに紛れる見えない文字を除く。
    */
@@ -194,5 +249,13 @@ export class ContactChangeValue {
       (contact.marketing_email === null || contact.channel.type === "email") &&
       (contact.call_refusal === null || contact.channel.type === "phone")
     )
+  }
+
+  /** 日付のある二つの記録の新しい方。同じ日なら、持っている方を残す。 */
+  private later<Dated extends Readonly<{ on: string }>>(
+    held: Dated | null | undefined,
+    received: Dated | null | undefined,
+  ): Dated | null {
+    return received && (!held || received.on > held.on) ? received : (held ?? null)
   }
 }

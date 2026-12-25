@@ -45,7 +45,8 @@ export const leadInputSchema = z
     employee_count: z.number().int().min(0).nullable(),
     source: text.nullable(),
     acquired_on: date.nullable(),
-    status: z.enum(["new", "working", "nurturing", "excluded"]),
+    /** 取引を始めた状態には、取引開始だけでする。取引を始めたリードを直すときは、そのまま送る。 */
+    status: z.enum(["new", "working", "nurturing", "excluded", "converted"]),
     excluded_reason: z
       .enum(["duplicate", "refused", "unreachable", "not_target", "closed", "other"])
       .nullable(),

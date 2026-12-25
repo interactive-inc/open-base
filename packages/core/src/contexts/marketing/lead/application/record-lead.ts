@@ -40,7 +40,7 @@ type Props = Readonly<{
   employee_count: number | null
   source: string | null
   acquired_on: string | null
-  status: "new" | "working" | "nurturing" | "excluded"
+  status: "new" | "working" | "nurturing" | "excluded" | "converted"
   excluded_reason:
     | "duplicate"
     | "refused"
@@ -110,7 +110,7 @@ export class RecordLead {
     const loaded = await this.deps.leadRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return loaded.replay.version.equals(command)
+      return loaded.replay.isRecordOf(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }

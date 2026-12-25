@@ -6,8 +6,8 @@ import {
 import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
 
 /**
- * 最新の版が対象外でないリードが指す社外の組織の識別子を、`id` の列で選ぶ副問い合わせ。組織の一覧の条件に入れて、進行中の
- * リードが無い組織を探すために使う。
+ * 最新の版が進行中のリードが指す社外の組織の識別子を、`id` の列で選ぶ副問い合わせ。対象外のリードと、取引を始めたリードは
+ * 進行中に数えない。組織の一覧の条件に入れて、進行中のリードが無い組織を探すために使う。
  */
 export class OpenLeadOrganizationIdsSql {
   execute(): SQL {

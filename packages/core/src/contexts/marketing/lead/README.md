@@ -5,7 +5,7 @@
 ## 版と記録
 
 - `lead_revisions` にリードの版を追記し、`lead_heads` に記録ごとの最新の版を一行で持つ（`.docs/decisions/014-catalog-heads.md`）。登録、訂正、状態の変更、重複の印を、どれも次の版で表す。
-- 状態は `new`、`working`、`nurturing`、`excluded` で、どの向きにも直せる。対象外の理由は `excluded` のときだけ、残した方（`duplicate_of_id`）は理由が `duplicate` のときだけ持つ。理由が `refused` なら、電話か宣伝のメールを断られた記録を必ず持つ。
+- 状態は `new`、`working`、`nurturing`、`excluded`、`converted` で、どの向きにも直せる。ただし、取引を始めた状態（`converted`）にするのは `application/convert-lead` だけで、`application/record-lead` は `lead_conversion_required` で断る。もう始めたリードは、この状態のまま訂正できる。取引を始めた日（`converted_on`）は利用者が送らず、後の版が引き継ぎ、状態を戻すと消える。対象外の理由は `excluded` のときだけ、残した方（`duplicate_of_id`）は理由が `duplicate` のときだけ持つ。理由が `refused` なら、電話か宣伝のメールを断られた記録を必ず持つ。
 - 重複の印の付いた版は、残した方の最新の版が重複でないこと、このリードの断られた記録を残した方も持つこと、このリードを残した方として指すリードの最新の版が無いことを、保存の前に確かめる。同時の二つの印が互いを指すことまでは防がない。一覧で見つけて直せば済む（`.docs/decisions/016-check-with-if-before-save.md`）。
 - 電話を断られた記録と、宣伝のメールの同意と拒否は、社外の連絡先と同じ形で持ち、消さず、日を前に戻さない。
 - 担当者、組織、人物は、前の版と違う相手を指すときだけ確かめる。入口が、Companyの名簿と `external/organization`、`external/person` の公開の照会で読み、真偽を渡す。人物（`person_id`）を持たない前からある版は、`null` として読む。
@@ -20,6 +20,15 @@
 - `lead_search` で確かめる項目に専用の索引を足さない。条件を重ねたときに、完全一致の索引でなく当たりの多い方の索引が選ばれ、ほとんどの版の本文を読む。
 - 索引の式と条件の式は同じ形で書く。項目の場所を束縛した値で渡すと、索引が使われない。
 
+## 取引開始
+
+`application/convert-lead` は、リードを取引を始めた状態にする。相手の組織、人物、所属、連絡先、取引先、商談は、ほかの業務の記録なので、入口の合成（`apps/web/src/api/http/marketing/convert-lead-to-customer.ts` と `lead-conversion-plan.ts`）がそれぞれのユースケースで順に作り、最後にこれを呼ぶ（`.docs/decisions/041-convert-a-lead-in-resumable-steps.md`）。リードの側は次の四つだけを持つ。
+
+- 始めてよいか。`LeadEntity.refuseConversion` が、もう始めたリードを `lead_converted`、古い版を `lead_revision_conflict`、対象外のリードを `lead_excluded` で断る。入口は、ほかの記録を作る前にも同じものを呼ぶ。
+- 連絡の手段の並べ方。`LeadChangeValue.contacts` が、電話を断られた記録を電話番号の全てに、宣伝のメールの同意と拒否をメールアドレスに付けて並べる。連絡の手段の項目を足すときは、ここに足す。
+- 再送の見分け。`LeadEntity.isConversionOf` は、日付が変わった後の再送も見分けるために、取引を始めた日を比べない。
+- 続きと始め直しの見分け。`interface/queries/read-last-converted-revision` が、前に取引を始めていた最後の版を返す。入口は、商談の識別子の元に入れる。
+
 ## 閲覧と監査
 
 リードは個人情報として扱う。一覧は返す前に閲覧した識別子と版を監査に残し、氏名、番号、アドレス、検索語は残さない。保存と削除の監査も識別子と版だけを持つ。
@@ -32,12 +41,12 @@
 
 `interface/queries/is-party-referenced-by-leads` は、社外の組織か人物を、どれかのリードの最新の版が指しているかを答える。組織と人物を消す入口が使う。断られた記録を持つリードは消せないので、前の版は数えず、指し直すか外せば相手を消せるようにする。
 
-`interface/queries/open-lead-organization-ids-sql` は、最新の版が対象外でないリードが指す組織の識別子を選ぶ副問い合わせを返す。進行中のリードが無い組織に絞るときに、組織の一覧の入口が使う。状態を足すときは、進行中に数えるかをここで決める。
+`interface/queries/open-lead-organization-ids-sql` は、最新の版が対象外でも取引を始めたでもないリードが指す組織の識別子を選ぶ副問い合わせを返す。進行中のリードが無い組織に絞るときに、組織の一覧の入口が使う。状態を足すときは、進行中に数えるかをここで決める。
 
 `interface/queries/are-known-leads` は、渡したリードが全て記録されているかを答える。リードを指す活動、問い合わせ、商談の入口が使う。
 
-`interface/queries/read-lead-refusals` は、一覧と同じ条件に当たる全てのリードについて、対象外か、電話を断ったか、宣伝のメールを断ったかだけを返す。名簿を入れ直すと、断った相手が新しいリードとして入るので、同じ番号かアドレスを持つほかのリードの最新の版が断っていても、断られたとみなす。番号とアドレスは `lead_phone`、`lead_mobile_phone`、`lead_email` で引く。氏名、連絡先、断られた理由は返さないので、閲覧の監査は残さない。どの印で相手から外すかは、手段を知っている使う側が決める。`marketing/campaign` の名簿の入口が使う。
+`interface/queries/read-lead-refusals` は、一覧と同じ条件に当たる全てのリードについて、もう当たらないか（`is_excluded`）、電話を断ったか、宣伝のメールを断ったかだけを返す。取引を始めたリードも、もう当たらないと答える。その後の拒否は社外の連絡先に残り、リードだけを見ると見落とす。名簿を入れ直すと、断った相手が新しいリードとして入るので、同じ番号かアドレスを持つほかのリードの最新の版が断っていても、断られたとみなす。番号とアドレスは `lead_phone`、`lead_mobile_phone`、`lead_email` で引く。氏名、連絡先、断られた理由は返さないので、閲覧の監査は残さない。どの印で相手から外すかは、手段を知っている使う側が決める。`marketing/campaign` の名簿の入口が使う。
 
 ## 検証
 
-命令の形と版の遷移は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物、絞り込みと索引の使い方は `infrastructure/repositories` の隣のローカルD1の試験で確かめる。権限、監査、再送、同時の訂正、重複、削除は `apps/web/src/routes/marketing.leads.d1.test.ts`、行のあるDBへの移行は `apps/web/src/api/http/marketing` の `lead-migration.d1.test.ts` と `lead-person-migration.d1.test.ts` で確かめる。
+命令の形と版の遷移は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物、絞り込みと索引の使い方は `infrastructure/repositories` の隣のローカルD1の試験で確かめる。権限、監査、再送、同時の訂正、重複、削除は `apps/web/src/routes/marketing.leads.d1.test.ts`、取引開始は、写す項目、途中で止めた後の再送、同時の要求、取り消した後のやり直しを `apps/web/src/routes/marketing.leads.$lead.conversion.d1.test.ts`、行のあるDBへの移行は `apps/web/src/api/http/marketing` の `lead-migration.d1.test.ts` と `lead-person-migration.d1.test.ts` で確かめる。

@@ -51,6 +51,37 @@ test("メールアドレスと番号の完全一致は、大文字と小文字�
   expect(await idsOf("81300002222")).toEqual([phone.id])
 })
 
+test("持ち主の連絡先は、取り消したものも含めて最新の版だけを読み、別の持ち主のものは読まない", async () => {
+  const { context, save } = await setupContacts()
+  const contacts = new ContactRepository(context)
+  const owner = { type: "organization" as const, organization_id: crypto.randomUUID() }
+  const phone = await save({ id: crypto.randomUUID(), owner })
+  const voided = await save({ id: crypto.randomUUID(), owner })
+
+  await save({ id: phone.id, owner, expected_revision: 1, purpose: "billing" })
+  await save({ id: voided.id, owner, expected_revision: 1, status: "voided" })
+  await save({ id: crypto.randomUUID() })
+  // 部署の連絡先も組織の識別子を持つが、持ち主は部署になる。
+  await save({
+    id: crypto.randomUUID(),
+    owner: { ...owner, type: "department", department_id: crypto.randomUUID() },
+  })
+
+  expect(
+    (await contacts.readOfOwner(owner)).map(({ id, version }) => [
+      id,
+      version.expected_revision,
+      version.purpose,
+      version.status,
+    ]),
+  ).toEqual(
+    [
+      [phone.id, 1, "billing", "active"],
+      [voided.id, 1, "work", "voided"],
+    ].toSorted((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1)),
+  )
+})
+
 test("持ち主と値の完全一致で引く一覧と、持ち主が指されているかの確かめは、連絡先を全部は読まず索引で引く", async () => {
   const { db, issued, context } = await setupContacts()
   const contacts = new ContactRepository(context)
@@ -69,6 +100,9 @@ test("持ち主と値の完全一致で引く一覧と、持ち主が指され�
   await contacts.list({ ...page, value: "03-0000-0000" })
   for (const { type } of owners) {
     await isOwnerReferenced.execute({ type, id })
+  }
+  for (const owner of owners) {
+    await contacts.readOfOwner(owner)
   }
 
   const indexes = []
@@ -89,6 +123,10 @@ test("持ち主と値の完全一致で引く一覧と、持ち主が指され�
     "contact_owner_organization",
     "contact_owner_department",
     "contact_value",
+    "contact_owner_person",
+    "contact_owner_affiliation",
+    "contact_owner_organization",
+    "contact_owner_department",
     "contact_owner_person",
     "contact_owner_affiliation",
     "contact_owner_organization",

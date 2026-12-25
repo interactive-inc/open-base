@@ -33,7 +33,7 @@ type Props = Readonly<{
   employee_count: number | null
   source: string | null
   acquired_on: string | null
-  status: "new" | "working" | "nurturing" | "excluded"
+  status: "new" | "working" | "nurturing" | "excluded" | "converted"
   excluded_reason:
     | "duplicate"
     | "refused"
@@ -47,6 +47,7 @@ type Props = Readonly<{
   marketing_email: { consent: MarketingEvent | null; refusal: MarketingEvent | null } | null
   owner_employee_id: string | null
   note: string | null
+  converted_on?: string | null | undefined
   reason?: string | undefined
 }>
 
@@ -97,7 +98,7 @@ const schema = z
     employee_count: z.number().int().min(0).nullable(),
     source: text.nullable(),
     acquired_on: date.nullable(),
-    status: z.enum(["new", "working", "nurturing", "excluded"]),
+    status: z.enum(["new", "working", "nurturing", "excluded", "converted"]),
     excluded_reason: z
       .enum(["duplicate", "refused", "unreachable", "not_target", "closed", "other"])
       .nullable(),
@@ -111,6 +112,8 @@ const schema = z
       .regex(/^\S{1,128}$/)
       .nullable(),
     note: text.nullable(),
+    /** 取引を始めた日。利用者は送らず、取引開始が決めた日を、後の版が引き継ぐ。 */
+    converted_on: date.nullable().optional(),
     /** 理由。省ける。書いたときは版に残す。 */
     reason: text.optional(),
   })
@@ -121,7 +124,9 @@ const schema = z
  * リードの一つの版。会社名か氏名しか分からないことがある、まだ確かめていない相手を表す。確かめた組織と人物があれば
  * `organization_id` と `person_id` で指す。住所は都道府県か州（region）、市区町村（city）、その先（lines）に分ける。
  *
- * 状態は、まだ当たっていない（new）、対応している（working）、時期を待つ（nurturing）、当たらない（excluded）のどれか。
+ * 状態は、まだ当たっていない（new）、対応している（working）、時期を待つ（nurturing）、当たらない（excluded）、取引を始めた
+ * （converted）のどれか。取引を始めた日（converted_on）は、取引を始めたリードだけが持つ。
+ *
  * 当たらない理由は、重複（duplicate）、断られた（refused）、つながらない（unreachable）、対象でない（not_target）、
  * 廃業（closed）、その他（other）で、重複のときは残した方のリードを `duplicate_of_id` で指す。断られたときは、電話か宣伝の
  * メールを断られた記録を必ず持つ。理由は状態を戻すと消えるので、断られたことは消せない記録の方に残す。
@@ -152,6 +157,7 @@ export class LeadChangeValue {
   readonly marketing_email
   readonly owner_employee_id
   readonly note
+  readonly converted_on
   readonly reason
 
   constructor(props: Props) {
@@ -182,6 +188,7 @@ export class LeadChangeValue {
     this.marketing_email = value.marketing_email
     this.owner_employee_id = value.owner_employee_id
     this.note = value.note
+    this.converted_on = value.converted_on
     this.reason = value.reason
 
     Object.freeze(this)
@@ -190,6 +197,44 @@ export class LeadChangeValue {
   /** この版を足した後の版の番号。 */
   get revision() {
     return this.expected_revision + 1
+  }
+
+  /**
+   * 連絡の手段を、一件ずつの連絡先として並べる。電話を断られた記録は、どの番号に掛けても断られたと分かるように電話番号の
+   * 全てに付け、宣伝のメールの同意と拒否はメールアドレスに付ける。
+   */
+  get contacts() {
+    const refused = { marketing_email: null, call_refusal: this.call_refusal }
+    const plain = { marketing_email: null, call_refusal: null }
+
+    return [
+      this.phone && {
+        name: "phone",
+        channel: { type: "phone" as const, number: this.phone },
+        ...refused,
+      },
+      this.mobile_phone && {
+        name: "mobile_phone",
+        channel: { type: "phone" as const, number: this.mobile_phone },
+        ...refused,
+      },
+      this.fax && {
+        name: "fax",
+        channel: { type: "fax" as const, number: this.fax },
+        ...plain,
+      },
+      this.email && {
+        name: "email",
+        channel: { type: "email" as const, address: this.email },
+        marketing_email: this.marketing_email,
+        call_refusal: null,
+      },
+      this.address && {
+        name: "address",
+        channel: { type: "address" as const, country: null, ...this.address },
+        ...plain,
+      },
+    ].filter((contact) => contact !== null && contact !== "")
   }
 
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
@@ -212,7 +257,32 @@ export class LeadChangeValue {
     return this.person_id !== null && this.person_id !== previous?.person_id
   }
 
-  /** 名前があり、住所に場所が書いてあり、対象外の理由と残した方と断られた記録が状態とそろっているか。 */
+  /** 取引を始めた日を、前の版から引き継ぐ。取引を始める前の状態に戻した版は持たない。 */
+  carriedFrom(previous: LeadChangeValue | null) {
+    return this.with({
+      converted_on: this.status === "converted" ? (previous?.converted_on ?? null) : null,
+    })
+  }
+
+  /** この版の次に足す、取引を始めた版。指す組織と人物のほかは、この版のまま残す。 */
+  converted(
+    props: Readonly<{
+      organization_id: string | null
+      person_id: string | null
+      converted_on: string
+    }>,
+  ) {
+    return this.with({
+      expected_revision: this.revision,
+      organization_id: props.organization_id,
+      person_id: props.person_id,
+      status: "converted",
+      converted_on: props.converted_on,
+      reason: undefined,
+    })
+  }
+
+  /** 名前があり、住所に場所が書いてあり、対象外の理由と残した方と断られた記録と取引を始めた日が状態とそろっているか。 */
   static isConsistent(
     this: void,
     lead: {
@@ -225,6 +295,7 @@ export class LeadChangeValue {
       duplicate_of_id: string | null
       call_refusal: object | null
       marketing_email: { refusal: object | null } | null
+      converted_on?: string | null | undefined
     },
   ) {
     return (
@@ -238,12 +309,50 @@ export class LeadChangeValue {
       lead.duplicate_of_id !== lead.id &&
       (lead.excluded_reason !== "refused" ||
         lead.call_refusal !== null ||
-        Boolean(lead.marketing_email?.refusal))
+        Boolean(lead.marketing_email?.refusal)) &&
+      (!lead.converted_on || lead.status === "converted")
     )
   }
 
-  /** 一覧に並べて返せる長さか。項目ごとには限らず、全体の文字数で決める。 */
+  /**
+   * 一覧に並べて返せる長さか。項目ごとには限らず、全体の文字数で決める。利用者の送らない取引を始めた日は数えず、受け付けた
+   * リードが保存で断られることを防ぐ。
+   */
   static isReadableInList(this: void, lead: object) {
-    return JSON.stringify(lead).length <= MAX_LENGTH
+    return JSON.stringify({ ...lead, converted_on: undefined }).length <= MAX_LENGTH
+  }
+
+  /** 渡した項目だけを替えた版。 */
+  private with(changes: Partial<Props>) {
+    return new LeadChangeValue({
+      id: this.id,
+      expected_revision: this.expected_revision,
+      company_name: this.company_name,
+      organization_id: this.organization_id,
+      person_name: this.person_name,
+      person_id: this.person_id,
+      department: this.department,
+      title: this.title,
+      phone: this.phone,
+      mobile_phone: this.mobile_phone,
+      fax: this.fax,
+      email: this.email,
+      address: this.address,
+      website: this.website,
+      industry: this.industry,
+      employee_count: this.employee_count,
+      source: this.source,
+      acquired_on: this.acquired_on,
+      status: this.status,
+      excluded_reason: this.excluded_reason,
+      duplicate_of_id: this.duplicate_of_id,
+      call_refusal: this.call_refusal,
+      marketing_email: this.marketing_email,
+      owner_employee_id: this.owner_employee_id,
+      note: this.note,
+      converted_on: this.converted_on,
+      reason: this.reason,
+      ...changes,
+    })
   }
 }

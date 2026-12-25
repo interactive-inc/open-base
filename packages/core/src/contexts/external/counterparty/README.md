@@ -15,7 +15,7 @@
 
 取引先が記録されていることは `interface/queries/read-known-counterparty` で読む。問い合わせの相手に取引先を指すときに `support/inquiry` が、口座を取引先に付けるときに `external/bank-account` の入口が使う。
 
-契約、購買、請求、消費税、営業目標、拡張、与信の限度額、請求の予定、売上の計上、支払依頼は取引先を指したまま変えない。`interface/queries` の `is-party-active`、`is-customer-version-current`、`current-customer-extensions` を使う。`is-customer-version-current` は、指した版の後に担当と理由だけを替えた版が足されても最新とみなす。取引先の主体は `interface/queries/read-counterparty-subject` で読む。主体は最初の版から変わらないので、読んだ主体を保存まで確かめ直さない。請求書が送る相手の連絡先を主体のものに限るときに使う。
+契約、購買、請求、消費税、営業目標、拡張、与信の限度額、請求の予定、売上の計上、支払依頼は取引先を指したまま変えない。`interface/queries` の `is-party-active`、`is-customer-version-current`、`current-customer-extensions` を使う。`is-customer-version-current` は、指した版の後に担当と理由だけを替えた版が足されても最新とみなす。取引先の主体は `interface/queries/read-counterparty-subject` で読む。主体は最初の版から変わらないので、読んだ主体を保存まで確かめ直さない。請求書が送る相手の連絡先を主体のものに限るときに使う。逆に、組織か人物を主体とする取引先は `interface/queries/read-counterparty-of-subject` で読む。利用を止めた取引先も返す。リードの取引開始が、もう取引先になっている相手を二つ目の取引先にしないために使う。
 
 `interface/queries/counterparty-organization-ids-sql` は、取引先が主体として指す組織の識別子を選ぶ副問い合わせを返す。役割と状態は問わない。取引先でない組織に絞るときに、組織の一覧の入口が使う。主体の識別子は索引 `counterparty_subject` で引く。
 

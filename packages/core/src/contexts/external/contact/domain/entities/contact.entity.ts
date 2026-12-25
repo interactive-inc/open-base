@@ -1,7 +1,13 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import type { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
+import { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
 
 type Props = Readonly<{ version: ContactChangeValue }>
+
+/** 登録で受ける連絡先。 */
+type Registration = Pick<
+  ContactChangeValue,
+  "owner" | "channel" | "purpose" | "marketing_email" | "call_refusal"
+>
 
 /**
  * 連絡先の版。持ち主と手段の種類は最初の版から変えず、取り消した連絡先には版を足さない。宣伝のメールの同意と拒否、電話を
@@ -22,6 +28,24 @@ export class ContactEntity {
     }
 
     return new ContactEntity({ version: command })
+  }
+
+  /** 登録で新しく作る最初の版。有効で、いつからいつまで使えるかは確かめていない。 */
+  static register(id: string, registration: Registration) {
+    return new ContactEntity({
+      version: new ContactChangeValue({
+        id,
+        expected_revision: 0,
+        owner: registration.owner,
+        channel: registration.channel,
+        purpose: registration.purpose,
+        valid_from: null,
+        valid_until: null,
+        marketing_email: registration.marketing_email,
+        call_refusal: registration.call_refusal,
+        status: "active",
+      }),
+    })
   }
 
   get id() {
@@ -59,6 +83,16 @@ export class ContactEntity {
     }
 
     return new ContactEntity({ version: command })
+  }
+
+  /**
+   * 登録を受け、新しい同意と拒否と、電話を断られた記録だけを足した次の版。用途や有効期間は変えない。足すものが無ければ
+   * null を返し、版を足さない。
+   */
+  absorb(registration: Registration) {
+    const command = this.version.absorb(registration)
+
+    return command === null ? null : new ContactEntity({ version: command })
   }
 
   /** この版が持つ宣伝のメールの同意か拒否を、次の版が消すか、日を前に戻すか。 */

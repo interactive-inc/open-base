@@ -2,7 +2,12 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { ContactEntity } from "@open-base/core/external/contact/domain/entities/contact.entity"
 import { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
-import { contactOf, eventOn } from "@open-base/core/external/contact/test/contact.test-support"
+import {
+  contactId,
+  contactOf,
+  eventOn,
+  personId,
+} from "@open-base/core/external/contact/test/contact.test-support"
 
 type Fields = ConstructorParameters<typeof ContactChangeValue>[0]
 
@@ -98,4 +103,66 @@ test("電話を断られた記録は消さず、日を前に戻さず、電話�
     expect(failure).toBeInstanceOf(ConflictError)
     expect(failure).toMatchObject({ code: "contact_call_refusal_removed" })
   }
+})
+
+type Registration = Parameters<typeof ContactEntity.register>[1]
+
+const registrationOf = (extra: Partial<Registration> = {}): Registration => ({
+  owner: { type: "person", person_id: personId },
+  channel: { type: "email", address: "you@example.com" },
+  purpose: "work",
+  marketing_email: null,
+  call_refusal: null,
+  ...extra,
+})
+
+test("登録は、新しい宣伝のメールの同意と拒否だけを足した次の版にし、足すものが無ければ版を足さない", () => {
+  const marketing = (consent: string | null, refusal: string | null) => ({
+    marketing_email: {
+      consent: consent === null ? null : eventOn(consent),
+      refusal: refusal === null ? null : eventOn(refusal),
+    },
+  })
+  const consented = ContactEntity.register(contactId, registrationOf(marketing("2027-04-01", null)))
+
+  for (const known of [
+    {},
+    marketing(null, null),
+    marketing("2027-04-01", null),
+    marketing("2027-03-31", null),
+  ]) {
+    expect(consented.absorb(registrationOf(known))).toBeNull()
+  }
+
+  const refused = consented.absorb(registrationOf(marketing(null, "2027-05-01"))) as ContactEntity
+  expect(refused.version).toMatchObject({
+    expected_revision: 1,
+    ...marketing("2027-04-01", "2027-05-01"),
+  })
+  // 足した版は、ふつうの訂正と同じ決まりを通る。
+  expect(consented.change(refused.version)).toBeInstanceOf(ContactEntity)
+  expect(
+    refused.absorb(registrationOf(marketing("2027-06-01", "2027-04-30")))?.version,
+  ).toMatchObject({ expected_revision: 2, ...marketing("2027-06-01", "2027-05-01") })
+})
+
+test("登録は、電話を断られた新しい記録だけを足し、用途と有効期間は変えない", () => {
+  const channel = { type: "phone" as const, number: "03-0000-0000" }
+  const held = contactOf({ channel, purpose: "billing", valid_until: "2028-04-01" })
+  const open = ContactEntity.open(new ContactChangeValue(held)) as ContactEntity
+  const refusedOn = (on: string) =>
+    registrationOf({ channel, call_refusal: { on, note: "Asked not to call" } })
+
+  expect(open.absorb(registrationOf({ channel }))).toBeNull()
+
+  const refused = open.absorb(refusedOn("2027-04-01")) as ContactEntity
+  expect(refused.version).toMatchObject({
+    expected_revision: 1,
+    purpose: "billing",
+    valid_until: "2028-04-01",
+    call_refusal: { on: "2027-04-01", note: "Asked not to call" },
+  })
+  expect(refused.absorb(refusedOn("2027-04-01"))).toBeNull()
+  expect(refused.absorb(registrationOf({ channel }))).toBeNull()
+  expect(refused.absorb(refusedOn("2027-04-02"))?.version.call_refusal?.on).toBe("2027-04-02")
 })

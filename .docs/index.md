@@ -89,6 +89,7 @@
 - [[decisions/038-waive-approvals-by-deployment-setting|承認を省く範囲は配備の設定で決め、省いた根拠を記録に残す]]
 - [[decisions/039-return-linked-files-through-their-record|記録に結んだファイルは、その記録を持つ業務が返す]]
 - [[decisions/040-same-tools-for-everyone|道具の一覧は誰にも同じにし、機能の設定で消す]]
+- [[decisions/041-convert-a-lead-in-resumable-steps|取引開始は記録ごとに確定し、識別子を元の記録から決めて、続きから終わらせる]]
 
 ## 機能の候補
 

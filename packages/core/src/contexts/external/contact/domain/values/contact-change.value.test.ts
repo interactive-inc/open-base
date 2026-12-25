@@ -111,3 +111,28 @@ test("電話を断られた記録は電話番号だけが持ち、断られた�
   expect(valid(contactOf({ call_refusal }))).toBe(false)
   expect(valid({ ...contactOf({ channel: phone }), call_refusal: { note: "No" } })).toBe(false)
 })
+
+test("宛先は、アドレスの大文字と小文字と、番号の記号の違いを無視し、手段の種類と住所の違いは区別する", () => {
+  const destinationOf = ContactChangeValue.destinationOf
+  const phone = destinationOf({ type: "phone", number: "03-0000-1111" })
+
+  expect(destinationOf({ type: "email", address: "First-Last@Example.com" })).toBe(
+    destinationOf({ type: "email", address: "first-last@example.com" }),
+  )
+  for (const number of ["(03) 0000.1111", "０３ー００００ー１１１１", "03\u20130000\u20131111"]) {
+    expect(destinationOf({ type: "phone", number })).toBe(phone)
+  }
+  expect(destinationOf({ type: "phone", number: "03-0000-1112" })).not.toBe(phone)
+  expect(destinationOf({ type: "fax", number: "03-0000-1111" })).not.toBe(phone)
+
+  const address = { type: "address" as const, country: null, postal_code: null }
+  const tokyo = destinationOf({ ...address, region: "Tokyo", city: null, lines: ["1-1 Example"] })
+  // 都道府県を持たない前の版は、都道府県が無い住所と同じに扱う。
+  expect(destinationOf({ ...address, lines: ["1-1 Example"] })).toBe(
+    destinationOf({ ...address, region: null, city: null, lines: [" 1-1 Example "] }),
+  )
+  expect(destinationOf({ ...address, lines: ["Tokyo", "1-1 Example"] })).not.toBe(tokyo)
+  expect(destinationOf({ ...address, region: "Tokyo", city: "1-1 Example", lines: [] })).not.toBe(
+    tokyo,
+  )
+})

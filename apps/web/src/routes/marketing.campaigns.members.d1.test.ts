@@ -4,7 +4,7 @@ import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 
-const features = "campaign,lead,person,organization,affiliation,contact"
+const features = "campaign,lead,person,organization,affiliation,contact,counterparty"
 const campaigns = ["campaign:read", "campaign:write"]
 const counterparts = ["lead:read", "lead:write", "person:read", "person:write"]
 
@@ -213,6 +213,48 @@ test("電話を断った人物と利用停止の人物は電話の名簿に足�
   const kept = (await members(`member=person:${open.id}`)).data
   expect(kept).toMatchObject([{ campaign_id, id: open.id, is_reachable: false }])
   expect(JSON.stringify(kept)).not.toMatch(/Alex|0000-0000|refusal|Asked/)
+})
+
+test("取引を始めたリードは名簿から外し、代わりに足す人物にも、リードが断られたことが効く", async () => {
+  const { add, post, campaignWith, members } = await setup([
+    ...campaigns,
+    ...counterparts,
+    ...["organization", "affiliation", "contact", "counterparty"].flatMap((key) => [
+      `${key}:read`,
+      `${key}:write`,
+    ]),
+  ])
+  const letters = await campaignWith({ channel: "post" })
+  const lead = leadOf({
+    person_name: "Alex Example",
+    phone: "03-0000-0000",
+    call_refusal: { on: "2026-04-01", note: null },
+  })
+  const named = { members: [{ type: "lead", id: lead.id }] }
+  expect(await post("marketing/leads", lead)).toMatchObject({ status: 200 })
+  expect(await add({ campaign_id: letters, ...named })).toMatchObject({ added: 1 })
+
+  const started: Json = await post(`marketing/leads/${lead.id}/conversion`, {
+    expected_revision: 1,
+    organization_id: null,
+    person_id: null,
+    opportunity: null,
+  })
+  expect(started).toMatchObject({ status: 200 })
+  expect((await members(`campaign_id=${letters}`)).data).toMatchObject([
+    { type: "lead", id: lead.id, is_reachable: false },
+  ])
+  // 電話を断られただけのリードなら足せる手段でも、取引を始めたリードは足さない。
+  const others = await campaignWith({ channel: "post" })
+  for (const chosen of [named, { leads: {} }]) {
+    expect(await add({ campaign_id: others, ...chosen })).toMatchObject({ added: 0, skipped: 1 })
+  }
+
+  const person = { members: [{ type: "person", id: started.person_id }] }
+  expect(await add({ campaign_id: letters, ...person })).toMatchObject({ added: 1 })
+  expect(
+    await add({ campaign_id: await campaignWith({ channel: "call" }), ...person }),
+  ).toMatchObject({ added: 0, skipped: 1 })
 })
 
 test("進み具合を直し、再送を同じ結果で返し、古い番号と同時の訂正の片方を断り、外せる", async () => {

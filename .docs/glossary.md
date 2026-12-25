@@ -350,6 +350,10 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 まだ取引の話になっていない相手の一件。会社名か氏名しか分からないことがあり、確かめた相手は社外の組織と人物に入れる。一件の売り込みを追う商談とは別に持つ。`marketing/lead`。[[features/marketing/leads|リード]]
 
+## 取引開始 - ConvertLead
+
+リードの相手を、社外の組織、人物、所属、連絡先、取引先として記録し、頼まれれば商談も作り、最後にリードを取引を始めた状態（`converted`）にする操作。途中で止まっても、同じ要求をもう一度送れば続きから終わる。`marketing/lead`。[[features/marketing/leads|リード]]
+
 ## キャンペーン - CampaignEntity
 
 多くの相手にまとめて声を掛ける企画の一件。電話、メール、催しなどの手段を一つ持ち、ほかのキャンペーンを親にして束ねられる。`marketing/campaign`。[[features/marketing/campaigns|キャンペーン]]

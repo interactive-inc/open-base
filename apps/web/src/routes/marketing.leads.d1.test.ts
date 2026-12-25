@@ -168,6 +168,22 @@ test("担当者は在籍、組織と人物は記録と参照の権限を確か�
   }
 })
 
+test("取引を始めた状態には、取引開始でなければできない", async () => {
+  const { call, save, list } = await setup()
+  const lead = leadOf()
+  const converted = { ...lead, status: "converted" }
+  expect(await save(converted)).toMatchObject({ status: 409, error: "lead_conversion_required" })
+  expect(await save(lead)).toMatchObject({ status: 200 })
+  expect(await save({ ...converted, expected_revision: 1 })).toMatchObject({
+    status: 409,
+    error: "lead_conversion_required",
+  })
+  // 始めた日は取引開始が決めるので、入力では受けない。
+  const dated = { ...lead, expected_revision: 1, converted_on: "2027-04-01" }
+  expect((await call("marketing/leads", dated)).status).toBe(400)
+  expect((await list("status=converted")).data).toEqual([])
+})
+
 test("重複は残した方を指して対象外にし、残した方は重複にも削除もできない", async () => {
   const { save, list, remove } = await setup()
   const survivor = leadOf()
