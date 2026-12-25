@@ -4,6 +4,7 @@
 
 ## 未リリース
 
+- `copy:tables` で、`--existing` に渡したviewがSQLに入ることと、そのviewが読む表を求めることがあったのを直した。出すviewがほかのviewを読むときは、それも一緒に出す。
 - 互換性のない変更。どの種類のファイルも添付として預かる（`.docs/decisions/033-accept-any-file-and-serve-it-inert.md`）。PDF、JPEG、PNG、HEIC に限る確かめを外した。1つ25MBまでは変わらない。
   - 本体を返す `GET /api/system/attachments/:attachment` と `GET /api/work/tasks/:task/evidence/:attachment` の `Content-Type` は、いつも `application/octet-stream` になる。申告された元の種類は `X-Attachment-Content-Type` で返す。`Content-Security-Policy: sandbox` を足し、`Cache-Control` は `private, no-store, no-transform` になる。種類で表示を分けている利用側は、読む見出しを替える。
   - 種類の書式が崩れていれば、`attachment_content_type_invalid` で断る。`attachment_content_type_not_allowed` は無くなった。申告が無ければ `application/octet-stream` として記録する。

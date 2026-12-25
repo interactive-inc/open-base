@@ -165,7 +165,7 @@ pnpm run copy:tables --out ../app/packages/open-base/tables/notification.sql \
 - `--out` が、先に `copy:contexts` で写した先（`manifest.json` のある所）の中なら、SQLの経路と中身のSHA-256をmanifestの `tables` に残す。写す先の外なら残さず、そのことを知らせる。写す先の `manifest.json` が壊れていれば、SQLを書かずに止まる。
 - 利用側のmigrationには、取り出したSQLを中身を変えずに写す。利用側の試験では、取り出したSQLの要約値がmanifestの `tables` と同じことと、migrationの中身が取り出したSQLと同じことを確かめる。SQLと試験の期待を一緒に書き換えても、manifestとの違いで見つかる。
 - 取り出し直すときは、古いSQLを消すか、別の名前で書く。無くなったSQLは、次に `copy:tables` で書くときにmanifestから外れる。`copy:contexts` は `tables` を変えない。
-- 外部キー、trigger、viewが指すほかの表が足りないと、つながる先まで全て挙げて止まる。一緒に渡すか、前に足した表なら `--existing` で渡す。`--existing` の表はSQLに含まない。同じ形の表が、付くtriggerとその表を読むviewまで含めて既にあるときだけ使う。足りないviewは知らせない。
+- 外部キー、trigger、viewが指すほかの表が足りないと、つながる先まで全て挙げて止まる。一緒に渡すか、前に足した表なら `--existing` で渡す。`--existing` の表はSQLに含まない。同じ形の表が、付くtriggerとその表を読むviewまで含めて既にあるときだけ使う。表とtriggerが読むviewが足りなくても知らせない。出すviewがほかのviewを読むときは、`--existing` に無ければ一緒に出す。
 - `--existing` にはviewも渡せる。渡したviewの先の表は求めないので、読む表が元と違っていてよい。同じ名前と列のviewを、利用側が先に作る。
 - 今も有効なアカウントは、view `system_active_accounts`（`account_id`、主体の種類の `kind`、`created_at`）だけから読む。アカウントの表の形が違う利用側は、自分の表の上にこのviewを作れば、通知と承認のコードと表をそのまま使える。`created_at` は、アカウントと主体が別の時刻に作られるなら、後の方にする。
 - 当てる前に、名前の衝突を確かめる。SQLが作る表、索引、trigger、viewの名前を、利用側のD1の `sqlite_master` と照らす。同じ名前の違う表があれば足さない。

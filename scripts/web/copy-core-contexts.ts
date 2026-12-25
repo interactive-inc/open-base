@@ -202,23 +202,23 @@ export function readSchemaObjects(database: DatabaseSync): ReadonlyArray<SchemaO
 }
 
 /**
- * 表の外部キー、triggerとviewの本文が指す表。viewを指していれば、そのviewが読む表までたどる。
+ * 表の外部キー、triggerとviewの本文が指す表とview。viewを指していれば、そのviewが読む表までたどる。
  * 別名と表の名前を取り違えないように、足りない名前はSQLiteに答えさせる。表の改名はschema全体を読み直すので、
  * 参照先の無いtriggerとviewがあると、その名前を挙げて失敗する。
  */
-function readReferencedTables(
+function readReferences(
   relations: ReadonlyMap<string, SchemaObject>,
   object: SchemaObject,
 ): ReadonlySet<string> {
   using database = new DatabaseSync(":memory:")
-  const tables = new Set<string>()
+  const references = new Set<string>()
   const create = (item: SchemaObject | undefined) => {
     if (item === undefined) {
       throw new Error(`${object.name} の参照先が最終の形にありません`)
     }
     database.exec(item.sql)
-    if (item.type === "table") {
-      tables.add(item.name)
+    if (item.type !== "trigger") {
+      references.add(item.name)
     }
   }
   database.exec("CREATE TABLE schema_probe (id INTEGER)")
@@ -227,12 +227,12 @@ function readReferencedTables(
   }
   create(object)
   for (const key of database.prepare("SELECT * FROM pragma_foreign_key_list(?)").all(object.name)) {
-    tables.add(String(key.table))
+    references.add(String(key.table))
   }
   for (;;) {
     try {
       database.exec("ALTER TABLE schema_probe RENAME TO schema_probe_renamed")
-      return tables
+      return references
     } catch (cause) {
       const name = /no such table: main\.(\w+)/.exec(String(cause))?.[1]
       if (name === undefined) {
@@ -244,7 +244,7 @@ function readReferencedTables(
 }
 
 /**
- * 渡した表と、その表に付く索引とtrigger、その表を読むviewを作るSQL。
+ * 渡した表と、その表に付く索引とtrigger、その表を読むview、そのviewが読むほかのviewを作るSQL。
  * 指しているほかの表が、渡した表にも `existing`（写す先に既にある表とview）にも無ければ、足りない表を全て挙げて止まる。
  */
 export function extractTables(
@@ -252,9 +252,10 @@ export function extractTables(
   tables: ReadonlyArray<string>,
   existing: ReadonlyArray<string> = [],
 ): string {
-  const objects = readSchemaObjects(schema)
+  const all = readSchemaObjects(schema)
+  const objects = all.filter((object) => object.type !== "view" || !existing.includes(object.name))
   const relations = new Map(
-    objects
+    all
       .filter((object) => object.type === "table" || object.type === "view")
       .map((object) => [object.name, object]),
   )
@@ -275,10 +276,10 @@ export function extractTables(
     throw new Error(["最終の形にある表の名前を指定してください", ...unknown].join("\n"))
   }
 
-  const viewTables = new Map(
+  const viewReferences = new Map(
     objects
       .filter((object) => object.type === "view")
-      .map((view) => [view.name, readReferencedTables(relations, view)]),
+      .map((view) => [view.name, readReferences(relations, view)]),
   )
   const selected = new Set<SchemaObject>()
   const present = new Set([...tables, ...existing])
@@ -287,13 +288,23 @@ export function extractTables(
   for (const table of pending) {
     for (const object of objects) {
       const attached =
-        object.type === "view" ? viewTables.get(object.name)!.has(table) : object.table === table
+        object.type === "view"
+          ? viewReferences.get(object.name)!.has(table)
+          : object.table === table
       if (!attached || selected.has(object)) {
         continue
       }
       selected.add(object)
-      const references = object.type === "index" ? [] : readReferencedTables(relations, object)
+      const references = object.type === "index" ? [] : readReferences(relations, object)
       for (const name of references) {
+        const reference = relations.get(name)
+        if (reference?.type === "view") {
+          // triggerが読むviewは、そのviewが読む表と一緒に写す先にあるとみなす。
+          if (object.type === "view") {
+            selected.add(reference)
+          }
+          continue
+        }
         if (!present.has(name)) {
           present.add(name)
           missing.push(name)

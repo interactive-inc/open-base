@@ -271,6 +271,13 @@ describe("表の取り出し", () => {
     )
   })
 
+  test("写す先に既にあるviewは、そのviewが読む表を渡しても出さない", () => {
+    const accounts = ["system_accounts", "system_principals", "system_connectors"]
+    expect(apply(extractTables(schema, accounts, ["system_active_accounts"]))).toEqual(
+      attached(accounts),
+    )
+  })
+
   test("渡した表を読むviewも出し、viewが読むほかの表も求める", () => {
     expect(() => extractTables(schema, ["project_records"])).toThrow("project_revisions")
 
