@@ -112,6 +112,24 @@ test("契約は機能、契約台帳と取引先の権限、取引先の役割�
   expect((await call(path, contract)).status).toBe(409)
 })
 
+test("取引先の役割は、会社の時間帯で終わりの日が過ぎるまで使える", async () => {
+  const { subjectOf, call, grant } = await setup()
+  await grant("counterparty:read").run()
+  const ending = {
+    ...party,
+    relationships: [{ role: "customer", starts_on: null, ends_on: "2099-03-31" }],
+  }
+  expect((await call("external/counterparties", await subjectOf(ending))).status).toBe(200)
+  const concludeAt = (now: string) => {
+    const dated = { ...contract, id: crypto.randomUUID() }
+    return call(path, dated, undefined, undefined, undefined, undefined, now)
+  }
+  expect((await concludeAt("2099-03-31T14:59:59.999Z")).status).toBe(200)
+  const ended = await concludeAt("2099-03-31T15:00:00.000Z")
+  expect(ended.status).toBe(409)
+  expect(await ended.text()).toContain("contract_counterparty_inactive")
+})
+
 test("原本は本人が預けた未使用の添付だけを内容を固定して紐付ける", async () => {
   const { subjectOf, call, grant, upload, attachments, db, fixture } = await setup()
   await grant("counterparty:read").run()

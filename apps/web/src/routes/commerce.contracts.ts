@@ -54,6 +54,7 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("contract:write", "contract:read")
+    const today = c.var.businessDateOf(actor.now.toISOString())
     const checksCounterparty =
       command.change.type !== "terminated" && command.change.type !== "voided"
     if (checksCounterparty) {
@@ -75,7 +76,7 @@ export const POST = factory.createHandlers(
         (await new IsPartyActive(context).execute({
           id: command.counterparty_id,
           role: command.counterparty_role,
-          date: actor.now.toISOString().slice(0, 10),
+          date: today,
         })),
       isCounterpartyCurrent:
         checksCounterparty &&
@@ -86,10 +87,7 @@ export const POST = factory.createHandlers(
         })),
       isOwnerActive:
         command.owner_employee_id !== null &&
-        (await c.var.employees.allActiveOn(
-          [command.owner_employee_id],
-          c.var.businessDateOf(actor.now.toISOString()),
-        )),
+        (await c.var.employees.allActiveOn([command.owner_employee_id], today)),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
