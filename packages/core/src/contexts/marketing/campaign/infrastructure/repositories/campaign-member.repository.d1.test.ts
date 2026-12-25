@@ -197,7 +197,7 @@ test("キャンペーンを消すと名簿も消えて後から足せず、読�
   })
   expect(await isMember(first)).toBe(false)
   expect(await isMember(second)).toBe(true)
-  expect(await add(campaign, [first])).toBe(0)
+  expect(await add(campaign, [first])).toMatchObject({ code: "campaign_not_found" })
   expect(await isMember(first)).toBe(false)
   expect(await new IsCampaignMember(context).execute({ type: "person", id: second })).toBe(false)
 })

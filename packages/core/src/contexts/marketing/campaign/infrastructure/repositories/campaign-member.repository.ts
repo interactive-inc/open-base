@@ -115,7 +115,7 @@ export class CampaignMemberRepository {
 
   /**
    * まだ当たっていない相手として、何人でも一つのバッチで足し、足した人数を返す。もう居る相手の行は変えない。読んだ後に
-   * キャンペーンが消えていれば、持ち主の無い名簿を残さないよう、一人も足さない。
+   * キャンペーンが消えていれば、持ち主の無い名簿を残さないよう、一人も足さずに断る。
    */
   async add(
     addition: Readonly<{
@@ -127,6 +127,7 @@ export class CampaignMemberRepository {
   ) {
     const access = this.c.var.revisions.access
     const now = access.now.toISOString()
+    const campaign = sql`SELECT 1 FROM ${campaigns} WHERE ${campaigns.recordId} = ${addition.campaign_id} LIMIT 1`
     const statements: D1PreparedStatement[] = []
 
     for (let start = 0; start < addition.members.length; start += ADDED_AT_ONCE) {
@@ -142,7 +143,7 @@ export class CampaignMemberRepository {
             SELECT value ->> 0, value ->> 1, ${addition.campaign_id}, 1, 'pending', ${addition.assignee_employee_id},
               ${access.accountId}, ${now}, ${access.accountId}, ${now}, ${idempotencyKey}
             FROM json_each(${JSON.stringify(added)})
-            WHERE EXISTS (SELECT 1 FROM ${campaigns} WHERE ${campaigns.recordId} = ${addition.campaign_id})
+            WHERE EXISTS (${campaign})
             ON CONFLICT DO NOTHING`,
         ),
       )
@@ -152,10 +153,18 @@ export class CampaignMemberRepository {
       return 0
     }
 
-    const results = await this.c.env.DB.batch([...access.guards, ...statements])
+    const results = await this.c.env.DB.batch([
+      ...access.guards,
+      toD1Statement(this.c.env.DB, campaign),
+      ...statements,
+    ])
+
+    if (results[access.guards.length]?.results.length === 0) {
+      return new NotFoundError("campaign_not_found")
+    }
 
     return results
-      .slice(access.guards.length)
+      .slice(access.guards.length + 1)
       .reduce((total, result) => total + result.meta.changes, 0)
   }
 

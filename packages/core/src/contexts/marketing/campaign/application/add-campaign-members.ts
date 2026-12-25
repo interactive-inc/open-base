@@ -1,4 +1,4 @@
-import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { CampaignRepository } from "@open-base/core/marketing/campaign/infrastructure/repositories/campaign.repository"
 import type { CampaignMemberRepository } from "@open-base/core/marketing/campaign/infrastructure/repositories/campaign-member.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -67,6 +67,10 @@ export class AddCampaignMembers {
       },
       props.key,
     )
+
+    if (added instanceof ApplicationError) {
+      return added
+    }
 
     return {
       added,

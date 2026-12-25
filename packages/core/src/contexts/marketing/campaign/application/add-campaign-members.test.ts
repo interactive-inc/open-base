@@ -20,7 +20,13 @@ const memberOf = (extra: Partial<{ isExcluded: boolean; refusesCalls: boolean }>
   ...extra,
 })
 
-function add(state: { campaign?: ReturnType<typeof campaignOf> | null; listed?: number } = {}) {
+function add(
+  state: {
+    campaign?: ReturnType<typeof campaignOf> | null
+    listed?: number
+    failure?: NotFoundError
+  } = {},
+) {
   const added: Addition[] = []
   const found = state.campaign === undefined ? campaign : state.campaign
   const useCase = new AddCampaignMembers(unitContext, {
@@ -30,7 +36,7 @@ function add(state: { campaign?: ReturnType<typeof campaignOf> | null; listed?: 
     campaignMemberRepository: repositoryFake(CampaignMemberRepository, {
       add: async (addition: Addition) => {
         added.push(addition)
-        return addition.members.length - (state.listed ?? 0)
+        return state.failure ?? addition.members.length - (state.listed ?? 0)
       },
     }),
   })
@@ -69,4 +75,9 @@ test("無いキャンペーン、記録の無い相手、在籍していない�
     expect(await execute(extra)).toMatchObject({ constructor: type, code })
     expect(added).toEqual([])
   }
+})
+
+test("読んだ後にキャンペーンが消えていれば、もう居た数として返さずに断る", async () => {
+  const failure = new NotFoundError("campaign_not_found")
+  expect(await add({ failure }).execute()).toBe(failure)
 })
