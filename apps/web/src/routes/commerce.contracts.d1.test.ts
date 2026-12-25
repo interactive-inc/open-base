@@ -1,5 +1,8 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { employedApiFixture } from "@tests/employed-api"
 import { insertPendingAttachment } from "@tests/system/insert-pending-attachment.test-support"
 import { insertPendingAttachments } from "@tests/system/insert-pending-attachments.test-support"
@@ -50,6 +53,7 @@ const contract = {
   counterparty_revision: 1,
   counterparty_name: party.name,
   counterparty_role: "customer",
+  owner_employee_id: null as string | null,
   kind: "quasi_mandate",
   consumer: false,
   formation: "electronic",
@@ -67,6 +71,13 @@ const contract = {
   termination: null as unknown,
   change: { type: "concluded" } as Record<string, string>,
   reason: "Signed",
+}
+const draft = {
+  ...contract,
+  concluded_on: null,
+  status: "draft",
+  change: { type: "drafted" },
+  reason: "Under review",
 }
 const path = "commerce/contracts"
 
@@ -241,9 +252,9 @@ test("変更、更新、解約を版として足し、期限の近い契約と�
       { revision: 1, change: { type: "concluded" }, deadline_on: "2027-03-01" },
     ],
   })
-  expect((await call(path + "?id=" + contract.id + "&history=true&due_by=2027-01-01")).status).toBe(
-    400,
-  )
+  expect(
+    await (await call(path + "?id=" + contract.id + "&history=true&due_by=2027-12-31")).json(),
+  ).toMatchObject({ data: [{ revision: 1 }] })
   const voided = {
     ...terminated,
     expected_revision: 3,
@@ -288,4 +299,176 @@ test("義務の件数と条件の長さでは断らず、要求の本文が大�
   expect(saved.data[0]!.terms).toBe(long.terms)
   const oversized = { ...contract, id: crypto.randomUUID(), terms: "x".repeat(1_000_000) }
   expect((await call(path, oversized)).status).toBe(413)
+})
+
+test("締結前の版は原本だけでも足せ、直してから締結するか取り消し、締結は同時に送っても一度だけにする", async () => {
+  const { subjectOf, call, grant, upload, db } = await setup()
+  await grant("counterparty:read").run()
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
+  const idsOf = async (query: string) =>
+    ((await (await call(`${path}?${query}`)).json()) as { data: { id: string }[] }).data.map(
+      (item) => item.id,
+    )
+  const original = await upload("draft")
+  const first = { ...draft, terms: null, documents: [original] }
+  for (const invalid of [
+    { documents: [] },
+    { concluded_on: "2026-03-20" },
+    { status: "active" },
+    { change: { type: "concluded" } },
+  ]) {
+    expect((await call(path, { ...first, ...invalid })).status).toBe(400)
+  }
+  expect((await call(path, { ...first, counterparty_role: "supplier" })).status).toBe(409)
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect(await (await call(path, first, key)).json()).toEqual({ id: contract.id, revision: 1 })
+  }
+  expect((await call(path, { ...first, name: "Other" }, key)).status).toBe(409)
+
+  const revised = {
+    ...first,
+    expected_revision: 1,
+    name: "Maintenance and support",
+    starts_on: "2026-05-01",
+    documents: [original, await upload("review")],
+  }
+  expect((await call(path, { ...revised, documents: [] })).status).toBe(400)
+  expect((await call(path, { ...revised, counterparty_id: crypto.randomUUID() })).status).toBe(409)
+  expect((await call(path, revised)).status).toBe(200)
+  const abandoned = { ...draft, id: crypto.randomUUID() }
+  expect((await call(path, abandoned)).status).toBe(200)
+  expect(await idsOf("status=draft")).toEqual([contract.id, abandoned.id].sort())
+  expect(await idsOf("due_by=2099-12-31")).toEqual([])
+
+  const signed = { ...contract, expected_revision: 2, documents: revised.documents }
+  for (const missing of [{ concluded_on: null }, { terms: null }]) {
+    expect((await call(path, { ...signed, ...missing })).status).toBe(400)
+  }
+  const attempts = await Promise.all([
+    call(path, signed),
+    call(path, { ...signed, concluded_on: "2026-03-21" }),
+  ])
+  expect(attempts.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
+  expect((await call(path, { ...revised, expected_revision: 3 })).status).toBe(409)
+  expect(await idsOf("status=active")).toEqual([contract.id])
+
+  const voided = {
+    ...abandoned,
+    expected_revision: 1,
+    status: "voided",
+    change: { type: "voided" },
+    reason: "Not agreed",
+  }
+  expect((await call(path, voided)).status).toBe(200)
+  expect(await idsOf("status=draft")).toEqual([])
+  expect(await idsOf("status=voided")).toEqual([abandoned.id])
+  expect(await (await call(`${path}?id=${contract.id}&history=true`)).json()).toMatchObject({
+    data: [
+      { revision: 3, status: "active", deadline_on: "2027-03-01" },
+      { revision: 2, status: "draft", concluded_on: null, terms: null, deadline_on: null },
+      { revision: 1, change: { type: "drafted" } },
+    ],
+  })
+  expect(
+    await db
+      .prepare(
+        "SELECT count(*) AS n FROM system_audit_events WHERE action='contract.record.saved' AND target_id=?",
+      )
+      .bind(contract.id)
+      .first("n"),
+  ).toBe(3)
+})
+
+test("判断の日の範囲で絞ると、期限を過ぎた契約に埋もれず、近い契約だけを返す", async () => {
+  const { subjectOf, call, grant } = await setup()
+  await grant("counterparty:read").run()
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
+  const ending = (ends_on: string) => ({
+    ...contract,
+    id: crypto.randomUUID(),
+    starts_on: "2025-01-01",
+    ends_on,
+    renewal: { type: "none" },
+  })
+  const [overdue, near, far] = [ending("2026-03-31"), ending("2026-12-31"), ending("2027-12-31")]
+  for (const record of [overdue, near, far]) {
+    expect((await call(path, record)).status).toBe(200)
+  }
+  const due = async (query: string) =>
+    ((await (await call(`${path}?${query}`)).json()) as { data: { id: string }[] }).data.map(
+      (item) => item.id,
+    )
+  expect(await due("due_from=2026-12-01&due_by=2027-01-31")).toEqual([near.id])
+  expect(await due("due_from=2026-12-31&due_by=2026-12-31")).toEqual([near.id])
+  expect(await due("due_from=2026-12-01")).toEqual([near.id, far.id].sort())
+  expect(await due("due_by=2027-01-31")).toEqual([overdue.id, near.id].sort())
+  expect((await call(`${path}?due_from=2027-01-31&due_by=2026-12-01`)).status).toBe(400)
+})
+
+test("担当の従業員で契約を絞り、担当を変えるときだけ在籍を確かめる", async () => {
+  const { subjectOf, call, grant, db, fixture, person } = await setup()
+  await grant("counterparty:read").run()
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
+  const save = async (body: unknown, now?: string) => {
+    const response = await call(path, body, undefined, undefined, undefined, person, now)
+    return { status: response.status, ...((await response.json()) as Record<string, unknown>) }
+  }
+  const ownedBy = async (employeeId: string) =>
+    (
+      (await (await call(`${path}?owner_employee_id=${employeeId}`)).json()) as {
+        data: { id: string }[]
+      }
+    ).data.map((item) => item.id)
+  const owner = fixture.people[0]!.employeeId
+  const owned = { ...contract, owner_employee_id: owner }
+  expect(await save({ ...owned, owner_employee_id: "employee:1" })).toMatchObject({
+    status: 409,
+    error: "contract_owner_unavailable",
+  })
+  expect((await call(path, { ...contract, owner_employee_id: undefined })).status).toBe(400)
+  expect(await save(owned)).toMatchObject({ status: 200, revision: 1 })
+  const other = { ...contract, id: crypto.randomUUID(), owner_employee_id: person.employeeId }
+  expect(await save(other)).toMatchObject({ status: 200 })
+  expect(await ownedBy(owner)).toEqual([contract.id])
+  expect(await ownedBy(person.employeeId)).toEqual([other.id])
+
+  // 担当の雇用が終わった後も、担当を替えない更新は記録できる。新しく担当にはできない。
+  const found = await new RevisionFixture({ database: db }).findMany({
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
+    types: ["employment"],
+    employmentEmployeeIds: [owner],
+  })
+  const employment = found.ok ? found.resources[0]! : expect.fail()
+  const dayAfter = (days: number) => new Date(fixture.at.getTime() + days * 86400000).toISOString()
+  await fixture.write([
+    {
+      ...employment,
+      revision: employment.revision + 1,
+      effectiveTo: CalendarDateValue.restore(dayAfter(10).slice(0, 10)),
+    },
+  ])
+  const renewed = {
+    ...owned,
+    expected_revision: 1,
+    starts_on: "2027-04-01",
+    ends_on: "2028-03-31",
+    change: { type: "renewed", decided_on: "2027-03-02" },
+    reason: "Not objected",
+  }
+  expect(await save(renewed, dayAfter(20))).toMatchObject({ status: 200, revision: 2 })
+  const corrected = { ...other, expected_revision: 1, change: { type: "corrected" } }
+  expect(await save({ ...corrected, owner_employee_id: owner }, dayAfter(20))).toMatchObject({
+    status: 409,
+    error: "contract_owner_unavailable",
+  })
+
+  // 担当だけを替えられ、同じ版を同時に直した二つは、片方だけが残る。
+  const next = { ...renewed, expected_revision: 2, change: { type: "corrected" } }
+  const attempts = await Promise.all([
+    save({ ...next, owner_employee_id: person.employeeId }),
+    save({ ...next, owner_employee_id: null }),
+  ])
+  expect(attempts.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
+  expect(await ownedBy(owner)).toEqual([])
 })

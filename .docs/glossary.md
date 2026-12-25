@@ -400,7 +400,7 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 契約 - Contract
 
-取引先と締結した条件、期間、更新、解約を版で持つ記録。変更と更新は新しい版にし、締結した版は変えない。[[features/commerce/contracts|契約]]
+取引先と合意しようとしているか、締結した条件、期間、更新、解約を版で持つ記録。変更と更新は新しい版にし、締結した版は変えない。[[features/commerce/contracts|契約]]
 
 ## 購買 - Purchase
 

@@ -57,6 +57,7 @@ const termination = z
   })
   .refine((value) => value.notified_on <= value.terminated_on, "notice after termination")
 const operation = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("drafted") }),
   z.strictObject({ type: z.literal("concluded") }),
   z.strictObject({
     type: z.literal("amended"),
@@ -69,7 +70,10 @@ const operation = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("voided") }),
 ])
 
-/** 契約の一つの版。締結、変更、更新、訂正、解約、取消を `change` で区別する。 */
+/**
+ * 契約の一つの版。締結前の版、締結、変更、更新、訂正、解約、取消を `change` で区別する。直すときも、担当を必ず送る。書き忘れて
+ * 前の担当を消すことを防ぐ。
+ */
 export const contractInputSchema = z
   .strictObject({
     id: z.uuid().lowercase(),
@@ -80,6 +84,11 @@ export const contractInputSchema = z
     counterparty_revision: z.number().int().min(1).max(2147483647),
     counterparty_name: text,
     counterparty_role: z.enum(["customer", "supplier", "partner"]),
+    /** 更新や終了の判断が近いことを知らせる、担当の従業員。決まっていなければ null。 */
+    owner_employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .nullable(),
     kind: z.enum([
       "sale",
       "contracting",
@@ -93,7 +102,8 @@ export const contractInputSchema = z
     ]),
     consumer: z.boolean(),
     formation: z.enum(["electronic", "paper"]),
-    concluded_on: date,
+    /** 締結した日。締結前なら null。 */
+    concluded_on: date.nullable(),
     starts_on: date,
     ends_on: date.nullable(),
     renewal,
@@ -101,9 +111,10 @@ export const contractInputSchema = z
     pricing,
     pricing_note: note.nullable(),
     obligations: z.array(obligation),
-    terms: z.string().trim().min(1),
+    /** 条件の文。締結前で、原本に書いてあるなら null。 */
+    terms: z.string().trim().min(1).nullable(),
     documents: z.array(original),
-    status: z.enum(["active", "terminated", "voided"]),
+    status: z.enum(["draft", "active", "terminated", "voided"]),
     termination: termination.nullable(),
     change: operation,
     reason: note,

@@ -84,6 +84,7 @@ const contract = {
   counterparty_revision: 1,
   counterparty_name: supplier.name,
   counterparty_role: "supplier",
+  owner_employee_id: null,
   kind: "master",
   consumer: false,
   formation: "electronic",
@@ -401,6 +402,25 @@ test("契約を参照する依頼は、契約の権限と、同じ取引先と�
       })
     ).status,
   ).toBe(409)
+  // 締結前の契約は断り、締結した後も、合意していない締結前の版は指せない。
+  const draft = {
+    ...contract,
+    id: crypto.randomUUID(),
+    concluded_on: null,
+    status: "draft",
+    change: { type: "drafted" },
+  }
+  expect((await call("commerce/contracts", draft)).status).toBe(200)
+  const early = { ...linked, contract: { id: draft.id, revision: 1 } }
+  const refused = await call(path, early)
+  expect(refused.status).toBe(409)
+  expect(await refused.text()).toContain("purchase_contract_unavailable")
+  const signed = { ...contract, id: draft.id, expected_revision: 1 }
+  expect((await call("commerce/contracts", signed)).status).toBe(200)
+  expect((await call(path, early)).status).toBe(409)
+  const agreed = { ...early, id: crypto.randomUUID(), contract: { id: draft.id, revision: 2 } }
+  expect((await call(path, agreed)).status).toBe(200)
+
   expect((await call(path, linked)).status).toBe(200)
   // 契約は、会社の時間帯で終わりの日が過ぎるまで指せる。
   const ending = { ...contract, id: crypto.randomUUID(), ends_on: "2099-03-31" }

@@ -213,6 +213,7 @@ test("契約の参照は契約の参照権限と、同じ取引先との有効�
     counterparty_revision: 1,
     counterparty_name: vendor.name,
     counterparty_role: "supplier",
+    owner_employee_id: null,
     kind: "license",
     consumer: false,
     formation: "electronic",
@@ -254,6 +255,25 @@ test("契約の参照は契約の参照権限と、同じ取引先との有効�
   const early = await call(licenses, { ...license, contract: { ...reference, id: upcoming.id } })
   expect(early.status).toBe(409)
   expect(await early.text()).toContain("license_contract_unavailable")
+  // 締結前の契約は断り、締結した後も、合意していない締結前の版は指せない。
+  const draft = {
+    ...contract,
+    id: crypto.randomUUID(),
+    concluded_on: null,
+    status: "draft",
+    change: { type: "drafted" },
+  }
+  expect((await call("commerce/contracts", draft)).status).toBe(200)
+  const drafted = { ...license, id: crypto.randomUUID(), contract: { ...reference, id: draft.id } }
+  const refused = await call(licenses, drafted)
+  expect(refused.status).toBe(409)
+  expect(await refused.text()).toContain("license_contract_unavailable")
+  const signed = { ...contract, id: draft.id, expected_revision: 1 }
+  expect((await call("commerce/contracts", signed)).status).toBe(200)
+  expect((await call(licenses, drafted)).status).toBe(409)
+  expect(
+    (await call(licenses, { ...drafted, contract: { ...drafted.contract, revision: 2 } })).status,
+  ).toBe(200)
   expect((await call(licenses, license)).status).toBe(200)
 
   const terminated = {

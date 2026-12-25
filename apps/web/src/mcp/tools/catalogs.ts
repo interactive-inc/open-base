@@ -71,7 +71,7 @@ export function registerCatalogTools(server: McpServer) {
     [
       "contract",
       contractInputSchema,
-      "contracts with counterparties. Each change is a new version: conclude once, then amend, renew, correct, terminate or void. Renewals are never created automatically. Attach originals you uploaded as unused attachments.",
+      "contracts with counterparties. Each change is a new version: draft it while it is still being agreed, conclude once, then amend, renew, correct, terminate or void. Drafting is optional; a contract already signed starts concluded. A draft has concluded_on null, may be redrafted freely except for the counterparty, may leave terms null when an original is attached, and is refused by purchases, invoices and licenses. Concluding needs concluded_on and terms. Renewals are never created automatically. owner_employee_id is the employee in charge, to be told when a renewal or end decision is near; always send it, null when nobody is, and any version may change it, a correction may change only it. A new one must be active today. Attach originals you uploaded as unused attachments.",
     ],
     [
       "purchase",
@@ -201,6 +201,18 @@ export function registerCatalogTools(server: McpServer) {
           : {}),
         ...(catalog === "contract"
           ? {
+              status: z.enum(["draft", "active", "terminated", "voided"]).optional(),
+              owner_employee_id: z
+                .string()
+                .regex(/^\S{1,128}$/)
+                .optional()
+                .describe("Only contracts this employee is in charge of"),
+              due_from: z.iso
+                .date()
+                .optional()
+                .describe(
+                  "Only active contracts whose renewal or end deadline is on or after this date. Send today to leave out the ones already past it",
+                ),
               due_by: z.iso
                 .date()
                 .optional()

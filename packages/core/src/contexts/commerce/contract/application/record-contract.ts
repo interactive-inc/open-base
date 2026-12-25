@@ -18,6 +18,7 @@ type Props = Readonly<{
   counterparty_revision: number
   counterparty_name: string
   counterparty_role: "customer" | "supplier" | "partner"
+  owner_employee_id: string | null
   kind:
     | "other"
     | "sale"
@@ -30,7 +31,7 @@ type Props = Readonly<{
     | "master"
   consumer: boolean
   formation: "electronic" | "paper"
-  concluded_on: string
+  concluded_on: string | null
   starts_on: string
   ends_on: string | null
   renewal:
@@ -50,7 +51,7 @@ type Props = Readonly<{
     | { method: "unit"; currency: string; unit_minor: number; unit: string }
   pricing_note: string | null
   obligations: { party: "self" | "counterparty"; description: string; due_on: string | null }[]
-  terms: string
+  terms: string | null
   documents: {
     attachment_id: string
     sha256: string
@@ -58,13 +59,14 @@ type Props = Readonly<{
     content_type: string
     byte_size: number
   }[]
-  status: "active" | "terminated" | "voided"
+  status: "draft" | "active" | "terminated" | "voided"
   termination: {
     notified_on: string
     terminated_on: string
     initiated_by: "self" | "counterparty" | "mutual"
   } | null
   change:
+    | { type: "drafted" }
     | { type: "concluded" }
     | { type: "amended"; agreed_on: string; effective_on: string }
     | { type: "renewed"; decided_on: string }
@@ -73,15 +75,18 @@ type Props = Readonly<{
     | { type: "voided" }
   reason: string
   key: string
-  /** 取引先が利用中で、契約の役割が今日有効か。新しく合意する版で使う。 */
+  /** 取引先が利用中で、契約の役割が今日有効か。締結前の版と、新しく合意する版で使う。 */
   isCounterpartyActive: boolean
   /** 取引先の名前と版が最新か。取引先の版を直す訂正でも使う。 */
   isCounterpartyCurrent: boolean
+  /** 担当の従業員が今日在籍しているか。担当を変えるときだけ使う。 */
+  isOwnerActive: boolean
 }>
 
 /**
  * 契約の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。
- * 取引先は保存の前に確かめ、原本の添付は版の追記と同時に紐付ける。
+ * 取引先は保存の前に確かめ、原本の添付は版の追記と同時に紐付ける。担当の従業員の在籍は、担当を変えるときだけ
+ * 確かめるので、担当が退職した契約も、更新と解約を記録できる。
  */
 export class RecordContract {
   constructor(
@@ -101,6 +106,7 @@ export class RecordContract {
       counterparty_revision: props.counterparty_revision,
       counterparty_name: props.counterparty_name,
       counterparty_role: props.counterparty_role,
+      owner_employee_id: props.owner_employee_id,
       kind: props.kind,
       consumer: props.consumer,
       formation: props.formation,
@@ -134,10 +140,8 @@ export class RecordContract {
       return contract
     }
 
-    const check = new ContractTransitionService().counterpartyCheck(
-      loaded.latest?.version ?? null,
-      command,
-    )
+    const previous = loaded.latest?.version ?? null
+    const check = new ContractTransitionService().counterpartyCheck(previous, command)
 
     if (check === "active" && !props.isCounterpartyActive) {
       return new ConflictError("contract_counterparty_inactive")
@@ -145,6 +149,10 @@ export class RecordContract {
 
     if (check !== "none" && !props.isCounterpartyCurrent) {
       return new ConflictError("contract_counterparty_outdated")
+    }
+
+    if (command.changesOwner(previous) && !props.isOwnerActive) {
+      return new ConflictError("contract_owner_unavailable")
     }
 
     return this.deps.contractRepository.save(contract, props.key)

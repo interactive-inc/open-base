@@ -83,6 +83,7 @@ const contract = {
   counterparty_revision: 1,
   counterparty_name: "Buyer",
   counterparty_role: "customer",
+  owner_employee_id: "employee-1",
   kind: "quasi_mandate",
   consumer: false,
   formation: "electronic",
@@ -151,10 +152,18 @@ export const commerceCases: ToolCase[] = [
   },
   {
     tool: "contract_records",
-    args: { due_by: "2027-03-31" },
+    args: { due_from: "2027-03-01", due_by: "2027-03-31", owner_employee_id: "employee-1" },
     method: "GET",
     path: "/commerce/contracts",
-    query: { due_by: "2027-03-31" },
+    query: { due_from: "2027-03-01", due_by: "2027-03-31", owner_employee_id: "employee-1" },
+  },
+  {
+    tool: "contract_records",
+    args: { status: "draft" },
+    rejectedArgs: [{ status: "signed" }],
+    method: "GET",
+    path: "/commerce/contracts",
+    query: { status: "draft" },
   },
   {
     tool: "opportunity_records",

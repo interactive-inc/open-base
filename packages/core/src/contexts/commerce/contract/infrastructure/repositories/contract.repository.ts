@@ -1,7 +1,7 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { ContractDocumentAdapter } from "@open-base/core/commerce/contract/infrastructure/adapters/contract-document.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { sql } from "drizzle-orm"
+import { and, sql } from "drizzle-orm"
 import { contractCatalogRevisions } from "@open-base/core/database/schema/commerce/contract"
 import { ContractEntity } from "@open-base/core/commerce/contract/domain/entities/contract.entity"
 import { ContractChangeValue } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
@@ -19,6 +19,7 @@ const rowSchema = z.strictObject({
   counterparty_revision: z.number(),
   counterparty_name: z.string(),
   counterparty_role: z.enum(["customer", "supplier", "partner"]),
+  owner_employee_id: z.string().nullable(),
   kind: z.enum([
     "sale",
     "contracting",
@@ -32,7 +33,7 @@ const rowSchema = z.strictObject({
   ]),
   consumer: z.boolean(),
   formation: z.enum(["electronic", "paper"]),
-  concluded_on: z.string(),
+  concluded_on: z.string().nullable(),
   starts_on: z.string(),
   ends_on: z.string().nullable(),
   renewal: z.discriminatedUnion("type", [
@@ -69,7 +70,7 @@ const rowSchema = z.strictObject({
       due_on: z.string().nullable(),
     }),
   ),
-  terms: z.string(),
+  terms: z.string().nullable(),
   documents: z.array(
     z.strictObject({
       attachment_id: z.string(),
@@ -79,7 +80,7 @@ const rowSchema = z.strictObject({
       byte_size: z.number(),
     }),
   ),
-  status: z.enum(["active", "terminated", "voided"]),
+  status: z.enum(["draft", "active", "terminated", "voided"]),
   termination: z
     .strictObject({
       notified_on: z.string(),
@@ -88,6 +89,7 @@ const rowSchema = z.strictObject({
     })
     .nullable(),
   change: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("drafted") }),
     z.strictObject({ type: z.literal("concluded") }),
     z.strictObject({
       type: z.literal("amended"),
@@ -106,20 +108,42 @@ const rowSchema = z.strictObject({
 
 const storage = { table: contractCatalogRevisions, target: "contract" }
 
+/** 契約の検索。状態、担当の従業員、更新か終了の判断が要る日の範囲を組み合わせる。 */
+type ContractQuery = CatalogQuery &
+  Readonly<{
+    status?: "draft" | "active" | "terminated" | "voided"
+    owner_employee_id?: string
+    due_from?: string
+    due_by?: string
+  }>
+
 export class ContractRepository {
   constructor(private readonly c: Context) {}
 
-  /** `due_by` を指定すると、その日までに更新か終了の判断が要る有効な契約の最新版だけを返す。 */
-  list(query: CatalogQuery & { due_by?: string }) {
+  /**
+   * 契約の最新の版か、一つの契約のすべての版を返す。絞り込みは返す版の値を比べる。判断が要る日は有効な契約だけが持つので、
+   * `due_from` か `due_by` で絞ると有効な契約だけになる。項目の場所は、束縛した値で渡すと索引が使われないので、文に直に書く。
+   */
+  list(query: ContractQuery) {
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
           sql`json_extract(current.snapshot_json,'$.counterparty_id')=${search} OR instr(lower(coalesce(json_extract(current.snapshot_json,'$.reference'),'')),lower(${search}))>0`,
-        scope:
+        scope: and(
+          query.status === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.status')=${query.status}`,
+          query.owner_employee_id === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.owner_employee_id')=${query.owner_employee_id}`,
+          query.due_from === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.deadline_on')>=${query.due_from}`,
           query.due_by === undefined
             ? undefined
             : sql`json_extract(current.snapshot_json,'$.deadline_on')<=${query.due_by}`,
+        ),
       },
       query,
     )
@@ -163,6 +187,7 @@ export class ContractRepository {
       counterparty_revision: contract.version.counterparty_revision,
       counterparty_name: contract.version.counterparty_name,
       counterparty_role: contract.version.counterparty_role,
+      owner_employee_id: contract.version.owner_employee_id,
       kind: contract.version.kind,
       consumer: contract.version.consumer,
       formation: contract.version.formation,

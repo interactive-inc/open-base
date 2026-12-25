@@ -766,6 +766,7 @@ test("契約から作る請求書は請求する期間に有効な契約を指�
     id: contractId,
     expected_revision: revision - 1,
     counterparty_id: customer.id,
+    owner_employee_id: null,
     status: "active",
     starts_on: "2027-04-01",
     ends_on: "2028-03-31",
@@ -800,6 +801,40 @@ test("契約から作る請求書は請求する期間に有効な契約を指�
   const terminated = await send("invoices", billed("2027-06-01", "2027-06-30"))
   expect(terminated.status).toBe(409)
   expect(await terminated.text()).toContain("invoice_contract_inactive")
+})
+
+test("締結前の契約からは請求書を作れず、締結した後も締結前の版は指せない", async () => {
+  const { send, insert } = await setup()
+  const contractId = crypto.randomUUID()
+  const contract = (revision: number, status: string, type: string) => ({
+    id: contractId,
+    expected_revision: revision - 1,
+    counterparty_id: customer.id,
+    owner_employee_id: null,
+    status,
+    starts_on: "2027-04-01",
+    ends_on: "2028-03-31",
+    change: { type },
+  })
+  const billed = (contract_revision: number) =>
+    invoice([line(50000)], {
+      basis: {
+        type: "contract",
+        contract_id: contractId,
+        contract_revision,
+        period: { starts_on: "2027-04-01", ends_on: "2027-04-30" },
+      },
+    })
+  const refused = async (revision: number) => {
+    const response = await send("invoices", billed(revision))
+    return { status: response.status, text: await response.text() }
+  }
+  const inactive = { status: 409, text: expect.stringContaining("invoice_contract_inactive") }
+  await insert("contract_catalog_revisions", contractId, 1, contract(1, "draft", "drafted"))
+  expect(await refused(1)).toEqual(inactive)
+  await insert("contract_catalog_revisions", contractId, 2, contract(2, "active", "concluded"))
+  expect(await refused(1)).toEqual(inactive)
+  expect((await send("invoices", billed(2))).status).toBe(200)
 })
 
 test("交付と入金は仕訳の下書きを同じバッチで作り、締めた期間の日付でも下書きは作り、計上は拒否する", async () => {

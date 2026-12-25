@@ -3,10 +3,12 @@ import type { ContractChangeValue } from "@open-base/core/commerce/contract/doma
 type Field = keyof ContractChangeValue
 
 export class ContractTransitionService {
+  /** 契約の内容ではない項目。担当の従業員も含め、どの版でも替えられるようにする。 */
   private static readonly RECORD_FIELDS = new Set<string>([
     "expected_revision",
     "change",
     "reason",
+    "owner_employee_id",
     "documents",
     "status",
     "termination",
@@ -72,13 +74,17 @@ export class ContractTransitionService {
     )
   }
 
-  /** 直前の版から次の版へ移れるか。締結は最初の版だけで、取消した契約には版を足せない。 */
+  /**
+   * 直前の版から次の版へ移れるか。締結前の版だけを、内容を自由に直した締結前の版か、締結した版にできる。取消した契約には
+   * 版を足せない。
+   */
   allowsTransition(previous: ContractChangeValue, next: ContractChangeValue) {
     const termination = JSON.stringify(previous.termination) === JSON.stringify(next.termination)
 
     switch (next.change.type) {
+      case "drafted":
       case "concluded":
-        return false
+        return previous.status === "draft"
       case "amended":
         return (
           previous.status === "active" &&
@@ -92,7 +98,9 @@ export class ContractTransitionService {
         return (
           previous.status === next.status &&
           this.sameTerms(previous, next, ContractTransitionService.CORRECTABLE) &&
-          (!this.sameTerms(previous, next) || !termination)
+          (!this.sameTerms(previous, next) ||
+            !termination ||
+            previous.owner_employee_id !== next.owner_employee_id)
         )
       case "terminated":
         return this.terminates(previous, next)
@@ -101,11 +109,13 @@ export class ContractTransitionService {
     }
   }
 
-  /** 取引先の台帳に照合する範囲。新しく合意する版は有効な取引先、取引先の版を直す訂正は版だけを照合する。 */
+  /**
+   * 取引先の台帳に照合する範囲。締結前の版と、新しく合意する版は有効な取引先、取引先の版を直す訂正は版だけを照合する。
+   */
   counterpartyCheck(previous: ContractChangeValue | null, next: ContractChangeValue) {
     const type = next.change.type
 
-    if (type === "concluded" || type === "amended" || type === "renewed") {
+    if (type === "drafted" || type === "concluded" || type === "amended" || type === "renewed") {
       return "active" as const
     }
 

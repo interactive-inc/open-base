@@ -33,6 +33,7 @@ const concluded: Fields = {
   counterparty_revision: 1,
   counterparty_name: "Example Customer",
   counterparty_role: "customer",
+  owner_employee_id: null,
   kind: "quasi_mandate",
   consumer: false,
   formation: "electronic",
@@ -52,7 +53,17 @@ const concluded: Fields = {
   reason: "Signed",
 }
 
-/** 直前の版に次の版を足した結果。直前の版が無ければ締結する。 */
+/** 締結前の版。条件は原本に書いてある。 */
+const draft: Fields = {
+  ...concluded,
+  concluded_on: null,
+  terms: null,
+  status: "draft",
+  change: { type: "drafted" },
+  reason: "Under review",
+}
+
+/** 直前の版に次の版を足した結果。直前の版が無ければ最初の版にする。 */
 function change(previous: ContractEntity | null, fields: Fields) {
   const command = new ContractChangeValue(fields)
   return previous ? previous.change(command) : ContractEntity.open(command)
@@ -74,7 +85,7 @@ function checkOf(previous: ContractEntity | null, fields: Fields) {
   )
 }
 
-test("締結は最初の版だけで、更新の申し出の期限を判断の日にする", () => {
+test("初めから締結した契約は二度締結できず、更新の申し出の期限を判断の日にする", () => {
   const contract = apply(null, concluded)
   expect(contract.version.deadlineOn).toBe("2027-03-01")
   expect(contract.addedDocuments).toEqual([document])
@@ -108,6 +119,10 @@ test("一つの版の中の矛盾を拒否する", () => {
     { ends_on: null },
     { status: "terminated" },
     { documents: [document, document] },
+    { concluded_on: null },
+    { terms: null },
+    { status: "draft" },
+    { change: { type: "drafted" } },
     {
       termination: { notified_on: "2026-05-01", terminated_on: "2026-06-30", initiated_by: "self" },
     },
@@ -116,6 +131,125 @@ test("一つの版の中の矛盾を拒否する", () => {
       () => new ContractChangeValue({ ...concluded, ...invalid } as ContractChangeValue),
     ).toThrow(ZodError)
   }
+  for (const invalid of [
+    { concluded_on: "2026-03-20" },
+    { documents: [] },
+    { status: "active" },
+    {
+      termination: { notified_on: "2026-05-01", terminated_on: "2026-06-30", initiated_by: "self" },
+    },
+  ]) {
+    expect(() => new ContractChangeValue({ ...draft, ...invalid } as ContractChangeValue)).toThrow(
+      ZodError,
+    )
+  }
+})
+
+test("締結前の版は相手のほかを何度でも直せ、締結か取消で終わり、締結した契約は締結前に戻せない", () => {
+  const first = apply(null, draft)
+  expect(first.version.deadlineOn).toBeNull()
+  expect(checkOf(null, draft)).toBe("active")
+  const review = { ...document, attachment_id: crypto.randomUUID() }
+  const revised: Fields = {
+    ...draft,
+    expected_revision: 1,
+    name: "Maintenance and support",
+    kind: "contracting",
+    starts_on: "2026-05-01",
+    ends_on: null,
+    renewal: { type: "none" },
+    pricing: { method: "none" },
+    documents: [document, review],
+  }
+  const second = apply(first, revised)
+  expect(second.addedDocuments).toEqual([review])
+  expect(checkOf(first, revised)).toBe("active")
+  const skipping: Partial<Fields>[] = [
+    { counterparty_id: crypto.randomUUID() },
+    { documents: [review] },
+    {
+      ...concluded,
+      change: { type: "amended", agreed_on: "2026-08-01", effective_on: "2026-09-01" },
+    },
+    { ...concluded, change: { type: "renewed", decided_on: "2027-02-20" } },
+    { ...concluded, change: { type: "corrected" } },
+  ]
+  for (const invalid of skipping) {
+    expectFailure(
+      change(first, { ...revised, ...invalid, expected_revision: 1 }),
+      ConflictError,
+      "invalid_contract_transition",
+    )
+  }
+
+  const signed: Fields = { ...concluded, expected_revision: 2, documents: [document, review] }
+  const contract = apply(second, signed)
+  expect(contract.version.deadlineOn).toBe("2027-03-01")
+  expect(checkOf(second, signed)).toBe("active")
+  for (const again of [signed, { ...draft, documents: signed.documents }]) {
+    expectFailure(
+      change(contract, { ...again, expected_revision: 3 }),
+      ConflictError,
+      "invalid_contract_transition",
+    )
+  }
+
+  const abandoned: Fields = {
+    ...revised,
+    expected_revision: 2,
+    status: "voided",
+    change: { type: "voided" },
+    reason: "Not agreed",
+  }
+  expect(checkOf(second, abandoned)).toBe("none")
+  expectFailure(
+    change(second, { ...abandoned, name: "Other" }),
+    ConflictError,
+    "invalid_contract_transition",
+  )
+  expectFailure(
+    change(apply(second, abandoned), { ...signed, expected_revision: 3 }),
+    ConflictError,
+    "contract_voided",
+  )
+})
+
+test("担当の従業員はどの版でも替えられ、担当だけを替えるときは訂正にする", () => {
+  const first = apply(null, concluded)
+  const renewed: Fields = {
+    ...concluded,
+    expected_revision: 1,
+    owner_employee_id: "employee-1",
+    starts_on: "2027-04-01",
+    ends_on: "2028-03-31",
+    change: { type: "renewed", decided_on: "2027-02-20" },
+    reason: "Not objected",
+  }
+  const second = apply(first, renewed)
+  expect(second.version.changesOwner(first.version)).toBe(true)
+  const reassigned: Fields = {
+    ...renewed,
+    expected_revision: 2,
+    owner_employee_id: "employee-2",
+    change: { type: "corrected" },
+    reason: "Transferred",
+  }
+  const third = apply(second, reassigned)
+  expect(checkOf(second, reassigned)).toBe("none")
+  const kept = apply(third, { ...reassigned, expected_revision: 3, reference: "C-002" })
+  expect(kept.version.changesOwner(third.version)).toBe(false)
+  const cleared = apply(third, { ...reassigned, expected_revision: 3, owner_employee_id: null })
+  expect(cleared.version.changesOwner(third.version)).toBe(false)
+  expectFailure(
+    change(third, {
+      ...reassigned,
+      expected_revision: 3,
+      owner_employee_id: "employee-1",
+      change: { type: "amended", agreed_on: "2027-05-01", effective_on: "2027-05-01" },
+    }),
+    ConflictError,
+    "invalid_contract_transition",
+  )
 })
 
 test("変更は効力の日と内容の差を求め、開始日と相手を変えない", () => {

@@ -8,7 +8,7 @@ type Props = Readonly<{
   addedDocuments: readonly ContractChangeValue["documents"][number][]
 }>
 
-/** 契約の版。締結した版は変えず、変更、更新、訂正、解約、取消を新しい版として足す。 */
+/** 契約の版。どの版も変えず、締結前の直し、締結、変更、更新、訂正、解約、取消を新しい版として足す。 */
 export class ContractEntity {
   readonly version
   readonly addedDocuments
@@ -19,13 +19,13 @@ export class ContractEntity {
     Object.freeze(this)
   }
 
-  /** 締結した最初の版。 */
+  /** 最初の版。締結前の版か、初めから締結した版。 */
   static open(command: ContractChangeValue) {
     if (command.expected_revision !== 0) {
       return new ConflictError("contract_revision_conflict")
     }
 
-    if (command.change.type !== "concluded") {
+    if (command.change.type !== "drafted" && command.change.type !== "concluded") {
       return new ConflictError("invalid_contract_transition")
     }
 

@@ -10,6 +10,7 @@ type Props = Readonly<{
   counterparty_revision: number
   counterparty_name: string
   counterparty_role: "customer" | "supplier" | "partner"
+  owner_employee_id: string | null
   kind:
     | "other"
     | "sale"
@@ -22,7 +23,7 @@ type Props = Readonly<{
     | "master"
   consumer: boolean
   formation: "electronic" | "paper"
-  concluded_on: string
+  concluded_on: string | null
   starts_on: string
   ends_on: string | null
   renewal:
@@ -42,7 +43,7 @@ type Props = Readonly<{
     | { method: "unit"; currency: string; unit_minor: number; unit: string }
   pricing_note: string | null
   obligations: { party: "self" | "counterparty"; description: string; due_on: string | null }[]
-  terms: string
+  terms: string | null
   documents: {
     attachment_id: string
     sha256: string
@@ -50,13 +51,14 @@ type Props = Readonly<{
     content_type: string
     byte_size: number
   }[]
-  status: "active" | "terminated" | "voided"
+  status: "draft" | "active" | "terminated" | "voided"
   termination: {
     notified_on: string
     terminated_on: string
     initiated_by: "self" | "counterparty" | "mutual"
   } | null
   change:
+    | { type: "drafted" }
     | { type: "concluded" }
     | { type: "amended"; agreed_on: string; effective_on: string }
     | { type: "renewed"; decided_on: string }
@@ -126,6 +128,7 @@ const termination = z
   })
   .refine((value) => value.notified_on <= value.terminated_on, "notice after termination")
 const operation = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("drafted") }),
   z.strictObject({ type: z.literal("concluded") }),
   z.strictObject({
     type: z.literal("amended"),
@@ -149,6 +152,11 @@ const schema = z
     counterparty_revision: z.number().int().min(1).max(2147483647),
     counterparty_name: text,
     counterparty_role: z.enum(["customer", "supplier", "partner"]),
+    /** 更新や終了の判断が近いことを知らせる、担当の従業員。会社の従業員の ID の形に合わせる。 */
+    owner_employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .nullable(),
     kind: z.enum([
       "sale",
       "contracting",
@@ -162,7 +170,8 @@ const schema = z
     ]),
     consumer: z.boolean(),
     formation: z.enum(["electronic", "paper"]),
-    concluded_on: date,
+    /** 締結した日。締結前の版と、締結しないまま取り消した版では null。 */
+    concluded_on: date.nullable(),
     starts_on: date,
     ends_on: date.nullable(),
     renewal,
@@ -170,9 +179,10 @@ const schema = z
     pricing,
     pricing_note: note.nullable(),
     obligations: z.array(obligation),
-    terms: z.string().trim().min(1),
+    /** 条件の文。締結前で、原本に書いてあるなら null。 */
+    terms: z.string().trim().min(1).nullable(),
     documents: z.array(original),
-    status: z.enum(["active", "terminated", "voided"]),
+    status: z.enum(["draft", "active", "terminated", "voided"]),
     termination: termination.nullable(),
     change: operation,
     reason: note,
@@ -180,7 +190,7 @@ const schema = z
   .refine((value) => ContractChangeValue.isConsistent(value), "inconsistent contract")
 
 /**
- * 利用者が送る契約の一つの版。締結、変更、更新、訂正、解約、取消を `change` で区別する。版をまたぐ規則は
+ * 利用者が送る契約の一つの版。締結前の版、締結、変更、更新、訂正、解約、取消を `change` で区別する。版をまたぐ規則は
  * `ContractEntity` が持つ。
  */
 export class ContractChangeValue {
@@ -192,6 +202,7 @@ export class ContractChangeValue {
   readonly counterparty_revision
   readonly counterparty_name
   readonly counterparty_role
+  readonly owner_employee_id
   readonly kind
   readonly consumer
   readonly formation
@@ -221,6 +232,7 @@ export class ContractChangeValue {
     this.counterparty_revision = value.counterparty_revision
     this.counterparty_name = value.counterparty_name
     this.counterparty_role = value.counterparty_role
+    this.owner_employee_id = value.owner_employee_id
     this.kind = value.kind
     this.consumer = value.consumer
     this.formation = value.formation
@@ -248,7 +260,7 @@ export class ContractChangeValue {
 
   /**
    * 有効な契約で次に判断が要る日。更新の定めがあれば終了日から更新の申し出の日数を引いた日、
-   * 無ければ終了日。終了日の無い契約と、解約・取消した契約は null。
+   * 無ければ終了日。終了日の無い契約と、締結前の契約、解約・取消した契約は null。
    */
   get deadlineOn() {
     if (this.status !== "active" || this.ends_on === null) {
@@ -265,16 +277,26 @@ export class ContractChangeValue {
     return this.ends_on === null ? null : ContractChangeValue.shiftDate(this.ends_on, 1)
   }
 
+  /** 前の版と違う従業員を担当にするか。担当にする版だけで、在籍を確かめる。 */
+  changesOwner(previous: ContractChangeValue | null) {
+    return this.owner_employee_id !== null && this.owner_employee_id !== previous?.owner_employee_id
+  }
+
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
   equals(other: ContractChangeValue) {
     return sameJson(this, other)
   }
 
-  /** 一つの版の中で成り立つ規則。 */
+  /**
+   * 一つの版の中で成り立つ規則。締結した版は締結日と条件の文を必ず持つ。締結前の版は締結日を持たず、条件の文も省ける。ただし
+   * 条件の文も原本も無い版は、何を合意しようとしているかを誰も確かめられないので断る。
+   */
   static isConsistent(this: void, contract: Props) {
     const ids = contract.documents.map((document) => document.attachment_id)
+    const concluded = contract.concluded_on !== null
 
     const status = {
+      drafted: ["draft"],
       concluded: ["active"],
       amended: ["active"],
       renewed: ["active"],
@@ -288,8 +310,10 @@ export class ContractChangeValue {
       (contract.renewal.type === "none" || contract.ends_on !== null) &&
       new Set(ids).size === ids.length &&
       status.includes(contract.status) &&
-      (contract.status !== "active" || contract.termination === null) &&
-      (contract.status !== "terminated" || contract.termination !== null)
+      (contract.terms !== null || (!concluded && ids.length > 0)) &&
+      (contract.status === "voided" ||
+        (concluded === (contract.status !== "draft") &&
+          (contract.termination !== null) === (contract.status === "terminated")))
     )
   }
 

@@ -14,15 +14,22 @@ import { contractInputSchema } from "@/api/http/commerce/contract-input"
 import { RecordContract } from "@open-base/core/commerce/contract/application/record-contract"
 import { ContractRepository } from "@open-base/core/commerce/contract/infrastructure/repositories/contract.repository"
 
+const querySchema = catalogQuerySchema
+  .safeExtend({
+    status: z.enum(["draft", "active", "terminated", "voided"]).optional(),
+    owner_employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .optional(),
+    due_from: z.iso.date().optional(),
+    due_by: z.iso.date().optional(),
+  })
+  .refine((query) => !query.due_from || !query.due_by || query.due_from <= query.due_by)
+
 // @authorization permission - 在籍と契約台帳の参照権限を検査する
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator(
-    "query",
-    catalogQuerySchema
-      .safeExtend({ due_by: z.iso.date().optional() })
-      .refine((query) => !query.history || query.due_by === undefined),
-  ),
+  zValidator("query", querySchema),
   async (c) => {
     const actor = await c.var.requireEmployedActor("contract:read")
     const context = withRevisionAccess(c, actor)
@@ -36,7 +43,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と契約台帳の変更権限を検査し、取引先の参照権限と利用中の版を確かめ、原本の添付を版の追記と同じバッチで紐付ける
+// @authorization permission - 在籍と契約台帳の変更権限を検査し、取引先の参照権限と利用中の版を確かめ、原本の添付を版の追記と同じバッチで紐付ける。担当の従業員は、変えるときに在籍を確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", contractInputSchema),
@@ -77,6 +84,12 @@ export const POST = factory.createHandlers(
           revision: command.counterparty_revision,
           name: command.counterparty_name,
         })),
+      isOwnerActive:
+        command.owner_employee_id !== null &&
+        (await c.var.employees.allActiveOn(
+          [command.owner_employee_id],
+          c.var.businessDateOf(actor.now.toISOString()),
+        )),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

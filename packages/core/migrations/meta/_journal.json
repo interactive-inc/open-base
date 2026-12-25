@@ -799,6 +799,13 @@
       "when": 1700000113000,
       "tag": "0114_equipment_inspection_result",
       "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "6",
+      "when": 1700000114000,
+      "tag": "0115_contract_drafts_and_owner",
+      "breakpoints": true
     }
   ]
 }

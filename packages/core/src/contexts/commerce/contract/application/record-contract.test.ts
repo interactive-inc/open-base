@@ -30,6 +30,7 @@ const command: Fields = {
   counterparty_revision: 1,
   counterparty_name: "Example Supplier",
   counterparty_role: "supplier",
+  owner_employee_id: null,
   kind: "license",
   consumer: false,
   formation: "paper",
@@ -50,7 +51,7 @@ const command: Fields = {
 }
 
 /** 入口が読んだ取引先の状態。 */
-const facts = { isCounterpartyActive: true, isCounterpartyCurrent: true }
+const facts = { isCounterpartyActive: true, isCounterpartyCurrent: true, isOwnerActive: false }
 
 function fake(
   state: {
@@ -101,7 +102,11 @@ test("利用中でない取引先、古い取引先の版を理由ごとに断�
 
 test("同じ冪等キーの再送は、取引先が使えなくなった後も保存済みの版を返し、内容の違いを拒否する", async () => {
   const { deps, saved } = fake({ replay: storedOf(command) })
-  const unavailable = { isCounterpartyActive: false, isCounterpartyCurrent: false }
+  const unavailable = {
+    isCounterpartyActive: false,
+    isCounterpartyCurrent: false,
+    isOwnerActive: false,
+  }
   expect(
     await new RecordContract(unitContext, deps).execute({ ...command, key: "key", ...unavailable }),
   ).toEqual({ id: command.id, revision: 1 })
@@ -134,6 +139,7 @@ test("古い版を前提にした変更は取引先の状態より先に競合�
     key: "key",
     isCounterpartyActive: false,
     isCounterpartyCurrent: false,
+    isOwnerActive: false,
   })
   expectFailure(result, ConflictError, "contract_revision_conflict")
 })
@@ -163,8 +169,68 @@ test("訂正は取引先の版だけを、解約はどちらも確かめない",
       key: crypto.randomUUID(),
       isCounterpartyActive: false,
       isCounterpartyCurrent,
+      isOwnerActive: false,
     })
   expect(await execute(corrected, true)).toEqual({ id: command.id, revision: 2 })
   expectFailure(await execute(corrected, false), ConflictError, "contract_counterparty_outdated")
   expect(await execute(terminated, false)).toEqual({ id: command.id, revision: 2 })
+})
+
+test("締結前の版も、有効で最新の取引先でなければ保存しない", async () => {
+  const draft: Fields = {
+    ...command,
+    concluded_on: null,
+    status: "draft",
+    change: { type: "drafted" },
+  }
+  const { deps, saved } = fake()
+  const execute = (change: Partial<typeof facts>) =>
+    new RecordContract(unitContext, deps).execute({ ...draft, key: "key", ...facts, ...change })
+  expectFailure(
+    await execute({ isCounterpartyActive: false }),
+    ConflictError,
+    "contract_counterparty_inactive",
+  )
+  expectFailure(
+    await execute({ isCounterpartyCurrent: false }),
+    ConflictError,
+    "contract_counterparty_outdated",
+  )
+  expect(saved).toEqual([])
+  expect(await execute({})).toEqual({ id: command.id, revision: 1 })
+  expect(saved[0]?.contract.version.status).toBe("draft")
+})
+
+test("担当の従業員は、変えるときだけ在籍を求め、退職した担当のままでも契約を直せる", async () => {
+  const owned = { ...command, owner_employee_id: "employee-1" }
+  expectFailure(
+    await new RecordContract(unitContext, fake().deps).execute({ ...owned, key: "key", ...facts }),
+    ConflictError,
+    "contract_owner_unavailable",
+  )
+  const corrected = {
+    ...owned,
+    expected_revision: 1,
+    reference: "C-002",
+    change: { type: "corrected" as const },
+  }
+  const execute = (change: Partial<Fields>, isOwnerActive: boolean) =>
+    new RecordContract(unitContext, fake({ latest: storedOf(owned) }).deps).execute({
+      ...corrected,
+      ...change,
+      key: "key",
+      ...facts,
+      isOwnerActive,
+    })
+  expect(await execute({}, false)).toEqual({ id: command.id, revision: 2 })
+  expect(await execute({ owner_employee_id: null }, false)).toEqual({ id: command.id, revision: 2 })
+  expectFailure(
+    await execute({ owner_employee_id: "employee-2" }, false),
+    ConflictError,
+    "contract_owner_unavailable",
+  )
+  expect(await execute({ owner_employee_id: "employee-2" }, true)).toEqual({
+    id: command.id,
+    revision: 2,
+  })
 })
