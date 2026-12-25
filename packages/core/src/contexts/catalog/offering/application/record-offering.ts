@@ -14,7 +14,9 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   name: string
-  code: string
+  /** 会社が付ける商品コード。付けないなら省く。 */
+  code?: string | undefined
+  description?: string | undefined
   type: "service" | "product"
   status: "active" | "inactive"
   available_from?: string | undefined
@@ -55,6 +57,7 @@ export class RecordOffering {
       expected_revision: props.expected_revision,
       name: props.name,
       code: props.code,
+      description: props.description,
       type: props.type,
       status: props.status,
       available_from: props.available_from,

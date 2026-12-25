@@ -14,7 +14,9 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   name: string
-  code: string
+  /** 会社が付ける商品コード。付けないなら省く。 */
+  code?: string | undefined
+  description?: string | undefined
   type: "service" | "product"
   status: "active" | "inactive"
   available_from?: string | undefined
@@ -41,7 +43,8 @@ export class OfferingChangeValue {
       id: z.uuid().lowercase(),
       expected_revision: z.number().int().min(0).max(2147483646),
       name: OfferingChangeValue.nameSchema,
-      code: OfferingChangeValue.nameSchema,
+      code: OfferingChangeValue.nameSchema.optional(),
+      description: z.string().trim().min(1).optional(),
       type: z.enum(["product", "service"]),
       available_from: z.iso.date().optional(),
       available_through: z.iso.date().optional(),
@@ -84,7 +87,8 @@ export class OfferingChangeValue {
   readonly id
   readonly expected_revision
   readonly name
-  readonly code
+  readonly code?
+  readonly description?
   readonly type
   readonly status
   readonly available_from?
@@ -99,6 +103,7 @@ export class OfferingChangeValue {
     this.expected_revision = change.expected_revision
     this.name = change.name
     this.code = change.code
+    this.description = change.description
     this.type = change.type
     this.status = change.status
     this.available_from = change.available_from

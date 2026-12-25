@@ -19,6 +19,23 @@ test("商品名を整え、受け取った料金表と独立した変更内容�
   expect(Object.isFrozen(change.plans?.[0]?.prices[0])).toBe(true)
 })
 
+test("コードと説明は省け、書くなら空にしない", () => {
+  const product = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "商品",
+    type: "product",
+    status: "active",
+  } as const
+  expect(new OfferingChangeValue(product).code).toBeUndefined()
+  expect(new OfferingChangeValue({ ...product, description: " 一行目\n二行目 " }).description).toBe(
+    "一行目\n二行目",
+  )
+  for (const blank of [{ code: " " }, { description: " " }]) {
+    expect(() => new OfferingChangeValue({ ...product, ...blank })).toThrow()
+  }
+})
+
 test("販売開始日より早い終了日を拒否する", () => {
   expect(
     () =>

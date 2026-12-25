@@ -4,6 +4,7 @@
 
 ## 未リリース
 
+- 互換性のない変更。商品・サービスのコード（`code`）を省けるようにし、説明（`description`）を足した（`.docs/features/catalog/offerings.md`）。APIは `/api/catalog/offerings`、MCPは `offering_save` と `offering_records`。一覧は、省いた項目を返さない。コードを必ず読む利用側は、無い場合も受ける。Coreの `RecordOffering` を直接呼ぶ利用側は、変えなくてよい。
 - リモートMCP（`/mcp`、`/connector`）は、設定で止めた機能の道具を一覧に出さない（`.docs/decisions/040-same-tools-for-everyone.md`）。これまでは出したままで、呼ぶと404だけを返していた。止めた機能の道具を直に呼ぶと、無い道具として断る。一覧はこれまでどおり、どのAccountにも同じで、ロールや権限では変わらない。使う権限が無いときは、呼んだときに断る。手元で動かす入口（標準入出力）は、全ての道具を出す。
 - どの一覧も、最後の記録まで読めるようにした。`offset` を、監査、通知、定期処理の記録、従業員の名簿は1万まで、ほかの一覧は10万までにしていて、それより後の記録を読めなかった。応答の形と並びは変わらない。
 - 互換性のない変更。契約に、締結前の版（状態 `draft`、変更の種類 `drafted`）と担当の従業員（`owner_employee_id`）を足した（`.docs/features/commerce/contracts.md`）。APIは `/api/commerce/contracts`、MCPは `contract_save` と `contract_records`。

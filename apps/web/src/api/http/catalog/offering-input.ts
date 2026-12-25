@@ -7,7 +7,9 @@ export const offeringInputSchema = z
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
     name: offeringName,
-    code: offeringName,
+    /** 会社が付ける商品コード。付けないなら省く。 */
+    code: offeringName.optional(),
+    description: z.string().trim().min(1).optional(),
     type: z.enum(["product", "service"]),
     available_from: z.iso.date().optional(),
     available_through: z.iso.date().optional(),

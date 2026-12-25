@@ -66,6 +66,23 @@ test("商品・サービスは理由を省いて直せ、読んだ版で全て�
   expect(await countAuditEvents(db, "offering.record.deleted", product.id)).toBe(0)
 })
 
+test("コードの無い商品・サービスも名称で探せ、説明を残せる", async () => {
+  const { call } = await setup()
+  const { code, ...uncoded } = { ...productOf(), name: "Uncoded", description: "First\nSecond" }
+  expect((await call(offerings, uncoded)).status).toBe(200)
+  expect((await call(offerings, productOf())).status).toBe(200)
+  const found = async (search: string) =>
+    ((await (await call(`${offerings}?search=${search}`)).json()) as { data: { id: string }[] })
+      .data
+  const [record, ...others] = await found("uncoded")
+  expect(others).toEqual([])
+  expect(record).toMatchObject({ id: uncoded.id, description: "First\nSecond" })
+  expect(record).not.toHaveProperty("code")
+  expect((await found(code)).map(({ id }) => id)).not.toContain(uncoded.id)
+  expect((await call(offerings, { ...uncoded, code, expected_revision: 1 })).status).toBe(200)
+  expect((await found(code)).map(({ id }) => id)).toContain(uncoded.id)
+})
+
 test("見積と受注のどれかの版の明細が指す商品・サービスは消さない", async () => {
   const { call, db, remove, refer } = await setup()
   const line = (id: string) => ({ offering_id: id, offering_revision: 1, offering_name: "Example" })
