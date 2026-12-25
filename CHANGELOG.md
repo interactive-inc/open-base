@@ -5,7 +5,7 @@
 ## 未リリース
 
 - 互換性のない変更。備品と施設の点検に、確かめた日、結果、メモ（`inspection`）を残し、現物が無かった物を一覧で絞れるようにした（`.docs/features/asset/assets.md`）。APIは `/api/asset/equipment`、MCPは `equipment_save` と `equipment_records`。
-  - 点検（`action` が `inspect`）を書くときは、`inspection` に、確かめた日（`on`）、結果（`result`。`present`、`damaged`、`missing` のどれか）、メモ（`note`。無ければ `null`）を必ず送る。省くか、ほかの操作に付けると400、今日より後の日は409の `asset_inspected_in_future` で断る。今日は `COMPANY_TIME_ZONE` で決めるので、備品と施設の書き込みにこの設定が要る。無ければ503で断る。
+  - 点検（`action` が `inspect`）を書くときは、`inspection` に、確かめた日（`on`）、結果（`result`。`present`、`damaged`、`missing` のどれか）、メモ（`note`。無ければ `null`）を必ず送る。省くか、ほかの操作に付けると400、会社の今日（`COMPANY_TIME_ZONE`）より後の日は409の `asset_inspected_in_future` で断る。
   - 一覧は、最後の点検の結果を `inspection` で返し、`inspection_result` で絞れる。絞った一覧に、廃棄した物は入らない。これまでの点検は `inspection` を `null` で返し、記録した時刻（`inspected_at`）は変わらない。
   - 貸し出しの返却期限も、UTCでなく会社の今日と比べる。日本では朝9時まで、前の日を期限にして貸せていた。
   - 更新の前に、名前が `equipment_inspection_result` で終わるmigrationを当てる。足すのは索引だけ。
