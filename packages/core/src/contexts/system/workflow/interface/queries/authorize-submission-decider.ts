@@ -2,7 +2,7 @@ import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { UnavailableError } from "@open-base/core/lib/errors"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import { sameJson } from "@open-base/core/lib/utils"
 import { EffectiveDelegationSql } from "@open-base/core/system/workflow/interface/queries/effective-delegation-sql"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { sql, type SQL } from "drizzle-orm"
@@ -43,7 +43,7 @@ export class AuthorizeSubmissionDecider {
       proposal === null ||
       props.procedure !== `${proposal.procedureKey}@${proposal.procedureRevision}` ||
       (props.author !== null && props.author !== proposal.createdByAccountId) ||
-      !this.isSameBody(proposal.bodyJson, props.payload)
+      !sameJson(JSON.parse(proposal.bodyJson), props.payload)
     ) {
       return null
     }
@@ -53,13 +53,6 @@ export class AuthorizeSubmissionDecider {
     return (await checkCondition(this.c.env.DB, condition))
       ? batchGuard(this.c.env.DB, condition)
       : null
-  }
-
-  private isSameBody(bodyJson: string, payload: Props["payload"]): boolean {
-    const body = CanonicalSystemJsonValue.create(JSON.parse(bodyJson))
-    const expected = CanonicalSystemJsonValue.create(payload)
-
-    return !(body instanceof Error) && !(expected instanceof Error) && body.equals(expected)
   }
 
   private decides(caseId: string): SQL {
