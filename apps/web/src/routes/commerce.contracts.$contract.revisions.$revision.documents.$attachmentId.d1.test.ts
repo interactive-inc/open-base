@@ -143,7 +143,7 @@ test("契約を読める人は、版が指す原本を保存だけできる見�
   ])
 })
 
-test("版が指さない原本、無い契約、無い版、結んでいない添付、消した添付は、同じ404にする", async () => {
+test("版が指さない原本、無い契約、無い版、結んでいない添付、内容の替わった添付、消した添付は、同じ404にする", async () => {
   const { open, original, annex, upload, reads, db, fixture, person } = await setup()
   const pending = await upload("pending.pdf", "%PDF-1.7 pending")
   expect((await open(2, annex.attachment_id)).status).toBe(200)
@@ -154,6 +154,11 @@ test("版が指さない原本、無い契約、無い版、結んでいない�
     await open(1, crypto.randomUUID()),
     await open(1, pending.attachment_id, { as: person }),
   ]
+  await db
+    .prepare("UPDATE system_attachments SET plaintext_sha256=? WHERE id=?")
+    .bind("0".repeat(64), annex.attachment_id)
+    .run()
+  answers.push(await open(2, annex.attachment_id))
   await db
     .prepare(
       "UPDATE system_attachments SET status='erased',wrapped_dek=NULL,wrapped_dek_iv=NULL,erased_at=? WHERE id=?",
