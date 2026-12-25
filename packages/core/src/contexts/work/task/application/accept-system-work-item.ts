@@ -66,7 +66,7 @@ export class AcceptSystemWorkItem {
       command,
       actor: props.authorization.actor,
       authentication: props.authorization.authentication,
-      now: this.c.var.now(),
+      now: this.c.var.revisions.access.now,
       recovery: props.authorization.isAdmin,
     })
 

@@ -198,6 +198,22 @@ test("APIは同時再送を一件に集約し、別の内容・別のactor・旧
   })
 })
 
+test("要求の途中で時計が進んでも、版と監査の時刻は同じになる", async () => {
+  const f = await fixture()
+  const start = f.clock.now.getTime()
+  let elapsed = 0
+  Object.defineProperty(f.clock, "now", { get: () => new Date(start + elapsed++) })
+  await f.submit()
+  expect(
+    await f.db
+      .prepare(
+        `SELECT count(*) AS total, sum(audit.occurred_at <> revision.recorded_at) AS drifted
+        FROM task_revisions revision JOIN system_audit_events audit ON audit.event_id = revision.audit_event_id`,
+      )
+      .first<Record<string, unknown>>(),
+  ).toEqual({ total: 3, drifted: 0 })
+})
+
 test("AI成果を独立した人が再認証して確認し、完了後は変更できない", async () => {
   const f = await fixture()
   const submitted = await f.submit()

@@ -78,7 +78,7 @@ export class RequestSystemWorkHandover {
       command,
       actor: props.authorization.actor,
       authentication: props.authorization.authentication,
-      now: this.c.var.now(),
+      now: this.c.var.revisions.access.now,
       recipient: props.recipient,
       recovery: props.authorization.isAdmin,
     })
