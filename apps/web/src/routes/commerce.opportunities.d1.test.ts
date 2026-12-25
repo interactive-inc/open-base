@@ -91,6 +91,42 @@ test("商談を作り、受注と失注にし、進行中に戻すのを、版�
   })
 })
 
+test("顧客の役割は、会社の時間帯で終わりの日が過ぎるまで有効とみなす", async () => {
+  const { call, subjectOf } = await employedApiFixture("/", features, [
+    "opportunity:read",
+    "opportunity:write",
+    "opportunity:stage",
+    "counterparty:read",
+    "counterparty:write",
+    "organization:read",
+  ])
+  const party = {
+    id: crypto.randomUUID(),
+    name: "Buyer",
+    status: "active",
+    relationships: [{ role: "customer", starts_on: null, ends_on: "2099-03-31" }],
+    expected_revision: 0,
+  }
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
+  const stage = await registerOpportunityStage(call)
+  const openAt = async (now: string) => {
+    const deal = {
+      id: crypto.randomUUID(),
+      name: "Example",
+      customer_id: party.id,
+      stage_id: stage.id,
+      close_on: null,
+      owner_employee_id: null,
+      organization_unit_id: null,
+      stakeholders: [],
+      expected_revision: 0,
+    }
+    return (await call(path, deal, undefined, undefined, undefined, undefined, now)).status
+  }
+  expect(await openAt("2099-03-31T14:59:59.999Z")).toBe(200)
+  expect(await openAt("2099-03-31T15:00:00.000Z")).toBe(409)
+})
+
 test("担当の従業員と部署で商談を絞り、どちらも変えるときだけ今日あるものかを確かめる", async () => {
   const { call, db, fixture, person } = await employedApiFixture("/", features, [
     "opportunity:read",

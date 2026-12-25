@@ -80,7 +80,7 @@ export const POST = factory.createHandlers(
         (await new IsPartyActive(context).execute({
           id: command.customer_id,
           role: "customer",
-          date: actor.now.toISOString().slice(0, 10),
+          date: c.var.businessDateOf(actor.now.toISOString()),
         })),
       isOwnerActive:
         command.owner_employee_id !== null &&

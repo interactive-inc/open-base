@@ -29,7 +29,7 @@ laws:
   - 景品表示法
   - 特定商取引法
 retention: 導入先が定める
-reviewed: 2026-12-25
+reviewed: 2026-12-26
 ---
 
 # 商談
@@ -59,7 +59,7 @@ APIは `/api/commerce/opportunities`（`stage_id`、`owner_employee_id`、`organ
 - 期日（`close_on`）は、進行中の商談では受注か失注になる見込みの日、終わった商談ではその日を表す。前の見込みの日は履歴に残る。
 - 受注の段階に移すには、取引先と期日が要る（`opportunity_won_incomplete`）。相手と日が決まらない受注は、どの取引先のどの期間にも数えられない。進行中と失注の段階では、取引先が無くても受ける。引き合いの初めは相手の会社が決まっていないことがあり、関係者だけが分かっている商談も追えるようにする。
 - 失注の理由は、失注の段階のときだけ書け、省ける。文の長さでは断らない。
-- 取引先のある商談を書くには、いつも取引先の機能と参照の権限が要る（`customer_reference_forbidden`）。取引先を決めるときと、失注でない段階へ移すときは、今日有効な顧客の役割も要る（`opportunity_customer_unavailable`）。
+- 取引先のある商談を書くには、いつも取引先の機能と参照の権限が要る（`customer_reference_forbidden`）。取引先を決めるときと、失注でない段階へ移すときは、今日有効な顧客の役割も要る（`opportunity_customer_unavailable`）。今日の日付は、会社のタイムゾーン（`COMPANY_TIME_ZONE`）で決める。
 - 確定した取引先は差し替えない（`opportunity_customer_fixed`）。誤りは、消して登録し直すか、失注にして新しく登録する。
 - 担当は、従業員（`owner_employee_id`）と部署（`organization_unit_id`）を別々に持ち、どちらも空でよい。決めるときと替えるときだけ、今日在籍する従業員か（`opportunity_owner_unavailable`）、今日ある部署か（`opportunity_organization_unavailable`）を確かめる。退職した従業員や無くなった部署が担当の商談も、担当を替えなければ、ほかの項目を直せる。退職や異動で担当を自動では替えない。
 - 担当の従業員が担当の部署に属するかは確かめない。担当は商談を見つけるために使い、商談を読む権限や変える権限を与えない。
