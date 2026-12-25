@@ -8,7 +8,7 @@ import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastruct
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
 import { reviewSheetResponse } from "@/api/http/talent/review-sheet-response"
-import { reviewContext } from "@/api/http/talent/review-context"
+import { requireReviewAccess } from "@/api/http/talent/require-review-access"
 import { reviewCommand } from "@/api/http/talent/review-command"
 import { reviewCommandSchema } from "@/api/http/talent/review-command-input"
 import { z } from "zod"
@@ -26,17 +26,20 @@ export const POST = factory.createHandlers(
     if (input.operation === "decide") {
       requireBrowserDecision(c, "review_sheet", id)
     }
-    const context = reviewContext(c),
-      command = await reviewCommand(c, input.operation, input, id)
-    const reviewSheetRepository = new ReviewSheetRepository(c)
-    const reviewAccessAdapter = new ReviewAccessAdapter(c)
-    const reviewWorkflowAdapter = new ReviewWorkflowAdapter(c)
-    const changeReviewSheet = new ChangeReviewSheet(c, {
+    const { session, context } = await requireReviewAccess(
+      c,
+      input.operation === "decide" ? "review:decide" : "review:write",
+    )
+    const command = await reviewCommand(c, input.operation, input, id)
+    const reviewSheetRepository = new ReviewSheetRepository(context)
+    const reviewAccessAdapter = new ReviewAccessAdapter(context)
+    const reviewWorkflowAdapter = new ReviewWorkflowAdapter(context)
+    const changeReviewSheet = new ChangeReviewSheet(context, {
       reviewSheetRepository,
       reviewAccessAdapter,
       reviewWorkflowAdapter,
     })
-    const result = await changeReviewSheet.execute({ id, ...input, command, session: context })
+    const result = await changeReviewSheet.execute({ id, ...input, command, session })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

@@ -1,6 +1,5 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
 import type { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
-import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import type { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReviewCycleEntity } from "@open-base/core/talent/review/domain/entities/review-cycle.entity"
@@ -9,7 +8,6 @@ import type { ReviewSession } from "@open-base/core/talent/review/domain/values/
 
 type Deps = Readonly<{
   reviewCycleRepository: ReviewCycleRepository
-  reviewAccessAdapter: ReviewAccessAdapter
   reviewWorkflowAdapter: ReviewWorkflowAdapter
 }>
 
@@ -32,12 +30,6 @@ export class CreateReviewCycle {
     private readonly deps: Deps,
   ) {}
   async execute(props: Props) {
-    const access = await this.deps.reviewAccessAdapter.prepare(props.session, "review:manage")
-
-    if (access instanceof ApplicationError) {
-      return access
-    }
-
     const cycle = ReviewCycleEntity.create({
       id: props.id,
       name: props.name,
@@ -68,7 +60,6 @@ export class CreateReviewCycle {
       cycle,
       props.command,
       procedures,
-      access.guards,
     )
   }
 }

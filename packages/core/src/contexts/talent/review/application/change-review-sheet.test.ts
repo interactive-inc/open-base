@@ -54,7 +54,6 @@ function service(refusal: NotFoundError | null) {
   }
   repository.guard = () => ({}) as D1PreparedStatement
   const access = new ReviewAccessAdapter(c)
-  access.prepare = async () => ({ permissions: new Set<string>(), guards: [] })
   access.revealReplay = async () => refusal ?? { sheet, guards: [] }
   const change = new ChangeReviewSheet(c, {
     reviewSheetRepository: repository,

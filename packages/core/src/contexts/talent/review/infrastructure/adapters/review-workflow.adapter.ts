@@ -85,7 +85,6 @@ export class ReviewWorkflowAdapter {
     sheet: ReviewSheetEntity,
     phase: ReviewPhaseValue["value"],
     command: ReviewCommandValue,
-    guards: ReadonlyArray<D1PreparedStatement>,
   ) {
     const next = sheet.submit(phase, session.now().toISOString()),
       repo = new ReviewSheetRepository(this.c)
@@ -198,12 +197,12 @@ export class ReviewWorkflowAdapter {
       started.workflowCase.proposal.seriesId,
     )
 
-    if (records instanceof ApplicationError) {
-      return records
-    }
-
     const saved = await new SaveWorkflowCase(this.c).execute({
-      before: [...guards, repo.guard(sheet.id, sheet.revision), ...resolved.guards],
+      before: [
+        ...this.c.var.revisions.access.guards,
+        repo.guard(sheet.id, sheet.revision),
+        ...resolved.guards,
+      ],
       statements: started.statements,
       after: records,
     })
@@ -229,7 +228,6 @@ export class ReviewWorkflowAdapter {
       assessments?: { goal_id: string; score: number; comment: string }[]
     },
     command: ReviewCommandValue,
-    guards: ReadonlyArray<D1PreparedStatement>,
   ) {
     const repo = new ReviewSheetRepository(this.c)
 
@@ -351,12 +349,12 @@ export class ReviewWorkflowAdapter {
       }),
     )
 
-    if (effects instanceof ApplicationError) {
-      return effects
-    }
-
     const result = await new SaveWorkflowCase(this.c).execute({
-      before: [...guards, repo.guard(sheet.id, sheet.revision), ...prepared.guards],
+      before: [
+        ...this.c.var.revisions.access.guards,
+        repo.guard(sheet.id, sheet.revision),
+        ...prepared.guards,
+      ],
       statements: decided.statements,
       after: effects,
     })
@@ -373,12 +371,7 @@ export class ReviewWorkflowAdapter {
 
     return saved
   }
-  async cancel(
-    session: ReviewSession,
-    sheet: ReviewSheetEntity,
-    command: ReviewCommandValue,
-    guards: ReadonlyArray<D1PreparedStatement>,
-  ) {
+  async cancel(session: ReviewSession, sheet: ReviewSheetEntity, command: ReviewCommandValue) {
     const next = sheet.cancel(session.now().toISOString()),
       repo = new ReviewSheetRepository(this.c)
 
@@ -390,7 +383,7 @@ export class ReviewWorkflowAdapter {
       !["goals_pending", "evaluation_pending"].includes(sheet.status) ||
       sheet.approval === null
     ) {
-      return repo.save(session.actor.accountId, next, sheet.revision, command, guards, async () => {
+      return repo.save(session.actor.accountId, next, sheet.revision, command, async () => {
         const current = await repo.find(sheet.id)
 
         if (current instanceof ApplicationError) {
@@ -409,10 +402,6 @@ export class ReviewWorkflowAdapter {
 
     const effects = repo.statements(session.actor.accountId, next, sheet.revision, command)
 
-    if (effects instanceof ApplicationError) {
-      return effects
-    }
-
     const workflowCase = await new FindWorkflowCase(this.c).execute({
       caseId: sheet.approval.case_id,
     })
@@ -430,7 +419,7 @@ export class ReviewWorkflowAdapter {
       cancelled instanceof Error
         ? cancelled
         : await new SaveWorkflowCase(this.c).execute({
-            before: [...guards, repo.guard(sheet.id, sheet.revision)],
+            before: [...this.c.var.revisions.access.guards, repo.guard(sheet.id, sheet.revision)],
             statements: cancelled.statements,
             after: effects,
           })

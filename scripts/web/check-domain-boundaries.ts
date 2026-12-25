@@ -159,7 +159,6 @@ const dependencies: Record<string, readonly string[]> = {
   ],
   "talent/review": [
     "system/identity",
-    "system/authorization",
     "system/workflow",
     "company/kernel",
     "company/revision",

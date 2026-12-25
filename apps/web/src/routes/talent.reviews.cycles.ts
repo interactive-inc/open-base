@@ -4,10 +4,9 @@ import { factory } from "@/api/http/factory"
 import { zValidator } from "@hono/zod-validator"
 import { CreateReviewCycle } from "@open-base/core/talent/review/application/create-review-cycle"
 import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
-import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
 import { reviewCycleResponse } from "@/api/http/talent/review-cycle-response"
-import { reviewContext } from "@/api/http/talent/review-context"
+import { requireReviewAccess } from "@/api/http/talent/require-review-access"
 import { reviewCommand } from "@/api/http/talent/review-command"
 import { reviewPaginationSchema } from "@/api/http/talent/review-page-query"
 import { createReviewCycleSchema } from "@/api/http/talent/review-cycle-input"
@@ -16,19 +15,14 @@ import { createReviewCycleSchema } from "@/api/http/talent/review-cycle-input"
 export const GET = factory.createHandlers(
   zValidator("query", reviewPaginationSchema),
   async (c) => {
-    const context = reviewContext(c),
-      query = c.req.valid("query")
-    const reviewAccessAdapter = new ReviewAccessAdapter(c)
-    const access = await reviewAccessAdapter.prepare(context, "review:read")
-    if (access instanceof ApplicationError) {
-      throw toHttpException(access)
-    }
-    const reviewCycleRepository = new ReviewCycleRepository(c)
+    const { context } = await requireReviewAccess(c, "review:read")
+    const query = c.req.valid("query")
+    const reviewCycleRepository = new ReviewCycleRepository(context)
     const cycles = await reviewCycleRepository.list(query.limit, query.offset)
     if (cycles instanceof ApplicationError) {
       throw toHttpException(cycles)
     }
-    await context.env.DB.batch(access.guards)
+    await context.env.DB.batch([...context.var.revisions.access.guards])
     const result = {
       data: cycles.map(reviewCycleResponse),
       limit: query.limit,
@@ -42,18 +36,16 @@ export const GET = factory.createHandlers(
 export const POST = factory.createHandlers(
   zValidator("json", createReviewCycleSchema),
   async (c) => {
-    const context = reviewContext(c),
-      input = c.req.valid("json")
+    const { session, context } = await requireReviewAccess(c, "review:manage")
+    const input = c.req.valid("json")
     const command = await reviewCommand(c, "create_cycle", input, input.id)
-    const reviewCycleRepository = new ReviewCycleRepository(c)
-    const reviewAccessAdapter = new ReviewAccessAdapter(c)
-    const reviewWorkflowAdapter = new ReviewWorkflowAdapter(c)
-    const createReviewCycle = new CreateReviewCycle(c, {
+    const reviewCycleRepository = new ReviewCycleRepository(context)
+    const reviewWorkflowAdapter = new ReviewWorkflowAdapter(context)
+    const createReviewCycle = new CreateReviewCycle(context, {
       reviewCycleRepository,
-      reviewAccessAdapter,
       reviewWorkflowAdapter,
     })
-    const result = await createReviewCycle.execute({ ...input, command, session: context })
+    const result = await createReviewCycle.execute({ ...input, command, session })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

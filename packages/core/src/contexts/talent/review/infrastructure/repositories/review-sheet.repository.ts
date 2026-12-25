@@ -1,9 +1,4 @@
-import {
-  ApplicationError,
-  ConflictError,
-  UnavailableError,
-  UnprocessableError,
-} from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, asc, desc, eq, sql } from "drizzle-orm"
@@ -136,10 +131,10 @@ export class ReviewSheetRepository {
     return this.toEntity(row.snapshotJson)
   }
 
-  /** 権限と版が変わっていないことを確かめる。変わっていなければ null。 */
+  /** 操作する人の資格と、渡された文の条件が変わっていないことを確かめる。変わっていなければ null。 */
   async verify(guards: ReadonlyArray<D1PreparedStatement>): Promise<ConflictError | null> {
     try {
-      await this.c.env.DB.batch([...guards])
+      await this.c.env.DB.batch([...this.c.var.revisions.access.guards, ...guards])
 
       return null
     } catch (error) {
@@ -163,12 +158,6 @@ export class ReviewSheetRepository {
   ) {
     const db = this.c.env.DB,
       data = this.toRow(sheet)
-
-    const audit = this.c.var.auditContext
-
-    if (!audit) {
-      return new UnavailableError("review_audit_unavailable")
-    }
 
     const snapshot = JSON.stringify(data)
 
@@ -195,7 +184,7 @@ export class ReviewSheetRepository {
         db,
         sql`INSERT INTO ${reviewSheetRevisions}
       (sheet_id, revision, actor_account_id, operation, reason, detail_json, snapshot_json, command_digest, idempotency_key, request_id, created_at)
-      SELECT id, revision, ${accountId}, ${command.operation}, ${command.reason}, ${JSON.stringify(command.detail)}, snapshot_json, ${command.digest}, ${command.idempotencyKey}, ${audit.requestId}, updated_at FROM ${reviewSheets} WHERE id = ${data.id} AND revision = ${data.revision}`,
+      SELECT id, revision, ${accountId}, ${command.operation}, ${command.reason}, ${JSON.stringify(command.detail)}, snapshot_json, ${command.digest}, ${command.idempotencyKey}, ${this.c.var.revisions.access.requestId}, updated_at FROM ${reviewSheets} WHERE id = ${data.id} AND revision = ${data.revision}`,
       ),
     ]
   }
@@ -209,7 +198,6 @@ export class ReviewSheetRepository {
     sheet: ReviewSheetEntity,
     expectedRevision: number,
     command: ReviewCommandValue,
-    guards: ReadonlyArray<D1PreparedStatement>,
     reveal: () => Promise<ReadonlyArray<D1PreparedStatement> | ApplicationError>,
   ) {
     const verified = async () => {
@@ -225,7 +213,7 @@ export class ReviewSheetRepository {
         return revealed
       }
 
-      return (await this.verify([...guards, ...revealed])) ?? replay
+      return (await this.verify(revealed)) ?? replay
     }
 
     const replay = await verified()
@@ -235,13 +223,10 @@ export class ReviewSheetRepository {
     }
 
     try {
-      const statements = this.statements(accountId, sheet, expectedRevision, command)
-
-      if (statements instanceof ApplicationError) {
-        throw statements
-      }
-
-      await this.c.env.DB.batch([...guards, ...statements])
+      await this.c.env.DB.batch([
+        ...this.c.var.revisions.access.guards,
+        ...this.statements(accountId, sheet, expectedRevision, command),
+      ])
     } catch (error) {
       return (
         (await verified()) ??

@@ -4,6 +4,7 @@ import { rejects } from "node:assert/strict"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { expect, test } from "vitest"
+import type { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
 import { reviewFixture } from "@tests/talent/review-fixture.test-support"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
@@ -104,6 +105,7 @@ test("目標提出、二人の承認、自己評価、上長の評価と承認�
   expect(history).toHaveLength(8)
   expect(history.at(-1)).toMatchObject({
     reason: "確認した内容",
+    request_id: f.context.var.auditContext.requestId,
     sheet: { status: "finalized" },
   })
   await expectRejected(
@@ -154,7 +156,10 @@ test("差戻しは新しい版で再提出し、古い提案と同じキーの�
 
 test("差戻しを直している下書きは、前の承認も、前の評価者の閲覧も引き継がない", async () => {
   const f = await reviewFixture()
-  const access = new ReviewAccessAdapter(f.context(1))
+  const read = async (index: number, sheet: ReviewSheetEntity) => {
+    const { session, context } = await f.authorized(index, "review:read")
+    return new ReviewAccessAdapter(context).read(session, sheet)
+  }
   await f.change(0, { operation: "submit_goals", expected_revision: 1, reason: "提出" })
   const decision = {
       operation: "decide" as const,
@@ -167,7 +172,7 @@ test("差戻しを直している下書きは、前の承認も、前の評価�
   const returned = await f.change(1, decision, key)
   expect(returned.status).toBe("goals_returned")
   expect(await f.change(1, decision, key)).toEqual(returned)
-  expect(await access.read(f.context(1), returned)).toHaveProperty("guards")
+  expect(await read(1, returned)).toBeInstanceOf(Array)
   const draft = await f.change(0, {
     operation: "revise_goals",
     goals: [{ ...f.goal, success_criteria: "書きかけの達成条件" }],
@@ -175,9 +180,9 @@ test("差戻しを直している下書きは、前の承認も、前の評価�
     reason: "修正",
   })
   expect(draft).toMatchObject({ status: "draft", approval: null })
-  await expectRejected(access.read(f.context(1), draft), "review_not_visible")
+  await expectRejected(read(1, draft), "review_not_visible")
   await expectRejected(f.change(1, decision, key), "sheet_not_found")
-  expect(await access.read(f.context(0), draft)).toHaveProperty("guards")
+  expect(await read(0, draft)).toBeInstanceOf(Array)
   expect(
     await f.database
       .prepare("SELECT json_type(snapshot_json, '$.approval') AS kind FROM review_sheets")
@@ -271,10 +276,7 @@ test("在籍・判断資格・操作権限を再検査し、権限だけで自�
   await f.database
     .prepare("DELETE FROM system_iam_role_permissions WHERE permission_key = 'review:write'")
     .run()
-  await expectRejected(
-    new ReviewAccessAdapter(createContext(f.database)).prepare(f.context(0), "review:write"),
-    "permission_required",
-  )
+  await expectRejected(f.authorized(0, "review:write"), "permission_required")
 })
 
 test("別コマンドの同時訂正は一方だけを保存し、履歴の版を飛ばさない", async () => {

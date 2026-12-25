@@ -33,12 +33,6 @@ export class CreateReviewSheet {
     private readonly deps: Deps,
   ) {}
   async execute(props: Props) {
-    const access = await this.deps.reviewAccessAdapter.prepare(props.session, "review:write")
-
-    if (access instanceof ApplicationError) {
-      return access
-    }
-
     const cycle = await this.deps.cyclesRepository.find(props.cycle_id)
 
     if (cycle instanceof ApplicationError) {
@@ -70,7 +64,6 @@ export class CreateReviewSheet {
       sheet,
       0,
       props.command,
-      access.guards,
       async () => {
         const current = await this.deps.reviewSheetRepository.find(props.id)
 

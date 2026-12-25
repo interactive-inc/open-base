@@ -79,15 +79,6 @@ export class ChangeReviewSheet {
       return new NotFoundError("sheet_not_found")
     }
 
-    const access = await this.deps.reviewAccessAdapter.prepare(
-      props.session,
-      props.operation === "decide" ? "review:decide" : "review:write",
-    )
-
-    if (access instanceof ApplicationError) {
-      return access
-    }
-
     if (props.operation !== "decide" && sheet.ownerAccountId !== props.session.actor.accountId) {
       return new ForbiddenError("sheet_owner_required")
     }
@@ -154,7 +145,6 @@ export class ChangeReviewSheet {
           next,
           props.expected_revision,
           props.command,
-          access.guards,
           reveal,
         )
       }
@@ -170,7 +160,6 @@ export class ChangeReviewSheet {
           next,
           props.expected_revision,
           props.command,
-          access.guards,
           reveal,
         )
       }
@@ -186,25 +175,17 @@ export class ChangeReviewSheet {
           next,
           props.expected_revision,
           props.command,
-          access.guards,
           reveal,
         )
       }
       case "submit_goals":
-        return this.deps.reviewWorkflowAdapter.submit(
-          props.session,
-          sheet,
-          "goals",
-          props.command,
-          access.guards,
-        )
+        return this.deps.reviewWorkflowAdapter.submit(props.session, sheet, "goals", props.command)
       case "submit_evaluation":
         return this.deps.reviewWorkflowAdapter.submit(
           props.session,
           sheet,
           "evaluation",
           props.command,
-          access.guards,
         )
       case "decide":
         return this.deps.reviewWorkflowAdapter.decide(
@@ -212,15 +193,9 @@ export class ChangeReviewSheet {
           sheet,
           omitKeys(props, ["id", "command", "session"]),
           props.command,
-          access.guards,
         )
       case "cancel":
-        return this.deps.reviewWorkflowAdapter.cancel(
-          props.session,
-          sheet,
-          props.command,
-          access.guards,
-        )
+        return this.deps.reviewWorkflowAdapter.cancel(props.session, sheet, props.command)
     }
   }
 }

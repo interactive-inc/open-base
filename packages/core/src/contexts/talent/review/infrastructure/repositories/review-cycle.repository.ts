@@ -82,9 +82,9 @@ export class ReviewCycleRepository {
     cycle: ReviewCycleEntity,
     command: ReviewCommandValue,
     statements: ReadonlyArray<BatchStatement>,
-    guards: ReadonlyArray<D1PreparedStatement> = [],
   ) {
     const db = this.c.env.DB
+    const guards = this.c.var.revisions.access.guards
     const prior = await this.findByIdempotencyKey(accountId, command.idempotencyKey)
 
     if (prior !== null) {

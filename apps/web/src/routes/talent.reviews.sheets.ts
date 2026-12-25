@@ -9,7 +9,7 @@ import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastruct
 import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { reviewSheetResponse } from "@/api/http/talent/review-sheet-response"
-import { reviewContext } from "@/api/http/talent/review-context"
+import { requireReviewAccess } from "@/api/http/talent/require-review-access"
 import { reviewCommand } from "@/api/http/talent/review-command"
 import { reviewPaginationSchema } from "@/api/http/talent/review-page-query"
 import { createReviewSheetSchema } from "@/api/http/talent/review-sheet-input"
@@ -24,12 +24,15 @@ export const GET = factory.createHandlers(
     }),
   ),
   async (c) => {
-    const context = reviewContext(c),
-      query = c.req.valid("query")
+    const query = c.req.valid("query")
+    const { session, context } = await requireReviewAccess(
+      c,
+      query.scope === "all" ? "review:read:all" : "review:read",
+    )
     if (query.scope === "inbox") {
-      const reviewInboxAdapter = new ReviewInboxAdapter(c)
+      const reviewInboxAdapter = new ReviewInboxAdapter(context)
       const inbox = await reviewInboxAdapter.list(
-        context,
+        session,
         query.limit,
         query.offset,
         query.cycle_id,
@@ -47,17 +50,9 @@ export const GET = factory.createHandlers(
         next_offset: inbox.next_offset,
       })
     }
-    const reviewAccessAdapter = new ReviewAccessAdapter(c)
-    const access = await reviewAccessAdapter.prepare(
-      context,
-      query.scope === "all" ? "review:read:all" : "review:read",
-    )
-    if (access instanceof ApplicationError) {
-      throw toHttpException(access)
-    }
-    const repository = new ReviewSheetRepository(c)
+    const repository = new ReviewSheetRepository(context)
     const sheets = await repository.list(
-      context.actor.accountId,
+      session.actor.accountId,
       query.cycle_id,
       query.scope === "all",
       query.limit,
@@ -66,7 +61,7 @@ export const GET = factory.createHandlers(
     if (sheets instanceof ApplicationError) {
       throw toHttpException(sheets)
     }
-    const changed = await repository.verify(access.guards)
+    const changed = await repository.verify([])
     if (changed) {
       throw toHttpException(changed)
     }
@@ -83,18 +78,18 @@ export const GET = factory.createHandlers(
 export const POST = factory.createHandlers(
   zValidator("json", createReviewSheetSchema),
   async (c) => {
-    const context = reviewContext(c),
-      input = c.req.valid("json"),
-      command = await reviewCommand(c, "create_sheet", input, input.id)
-    const reviewSheetRepository = new ReviewSheetRepository(c)
-    const cyclesRepository = new ReviewCycleRepository(c)
-    const reviewAccessAdapter = new ReviewAccessAdapter(c)
-    const createReviewSheet = new CreateReviewSheet(c, {
+    const { session, context } = await requireReviewAccess(c, "review:write")
+    const input = c.req.valid("json")
+    const command = await reviewCommand(c, "create_sheet", input, input.id)
+    const reviewSheetRepository = new ReviewSheetRepository(context)
+    const cyclesRepository = new ReviewCycleRepository(context)
+    const reviewAccessAdapter = new ReviewAccessAdapter(context)
+    const createReviewSheet = new CreateReviewSheet(context, {
       reviewSheetRepository,
       cyclesRepository,
       reviewAccessAdapter,
     })
-    const result = await createReviewSheet.execute({ ...input, command, session: context })
+    const result = await createReviewSheet.execute({ ...input, command, session })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

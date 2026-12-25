@@ -43,6 +43,6 @@ test("再送の確かめでシートを読めない理由は、どれもシー�
     constructor: UnavailableError,
     code: "authorization_unavailable",
   })
-  adapter.read = async () => ({ permissions: new Set<string>(), guards: [] })
+  adapter.read = async () => []
   expect(await adapter.revealReplay(session, sheet)).toEqual({ sheet, guards: [] })
 })

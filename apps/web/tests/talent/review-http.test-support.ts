@@ -9,7 +9,7 @@ import { reviewFixture } from "@tests/talent/review-fixture.test-support"
 export async function reviewHttpFixture() {
   const fixture = await reviewFixture()
   const env = {
-    ...fixture.context(0).env,
+    ...fixture.context.env,
     JWT_SECRET: "review-test-signing-secret-value",
     AUDIT_HMAC_SECRET: "review-test-audit-secret-value",
     SIGN_IN_METHOD: "oidc",

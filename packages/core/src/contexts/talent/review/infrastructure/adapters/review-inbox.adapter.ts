@@ -2,7 +2,6 @@ import { ApplicationError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
 import { ReviewPhaseValue } from "@open-base/core/talent/review/domain/values/review-phase.value"
-import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/organization/interface/queries/authorize-company-procedure-decision"
@@ -13,12 +12,6 @@ import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interfa
 export class ReviewInboxAdapter {
   constructor(private readonly c: Context) {}
   async list(session: ReviewSession, limit: number, offset: number, cycleId?: string) {
-    const access = await new ReviewAccessAdapter(this.c).prepare(session, "review:read")
-
-    if (access instanceof ApplicationError) {
-      return access
-    }
-
     const proposals = await new SystemProposals(this.c)
       .withVisibility({
         visibleCompletionOperationKeys: ReviewPhaseValue.all().map(
@@ -44,7 +37,7 @@ export class ReviewInboxAdapter {
     }
 
     const data = [],
-      guards = [...access.guards],
+      guards: D1PreparedStatement[] = [],
       repository = new ReviewSheetRepository(this.c)
 
     for (const proposal of proposals.proposals) {

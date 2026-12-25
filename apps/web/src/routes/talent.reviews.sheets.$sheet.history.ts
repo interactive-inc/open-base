@@ -7,7 +7,7 @@ import { HTTPException } from "hono/http-exception"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { reviewSheetResponse } from "@/api/http/talent/review-sheet-response"
-import { reviewContext } from "@/api/http/talent/review-context"
+import { requireReviewAccess } from "@/api/http/talent/require-review-access"
 import { reviewPaginationSchema } from "@/api/http/talent/review-page-query"
 import { z } from "zod"
 
@@ -18,10 +18,10 @@ export const GET = factory.createHandlers(
   zValidator("param", sheetParams),
   zValidator("query", reviewPaginationSchema),
   async (c) => {
-    const context = reviewContext(c),
-      repository = new ReviewSheetRepository(c),
-      { sheet: id } = c.req.valid("param"),
-      query = c.req.valid("query")
+    const { session, context } = await requireReviewAccess(c, "review:read")
+    const repository = new ReviewSheetRepository(context)
+    const { sheet: id } = c.req.valid("param")
+    const query = c.req.valid("query")
     const sheet = await repository.find(id)
     if (sheet instanceof ApplicationError) {
       throw toHttpException(sheet)
@@ -29,19 +29,16 @@ export const GET = factory.createHandlers(
     if (sheet === null) {
       throw new HTTPException(404, { message: "sheet_not_found" })
     }
-    const reviewAccessAdapter = new ReviewAccessAdapter(c)
-    const access = await reviewAccessAdapter.read(context, sheet)
-    if (access instanceof ApplicationError) {
-      throw toHttpException(access)
+    const reviewAccessAdapter = new ReviewAccessAdapter(context)
+    const guards = await reviewAccessAdapter.read(session, sheet)
+    if (guards instanceof ApplicationError) {
+      throw toHttpException(guards)
     }
     const revisions = await repository.history(id, query.limit, query.offset)
     if (revisions instanceof ApplicationError) {
       throw toHttpException(revisions)
     }
-    const changed = await repository.verify([
-      ...access.guards,
-      repository.guard(id, sheet.revision),
-    ])
+    const changed = await repository.verify([...guards, repository.guard(id, sheet.revision)])
     if (changed) {
       throw toHttpException(changed)
     }
