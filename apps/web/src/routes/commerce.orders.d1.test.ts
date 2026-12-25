@@ -395,3 +395,50 @@ test("価格や取引先の情報を後で直しても、出した見積から�
     ],
   })
 })
+
+test("省ける項目が無かったころに提出し、承認を待つ見積からも受注できる", async () => {
+  const sale = await prepareSale()
+  const id = "00000000-0000-4000-8000-000000000001"
+  const terms = `{"name":"Offer","opportunity_id":"${sale.deal.id}","customer_id":"${sale.party.id}","customer_revision":1,"customer_name":"Buyer","currency":"JPY","valid_through":"2099-01-01","lines":[{"offering_id":"${sale.product.id}","offering_revision":1,"offering_name":"Example service","quantity":2,"unit_minor":100,"discount_minor":10}],"total_minor":190,"terms":"One delivery"}`
+  // 前の版の保存が書いた文字列を、そのまま表に置く。
+  await sale.db.batch(
+    ["draft", "submitted"].map((status, index) =>
+      sale.db
+        .prepare(
+          "INSERT INTO quotation_catalog_revisions(record_id,revision,actor_account_id,request_id,idempotency_key,recorded_at,snapshot_json) VALUES(?,?,?,?,?,?,?)",
+        )
+        .bind(
+          id,
+          index + 1,
+          sale.person.accountId,
+          crypto.randomUUID(),
+          crypto.randomUUID(),
+          "2020-01-01T00:00:00.000Z",
+          `{"id":"${id}","expected_revision":${index},${terms.slice(1, -1)},"status":"${status}","reason":"Prepare"}`,
+        ),
+    ),
+  )
+  const payload = {
+    quotation_id: id,
+    quotation_revision: 2,
+    quotation_terms: terms,
+    currency: "JPY",
+    total_minor: 190,
+  }
+  const listed: { data: { approval_payload: unknown }[] } = await (
+    await sale.call(`commerce/quotations?id=${id}`)
+  ).json()
+  expect(listed.data[0]!.approval_payload).toEqual(payload)
+  const application = await sale.review.submit(payload)
+  await sale.review.approve(application, 1)
+  await sale.review.approve(application, 2)
+  const order = sale.orderOf(id, application.id)
+  expect((await sale.take(order)).status).toBe(200)
+  const saved = await sale.db
+    .prepare(
+      "SELECT json_extract(snapshot_json, '$.agreement') AS agreement FROM order_catalog_revisions WHERE record_id = ?",
+    )
+    .bind(order.id)
+    .first<{ agreement: string }>()
+  expect(saved?.agreement).toBe(terms)
+})
