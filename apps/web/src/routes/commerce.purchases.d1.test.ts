@@ -415,7 +415,7 @@ test("契約を参照する依頼は、契約の権限と、同じ取引先と�
   ).toBe(409)
 })
 
-test("承認を省く設定があるときだけ、有効な契約を指す依頼を申請番号なしで発注にし、契約と依頼の総額を残す", async () => {
+test("承認を省く設定があるときだけ、契約で決めた額の中の依頼を申請番号なしで発注にし、契約と依頼の総額を残す", async () => {
   const settings: { PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT?: string } = {}
   const { subjectOf, call, fixture, db } = await setup(
     ["counterparty:read", "contract:read", "contract:write"],
@@ -425,9 +425,35 @@ test("承認を省く設定があるときだけ、有効な契約を指す依�
     expect(response.status).toBe(status)
     expect(await response.text()).toContain(code)
   }
-  expect((await call("external/counterparties", await subjectOf(supplier))).status).toBe(200)
-  expect((await call("commerce/contracts", contract)).status).toBe(200)
-  const reference = { id: contract.id, revision: 1 }
+  const roles = ["supplier", "customer"].map((role) => ({ role, starts_on: null, ends_on: null }))
+  const registered = await subjectOf({ ...supplier, relationships: roles })
+  expect((await call("external/counterparties", registered)).status).toBe(200)
+  /** 依頼の総額と同じ月額。 */
+  const pricing = {
+    method: "recurring",
+    currency: "JPY",
+    amount_minor: request.total_minor,
+    interval: "monthly",
+  }
+  /** 月額の契約を、一部だけ変えて登録し、その識別子と版を返す。 */
+  const agree = async (patch: object = {}) => {
+    const agreed = { ...contract, id: crypto.randomUUID(), pricing, ...patch }
+    expect((await call("commerce/contracts", agreed)).status).toBe(200)
+    return { id: agreed.id, revision: 1 }
+  }
+  const reference = await agree()
+  /** 契約の一版目の金額を、二版目で変える。返すのは一版目のまま。 */
+  const reprice = async (agreed: typeof reference, repriced: object) => {
+    const amended = {
+      ...contract,
+      id: agreed.id,
+      expected_revision: agreed.revision,
+      pricing: repriced,
+      change: { type: "amended", agreed_on: "2026-06-01", effective_on: "2026-06-01" },
+    }
+    expect((await call("commerce/contracts", amended)).status).toBe(200)
+    return agreed
+  }
   /** 依頼を一つ記録し、承認を受けずに発注にする版を返す。 */
   const requestUnder = async (linked: typeof reference | null) => {
     const recorded = { ...request, id: crypto.randomUUID(), contract: linked }
@@ -450,8 +476,33 @@ test("承認を省く設定があるときだけ、有効な契約を指す依�
   await expectRefusal(await call(path, order), 503, "purchase_approval_waiver_setting_invalid")
   settings.PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT = "true"
 
-  await expectRefusal(await call(path, await requestUnder(null)), 409, "purchase_approval_required")
-  // 申請番号を書いた発注は、契約を指していても承認を確かめる。
+  // 契約で決めた額の中と言えない依頼には、承認が要る。上から、契約が無い、額を決めていない、単価だけを決めた、総額より小さい、通貨が違う、
+  // こちらが売る側、指す版の後で額を下げた、指す版では額を決めていなかった。
+  const unpriced = { pricing: { method: "none" } }
+  const smaller = { ...pricing, amount_minor: request.total_minor - 1 }
+  for (const linked of [
+    null,
+    await agree(unpriced),
+    await agree({
+      pricing: { method: "unit", currency: "JPY", unit_minor: 500000, unit: "month" },
+    }),
+    await agree({ pricing: smaller }),
+    await agree({ pricing: { ...pricing, currency: "USD" } }),
+    await agree({ counterparty_role: "customer" }),
+    await reprice(await agree(), smaller),
+    await reprice(await agree(unpriced), pricing),
+  ]) {
+    await expectRefusal(
+      await call(path, await requestUnder(linked)),
+      409,
+      "purchase_approval_required",
+    )
+  }
+  const project = await agree({
+    pricing: { method: "fixed", currency: "JPY", amount_minor: request.total_minor + 1 },
+  })
+  expect((await call(path, await requestUnder(project))).status).toBe(200)
+  // 申請番号を書いた発注は、契約で決めた額の中でも承認を確かめる。
   const numbered = { ...order, change: { type: "ordered", application_number: 1 } }
   await expectRefusal(await call(path, numbered), 503, "purchase_approval_unavailable")
   await expectRefusal(
@@ -513,6 +564,7 @@ test("承認を省く設定があるときだけ、有効な契約を指す依�
   // 契約が終わると、終わる前に依頼した分も発注できない。
   settings.PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT = "true"
   const late = await requestUnder(reference)
-  expect((await call("commerce/contracts", terminated)).status).toBe(200)
+  const ended = { ...terminated, id: reference.id, pricing }
+  expect((await call("commerce/contracts", ended)).status).toBe(200)
   await expectRefusal(await call(path, late), 409, "purchase_contract_unavailable")
 })

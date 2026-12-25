@@ -4,11 +4,11 @@
 
 ## 未リリース
 
-- 契約を結んだ相手への発注を、承認を受けずにできるようにした。できるのは、`PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT` を `true` にした配備だけで、設定が無ければ、これまでどおり全ての発注に承認を求める。migrationは無い。
-  - 対象は、同じ取引先との有効な契約を指す依頼。発注の `application_number` を `null` にする。契約を指さない依頼は、409の `purchase_approval_required` で断る。
+- 仕入先との契約で決めた額の中の発注を、承認を受けずにできるようにした。できるのは、`PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT` を `true` にした配備だけで、設定が無ければ、これまでどおり全ての発注に承認を求める。migrationは無い。
+  - 対象は、仕入先との有効な契約を指し、総額がその契約で決めた額（`fixed` は契約の額、`recurring` は一回の額）を同じ通貨で超えない依頼。発注の `application_number` を `null` にする。契約を指さない依頼、額を決めていないか単価だけを決めた契約を指す依頼、額を超える依頼は、409の `purchase_approval_required` で断る。
   - 承認を省いた発注は、`approval` の `application_number` が `null` になり、根拠の `contract` を後の版でも持つ。発注した後の変更は、依頼の総額を超えられない。承認を受けた発注の形は変わらない。
-  - 契約での相手の役割と、契約の種類と金額は発注と比べないので、契約を登録できる人が、承認の要らない相手を決めることになる。設定する前に、`contract:write` を持つ人を確かめる。設定の値が `true` と `false` のどちらでもなければ、購買の書き込みを503の `purchase_approval_waiver_setting_invalid` で断る。
-  - Coreの `RecordPurchase` を直接呼ぶ利用側は、`isApprovalWaivedUnderContract` を渡す。承認を省かないなら `false` にする。
+  - 同じ契約で何度発注したかは数えない。契約を登録できる人が、承認の要らない相手と一件の額を決めることになる。設定する前に、`contract:write` を持つ人を確かめる。設定の値が `true` と `false` のどちらでもなければ、購買の書き込みを503の `purchase_approval_waiver_setting_invalid` で断る。
+  - Coreの `RecordPurchase` を直接呼ぶ利用側は、`isApprovalWaivedUnderContract` を渡す。承認を省かないなら `false`、省くなら `IsWithinSupplierContract` の答えにする。
   - 承認を省いた発注は、前の版に戻すと扱えない。
 - 承認を受けずに受注できるようにした。できるのは、`ORDER_APPROVAL_WAIVED_AT_LIST_PRICE` を `true` にした配備だけで、設定が無ければ、これまでどおり全ての受注に承認を求める。migrationは無い。
   - 対象は、どの明細にも値引きが無く、どの明細の提示単価も値引きの前の単価（`list_unit_minor`）以上の見積。申請番号（`application_number`）を `null` にして受注する。安くした明細か、値引きの前の単価の無い明細がある見積は、409の `order_approval_required` で断る。

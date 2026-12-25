@@ -76,7 +76,7 @@ export function registerCatalogTools(server: McpServer) {
     [
       "purchase",
       purchaseInputSchema,
-      "purchases and outsourcing orders with suppliers. Request first, then submit the listed approval_payload as an application request; this tool cannot approve. Order only with the approved application number, or with null when the request names an active contract with the supplier and your company takes such orders without an approval; otherwise null is refused. Then record receipts, inspections, price negotiations, payment facts, amendments and corrections as new versions. Payment due dates within the legal limit; promissory notes are not accepted. This tool never pays.",
+      "purchases and outsourcing orders with suppliers. Request first, then submit the listed approval_payload as an application request; this tool cannot approve. Order only with the approved application number, or with null when your company takes orders under a contract without an approval and the total is within the fixed or recurring amount agreed in the active supplier contract the request names; otherwise null is refused. Then record receipts, inspections, price negotiations, payment facts, amendments and corrections as new versions. Payment due dates within the legal limit; promissory notes are not accepted. This tool never pays.",
     ],
     [
       "recognition",

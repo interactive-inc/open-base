@@ -12,7 +12,7 @@ type Props = Readonly<{
   requestedBy: string
   /**
    * 発注の承認。`request_revision` は承認した依頼の版で、`total_minor` は変更で超えられない総額。`application_number` は、
-   * 契約を指す依頼を承認を省いて発注したなら null。
+   * 契約で決めた額の中の依頼を、承認を省いて発注したなら null。
    */
   approval: Readonly<{
     application_number: number | null
@@ -28,7 +28,7 @@ type Props = Readonly<{
 type Entry = Readonly<{
   accountId: string
   approval: ApprovedSubmission | null
-  /** 契約を指す依頼の承認を省くと、導入先が決めているか。 */
+  /** 承認を省くと導入先が決めていて、総額が、指す仕入先との契約で決めた額の中か。 */
   isApprovalWaivedUnderContract: boolean
   noticeDigest: string | null
 }>

@@ -9,6 +9,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
+import { IsWithinSupplierContract } from "@open-base/core/commerce/contract/interface/queries/is-within-supplier-contract"
 import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -78,9 +79,14 @@ export const POST = factory.createHandlers(
         number: "application_number" in command.change ? command.change.application_number : null,
         procedure: c.env.PURCHASE_REQUEST_PROCEDURE,
       }),
-      isApprovalWaivedUnderContract: parsePurchaseApprovalWaiver(
-        c.env.PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT,
-      ),
+      isApprovalWaivedUnderContract:
+        parsePurchaseApprovalWaiver(c.env.PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT) &&
+        command.contract !== null &&
+        (await new IsWithinSupplierContract(context).execute({
+          contract: command.contract,
+          currency: command.currency,
+          amount_minor: command.total_minor,
+        })),
       isSupplierActive:
         checksReferences &&
         (await new IsPartyActive(context).execute({

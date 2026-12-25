@@ -81,7 +81,7 @@ export type Bindings = {
   // 未設定なら、すべての受注に承認を求める。
   ORDER_APPROVAL_WAIVED_AT_LIST_PRICE?: string
   PURCHASE_REQUEST_PROCEDURE?: string
-  // 取引先と結んだ契約を指す依頼を、承認なしで発注してよいか（"true" か "false"）。
+  // 仕入先との契約で決めた額の中の依頼を、承認なしで発注してよいか（"true" か "false"）。
   // 未設定なら、すべての発注に承認を求める。
   PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT?: string
   RECRUITMENT_OFFER_PROCEDURE?: string

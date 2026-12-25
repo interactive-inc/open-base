@@ -119,7 +119,7 @@ type Props = Readonly<{
   procedure: string | undefined
   /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
   submission: SubmissionEvidence | ApplicationError | null
-  /** 契約を指す依頼の承認を省くと、導入先が決めているか。 */
+  /** 承認を省くと導入先が決めていて、総額が、指す仕入先との契約で決めた額の中か。 */
   isApprovalWaivedUnderContract: boolean
   /** 取引先が利用中で、仕入先の役割が今日有効か。依頼と発注の版で使う。 */
   isSupplierActive: boolean
