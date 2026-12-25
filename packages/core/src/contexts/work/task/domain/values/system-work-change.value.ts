@@ -2,13 +2,13 @@ import { AccountIdValue } from "@open-base/core/system/identity/domain/values/ac
 import { omitKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
-/** 改行の表し方をそろえてから残す本文。同じ内容の要約値を端末の違いで変えない。 */
+/** 改行の表し方をそろえてから残す本文。同じ内容の要約値を端末の違いで変えない。二度そろえても同じになるよう、重なった CR も一つの改行にする。 */
 const content = z
   .string()
   .trim()
   .min(1)
   .max(10000)
-  .transform((value) => value.replaceAll("\r\n", "\n"))
+  .transform((value) => value.replaceAll(/(?<!\r)\r+\n/g, "\n"))
 
 const digest = z.string().regex(/^[0-9a-f]{64}$/)
 

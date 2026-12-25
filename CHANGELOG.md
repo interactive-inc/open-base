@@ -4,6 +4,7 @@
 
 ## 未リリース
 
+- 作業依頼の内容、受入条件、成果に、CRが重なった改行（`\r\r\n`）が入っていると、出した成果の要約値が合わず、承認できなくなる誤りを直した。重なったCRも一つの改行にそろえる。
 - チームと同じ識別子の部署を台帳に書く変更を、422の `unit_id_in_use` で断る。これまでは、チームの名前と置き場所が部署の値に書き換わっていた。
 - 互換性のない変更。問い合わせの版が、そこから生まれたリード（`lead_id`）と商談（`opportunity_id`）を指せるようにした。新しい版を配備する前に、名前が `inquiry_lead_and_opportunity` で終わるmigrationを当てる。行は変わらない。
   - 省いた版は前の版のものを引き継ぎ、`null` で外す。書いた版でだけ、それぞれの機能と参照の権限（`lead_reference_forbidden`、`opportunity_reference_forbidden`）と、記録があること（`lead_not_found`、`opportunity_not_found`）を確かめる。

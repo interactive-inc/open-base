@@ -9,7 +9,7 @@ const schema = z.object({
     .trim()
     .min(1)
     .max(10000)
-    .transform((value) => value.replaceAll("\r\n", "\n")),
+    .transform((value) => value.replaceAll(/(?<!\r)\r+\n/g, "\n")),
   evidence: z
     .array(
       z

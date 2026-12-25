@@ -12,7 +12,7 @@ const content = z
   .trim()
   .min(1)
   .max(10000)
-  .transform((value) => value.replaceAll("\r\n", "\n"))
+  .transform((value) => value.replaceAll(/(?<!\r)\r+\n/g, "\n"))
 
 const instant = z.iso.datetime().transform((value) => new Date(value).toISOString())
 

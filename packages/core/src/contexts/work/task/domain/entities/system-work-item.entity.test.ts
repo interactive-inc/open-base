@@ -98,13 +98,9 @@ async function change(
   })
 }
 
-async function submitted(assignee: SystemWorkActorValue = worker) {
+async function submitted(assignee: SystemWorkActorValue = worker, summary = "Source observations") {
   const accepted = must(await change(await create(assignee), "accept", assignee))
-  return must(
-    await change(accepted, "submit", assignee, {
-      result: { summary: "Source observations", evidence: [] },
-    }),
-  )
+  return must(await change(accepted, "submit", assignee, { result: { summary, evidence: [] } }))
 }
 
 describe("System work responsibility and result acceptance", () => {
@@ -123,6 +119,12 @@ describe("System work responsibility and result acceptance", () => {
     expect(approved.result?.submittedBy).toEqual(worker)
     expect(item.state).toBe("review_pending")
     expect(await change(approved, "cancel", owner)).toMatchObject({ kind: "conflict" })
+  })
+
+  test("a result with repeated carriage returns stays the one that was confirmed", async () => {
+    const item = await submitted(worker, "First\r\r\nSecond\r\r\r\nThird")
+    expect(item.result?.summary).toBe("First\nSecond\nThird")
+    expect(await item.result?.isFor(item)).toBe(true)
   })
 
   test("the recipient must accept responsibility before the accountable human changes", async () => {
