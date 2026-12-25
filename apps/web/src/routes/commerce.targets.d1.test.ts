@@ -4,7 +4,6 @@ import { countAuditEvents } from "@tests/count-audit-events"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { registerOpportunityStage } from "@tests/register-opportunity-stage"
-import { prepareReview } from "@tests/prepare-review"
 
 const targets = "commerce/targets"
 const snapshots = "commerce/targets/snapshots"
@@ -15,15 +14,9 @@ const sales = [
   "counterparty:read",
   "counterparty:write",
   "organization:read",
-  "offering:read",
-  "offering:write",
-  "quotation:read",
-  "quotation:write",
-  "order:read",
-  "order:write",
 ]
 const all = ["target:read", "target:write", ...sales]
-const features = "target,opportunity,activity,quotation,order,counterparty,organization,offering"
+const features = "target,opportunity,counterparty,organization"
 
 type Json = Record<string, unknown>
 type Person = Readonly<{ employeeId: string; accountId: string }>
@@ -217,9 +210,8 @@ test("会社目標は、記録する人が閲覧できる有効な版だけを�
   expect(await record(owner, { ...goal, id: crypto.randomUUID() })).toMatchObject(refused)
 })
 
-test("見通しは商談の金額に確度を掛けた見込みと、期間に確定した受注の実績を、元の版と時点とともに返す", async () => {
-  const { subjectOf, as, call, read, fixture, period, today, owner, member, other, db } =
-    await setup(["target:read", "target:write", "opportunity:read"])
+/** 取引先と段階を登録し、取引先のある商談を記録する。 */
+async function prepareDeals({ call, subjectOf }: Awaited<ReturnType<typeof setup>>, today: string) {
   const party = {
     id: crypto.randomUUID(),
     name: "Buyer",
@@ -227,110 +219,72 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
     expected_revision: 0,
     reason: "Register",
   }
-  const product = {
-    ...party,
-    id: crypto.randomUUID(),
-    type: "service",
-    name: "Example service",
-    code: "SVC",
-  }
   expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
-  expect((await call("catalog/offerings", product)).status).toBe(200)
-  const leadStage = await registerOpportunityStage(call, { name: "Lead", probability: 33 })
-  const qualifiedStage = await registerOpportunityStage(call, { name: "Fit", probability: 40 })
-  const wonStage = await registerOpportunityStage(call, {
+  const lead = await registerOpportunityStage(call, { name: "Lead", probability: 33 })
+  const won = await registerOpportunityStage(call, {
     name: "Won",
     outcome: "won",
     probability: 100,
   })
-  const lostStage = await registerOpportunityStage(call, { outcome: "lost", probability: 0 })
-  const opportunity = (extra: Json) => ({
-    id: crypto.randomUUID(),
-    name: "Deal",
-    customer_id: party.id,
-    stage_id: leadStage.id,
-    close_on: shift(today, 10),
-    amount_yen: 100000,
-    owner_employee_id: null,
-    organization_unit_id: null,
-    stakeholders: [],
-    expected_revision: 0,
-    reason: "Register",
-    ...extra,
-  })
-  const lead = opportunity({ amount_yen: 1001 })
-  const qualified = opportunity({ amount_yen: 250000, stage_id: qualifiedStage.id })
-  const signed = opportunity({ amount_yen: 400000, stage_id: wonStage.id })
-  const unpriced = opportunity({ amount_yen: null })
-  const outside = opportunity({ close_on: shift(period.ends_on, 1) })
-  const undated = opportunity({ close_on: null })
-  const lost = opportunity({ stage_id: lostStage.id, loss_reason: "Budget" })
-  const ordered = opportunity({ amount_yen: 190 })
-  for (const deal of [lead, qualified, signed, unpriced, outside, undated, lost, ordered]) {
-    expect((await call("commerce/opportunities", deal)).status).toBe(200)
+  const record = async (deal: Json, now?: string) => {
+    const saved = {
+      id: crypto.randomUUID(),
+      name: "Deal",
+      customer_id: party.id,
+      stage_id: lead.id,
+      close_on: shift(today, 10),
+      amount_yen: 100000,
+      owner_employee_id: null,
+      organization_unit_id: null,
+      stakeholders: [],
+      expected_revision: 0,
+      ...deal,
+    }
+    const response = await call(
+      "commerce/opportunities",
+      saved,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      now,
+    )
+    expect(response.status).toBe(200)
+    return saved
   }
-  // 前の版の期日が期間に入っていても、最新の版だけを数える。
-  expect(
-    (
-      await call("commerce/opportunities", {
-        ...outside,
-        close_on: shift(period.ends_on, 2),
-        expected_revision: 1,
-      })
-    ).status,
-  ).toBe(200)
+  return { lead, won, record }
+}
 
-  // 受注を一件、承認を経て確定する。
-  const draft = {
-    id: crypto.randomUUID(),
-    name: "Offer",
-    opportunity_id: ordered.id,
-    customer_id: party.id,
-    customer_name: party.name,
-    customer_revision: 1,
-    lines: [
-      {
-        offering_id: product.id,
-        offering_revision: 1,
-        offering_name: product.name,
-        quantity: 2,
-        unit_minor: 100,
-        discount_minor: 10,
-      },
-    ],
-    total_minor: 190,
-    currency: "JPY",
-    terms: "One delivery",
-    valid_through: "2099-01-01",
-    expected_revision: 0,
-    status: "draft",
-    reason: "Prepare",
-  }
-  const { submit, approve } = await prepareReview(fixture, call, "quotation_review")
-  expect((await call("commerce/quotations", draft)).status).toBe(200)
-  expect(
-    (await call("commerce/quotations", { ...draft, status: "submitted", expected_revision: 1 }))
-      .status,
-  ).toBe(200)
-  const quote: { data: { approval_payload: Record<string, unknown> }[] } = await (
-    await call("commerce/quotations?id=" + draft.id)
-  ).json()
-  const request = await submit(quote.data[0]!.approval_payload)
-  await approve(request, 1)
-  await approve(request, 2)
-  const order = {
-    id: crypto.randomUUID(),
-    expected_revision: 0,
-    quotation_id: draft.id,
-    quotation_revision: 2,
-    application_number: request.id,
-    confirmation_reference: "CONF-1",
-    status: "confirmed",
-    reason: "Confirmed",
-  }
-  expect(
-    (await call("commerce/orders", order, undefined, undefined, "quotation_review@1:JPY")).status,
-  ).toBe(200)
+type Outlook = Readonly<{
+  target: Json
+  as_of_date: string
+  forecast: Json & { lines: Json[] }
+  actual: Json & { lines: Json[] }
+  projected_yen: number
+  gap_yen: number
+}>
+
+test("見通しは受注の商談の実績と、進行中の商談に確度を掛けた見込みを、元の版と時点とともに返し、写しと比べる", async () => {
+  const api = await setup(["target:read", "target:write", "opportunity:read"])
+  const { as, call, read, period, today, owner, member, other, db } = api
+  const { lead: leadStage, won: wonStage, record } = await prepareDeals(api, today)
+  const qualifiedStage = await registerOpportunityStage(call, { name: "Fit", probability: 40 })
+  const lostStage = await registerOpportunityStage(call, { outcome: "lost", probability: 0 })
+
+  const lead = await record({ amount_yen: 1001 })
+  const qualified = await record({ amount_yen: 250000, stage_id: qualifiedStage.id })
+  const signed = await record({ amount_yen: 400000, stage_id: wonStage.id })
+  const unpriced = await record({ amount_yen: null })
+  const unpricedWon = await record({
+    amount_yen: null,
+    stage_id: wonStage.id,
+    close_on: period.starts_on,
+  })
+  await record({ close_on: null })
+  await record({ stage_id: lostStage.id, loss_reason: "Budget" })
+  // 前の版の期日が期間に入っていても、最新の版だけを数える。
+  const outside = await record({ close_on: period.ends_on })
+  await record({ ...outside, close_on: shift(period.ends_on, 1), expected_revision: 1 })
 
   const goal = target(period, owner.employeeId, { visibility: { viewer_ids: [member.employeeId] } })
   expect((await as(owner, targets, goal)).status).toBe(200)
@@ -338,46 +292,45 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
   const response = await as(owner, outlookPath)
   expect(response.status).toBe(200)
   const { outlook, comparisons } = (await response.json()) as {
-    outlook: Json & { forecast: Json & { lines: Json[] }; actual: Json }
+    outlook: Outlook
     comparisons: Json[]
   }
   expect(outlook.target).toEqual({ id: goal.id, revision: 1, ...period, amount_yen: 1000000 })
   expect(outlook.as_of_date).toBe(today)
-  const expected = [
-    [lead.id, 1, leadStage.id, "Lead", 33, 330],
-    [qualified.id, 1, qualifiedStage.id, "Fit", 40, 100000],
-    [signed.id, 1, wonStage.id, "Won", 100, 400000],
-    [unpriced.id, 1, leadStage.id, "Lead", 33, 0],
-  ].sort((left, right) => String(left[0]).localeCompare(String(right[0])))
-  expect(
-    outlook.forecast.lines.map((line) => [
-      line.opportunity_id,
-      line.opportunity_revision,
-      line.stage_id,
-      line.stage_name,
-      line.rate,
-      line.weighted_yen,
-    ]),
-  ).toEqual(expected)
-  expect(outlook.forecast).toMatchObject({ total_yen: 500330, unpriced_count: 1, ordered_count: 1 })
-  expect(outlook.actual).toEqual({
-    total_yen: 190,
-    other_currency_count: 0,
-    orders: [
-      {
-        order_id: order.id,
-        order_revision: 1,
-        opportunity_id: ordered.id,
-        confirmed_on: today,
-        total_yen: 190,
-      },
-    ],
+  const byId = (left: Json, right: Json) =>
+    String(left.opportunity_id) < String(right.opportunity_id) ? -1 : 1
+  const line = (deal: Json) => ({
+    opportunity_id: deal.id,
+    opportunity_revision: 1,
+    close_on: deal.close_on,
+    amount_yen: deal.amount_yen,
   })
-  expect(outlook).toMatchObject({ projected_yen: 500520, gap_yen: 499480 })
+  const inLead = { stage_id: leadStage.id, stage_name: "Lead", rate: 33 }
+  expect(outlook.forecast).toEqual({
+    total_yen: 100330,
+    unpriced_count: 1,
+    lines: [
+      { ...line(lead), ...inLead, weighted_yen: 330 },
+      {
+        ...line(qualified),
+        stage_id: qualifiedStage.id,
+        stage_name: "Fit",
+        rate: 40,
+        weighted_yen: 100000,
+      },
+      { ...line(unpriced), ...inLead, weighted_yen: 0 },
+    ].sort(byId),
+  })
+  expect(outlook.actual).toEqual({
+    total_yen: 400000,
+    unpriced_count: 1,
+    lines: [line(signed), line(unpricedWon)].sort(byId),
+  })
+  expect(outlook).toMatchObject({ projected_yen: 500330, gap_yen: 499670 })
   expect(comparisons).toEqual([])
 
-  // 見通しには商談と受注の参照権限が要る。閲覧者でも受注を読めなければ拒否する。
-  expect((await as(member, outlookPath)).status).toBe(403)
+  // 閲覧者は受注の権限が無くても読め、見られない目標は無い目標と同じになる。
+  expect((await as(member, outlookPath)).status).toBe(200)
   expect((await as(other, outlookPath)).status).toBe(404)
 
   // 写しを取り、後で商談と段階と目標を直しても写しは変わらない。
@@ -400,15 +353,7 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
     revision: 1,
   })
   expect((await as(owner, snapshots, { ...snapshot, reason: "Other" }, key)).status).toBe(409)
-  expect(
-    (
-      await call("commerce/opportunities", {
-        ...signed,
-        amount_yen: 800000,
-        expected_revision: 1,
-      })
-    ).status,
-  ).toBe(200)
+  await record({ ...signed, amount_yen: 800000, expected_revision: 1 })
   // 段階の確度と名前を直すと、今の見通しだけが変わる。
   expect(
     (
@@ -433,56 +378,182 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
   ).toBe(200)
   const [stored] = await read(member, `${snapshots}?target_id=${goal.id}`)
   expect(stored).toMatchObject({ id: snapshot.id, target_revision: 1, taken_by: owner.employeeId })
-  expect((stored!.outlook as Json).projected_yen).toBe(500520)
   // 数えた行は、写しを一つに決めたときだけ返す。
-  expect((stored!.outlook as { forecast: Json }).forecast).toEqual({
-    total_yen: 500330,
-    unpriced_count: 1,
-    ordered_count: 1,
+  expect(stored!.outlook).toEqual({
+    ...outlook,
+    as_of: expect.any(String),
+    forecast: { total_yen: 100330, unpriced_count: 1 },
+    actual: { total_yen: 400000, unpriced_count: 1 },
   })
   const [whole] = await read(member, `${snapshots}?id=${snapshot.id}`)
   expect(whole!.outlook).toEqual({ ...outlook, as_of: expect.any(String) })
   expect(await read(other, snapshots)).toEqual([])
 
   const after = (await (await as(owner, outlookPath)).json()) as {
-    outlook: Json & { forecast: Json }
+    outlook: Outlook
     comparisons: Json[]
   }
   expect(after.outlook).toMatchObject({
     target: { revision: 2, amount_yen: 2000000 },
-    forecast: { total_yen: 950330 },
+    forecast: { total_yen: 150330 },
+    actual: { total_yen: 800000 },
   })
   expect(after.comparisons).toEqual([
     expect.objectContaining({
       snapshot_id: snapshot.id,
       target_revision: 1,
-      projected_yen: 500520,
-      actual_yen_now: 190,
-      difference_yen: 190 - 500520,
+      projected_yen: 500330,
+      actual_yen_then: 400000,
+      actual_yen_now: 800000,
+      difference_yen: 800000 - 500330,
     }),
   ])
-  // 見込みの写しが指す商談は消せない。
-  expect(await deleteRecord(call, `commerce/opportunities/${signed.id}`, 2)).toMatchObject({
-    status: 409,
-    error: "opportunity_referenced",
-  })
+  // 見込みの写しが見込みか実績に数えた商談は消せない。
+  for (const [id, revision] of [
+    [qualified.id, 1],
+    [signed.id, 2],
+  ] as const) {
+    expect(await deleteRecord(call, `commerce/opportunities/${id}`, revision)).toMatchObject({
+      status: 409,
+      error: "opportunity_referenced",
+    })
+  }
 
-  // 読んだ受注の版は監査に残り、商談と目標は残らない。
-  const audited = await db
-    .prepare(
-      "SELECT action FROM system_audit_events WHERE action IN ('opportunity.records.read','order.records.read','target.records.read')",
+  // 商談と目標は、読んでも監査に残さない。
+  expect(
+    (
+      await db
+        .prepare(
+          "SELECT action FROM system_audit_events WHERE action GLOB 'opportunity.*' OR action GLOB 'target*'",
+        )
+        .all()
+    ).results,
+  ).toEqual([])
+})
+
+test("担当者の目標は本人の商談、組織の目標は今日その下にある部署の商談まで、会社の目標は担当の無い商談も数える", async () => {
+  const api = await setup()
+  const { as, call, grant, unit, today, period, owner, member } = api
+  await grant("org:manage").run()
+  const { won, record } = await prepareDeals(api, today)
+  const unitOf = async (code: string, parent: string | null, now?: string) => {
+    const body = { code, name: code, parent_code: parent }
+    const response = await call(
+      "company/organization-units",
+      body,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      now,
     )
-    .all<{ action: string }>()
-  expect(new Set(audited.results.map((row) => row.action))).toEqual(new Set(["order.records.read"]))
+    expect(response.status).toBe(201)
+    return ((await response.json()) as { id: string }).id
+  }
+  const department = await unitOf("SALES", null)
+  const section = await unitOf("EAST", "SALES")
+  const team = await unitOf("EAST-1", "EAST")
+  const neighbour = await unitOf("SUPPORT", null)
+  const mine = { owner_employee_id: member.employeeId }
+  await record({ ...mine, organization_unit_id: team, stage_id: won.id, amount_yen: 500000 })
+  await record({ ...mine, organization_unit_id: neighbour, amount_yen: 100000 })
+  await record({ ...mine, stage_id: won.id, amount_yen: null })
+  await record({ organization_unit_id: department, amount_yen: 10000 })
+  await record({ organization_unit_id: section, stage_id: won.id, amount_yen: 3000 })
+  await record({ stage_id: won.id, amount_yen: 7000 })
 
-  // 組織と担当者の目標は、受注に担当が無いため見通しを出さない。
-  const personal = target(period, owner.employeeId, {
-    scope: { kind: "employee", employee_id: member.employeeId },
+  const totalsOf = async (scope: Json, now?: string) => {
+    const goal = target(period, owner.employeeId, { scope })
+    expect((await as(owner, targets, goal)).status).toBe(200)
+    const read = async (at = now) => {
+      const response = await call(
+        `${targets}/${goal.id}/outlook`,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        at,
+      )
+      expect(response.status).toBe(200)
+      const { outlook, comparisons } = (await response.json()) as {
+        outlook: Outlook
+        comparisons: Json[]
+      }
+      return {
+        actual: outlook.actual.total_yen,
+        unpriced: outlook.actual.unpriced_count,
+        forecast: outlook.forecast.total_yen,
+        gap: outlook.gap_yen,
+        date: outlook.as_of_date,
+        comparisons,
+      }
+    }
+    return { goal, read }
+  }
+  const company = await totalsOf({ kind: "company" })
+  expect(await company.read()).toMatchObject({
+    actual: 510000,
+    unpriced: 1,
+    forecast: 36300,
+    gap: 1000000 - 546300,
   })
-  expect((await as(owner, targets, personal)).status).toBe(200)
-  expect((await as(owner, `${targets}/${personal.id}/outlook`)).status).toBe(409)
-  // 前提の受注の機能が無ければ、目標の機能も無効になる。
-  expect((await call(outlookPath, undefined, undefined, "target,opportunity")).status).toBe(404)
+  const personal = await totalsOf({ kind: "employee", employee_id: member.employeeId })
+  expect(await personal.read()).toMatchObject({ actual: 500000, unpriced: 1, forecast: 33000 })
+  const nobody = await totalsOf({ kind: "employee", employee_id: owner.employeeId })
+  expect(await nobody.read()).toMatchObject({ actual: 0, unpriced: 0, forecast: 0, gap: 1000000 })
+  // 最上位の組織の目標でも、部署の無い商談は数えない。
+  const root = await totalsOf({ kind: "organization", organization_id: unit })
+  expect(await root.read()).toMatchObject({ actual: 503000, unpriced: 0, forecast: 36300 })
+  const bottom = await totalsOf({ kind: "organization", organization_id: team })
+  expect(await bottom.read()).toMatchObject({ actual: 500000, forecast: 0 })
+  const middle = await totalsOf({ kind: "organization", organization_id: department })
+  expect(await middle.read()).toMatchObject({ actual: 503000, forecast: 3300, comparisons: [] })
+
+  // 会社全体でない目標も写しを取り、後の実績と比べられる。
+  const snapshot = { id: crypto.randomUUID(), target_id: middle.goal.id, target_revision: 1 }
+  expect((await as(owner, snapshots, snapshot)).status).toBe(200)
+
+  // 今日の部署は会社の日付で決まる。日本の0時に変わり、UTCの日付が変わる9時を待たない。
+  const beforeMidnight = `${today}T14:59:00.000Z`
+  const afterMidnight = `${today}T15:00:00.000Z`
+  const west = await unitOf("WEST", "SALES", afterMidnight)
+  await record({ organization_unit_id: west, stage_id: won.id, amount_yen: 20000 }, afterMidnight)
+  expect(await middle.read(beforeMidnight)).toMatchObject({ actual: 503000, date: today })
+  expect(await middle.read(afterMidnight)).toMatchObject({
+    actual: 523000,
+    date: shift(today, 1),
+    comparisons: [
+      { snapshot_id: snapshot.id, projected_yen: 506300, difference_yen: 523000 - 506300 },
+    ],
+  })
+})
+
+test("見通しと写しには商談の参照権限が要り、組織を読めなければ部署を数え漏らさずに断る", async () => {
+  const { as, call, period, db, owner, member } = await setup(["target:read", "target:write"])
+  const goal = target(period, owner.employeeId, { visibility: { viewer_ids: [member.employeeId] } })
+  expect((await as(owner, targets, goal)).status).toBe(200)
+  const snapshot = { id: crypto.randomUUID(), target_id: goal.id, target_revision: 1 }
+  const refusal = async (response: Response) => ({
+    status: response.status,
+    error: ((await response.json()) as { error: string }).error,
+  })
+  const outlookPath = `${targets}/${goal.id}/outlook`
+  const forbidden = { status: 403, error: "opportunity_reference_forbidden" }
+  // 目標の有無は答えずに断る。
+  for (const path of [outlookPath, `${targets}/${crypto.randomUUID()}/outlook`]) {
+    expect(await refusal(await as(member, path))).toEqual(forbidden)
+  }
+  expect(await refusal(await as(member, snapshots, snapshot))).toEqual(forbidden)
+
+  // 商談の機能が無ければ目標の機能も無効になり、受注の機能は無くてよい。
+  expect((await call(outlookPath, undefined, undefined, "target,opportunity")).status).toBe(200)
+  expect((await call(outlookPath, undefined, undefined, "target,order")).status).toBe(404)
+
+  await db.prepare("DELETE FROM company_organization_lifecycle_states").run()
+  const unavailable = { status: 503, error: "organization_unavailable" }
+  expect(await refusal(await as(owner, outlookPath))).toEqual(unavailable)
+  expect(await refusal(await as(owner, snapshots, snapshot))).toEqual(unavailable)
 })
 
 test("目標と見込みの写しは理由を省いて書けて、閲覧できる人なら消せ、目標を消すと写しも消える", async () => {
@@ -586,7 +657,7 @@ test("データベースも目標の対象と期間の付け替え、写しの�
     outlook: {
       target: { id: goal.id, revision },
       forecast: { lines: [] },
-      actual: { orders: [] },
+      actual: { lines: [] },
     },
   })
   const record = (value: ReturnType<typeof snapshot>) =>

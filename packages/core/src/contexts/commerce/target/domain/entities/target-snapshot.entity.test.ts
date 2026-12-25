@@ -40,8 +40,8 @@ const outlook = new TargetOutlookValue({
   },
   as_of: "2027-06-15T01:00:00.000Z",
   as_of_date: "2027-06-15",
-  forecast: { total_yen: 0, unpriced_count: 0, ordered_count: 0, lines: [] },
-  actual: { total_yen: 0, other_currency_count: 0, orders: [] },
+  forecast: { total_yen: 0, unpriced_count: 0, lines: [] },
+  actual: { total_yen: 0, unpriced_count: 0, lines: [] },
   projected_yen: 0,
   gap_yen: 1000,
 })

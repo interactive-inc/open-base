@@ -90,7 +90,7 @@ apps/web/tests/<話題>/
 - `asset/vehicle` は社用車の台帳の版を所有する。他のcontextへは `interface/queries/is-vehicle-registered` で車両が台帳にあるかだけを答える。`safety/driving` は安全運転管理者と副安全運転管理者の選任、アルコール検知器と点検、酒気帯びの有無の確認、運転の日誌の版を所有する。従業員と車両は入口が読んで渡す。車両を消すときは、`safety/driving` の `interface/queries/is-vehicle-referenced-by-driving` を入口が読んで渡し、運転の記録が指す車両は消さない。
 - `asset/license` はソフトウェアの契約の席数と、従業員への割当と回収の版を所有する。担当者と割り当てる従業員の在籍は入口がCompanyの名簿を読んで渡し、参照する契約も入口が契約の台帳を読んで渡す。契約と割当は危険度の低い記録として全ての版ごと消せ、割当が指す契約はtriggerが消さない。
 - `commerce/inventory` は在庫の品目と置き場の版、入出庫、棚卸の版を所有する。品目が指す商品、入庫が指す購買、出庫が指す受注は、入口が各所有者の公開の照会で読んで渡す。他のcontextへは `interface/queries/is-offering-referenced-by-inventory` で、品目のどれかの版が商品を指しているかだけを答える。
-- `commerce/target` は期間の営業目標と見込みの写しの版を所有する。見込みは商談の `interface/queries/read-forecast-opportunities`、実績は受注の `interface/queries/read-confirmed-order-totals` をAdapterが読み、見通しはドメインの純粋な関数で計算する。対象の組織と担当者、責任者、閲覧者はCompanyの公開操作、会社目標は目標の公開の照会を入口が読んで渡す。
+- `commerce/target` は期間の営業目標と見込みの写しの版を所有する。見込みと実績は、商談の `interface/queries/read-forecast-opportunities` をAdapterが読み、ドメインの純粋な関数で計算する。対象の組織と担当者、責任者、閲覧者、今日の組織の木はCompanyの公開操作、会社目標は目標の公開の照会を入口が読んで渡す。
 - `goal/objective` は会社と組織の目標、指標の定義と目標値、実績値の版と閲覧の範囲を所有する。担当の組織、責任者、閲覧者、読む人の主務の組織はCompanyの公開操作を合成側が呼んで渡す。他のcontextは、参照する目標が見えるかを入口が `interface/queries/is-objective-visible` で読む。目標を消すときは、案件と営業目標のどれかの版が指しているかを入口が読んで渡し、指していれば断る。
 - `knowledge/announcement` は社内告知の版、掲載した日に固定した対象者、確認と未確認の人に知らせた記録を所有する。告知のドメインが通知対象を決める。Companyの名簿とアカウント対応を読み、Systemの通知を掲載と同じバッチに並べる。
 - 人材、勤怠、資産、知識、現場アプリ、会計を含む[分類と所有者の一覧](../../../.docs/contexts.md)で、変更する事実の正本を確認する。

@@ -1,5 +1,5 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { sameJson } from "@open-base/core/lib/utils"
+import { groupBy, sameJson } from "@open-base/core/lib/utils"
 import type { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
 
 type Props = Readonly<{
@@ -98,6 +98,36 @@ export class TargetEntity {
       this.version.visibility.viewer_ids.includes(employeeId) ||
       (this.version.scope.kind === "employee" && this.version.scope.employee_id === employeeId)
     )
+  }
+
+  /**
+   * 数える商談の担当。会社全体の目標は `null` にして、担当の無い商談も数える。組織の目標は、対象の部署と、渡した木でその下に
+   * ある部署の商談を数える。対象の部署は、今日は木に無くても数える。
+   */
+  opportunityAssignee(
+    organizationUnits: ReadonlyArray<Readonly<{ id: string; parentId: string | null }>>,
+  ) {
+    const scope = this.version.scope
+
+    if (scope.kind === "company") {
+      return null
+    }
+
+    if (scope.kind === "employee") {
+      return { employeeId: scope.employee_id }
+    }
+
+    const children = groupBy(organizationUnits, (unit) => unit.parentId)
+    const ids = new Set([scope.organization_id])
+
+    // 足した部署も続けてたどるので、何段下でも一巡で集まる。
+    for (const id of ids) {
+      for (const unit of children.get(id) ?? []) {
+        ids.add(unit.id)
+      }
+    }
+
+    return { organizationUnitIds: [...ids] }
   }
 
   /** 前の版から責任者を変えたか。取消は内容を変えないので当たらない。 */

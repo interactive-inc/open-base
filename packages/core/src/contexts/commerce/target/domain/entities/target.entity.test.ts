@@ -177,3 +177,45 @@ test("閲覧は登録した人、責任者、明示した閲覧者、担当者�
     false,
   ])
 })
+
+test("会社の目標は担当で絞らず、担当者の目標はその従業員、組織の目標は対象とその下の全ての部署の商談を数える", () => {
+  const unit = crypto.randomUUID()
+  const employeeId = crypto.randomUUID()
+
+  const assigneeOf = (
+    scope: Fields["scope"],
+    units: Parameters<TargetEntity["opportunityAssignee"]>[0] = [],
+  ) =>
+    new TargetEntity({
+      version: new TargetChangeValue({ ...register, scope }),
+      createdBy: creator,
+    }).opportunityAssignee(units)
+
+  expect(assigneeOf({ kind: "company" })).toBeNull()
+  expect(assigneeOf({ kind: "employee", employee_id: employeeId })).toEqual({ employeeId })
+
+  const scope = { kind: "organization" as const, organization_id: unit }
+  // 並びは親が先とは限らない。上の部署と隣の部署は数えない。
+  const tree = [
+    { id: "team", parentId: "section" },
+    { id: "section", parentId: unit },
+    { id: "office", parentId: unit },
+    { id: unit, parentId: "company" },
+    { id: "neighbour", parentId: "company" },
+    { id: "company", parentId: null },
+  ]
+  expect(assigneeOf(scope, tree)).toEqual({
+    organizationUnitIds: [unit, "section", "office", "team"],
+  })
+  // 対象の部署が今日は無くても、その部署の商談は数える。
+  expect(assigneeOf(scope, [{ id: "company", parentId: null }])).toEqual({
+    organizationUnitIds: [unit],
+  })
+  // 親子が輪になっていても終わる。
+  expect(
+    assigneeOf(scope, [
+      { id: unit, parentId: "section" },
+      { id: "section", parentId: unit },
+    ]),
+  ).toEqual({ organizationUnitIds: [unit, "section"] })
+})

@@ -20,14 +20,13 @@ type Props = Readonly<{
   employeeId: string
   asOf: string
   asOfDate: string
-  timeZone: string
-  /** 商談と受注を読む権限があるか。 */
-  canReadSales: boolean
+  /** その日付にある部署と、その親。 */
+  organizationUnits: ReadonlyArray<Readonly<{ id: string; parentId: string | null }>>
 }>
 
 /**
  * 今の見通しを写しとして一度だけ記録する。同じ冪等キーの再送は保存済みの写しを返し、指示が違えば拒否する。写しは読んだ
- * 目標、商談、受注の版を指し、保存までに目標の版が足されていればtriggerが拒否する。数えた件数では断らず、写しが一つの
+ * 目標と商談の版を指し、保存までに目標の版が足されていればtriggerが拒否する。数えた件数では断らず、写しが一つの
  * 記録に入らない大きさのときだけ、保存する台帳が `record_too_large` で断る。
  */
 export class TakeTargetSnapshot {
@@ -60,8 +59,7 @@ export class TakeTargetSnapshot {
       employeeId: props.employeeId,
       asOf: props.asOf,
       asOfDate: props.asOfDate,
-      timeZone: props.timeZone,
-      canReadSales: props.canReadSales,
+      organizationUnits: props.organizationUnits,
     })
 
     if (built instanceof ApplicationError) {

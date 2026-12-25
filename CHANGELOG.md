@@ -4,6 +4,13 @@
 
 ## 未リリース
 
+- 互換性のない変更。営業目標の見通しを、会社全体のほか、組織と担当者の目標でも出せるようにし、実績を、受注の台帳でなく、受注の段階にいる商談から数えるようにした（`.docs/decisions/042-count-target-actuals-from-won-opportunities.md`）。APIは `GET /api/commerce/targets/:target/outlook` と `/api/commerce/targets/snapshots`、MCPは `target_outlook`、`target_snapshot_records`、`target_snapshot_save`。
+  - 更新の前に、名前が `target_actuals_from_opportunities` で終わるmigrationを当て、続けて配備する。見込みの写しの表を作り直し、前の写しは全て残る。当ててから新しい版を配備するまで、前の版では写しを取れない。
+  - 実績は、期日（`close_on`）が期間に入る、受注の段階の商談の金額をそのまま、見込みは、進行中の商談の金額に段階の確度を掛けて数える。これまで見込みに入っていた受注の段階の商談は、実績に移る。受注の合計と商談の金額が違えば、商談の金額を直す。
+  - 担当者の目標はその従業員が担当の商談を、組織の目標は、対象の部署と、今日その下にある全ての部署の商談を数える。担当や部署の無い商談は、会社全体の目標にだけ入る。409の `target_outlook_unattributed` は返さなくなった。
+  - 応答は、`actual.orders` の代わりに `actual.lines`（`opportunity_id`、`opportunity_revision`、`close_on`、`amount_yen`）と `actual.unpriced_count` を返し、`forecast.ordered_count` と `actual.other_currency_count` を返さない。前の写しの `actual.lines` は、受注の合計を商談ごとにまとめたもので、`opportunity_revision` と `close_on` が `null` になる。合計は変わらず、今の実績との比較にそのまま使える。
+  - 見通しと写しに `order:read` と受注の機能は要らなくなった。`target` の前提は `opportunity` だけになる。`opportunity:read` が無いときは、403の `sales_reference_forbidden` でなく `opportunity_reference_forbidden` で断る。見通しを読んでも、受注の閲覧の監査は残らない。
+  - Coreの利用側は、`ReadTargetOutlook` と `TakeTargetSnapshot` に、`timeZone` と `canReadSales` の代わりに、今日ある部署とその親（`organizationUnits`）を渡し、商談を読む権限は入口で確かめる。`ReadForecastOpportunities` は担当（`assignee`。絞らなければ `null`）を受け取り、段階の終わりの種類（`outcome`）も返す。`ReadConfirmedOrderTotals` は無くした。
 - 会社の休業日の暦を足した（`.docs/features/company/company-calendar.md`。危険度は低、どの配備でも有効）。毎週閉じる曜日と、閉じる日と開ける日を、一年に一つの暦で持ち、期間の営業日を返す。国民の祝日は入っていないので、会社が休む日として入れる。更新の前に、名前が `company_calendars` で終わるmigrationを当てる。
   - APIは `GET`・`POST /api/company/calendars`、`DELETE /api/company/calendars/:calendar`、`GET /api/company/calendars/business-days`（`from` と `to`）。MCPは `company_calendar_records`、`company_calendar_save`、`company_calendar_delete`、`company_calendar_business_days`。
   - 読むのは在籍する人なら誰でもよく、書くのと消すのには `org:manage` が要る。暦の無い年が期間に入る営業日の照会は、404の `calendar_not_found` で断る。Coreの利用側は `ReadBusinessDays` で同じ答えを受け取れる。

@@ -70,7 +70,6 @@ test("写しは数えた件数では断らず、一つの記録に入らない�
         forecast: {
           total_yen: count,
           unpriced_count: 0,
-          ordered_count: 0,
           lines: Array.from({ length: count }, () => ({
             opportunity_id: crypto.randomUUID(),
             opportunity_revision: 1,
@@ -82,9 +81,20 @@ test("写しは数えた件数では断らず、一つの記録に入らない�
             weighted_yen: 1,
           })),
         },
-        actual: { total_yen: 0, other_currency_count: 0, orders: [] },
-        projected_yen: count,
-        gap_yen: 1000000 - count,
+        actual: {
+          total_yen: 3,
+          unpriced_count: 0,
+          lines: [
+            {
+              opportunity_id: crypto.randomUUID(),
+              opportunity_revision: 1,
+              close_on: "2027-06-01",
+              amount_yen: 3,
+            },
+          ],
+        },
+        projected_yen: count + 3,
+        gap_yen: 1000000 - count - 3,
       }),
     })
 
@@ -92,14 +102,12 @@ test("写しは数えた件数では断らず、一つの記録に入らない�
   const large = snapshotOf(5000)
   expect(await snapshots.save(large, crypto.randomUUID())).toEqual({ id: large.id, revision: 1 })
   const page = { history: false, offset: 0, limit: 50 }
-  expect((await snapshots.list(page, employeeId))[0]!.outlook.forecast).toEqual({
-    total_yen: 5000,
-    unpriced_count: 0,
-    ordered_count: 0,
-  })
-  expect(
-    (await snapshots.list({ ...page, id: large.id }, employeeId))[0]!.outlook.forecast.lines,
-  ).toHaveLength(5000)
+  const listed = (await snapshots.list(page, employeeId))[0]!.outlook
+  expect(listed.forecast).toEqual({ total_yen: 5000, unpriced_count: 0 })
+  expect(listed.actual).toEqual({ total_yen: 3, unpriced_count: 0 })
+  const whole = (await snapshots.list({ ...page, id: large.id }, employeeId))[0]!.outlook
+  expect(whole.forecast.lines).toHaveLength(5000)
+  expect(whole.actual.lines).toHaveLength(1)
 
   const refused = await snapshots
     .save(snapshotOf(12000), crypto.randomUUID())
@@ -107,6 +115,6 @@ test("写しは数えた件数では断らず、一つの記録に入らない�
   expect(refused).toBeInstanceOf(PayloadTooLargeError)
   expect(refused).toMatchObject({ code: "record_too_large" })
   expect((await snapshots.totalsFor(target.id)).map((totals) => totals.projected_yen)).toEqual([
-    5000,
+    5003,
   ])
 })

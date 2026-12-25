@@ -7,7 +7,6 @@ type Props = Readonly<{
   forecast: {
     total_yen: number
     unpriced_count: number
-    ordered_count: number
     lines: {
       opportunity_id: string
       opportunity_revision: number
@@ -21,13 +20,12 @@ type Props = Readonly<{
   }
   actual: {
     total_yen: number
-    other_currency_count: number
-    orders: {
-      order_id: string
-      order_revision: 1
+    unpriced_count: number
+    lines: {
       opportunity_id: string
-      confirmed_on: string
-      total_yen: number
+      opportunity_revision: number | null
+      close_on: string | null
+      amount_yen: number | null
     }[]
   }
   projected_yen: number
@@ -51,16 +49,14 @@ const schema = z.strictObject({
     ends_on: z.iso.date(),
     amount_yen: yen,
   }),
-  /** 商談と受注を読んだ時刻と、その会社の日付。 */
+  /** 商談を読んだ時刻と、その会社の日付。 */
   as_of: z.iso.datetime(),
   as_of_date: z.iso.date(),
   forecast: z.strictObject({
-    /** 各商談の重み付けした額の合計。 */
+    /** 進行中の各商談の重み付けした額の合計。 */
     total_yen: yen,
-    /** 金額の無い商談の数。見込みには0円で数える。 */
+    /** 金額の無い商談の数。0円で数える。 */
     unpriced_count: count,
-    /** 確定した受注を持つため見込みから外した商談の数。実績で数える。 */
-    ordered_count: count,
     lines: z.array(
       z.strictObject({
         opportunity_id: id,
@@ -76,17 +72,17 @@ const schema = z.strictObject({
     ),
   }),
   actual: z.strictObject({
-    /** 期間に確定した円の受注の合意した総額の合計。 */
+    /** 受注の段階の各商談の金額の合計。 */
     total_yen: yen,
-    /** 期間に確定した円以外の受注の数。実績に数えない。 */
-    other_currency_count: count,
-    orders: z.array(
+    /** 金額の無い商談の数。0円で数える。 */
+    unpriced_count: count,
+    lines: z.array(
       z.strictObject({
-        order_id: id,
-        order_revision: z.literal(1),
         opportunity_id: id,
-        confirmed_on: z.iso.date(),
-        total_yen: yen,
+        /** 実績を受注の台帳から数えていた頃の写しでは、商談の版と期日が `null` で、金額はその商談の受注の合計になる。 */
+        opportunity_revision: revision.nullable(),
+        close_on: z.iso.date().nullable(),
+        amount_yen: yen.nullable(),
       }),
     ),
   }),
@@ -97,7 +93,7 @@ const schema = z.strictObject({
 })
 
 /**
- * 達成の見通し。計算に使った目標の版、時点、見込みに数えた商談の版と段階の確度、実績に数えた受注を含め、同じ入力から
+ * 達成の見通し。計算に使った目標の版、時点、見込みと実績に数えた商談の版、見込みに使った段階の確度を含め、同じ入力から
  * 同じ結果を再現できるようにする。金額はすべて円の整数。
  */
 export class TargetOutlookValue {

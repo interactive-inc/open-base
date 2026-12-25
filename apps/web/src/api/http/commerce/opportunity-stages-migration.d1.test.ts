@@ -170,6 +170,7 @@ test("記録のある会社には前の五つの段階を行として移し、�
   expect(
     await new ReadForecastOpportunities(context).execute({
       range: { from: "2027-06-01", to: "2027-06-30" },
+      assignee: null,
     }),
   ).toMatchObject([{ stage_name: "見込み", rate: 15, amount_yen: 500, close_on: "2027-06-02" }])
 
@@ -307,11 +308,10 @@ test("見込みの写しは、額と確度と行の順を変えずに段階の�
   )
   const repository = new TargetSnapshotRepository(context)
   const [stored] = await repository.list({ ...page, id: full.id }, account)
-  const { probability: _probability, ...kept } = outlook
-  expect(stored!.outlook).toEqual({
-    ...kept,
+  expect(stored!.outlook).toMatchObject({
     forecast: {
-      ...outlook.forecast,
+      total_yen: 18100,
+      unpriced_count: 1,
       lines: lines.map(({ stage, expected_close_on, ...rest }) => ({
         ...rest,
         stage_id: former.get(stage)!.id,
@@ -319,10 +319,16 @@ test("見込みの写しは、額と確度と行の順を変えずに段階の�
         close_on: expected_close_on,
       })),
     },
+    actual: { total_yen: 400 },
+    projected_yen: 18500,
+    gap_yen: 981500,
   })
-  expect((await repository.list({ ...page, id: empty.id }, account))[0]!.outlook.forecast).toEqual(
-    empty.outlook.forecast,
-  )
+  expect(stored!.outlook).not.toHaveProperty("probability")
+  expect((await repository.list({ ...page, id: empty.id }, account))[0]!.outlook.forecast).toEqual({
+    total_yen: 0,
+    unpriced_count: 0,
+    lines: [],
+  })
   const keyOf = await db
     .prepare("SELECT idempotency_key AS key FROM target_snapshot_revisions WHERE record_id = ?")
     .bind(full.id)

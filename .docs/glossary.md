@@ -400,15 +400,15 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 見込み - Forecast
 
-期日が期間に入る、進行中か受注の段階にいる商談の金額に、段階の確度を掛けた額の合計。確定した受注を持つ商談は外す。[[features/commerce/sales-targets|営業目標と予測]]
+期日が期間に入る、進行中の段階にいる商談の金額に、段階の確度を掛けた額の合計。[[features/commerce/sales-targets|営業目標と予測]]
 
 ## 達成の見通し - TargetOutlook
 
-期間の実績と見込みの合計と、目標との差。計算に使った目標の版、時点、商談の版と段階の確度、受注を含む。[[features/commerce/sales-targets|営業目標と予測]]
+期間の実績と見込みの合計と、目標との差。実績は、期日が期間に入る、受注の段階にいる商談の金額の合計。計算に使った目標の版、時点、商談の版と段階の確度を含む。[[features/commerce/sales-targets|営業目標と予測]]
 
 ## 見込みの写し - TargetSnapshot
 
-ある時点の達成の見通しを一度だけ記録したもの。後で商談、段階、受注を直しても変わらず、後の実績と比べる。[[features/commerce/sales-targets|営業目標と予測]]
+ある時点の達成の見通しを一度だけ記録したもの。後で商談と段階を直しても変わらず、後の実績と比べる。[[features/commerce/sales-targets|営業目標と予測]]
 
 ## 契約 - Contract
 

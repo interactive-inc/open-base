@@ -17,7 +17,7 @@ export class IsOpportunityReferencedByTargetSnapshots {
       this.c.env.DB,
       sql`EXISTS (SELECT 1 FROM ${snapshots}, json_each(${snapshots.snapshotJson}, '$.outlook.forecast.lines') line
       WHERE json_extract(line.value, '$.opportunity_id') = ${props.opportunityId})
-    OR EXISTS (SELECT 1 FROM ${snapshots}, json_each(${snapshots.snapshotJson}, '$.outlook.actual.orders') line
+    OR EXISTS (SELECT 1 FROM ${snapshots}, json_each(${snapshots.snapshotJson}, '$.outlook.actual.lines') line
       WHERE json_extract(line.value, '$.opportunity_id') = ${props.opportunityId})`,
     )
   }

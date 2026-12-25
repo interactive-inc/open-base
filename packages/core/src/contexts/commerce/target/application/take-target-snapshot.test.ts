@@ -40,6 +40,7 @@ const target = new TargetEntity({
   createdBy: creator,
 })
 const stage = { stage_id: crypto.randomUUID(), stage_name: "Negotiating", rate: 70 }
+const wonId = crypto.randomUUID()
 const command = {
   id: crypto.randomUUID(),
   target_id: target.id,
@@ -51,11 +52,10 @@ const reader = {
   employeeId: creator,
   asOf: "2027-06-15T01:00:00.000Z",
   asOfDate: "2027-06-15",
-  timeZone: "Asia/Tokyo",
-  canReadSales: true,
+  organizationUnits: [{ id: crypto.randomUUID(), parentId: null }],
 }
 
-/** 商談一つを見込む見通し。 */
+/** 進行中の商談を一つ見込み、受注の商談を一つ実績に数えた見通し。 */
 function outlookOf() {
   const outlook = new CalculateTargetOutlookService().calculateTargetOutlook({
     target,
@@ -66,12 +66,21 @@ function outlookOf() {
         id: opportunityId,
         revision: 4,
         ...stage,
+        outcome: "open",
         close_on: "2027-08-01",
         amount_yen: 200000,
       },
+      {
+        id: wonId,
+        revision: 2,
+        stage_id: crypto.randomUUID(),
+        stage_name: "Won",
+        rate: 100,
+        outcome: "won",
+        close_on: "2027-06-01",
+        amount_yen: 50000,
+      },
     ],
-    orderedOpportunityIds: new Set<string>(),
-    orders: [],
   })
   if (outlook instanceof ApplicationError) {
     throw outlook
@@ -129,6 +138,14 @@ test("写しは読んだ目標と商談の版を指し、段階の名前と確�
       close_on: "2027-08-01",
       amount_yen: 200000,
       weighted_yen: 140000,
+    },
+  ])
+  expect(outlook.actual.lines).toEqual([
+    {
+      opportunity_id: wonId,
+      opportunity_revision: 2,
+      close_on: "2027-06-01",
+      amount_yen: 50000,
     },
   ])
 })
@@ -196,6 +213,6 @@ test("見通しを読むと、取った写しを今の実績と比べて返す",
   if (result instanceof ApplicationError) {
     throw result
   }
-  expect(result.outlook.projected_yen).toBe(140000)
-  expect(result.comparisons).toEqual([{ ...totals, actual_yen_now: 0, difference_yen: -140000 }])
+  expect(result.outlook.projected_yen).toBe(190000)
+  expect(result.comparisons).toEqual([{ ...totals, actual_yen_now: 50000, difference_yen: -90000 }])
 })

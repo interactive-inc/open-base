@@ -10,10 +10,10 @@ import { ReadTargetOutlook } from "@open-base/core/commerce/target/interface/que
 
 const params = z.strictObject({ target: z.uuid().lowercase() })
 
-// @authorization permission - 在籍、営業目標の参照権限、商談と受注の参照権限を検査し、閲覧の範囲に入る会社全体の目標に限り、今の見通しと写しとの比較を返し、読んだ受注の版を監査に残す
+// @authorization permission - 在籍、営業目標の参照権限、商談の参照権限を検査し、閲覧の範囲に入る目標の今の見通しと、写しとの比較を返す
 export const GET = factory.createHandlers(verifyBearer, zValidator("param", params), async (c) => {
   const actor = await c.var.requireEmployedActor("target:read")
-  const reader = resolveTargetOutlookReader(c, actor)
+  const reader = await resolveTargetOutlookReader(c, actor)
   const context = withRevisionAccess(c, actor)
   const { target: id } = c.req.valid("param")
   const readTargetOutlook = new ReadTargetOutlook(context)

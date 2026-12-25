@@ -34,7 +34,6 @@ const rowSchema = z.strictObject({
     forecast: z.strictObject({
       total_yen: z.number(),
       unpriced_count: z.number(),
-      ordered_count: z.number(),
       lines: z.array(
         z.strictObject({
           opportunity_id: z.string(),
@@ -50,14 +49,13 @@ const rowSchema = z.strictObject({
     }),
     actual: z.strictObject({
       total_yen: z.number(),
-      other_currency_count: z.number(),
-      orders: z.array(
+      unpriced_count: z.number(),
+      lines: z.array(
         z.strictObject({
-          order_id: z.string(),
-          order_revision: z.literal(1),
           opportunity_id: z.string(),
-          confirmed_on: z.string(),
-          total_yen: z.number(),
+          opportunity_revision: z.number().nullable(),
+          close_on: z.string().nullable(),
+          amount_yen: z.number().nullable(),
         }),
       ),
     }),
@@ -68,7 +66,7 @@ const rowSchema = z.strictObject({
 
 type Row = z.infer<typeof rowSchema>
 
-/** 一覧で返す写し。数えた商談と受注の行は、写しを一つに決めたときだけ持つ。 */
+/** 一覧で返す写し。数えた商談の行は、写しを一つに決めたときだけ持つ。 */
 type ListedSnapshot = Omit<Row, "outlook"> &
   Readonly<{
     outlook: Omit<Row["outlook"], "forecast" | "actual"> &
@@ -124,7 +122,7 @@ export class TargetSnapshotRepository {
           this.c.env.DB,
           sql`SELECT current.record_id, current.revision, ${
             query.id === undefined
-              ? sql`json_remove(current.snapshot_json, '$.outlook.forecast.lines', '$.outlook.actual.orders')`
+              ? sql`json_remove(current.snapshot_json, '$.outlook.forecast.lines', '$.outlook.actual.lines')`
               : sql`current.snapshot_json`
           } AS snapshot_json, current.actor_account_id, current.recorded_at, current.request_id
           FROM ${snapshots} current WHERE ${sql.join(conditions, sql` AND `)}

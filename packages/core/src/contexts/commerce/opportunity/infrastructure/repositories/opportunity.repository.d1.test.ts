@@ -85,6 +85,7 @@ test("段階と担当で絞る一覧、期間の見込み、段階を消す前�
   }
   await new ReadForecastOpportunities(context).execute({
     range: { from: "2027-04-01", to: "2027-06-30" },
+    assignee: null,
   })
   expect(await planOf(issued.at(-1)!)).toContain(
     "SEARCH current USING INDEX opportunity_close_on (<expr>>? AND <expr><?)",

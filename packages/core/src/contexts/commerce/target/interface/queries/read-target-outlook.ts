@@ -9,9 +9,8 @@ type Props = Readonly<{
   employeeId: string
   asOf: string
   asOfDate: string
-  timeZone: string
-  /** 商談と受注を読む権限があるか。 */
-  canReadSales: boolean
+  /** その日付にある部署と、その親。 */
+  organizationUnits: ReadonlyArray<Readonly<{ id: string; parentId: string | null }>>
 }>
 
 /** 目標の今の見通しと、取った写しの見通しを今の実績と比べた結果を返す。保存はしない。 */
@@ -36,8 +35,7 @@ export class ReadTargetOutlook {
       employeeId: props.employeeId,
       asOf: props.asOf,
       asOfDate: props.asOfDate,
-      timeZone: props.timeZone,
-      canReadSales: props.canReadSales,
+      organizationUnits: props.organizationUnits,
     })
 
     if (built instanceof ApplicationError) {

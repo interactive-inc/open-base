@@ -13,7 +13,7 @@ export const featurePrerequisites: Readonly<Record<string, ReadonlyArray<string>
   purchase: ["counterparty"],
   inventory: ["offering"],
   driving: ["vehicle"],
-  target: ["opportunity", "order"],
+  target: ["opportunity"],
   invoice: ["counterparty", "tax"],
   billing: ["counterparty"],
   revenue: ["counterparty"],

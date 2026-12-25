@@ -13,8 +13,8 @@
   ↑
 仕事   work         project → plan
   ↑
-商い   commerce     opportunity → quotation → order
-  ↑                 contract → purchase、inventory、target
+商い   commerce     opportunity → quotation → order、opportunity → target
+  ↑                 contract → purchase、inventory
   ↑                 activity、signature
 集客   marketing    lead、campaign
   ↑

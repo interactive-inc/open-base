@@ -1,12 +1,7 @@
-import {
-  ApplicationError,
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-} from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import { ReadForecastOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/read-forecast-opportunities"
 import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import { CalculateTargetOutlookService } from "@open-base/core/commerce/target/domain/services/calculate-target-outlook.service"
-import { TargetSalesAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-sales.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 
 type Props = Readonly<{
@@ -15,17 +10,15 @@ type Props = Readonly<{
   access: "view" | "manage"
   /** 読む人の従業員。 */
   employeeId: string
-  /** 商談と受注を読む時刻と、その会社の日付。 */
+  /** 商談を読む時刻と、その会社の日付。 */
   asOf: string
   asOfDate: string
-  timeZone: string
-  /** 商談と受注を読む権限があるか。 */
-  canReadSales: boolean
+  /** その日付にある部署と、その親。組織の目標が、下の部署の商談も数えるために使う。 */
+  organizationUnits: ReadonlyArray<Readonly<{ id: string; parentId: string | null }>>
 }>
 
 /**
- * 目標の最新の版と、期間の商談と受注から見通しを組み立てる。閲覧できない目標は、無い目標と区別しない。会社全体でない
- * 目標は、商談と受注を読む前に拒否する。
+ * 目標の最新の版と、期間の商談から見通しを組み立てる。商談は件数によらず全て読む。閲覧できない目標は、無い目標と区別しない。
  */
 export class TargetOutlookAdapter {
   constructor(private readonly c: Context) {}
@@ -45,27 +38,14 @@ export class TargetOutlookAdapter {
       return new ConflictError("target_manager_required")
     }
 
-    if (target.version.scope.kind !== "company") {
-      return new ConflictError("target_outlook_unattributed")
-    }
-
-    if (!props.canReadSales) {
-      return new ForbiddenError("sales_reference_forbidden")
-    }
-
-    const sales = await new TargetSalesAdapter(this.c).execute({
-      startsOn: target.version.starts_on,
-      endsOn: target.version.ends_on,
-      timeZone: props.timeZone,
-    })
-
     const outlook = new CalculateTargetOutlookService().calculateTargetOutlook({
       target,
       asOf: props.asOf,
       asOfDate: props.asOfDate,
-      opportunities: sales.opportunities,
-      orderedOpportunityIds: sales.orderedOpportunityIds,
-      orders: sales.orders,
+      opportunities: await new ReadForecastOpportunities(this.c).execute({
+        range: { from: target.version.starts_on, to: target.version.ends_on },
+        assignee: target.opportunityAssignee(props.organizationUnits),
+      }),
     })
 
     if (outlook instanceof ApplicationError) {

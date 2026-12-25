@@ -46,7 +46,7 @@ export function registerTargetTools(server: McpServer) {
   )
   server.tool(
     "target_outlook",
-    "Show the attainment outlook of a company-wide sales target the caller may see. The forecast weights the yen amount of each open or won opportunity whose close_on falls in the period by the probability of its stage (see opportunity_stage_records), rounding down, and leaves out opportunities that already have a confirmed order. The actual sums the agreed totals of yen orders confirmed in the period and not cancelled. The result names the target revision, the time read, every opportunity revision with its stage and rate, and every order used, and compares earlier snapshots with today's actual. Organization and employee targets have no outlook because orders carry no owner. Requires opportunity and order read access.",
+    "Show the attainment outlook of a sales target the caller may see. It counts the opportunities whose close_on falls in the period: the actual sums the yen amounts of those in a won stage, and the forecast weights the amount of each open one by the probability of its stage (see opportunity_stage_records), rounding down. An employee target counts the opportunities that employee owns, an organization target those of the department and of every department below it today, and a company target all of them, including those without an owner or department. An opportunity without an amount counts as 0 and is reported in unpriced_count. Orders are not read, so correct the opportunity's amount when a confirmed order's total differs. The result names the target revision, the time read and every opportunity revision counted, and compares earlier snapshots with today's actual. Requires opportunity read access.",
     { target_id: z.uuid().lowercase() },
     toolAnnotations.readOnly,
     async ({ target_id }) =>
@@ -54,14 +54,14 @@ export function registerTargetTools(server: McpServer) {
   )
   server.tool(
     "target_snapshot_records",
-    "List outlook snapshots of targets the caller may see. Each snapshot keeps the target, opportunity and order revisions and the stage probabilities it was computed from and does not change when those records change later. The list gives totals only; set id to read one snapshot with every opportunity and order it counted. Set target_id to narrow.",
+    "List outlook snapshots of targets the caller may see. Each snapshot keeps the target and opportunity revisions and the stage probabilities it was computed from and does not change when those records change later. The list gives totals only; set id to read one snapshot with every opportunity it counted. In old snapshots whose actual was summed from orders, the lines of the actual have a null revision and close_on. Set target_id to narrow.",
     { ...page, target_id: z.uuid().lowercase().optional() },
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/commerce/targets/snapshots", { query })),
   )
   server.tool(
     "target_snapshot_save",
-    "Take a snapshot of the current outlook of a company-wide target only with explicit user intent, to compare later with the actual. Only the registrant or current owner can take one, naming the target's latest revision. If the target changes before it is saved, the snapshot is rejected and can be retried. There is no limit on the number of opportunities or orders, but a snapshot too large for one record is refused with record_too_large. Retry with the same body and key.",
+    "Take a snapshot of the current outlook of a target only with explicit user intent, to compare later with the actual. Only the registrant or current owner can take one, naming the target's latest revision. If the target changes before it is saved, the snapshot is rejected and can be retried. There is no limit on the number of opportunities, but a snapshot too large for one record is refused with record_too_large. Requires opportunity read access. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: targetSnapshotInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

@@ -20,7 +20,7 @@ const schema = z.strictObject({
   projected_yen: yen,
 })
 
-/** 見込みの写しに残した合計。数えた商談と受注の行を読まずに、後の実績と比べるために使う。 */
+/** 見込みの写しに残した合計。数えた商談の行を読まずに、後の実績と比べるために使う。 */
 export class TargetSnapshotTotalsValue {
   readonly snapshot_id
   /** 写しを取った時刻。 */
