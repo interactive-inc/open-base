@@ -4,6 +4,7 @@ export class SystemWorkItemError extends DomainError {
   constructor(
     readonly kind:
       | "invalid"
+      | "too_large"
       | "conflict"
       | "forbidden"
       | "not_found"

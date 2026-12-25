@@ -553,7 +553,7 @@ export class SystemWorkItemRepository {
       visited.add(error)
 
       if (error instanceof PayloadTooLargeError) {
-        return new SystemWorkItemError("invalid", cause)
+        return new SystemWorkItemError("too_large", cause)
       }
 
       if (

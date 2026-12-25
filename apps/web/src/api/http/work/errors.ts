@@ -7,6 +7,7 @@ export class SystemWorkItemHttpError extends SystemHTTPException {
   constructor(cause: SystemWorkItemError) {
     const statuses = {
       invalid: 400,
+      too_large: 413,
       forbidden: 403,
       not_found: 404,
       conflict: 409,

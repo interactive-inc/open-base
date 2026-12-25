@@ -633,7 +633,9 @@ test("監査に残せないほど多い証拠は、何も結ばずに断る", as
   await f.create()
   expect((await f.post(`${path}/accept`, f.operation(1), worker)).status).toBe(201)
   const result = { summary: "多すぎる成果", evidence }
-  expect((await f.post(`${path}/results`, f.operation(2, { result }), worker)).status).toBe(400)
+  const refused = await f.post(`${path}/results`, f.operation(2, { result }), worker)
+  expect(refused.status).toBe(413)
+  expect(await refused.json()).toEqual({ error: "work_item_too_large" })
   expect(
     await f.db
       .prepare("SELECT count(*) AS linked FROM system_attachments WHERE status = 'linked'")
