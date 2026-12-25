@@ -24,8 +24,8 @@ const revisionColumns = () => ({
 })
 
 /**
- * 社外の組織の版。名称、別名、法人番号、外部リンク、状態、相手の仕事と規模を追記する。`organization_search` は、名称と別名の一部、
- * 都道府県か州、業種、従業員数の幅を、版の本文を読まずに確かめる。
+ * 社外の組織の版。名称、別名、法人番号、外部リンク、状態、相手の仕事と規模を追記する。`organization_search` は、名称と読みと別名の
+ * 一部、都道府県か州、業種、従業員数と売上高の幅、決算の月を、版の本文を読まずに確かめる。
  */
 export const organizationRevisions = sqliteTable(
   "organization_revisions",
@@ -45,6 +45,9 @@ export const organizationRevisions = sqliteTable(
       sql`json_extract(${t.snapshotJson}, '$.region')`,
       sql`json_extract(${t.snapshotJson}, '$.industry')`,
       sql`json_extract(${t.snapshotJson}, '$.employee_count')`,
+      sql`json_extract(${t.snapshotJson}, '$.name_kana')`,
+      sql`json_extract(${t.snapshotJson}, '$.annual_revenue_yen')`,
+      sql`json_extract(${t.snapshotJson}, '$.fiscal_year_end_month')`,
     ),
   ],
 )

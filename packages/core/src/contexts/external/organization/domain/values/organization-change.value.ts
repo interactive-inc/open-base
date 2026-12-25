@@ -8,6 +8,7 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   name: string
+  name_kana?: string | null | undefined
   aliases: string[]
   corporate_number: string | null
   status: "active" | "inactive"
@@ -18,6 +19,9 @@ type Props = Readonly<{
   employee_count?: number | null | undefined
   capital_yen?: number | null | undefined
   established_year?: number | null | undefined
+  representative_name?: string | null | undefined
+  annual_revenue_yen?: number | null | undefined
+  fiscal_year_end_month?: number | null | undefined
   reason?: string | undefined
 }>
 
@@ -50,10 +54,10 @@ const links = z
   .max(MAX_EXTERNAL_LINKS)
   .refine(ExternalLinkValue.areDistinct, "duplicate links")
 
-/** 都道府県か州、業種。導入先の分け方のまま持つ。 */
+/** 都道府県か州、業種、代表者の名前。記録した書き方のまま持つ。 */
 const label = z.string().trim().min(1)
 
-/** 従業員数、資本金の円の額。 */
+/** 従業員数、資本金と売上高の円の額。 */
 const amount = z.number().int().min(0)
 
 /** 相手の仕事と規模。省けば前の版の値を引き継ぎ、null で外す。 */
@@ -69,12 +73,17 @@ const profile = {
   capital_yen: amount.nullable().optional(),
   /** 設立の西暦の年。4桁までにして、年月日を数字で入れる誤りを断る。 */
   established_year: z.number().int().min(1).max(9999).nullable().optional(),
+  representative_name: label.nullable().optional(),
+  annual_revenue_yen: amount.nullable().optional(),
+  /** 決算の月。 */
+  fiscal_year_end_month: z.number().int().min(1).max(12).nullable().optional(),
 }
 
 const schema = z.strictObject({
   id,
   expected_revision: revision,
   name,
+  name_kana: label.nullable().optional(),
   aliases: z
     .array(name)
     .max(MAX_ORGANIZATION_ALIASES)
@@ -96,13 +105,15 @@ const schema = z.strictObject({
  * 社外の法人か団体の版。法人番号は任意で、13桁で検査用数字が合うものだけを受け付ける。別の組織が使っている
  * 法人番号は持てない。外部リンクは別のシステムで同じ組織を指す種類と ID の組で、別の組織の最新の版が持つ外部リンクは
  * 持てない。外部リンクを省いた版は前の版の外部リンクを引き継ぎ、空の並びを渡すとすべて外す。ウェブサイト、都道府県か州、
- * 業種、従業員数、資本金、設立の年は、自社が調べた値で、相手の申告とは限らない。省いた版は前の版の値を引き継ぎ、null で
- * 外す。同名や別名の一致だけで組織を統合しない。
+ * 業種、従業員数、資本金、設立の年、代表者の名前、売上高、決算の月は、自社が調べた値で、相手の申告とは限らない。省いた版は
+ * 前の版の値を引き継ぎ、null で外す。名称の読みも同じで、名称を変えた版だけは、前の名称の読みを引き継がない。同名や別名の
+ * 一致だけで組織を統合しない。
  */
 export class OrganizationChangeValue {
   readonly id
   readonly expected_revision
   readonly name
+  readonly name_kana
   readonly aliases
   readonly corporate_number
   readonly status
@@ -113,6 +124,9 @@ export class OrganizationChangeValue {
   readonly employee_count
   readonly capital_yen
   readonly established_year
+  readonly representative_name
+  readonly annual_revenue_yen
+  readonly fiscal_year_end_month
   readonly reason
 
   constructor(props: Props) {
@@ -121,6 +135,7 @@ export class OrganizationChangeValue {
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name
+    this.name_kana = value.name_kana
     this.aliases = value.aliases
     this.corporate_number = value.corporate_number
     this.status = value.status
@@ -131,6 +146,9 @@ export class OrganizationChangeValue {
     this.employee_count = value.employee_count
     this.capital_yen = value.capital_yen
     this.established_year = value.established_year
+    this.representative_name = value.representative_name
+    this.annual_revenue_yen = value.annual_revenue_yen
+    this.fiscal_year_end_month = value.fiscal_year_end_month
     this.reason = value.reason
 
     Object.freeze(this)
@@ -154,6 +172,10 @@ export class OrganizationChangeValue {
       id: this.id,
       expected_revision: this.expected_revision,
       name: this.name,
+      name_kana:
+        this.name_kana === undefined && this.name === previous?.name
+          ? previous.name_kana
+          : this.name_kana,
       aliases: this.aliases,
       corporate_number: this.corporate_number,
       status: this.status,
@@ -166,6 +188,18 @@ export class OrganizationChangeValue {
       capital_yen: this.capital_yen === undefined ? previous?.capital_yen : this.capital_yen,
       established_year:
         this.established_year === undefined ? previous?.established_year : this.established_year,
+      representative_name:
+        this.representative_name === undefined
+          ? previous?.representative_name
+          : this.representative_name,
+      annual_revenue_yen:
+        this.annual_revenue_yen === undefined
+          ? previous?.annual_revenue_yen
+          : this.annual_revenue_yen,
+      fiscal_year_end_month:
+        this.fiscal_year_end_month === undefined
+          ? previous?.fiscal_year_end_month
+          : this.fiscal_year_end_month,
       reason: this.reason,
     })
   }
@@ -204,6 +238,7 @@ export class OrganizationChangeValue {
       id: this.id,
       expected_revision: this.revision,
       name: this.name,
+      name_kana: this.name_kana,
       aliases,
       corporate_number: this.corporate_number,
       status: this.status,
@@ -214,6 +249,9 @@ export class OrganizationChangeValue {
       employee_count: this.employee_count,
       capital_yen: this.capital_yen,
       established_year: this.established_year,
+      representative_name: this.representative_name,
+      annual_revenue_yen: this.annual_revenue_yen,
+      fiscal_year_end_month: this.fiscal_year_end_month,
       reason: registration.reason,
     })
   }

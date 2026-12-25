@@ -7,6 +7,7 @@ const organization = {
   id: organizationId,
   expected_revision: 0,
   name: "Example Holdings",
+  name_kana: "エグザンプルホールディングス",
   aliases: ["Example"],
   corporate_number: "9999999999990",
   website: "https://example.com",
@@ -15,6 +16,9 @@ const organization = {
   employee_count: 30,
   capital_yen: 10_000_000,
   established_year: 1998,
+  representative_name: "Example Taro",
+  annual_revenue_yen: 500_000_000,
+  fiscal_year_end_month: 3,
   status: "active",
   reason: "Register",
 }

@@ -143,6 +143,9 @@ test("相手の仕事と規模は省け、知らない利用側の保存と登�
     employee_count: 30,
     capital_yen: 10_000_000,
     established_year: 1998,
+    representative_name: "Example Taro",
+    annual_revenue_yen: 500_000_000,
+    fiscal_year_end_month: 3,
   }
   const plain = organizationOf()
   const unknown = organizationOf({ name: "Example Printing" })
@@ -152,10 +155,11 @@ test("相手の仕事と規模は省け、知らない利用側の保存と登�
   expect(await status(root, organization)).toBe(200)
   expect(await status(root, organizationOf({ website: "javascript:alert(1)" }))).toBe(400)
   expect(await status(root, organizationOf({ representative: "Example" }))).toBe(400)
-  // 入れていない組織の応答には、項目が現れない。
-  expect((await read<{ data: Json[] }>(`${root}?id=${plain.id}`)).data[0]).not.toHaveProperty(
-    "website",
-  )
+  // 入れていない組織は、どの項目も null で返す。
+  expect((await read<{ data: Json[] }>(`${root}?id=${plain.id}`)).data[0]).toMatchObject({
+    name_kana: null,
+    ...Object.fromEntries(Object.keys(known).map((item) => [item, null])),
+  })
   const unaware = { ...unknown, expected_revision: 1, name: "Renamed" }
   const key = crypto.randomUUID()
   for (let i = 0; i < 2; i++) {
@@ -169,6 +173,13 @@ test("相手の仕事と規模は省け、知らない利用側の保存と登�
     await status(root, { ...unaware, expected_revision: 2, website: null, employee_count: 31 }),
   ).toBe(200)
   expect(await latest()).toMatchObject({ ...known, website: null, employee_count: 31, revision: 3 })
+  const found = async (query: string) =>
+    (await read<{ data: Json[] }>(`${root}?${query}`)).data.map((item) => item.id)
+  expect(await found("min_annual_revenue_yen=500000000&fiscal_year_end_month=3")).toEqual([
+    organization.id,
+  ])
+  expect(await found("max_annual_revenue_yen=499999999")).toEqual([])
+  expect((await call(`${root}?fiscal_year_end_month=13`)).status).toBe(400)
 })
 
 test("部署の木は循環、親の期間からのはみ出し、別の組織の親を拒否し、ある日の組織図を返す", async () => {

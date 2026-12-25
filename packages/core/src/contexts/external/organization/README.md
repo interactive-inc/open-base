@@ -4,8 +4,8 @@
 
 ## 版と記録
 
-- `organization_revisions` に組織の版を追記する。名称、別名、外部リンク（`links`）、任意の法人番号、状態（`active`、`inactive`）、自社が調べた相手の仕事と規模（`website`、`region`、`industry`、`employee_count`、`capital_yen`、`established_year`）を持つ。法人番号は `OrganizationChangeValue` が検査用数字で確かめ、別の組織の最新の版が持つ番号は、保存の前に読んで断る。同時の保存で同じ番号が残れば、どちらかの版を直す。
-- 相手の仕事と規模は後から足した項目で、どれも省ける。省いた版は `OrganizationChangeValue.carriedFrom` が前の版の値を引き継ぎ、`null` で外す。外部リンクと同じく、項目を知らない利用側の保存と、登録（`absorb`）で消えない。誰も入れていなければ版のJSONに現れない。個人の情報の項目は足さない。
+- `organization_revisions` に組織の版を追記する。名称、読み（`name_kana`）、別名、外部リンク（`links`）、任意の法人番号、状態（`active`、`inactive`）、自社が調べた相手の仕事と規模（`website`、`region`、`industry`、`employee_count`、`capital_yen`、`established_year`、`representative_name`、`annual_revenue_yen`、`fiscal_year_end_month`）を持つ。法人番号は `OrganizationChangeValue` が検査用数字で確かめ、別の組織の最新の版が持つ番号は、保存の前に読んで断る。同時の保存で同じ番号が残れば、どちらかの版を直す。
+- 相手の仕事と規模は後から足した項目で、どれも省ける。省いた版は `OrganizationChangeValue.carriedFrom` が前の版の値を引き継ぎ、`null` で外す。外部リンクと同じく、項目を知らない利用側の保存と、登録（`absorb`）で消えない。誰も入れていなければ版のJSONに現れず、一覧（`OrganizationRepository.list`）が `null` で返す。名称の読みも同じ扱いで、名称を変えた版だけは、前の名称の読みを引き継がない。人について持つ項目は、登記で公開される代表者の名前だけにし、ほかに足さない。
 - `organization_department_revisions` に部署の版を追記する。組織（`organization_id`）は最初の版から変えない。期間（`periods`）は開始日を含み終了日を含まない半開区間で、隙間なく続き、最後の期間だけが終了日を省ける。期間ごとに名称と親の部署を持ち、改称と親の付け替えは新しい期間で表す。終わり方（`ending`）は廃止（`closed`）か統合（`merged`、`into_id`）で、最後の期間に終了日があるときだけ持つ。
 - `organization_relation_revisions` に組織どうしの関係の版を追記する。`from_organization_id` の組織が、`to_organization_id` の団体の会員（`member_of`）、別の法人である `to_organization_id` の親会社（`parent_of`）、同じ法人である `to_organization_id` の支店（`branch_of`）のどれかであることを表す。期間は開始日を含み終了日を含まず、分からない開始日と、続いている関係の終了日は `null` にする。二つの組織と種類は最初の版から変えない（`organization_relation_subject_fixed`）。同じ向きの同じ組と種類の、別の関係の最新の版とは、期間を重ねない（`organization_relation_overlap`）。親も支店の指す先も一つに限らず、循環も断らない。
 - `organization_note_revisions` に組織か部署へのメモの版を追記する。対象は最初の版から変えず、取り下げ（`retracted`）たメモには版を足さない。
@@ -15,7 +15,7 @@
 
 組織の一覧は記録の識別子の順に返し、続きは `offset` で最後の記録まで読む。どの条件で絞っても、並びと続きの印は変わらない。
 
-- 名称と別名の一部、法人番号の全体、都道府県か州、業種、従業員数の幅は、版の本文を持たない索引 `organization_search` だけで比べ、当たった版を先に集めてから一覧と突き合わせる。一部の一致は索引を引いて探せないので、索引は一度、端から読む。`RevisionStore.read` の検索語の条件は本文を読むので渡さず、Repositoryが条件を組む。項目を増やすときも、項目ごとの索引を足さずに、この索引に項目を足す。
+- 名称と読みと別名の一部、法人番号の全体、都道府県か州、業種、従業員数と売上高の幅、決算の月は、版の本文を持たない索引 `organization_search` だけで比べ、当たった版を先に集めてから一覧と突き合わせる。一部の一致は索引を引いて探せないので、索引は一度、端から読む。`RevisionStore.read` の検索語の条件は本文を読むので渡さず、Repositoryが条件を組む。項目を増やすときも、項目ごとの索引を足さずに、この索引に項目を足す。
 - 索引は `INDEXED BY` で名指しする。名指ししないと、D1は本文のある表の方を読む。索引の無いデータベースでは検索が失敗するので、コードより先にmigrationを当てる。
 - 索引の式と条件の式は同じ形で書く。項目の場所を束縛した値で渡すと、索引が使われない。
 - 取引先でない組織と、進行中のリードが無い組織は、`list` の `excluding` に渡した副問い合わせで除く。副問い合わせは、除く組織の識別子を `id` の列で選ぶ。組織はほかの業務を知らないので、入口のrouteが、取引先の `CounterpartyOrganizationIdsSql` とリードの `OpenLeadOrganizationIdsSql` を渡す。組織を一件読むごとに相手の索引を引くので、頁の分だけ見つかれば止まる。
@@ -41,7 +41,7 @@
 
 ## 閲覧と監査
 
-組織、部署、組織どうしの関係は個人の情報を持たない危険度の低い記録なので、保存、閲覧、削除のどれも監査に残さない（`.docs/decisions/015-work-records-leave-no-log.md`）。メモは人について書かれることがあるので残す。メモは `organization:note:read` を持つ人だけが読め、返す前に閲覧した識別子と版を監査に残し、本文は監査に入れない。保存と削除の監査も識別子と版だけを持つ。
+組織、部署、組織どうしの関係は、多くが公開された情報の危険度の低い記録なので、保存、閲覧、削除のどれも監査に残さない（`.docs/decisions/015-work-records-leave-no-log.md`）。メモは人について書かれることがあるので残す。メモは `organization:note:read` を持つ人だけが読め、返す前に閲覧した識別子と版を監査に残し、本文は監査に入れない。保存と削除の監査も識別子と版だけを持つ。
 
 ## データベースの保護
 

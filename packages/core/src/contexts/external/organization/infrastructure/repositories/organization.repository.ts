@@ -21,6 +21,7 @@ const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
   name: z.string(),
+  name_kana: z.string().nullable().optional(),
   aliases: z.array(z.string()),
   corporate_number: z.string().nullable(),
   status: z.enum(["active", "inactive"]),
@@ -31,6 +32,9 @@ const rowSchema = z.strictObject({
   employee_count: z.number().nullable().optional(),
   capital_yen: z.number().nullable().optional(),
   established_year: z.number().nullable().optional(),
+  representative_name: z.string().nullable().optional(),
+  annual_revenue_yen: z.number().nullable().optional(),
+  fiscal_year_end_month: z.number().nullable().optional(),
   reason: z.string().optional(),
 })
 
@@ -46,6 +50,10 @@ type OrganizationQuery = CatalogQuery &
     industry?: string
     min_employee_count?: number
     max_employee_count?: number
+    min_annual_revenue_yen?: number
+    max_annual_revenue_yen?: number
+    /** 決算の月。 */
+    fiscal_year_end_month?: number
     /** 除く組織の識別子を `id` の列で選ぶ副問い合わせ。ほかの業務が組織を指しているかで絞るときに、入口が渡す。 */
     excluding?: readonly SQL[]
   }>
@@ -54,11 +62,11 @@ export class OrganizationRepository {
   constructor(private readonly c: Context) {}
 
   /**
-   * 組織の版を識別子の順に一覧する。検索語は、名称か別名の一部か、法人番号の全体に一致させる。都道府県か州と業種は、記録
-   * した文字列の全体に一致させる。
+   * 組織の版を識別子の順に一覧する。検索語は、名称か読みか別名の一部か、法人番号の全体に一致させる。都道府県か州と業種は、
+   * 記録した文字列の全体に一致させる。名称の読みと、相手の仕事と規模のうち、分からない項目は null で返す。
    */
-  list(query: OrganizationQuery) {
-    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+  async list(query: OrganizationQuery) {
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         // 検索語は、版の本文を読まない `matching` が受け持つ。
@@ -81,6 +89,20 @@ export class OrganizationRepository {
       },
       { ...query, search: undefined },
     )
+
+    return rows.map((row) => ({
+      ...row,
+      name_kana: row.name_kana ?? null,
+      website: row.website ?? null,
+      region: row.region ?? null,
+      industry: row.industry ?? null,
+      employee_count: row.employee_count ?? null,
+      capital_yen: row.capital_yen ?? null,
+      established_year: row.established_year ?? null,
+      representative_name: row.representative_name ?? null,
+      annual_revenue_yen: row.annual_revenue_yen ?? null,
+      fiscal_year_end_month: row.fiscal_year_end_month ?? null,
+    }))
   }
 
   /** 同じ冪等キーで記録した版と最新の版を読む。 */
@@ -198,8 +220,8 @@ export class OrganizationRepository {
   }
 
   /**
-   * 名称と別名の一部、法人番号、都道府県か州、業種、従業員数の幅に合う版の条件。版の本文を読まず、索引 `organization_search`
-   * を一度だけ通して選ぶ。何も絞らなければ undefined。
+   * 名称と読みと別名の一部、法人番号、都道府県か州、業種、従業員数と売上高の幅、決算の月に合う版の条件。版の本文を読まず、
+   * 索引 `organization_search` を一度だけ通して選ぶ。何も絞らなければ undefined。
    */
   private matching(query: OrganizationQuery): SQL | undefined {
     const conditions = and(
@@ -207,6 +229,7 @@ export class OrganizationRepository {
         ? undefined
         : or(
             sql`instr(lower(${this.at("$.name")}), lower(${query.search})) > 0`,
+            sql`instr(lower(${this.at("$.name_kana")}), lower(${query.search})) > 0`,
             sql`EXISTS (SELECT 1 FROM json_each(${this.at("$.aliases")}) alias WHERE instr(lower(alias.value), lower(${query.search})) > 0)`,
             sql`${this.at("$.corporate_number")} = ${query.search}`,
           ),
@@ -218,6 +241,15 @@ export class OrganizationRepository {
       query.max_employee_count === undefined
         ? undefined
         : sql`${this.at("$.employee_count")} <= ${query.max_employee_count}`,
+      query.min_annual_revenue_yen === undefined
+        ? undefined
+        : sql`${this.at("$.annual_revenue_yen")} >= ${query.min_annual_revenue_yen}`,
+      query.max_annual_revenue_yen === undefined
+        ? undefined
+        : sql`${this.at("$.annual_revenue_yen")} <= ${query.max_annual_revenue_yen}`,
+      query.fiscal_year_end_month === undefined
+        ? undefined
+        : sql`${this.at("$.fiscal_year_end_month")} = ${query.fiscal_year_end_month}`,
     )
 
     return (
@@ -236,6 +268,7 @@ export class OrganizationRepository {
       id: organization.id,
       expected_revision: organization.version.expected_revision,
       name: organization.version.name,
+      name_kana: organization.version.name_kana,
       aliases: organization.version.aliases,
       corporate_number: organization.version.corporate_number,
       status: organization.version.status,
@@ -246,6 +279,9 @@ export class OrganizationRepository {
       employee_count: organization.version.employee_count,
       capital_yen: organization.version.capital_yen,
       established_year: organization.version.established_year,
+      representative_name: organization.version.representative_name,
+      annual_revenue_yen: organization.version.annual_revenue_yen,
+      fiscal_year_end_month: organization.version.fiscal_year_end_month,
       reason: organization.version.reason,
     }
   }

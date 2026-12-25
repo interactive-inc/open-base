@@ -97,7 +97,7 @@ test("最下位の桁から奇数の桁を1倍、偶数の桁を2倍で数える
   expect(OrganizationChangeValue.isCorporateNumber("9000000000000")).toBe(true)
 })
 
-test("ウェブサイトは http か https の URL だけ、数は0以上の整数、設立の年は4桁までの西暦を受け付ける", () => {
+test("ウェブサイトは http か https の URL だけ、数は0以上の整数、設立の年は4桁までの西暦、決算の月は1から12を受け付ける", () => {
   const known = {
     website: "https://example.com/about",
     region: "Tokyo",
@@ -105,6 +105,9 @@ test("ウェブサイトは http か https の URL だけ、数は0以上の整�
     employee_count: 0,
     capital_yen: 10_000_000,
     established_year: 1998,
+    representative_name: "Example Taro",
+    annual_revenue_yen: 0,
+    fiscal_year_end_month: 12,
   }
   expect(new OrganizationChangeValue(organizationOf(known))).toMatchObject(known)
   const nothing = {
@@ -114,6 +117,9 @@ test("ウェブサイトは http か https の URL だけ、数は0以上の整�
     employee_count: null,
     capital_yen: null,
     established_year: null,
+    representative_name: null,
+    annual_revenue_yen: null,
+    fiscal_year_end_month: null,
   }
   expect(new OrganizationChangeValue(organizationOf(nothing))).toMatchObject(nothing)
   for (const extra of [
@@ -125,6 +131,11 @@ test("ウェブサイトは http か https の URL だけ、数は0以上の整�
     { capital_yen: 1.5 },
     { established_year: 0 },
     { established_year: 19980401 },
+    { name_kana: "" },
+    { representative_name: " " },
+    { annual_revenue_yen: -1 },
+    { fiscal_year_end_month: 0 },
+    { fiscal_year_end_month: 13 },
   ]) {
     expect(() => new OrganizationChangeValue(organizationOf(extra))).toThrow()
   }

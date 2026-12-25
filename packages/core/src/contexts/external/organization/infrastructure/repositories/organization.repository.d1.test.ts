@@ -63,15 +63,20 @@ async function setup() {
   return { db, issued, save, idsOf }
 }
 
-test("名称と別名の一部と、法人番号の全体で探し、最新の版の値だけに一致する", async () => {
+test("名称と読みと別名の一部と、法人番号の全体で探し、最新の版の値だけに一致する", async () => {
   const { save, idsOf } = await setup()
-  const named = await save({ name: "Example Trading", corporate_number: "9999999999990" })
+  const named = await save({
+    name: "Example Trading",
+    name_kana: "エグザンプルトレーディング",
+    corporate_number: "9999999999990",
+  })
   const aliased = await save({ name: "Sample Works", aliases: ["Old Name", "example works"] })
   const both = [named.id, aliased.id].toSorted()
 
   expect(await idsOf({ search: "EXAMPLE" })).toEqual(both)
   expect(await idsOf({ search: "trading" })).toEqual([named.id])
   expect(await idsOf({ search: "old name" })).toEqual([aliased.id])
+  expect(await idsOf({ search: "トレーディング" })).toEqual([named.id])
   expect(await idsOf({ search: "9999999999990" })).toEqual([named.id])
   expect(await idsOf({ search: "999999999" })).toEqual([])
 
@@ -107,6 +112,19 @@ test("都道府県、業種、従業員数の幅で絞り、識別子の順に�
   expect(await idsOf({ region: "Tokyo", industry: "Printing" })).toEqual([])
 })
 
+test("売上高の幅と決算の月で絞り、分からない組織は出さない", async () => {
+  const { save, idsOf } = await setup()
+  const small = await save({ annual_revenue_yen: 10_000_000, fiscal_year_end_month: 3 })
+  const large = await save({ annual_revenue_yen: 900_000_000, fiscal_year_end_month: 12 })
+  await save({})
+
+  expect(await idsOf({ min_annual_revenue_yen: 10_000_000 })).toEqual(
+    [small.id, large.id].toSorted(),
+  )
+  expect(await idsOf({ max_annual_revenue_yen: 10_000_000 })).toEqual([small.id])
+  expect(await idsOf({ fiscal_year_end_month: 12 })).toEqual([large.id])
+})
+
 test("検索と絞り込みは版の本文を読まない索引で選び、選んだ後に並べ直さない", async () => {
   const { db, issued, idsOf } = await setup()
   const queries: Query[] = [
@@ -114,6 +132,7 @@ test("検索と絞り込みは版の本文を読まない索引で選び、選�
     { region: "Tokyo" },
     { industry: "Printing" },
     { min_employee_count: 100, max_employee_count: 300 },
+    { min_annual_revenue_yen: 100, max_annual_revenue_yen: 300, fiscal_year_end_month: 3 },
     { search: "example", region: "Tokyo", industry: "Printing", min_employee_count: 100 },
   ]
   for (const query of queries) {

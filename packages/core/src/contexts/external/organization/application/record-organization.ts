@@ -14,6 +14,7 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   name: string
+  name_kana?: string | null | undefined
   aliases: string[]
   corporate_number: string | null
   status: "active" | "inactive"
@@ -24,6 +25,9 @@ type Props = Readonly<{
   employee_count?: number | null | undefined
   capital_yen?: number | null | undefined
   established_year?: number | null | undefined
+  representative_name?: string | null | undefined
+  annual_revenue_yen?: number | null | undefined
+  fiscal_year_end_month?: number | null | undefined
   reason?: string | undefined
   key: string
 }>
@@ -47,6 +51,7 @@ export class RecordOrganization {
       id: props.id,
       expected_revision: props.expected_revision,
       name: props.name,
+      name_kana: props.name_kana,
       aliases: props.aliases,
       corporate_number: props.corporate_number,
       status: props.status,
@@ -57,6 +62,9 @@ export class RecordOrganization {
       employee_count: props.employee_count,
       capital_yen: props.capital_yen,
       established_year: props.established_year,
+      representative_name: props.representative_name,
+      annual_revenue_yen: props.annual_revenue_yen,
+      fiscal_year_end_month: props.fiscal_year_end_month,
       reason: props.reason,
     })
 

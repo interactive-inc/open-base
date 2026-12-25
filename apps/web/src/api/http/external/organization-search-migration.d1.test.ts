@@ -17,7 +17,11 @@ const prior = names
   .filter((name) => name < migrationName)
   .map((name) => readFileSync(join(directory, name), "utf8"))
   .join("\n")
-const migration = readFileSync(join(directory, migrationName), "utf8")
+/** 検索の索引を足すmigrationと、索引に項目を足し直す後のmigration。 */
+const migrations = names
+  .filter((name) => name >= migrationName)
+  .map((name) => readFileSync(join(directory, name), "utf8"))
+  .join("\n")
 
 const account = "6f1d2c3b-4a59-4e8d-9c7b-1a2b3c4d5e6f"
 const page = { history: false, offset: 0, limit: 50 }
@@ -60,7 +64,7 @@ test("前の組織の版を一つも変えず、規模と都道府県の項目�
   await append(renamed, 2, { name: "Example Group" })
   await append(known, 1, { name: "Sample Works", region: "Tokyo", employee_count: 30 })
   const before = await rows()
-  await execSql(db, migration)
+  await execSql(db, migrations)
   expect(before).toHaveLength(3)
   expect(await rows()).toEqual(before)
 
@@ -79,4 +83,12 @@ test("前の組織の版を一つも変えず、規模と都道府県の項目�
   expect(await idsOf({ search: "group" })).toEqual([renamed])
   expect(await idsOf({ search: "holdings" })).toEqual([])
   expect(await idsOf({ region: "Tokyo", max_employee_count: 30 })).toEqual([known])
+  expect(await idsOf({ min_annual_revenue_yen: 0 })).toEqual([])
+  expect((await organizations.list({ ...page, id: known }))[0]).toMatchObject({
+    employee_count: 30,
+    name_kana: null,
+    representative_name: null,
+    annual_revenue_yen: null,
+    fiscal_year_end_month: null,
+  })
 })

@@ -28,6 +28,10 @@ const querySchema = linkedCatalogQuerySchema.safeExtend({
   industry: text,
   min_employee_count: count,
   max_employee_count: count,
+  min_annual_revenue_yen: count,
+  max_annual_revenue_yen: count,
+  /** 決算の月がこの月の組織だけを返す。 */
+  fiscal_year_end_month: z.coerce.number().int().min(1).max(12).optional(),
   /** どの取引先も指していない組織だけを返す。 */
   without_counterparty: flag,
   /** 進行中のリードが指していない組織だけを返す。 */

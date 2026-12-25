@@ -213,6 +213,9 @@ test("相手の仕事と規模を省いた版と登録の版は前の版の値�
     employee_count: 30,
     capital_yen: 10_000_000,
     established_year: 1998,
+    representative_name: "Example Taro",
+    annual_revenue_yen: 500_000_000,
+    fiscal_year_end_month: 3,
   }
   const plain = changeOrganization(null, organizationOf())
   const first = changeOrganization(null, organizationOf(known))
@@ -255,4 +258,24 @@ test("相手の仕事と規模を省いた版と登録の版は前の版の値�
   expect(
     renamed.isRecordOf(new OrganizationChangeValue({ ...repeated, industry: "Publishing" })),
   ).toBe(false)
+})
+
+test("名称の読みは省くと引き継ぎ、名称を変えた版で省くと、前の名称の読みを引き継がない", () => {
+  const first = changeOrganization(null, organizationOf({ name_kana: "エグザンプル" }))
+  if (first instanceof ApplicationError) {
+    throw new Error(first.code)
+  }
+  const next = (extra: Parameters<typeof organizationOf>[0]) => {
+    const command = organizationOf({ expected_revision: 1, ...extra })
+    const organization = changeOrganization(first.version, command)
+    if (organization instanceof ApplicationError) {
+      throw new Error(organization.code)
+    }
+    expect(organization.isRecordOf(new OrganizationChangeValue(command))).toBe(true)
+    return organization.version.name_kana ?? null
+  }
+  expect(next({ region: "Tokyo" })).toBe("エグザンプル")
+  expect(next({ name_kana: null })).toBeNull()
+  expect(next({ name: "Renamed" })).toBeNull()
+  expect(next({ name: "Renamed", name_kana: "リネームド" })).toBe("リネームド")
 })
