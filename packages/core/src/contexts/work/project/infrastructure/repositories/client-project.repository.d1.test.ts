@@ -181,6 +181,27 @@ test("検索の索引は案件と工数の入ったDBに当たり、前の版を
   )
 })
 
+test("どの索引で引いても、一覧は識別子の順にページを進む", async () => {
+  const { db, context, insert } = await setup()
+  const project = projectOf()
+  const efforts = Array.from({ length: 20 }, () => effortOf(project.id))
+  await db.batch([project, ...efforts].flatMap((record) => insert(record)))
+
+  const repository = new ClientProjectRepository(context)
+  const ids = efforts.map(({ id }) => id).sort()
+  for (const query of [
+    {},
+    { project_id: project.id },
+    { employee_id: member },
+    { from: "2027-04-01" },
+  ]) {
+    const pages = [0, 10].map((offset) =>
+      repository.list({ kind: "effort", ...page, ...query, limit: 10, offset }),
+    )
+    expect((await Promise.all(pages)).flat().map(({ id }) => id)).toEqual(ids)
+  }
+})
+
 test("後ろのページを読んでも、飛ばした案件の工数は読まない", async () => {
   const { db, rowsRead, context, insert } = await setup()
   const projects = Array.from({ length: 10 }, () => projectOf())
