@@ -11,21 +11,36 @@ type Deps = Readonly<{
 type Props = Readonly<{
   id: string
   expected_revision: number
-  opportunity_id: string
   name: string
-  channel: "other" | "call" | "meeting" | "visit" | "email"
-  occurred_at: string
+  channel: "call" | "email" | "meeting" | "visit" | "task" | "other"
+  status: "planned" | "done" | "cancelled"
+  outcome: "connected" | "absent" | "unanswered" | "refused" | null
+  owner_employee_id: string | null
+  /** 予定ならする日、済みならした日。会社の暦日。 */
+  activity_on: string
+  starts_at: string | null
+  ends_at: string | null
+  location: string | null
+  /** 指す記録。先頭が主な相手。 */
+  references: ReadonlyArray<
+    Readonly<{
+      type: "person" | "organization" | "opportunity" | "contract" | "employee"
+      id: string
+    }>
+  >
   notes: string
-  status: "void" | "recorded"
-  reason?: string | undefined
   key: string
-  /** 商談が失注も取消もしていないか。新しく記録するときだけ使う。 */
-  isOpportunityOpen: boolean
+  /** 会社の暦日。 */
+  today: string
+  /** 担当の社員が今日在籍しているか。担当を変えるときだけ使う。 */
+  isOwnerActive: boolean
+  /** 指す記録が全てあるか。 */
+  areReferencesKnown: boolean
 }>
 
 /**
- * 営業活動の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。商談が進行中かは、新しく
- * 記録するときだけ確かめる。
+ * 活動を作るか、全ての項目を入れ替えて直す。最後に直した依頼の再送は今の番号を返し、内容が違えば拒否する。担当の
+ * 在籍は担当を変えるときだけ確かめるので、退職した人の活動も直せる。
  */
 export class RecordActivity {
   constructor(
@@ -36,38 +51,48 @@ export class RecordActivity {
   }
 
   async execute(props: Props) {
-    const change = new ActivityChangeValue({
+    const command = new ActivityChangeValue({
       id: props.id,
-      expectedRevision: props.expected_revision,
-      opportunityId: props.opportunity_id,
+      expected_revision: props.expected_revision,
       name: props.name,
       channel: props.channel,
-      occurredAt: props.occurred_at,
-      notes: props.notes,
       status: props.status,
-      reason: props.reason,
+      outcome: props.outcome,
+      owner_employee_id: props.owner_employee_id,
+      activity_on: props.activity_on,
+      starts_at: props.starts_at,
+      ends_at: props.ends_at,
+      location: props.location,
+      references: props.references,
+      notes: props.notes,
     })
 
-    const loaded = await this.deps.activityRepository.load(change.id, props.key)
+    const loaded = await this.deps.activityRepository.load(command.id, props.key)
 
     if (loaded.replay) {
-      return loaded.replay.isResultOf(change)
+      return loaded.replay.version.equals(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.latest?.revision ?? 0) !== change.expectedRevision) {
-      return new ConflictError("activity_revision_conflict")
-    }
-
-    const activity = loaded.latest ? loaded.latest.change(change) : ActivityEntity.open(change)
+    const activity = loaded.latest
+      ? loaded.latest.change(command, props.today)
+      : ActivityEntity.open(command, props.today)
 
     if (activity instanceof ApplicationError) {
       return activity
     }
 
-    if (activity.expectedRevision === 0 && !props.isOpportunityOpen) {
-      return new ConflictError("activity_opportunity_unavailable")
+    if (
+      command.owner_employee_id !== null &&
+      command.owner_employee_id !== loaded.latest?.version.owner_employee_id &&
+      !props.isOwnerActive
+    ) {
+      return new ConflictError("activity_owner_unavailable")
+    }
+
+    if (!props.areReferencesKnown) {
+      return new ConflictError("activity_reference_unavailable")
     }
 
     return this.deps.activityRepository.save(activity, props.key)

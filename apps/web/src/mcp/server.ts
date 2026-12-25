@@ -3,6 +3,7 @@ import { registerCollectionTools } from "@/mcp/tools/collection"
 import { registerRoutineTools } from "@/mcp/tools/routine"
 import { registerProjectTools } from "@/mcp/tools/project"
 import { registerCatalogTools } from "@/mcp/tools/catalogs"
+import { registerActivityTools } from "@/mcp/tools/activity"
 import { registerDecisionTools } from "@/mcp/tools/decisions"
 import { registerAccountTools } from "@/mcp/tools/accounts"
 import { registerApplicationTools } from "@/mcp/tools/applications"
@@ -145,6 +146,7 @@ export function createToolServer(
   registerRoutineTools(server)
   registerProjectTools(server)
   registerCatalogTools(server)
+  registerActivityTools(server)
   registerRecruitmentTools(server)
   registerTaxTools(server)
   registerJournalTools(server)

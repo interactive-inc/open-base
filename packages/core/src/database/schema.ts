@@ -187,7 +187,10 @@ import {
   expenseRevisions,
 } from "@open-base/core/database/schema/accounting/expense"
 import { quotationCatalogRevisions } from "@open-base/core/database/schema/commerce/quotation"
-import { activityCatalogRevisions } from "@open-base/core/database/schema/commerce/activity"
+import {
+  activityRecords,
+  activityReferences,
+} from "@open-base/core/database/schema/commerce/activity"
 import { opportunityCatalogRevisions } from "@open-base/core/database/schema/commerce/opportunity"
 import { projectRecords, projectRevisions } from "@open-base/core/database/schema/work/project"
 import { planPhaseRevisions, planReportRevisions } from "@open-base/core/database/schema/work/plan"
@@ -446,7 +449,8 @@ export const schema = {
   expenseRevisions,
   expenseReceipts,
   quotationCatalogRevisions,
-  activityCatalogRevisions,
+  activityRecords,
+  activityReferences,
   opportunityCatalogRevisions,
   projectRecords,
   projectRevisions,

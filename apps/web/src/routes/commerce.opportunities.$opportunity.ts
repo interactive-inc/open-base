@@ -5,7 +5,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { IsOpportunityReferencedByActivities } from "@open-base/core/commerce/activity/interface/queries/is-opportunity-referenced-by-activities"
+import { IsReferencedByActivities } from "@open-base/core/commerce/activity/interface/queries/is-referenced-by-activities"
 import { IsOpportunityReferencedByQuotations } from "@open-base/core/commerce/quotation/interface/queries/is-opportunity-referenced-by-quotations"
 import { IsOpportunityReferencedByOrders } from "@open-base/core/commerce/order/interface/queries/is-opportunity-referenced-by-orders"
 import { IsOpportunityReferencedByTargetSnapshots } from "@open-base/core/commerce/target/interface/queries/is-opportunity-referenced-by-target-snapshots"
@@ -17,7 +17,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と商談台帳の変更権限を検査し、読んだ最新の版で商談を全ての版ごと消す。営業活動、見積、受注、営業目標の見込みの写しからの参照が残れば断る
+// @authorization permission - 在籍と商談台帳の変更権限を検査し、読んだ最新の版で商談を全ての版ごと消す。活動、見積、受注、営業目標の見込みの写しからの参照が残れば断る
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -31,7 +31,7 @@ export const DELETE = factory.createHandlers(
     })
     const id = c.req.valid("param").opportunity
     const references = await Promise.all([
-      new IsOpportunityReferencedByActivities(context).execute({ opportunityId: id }),
+      new IsReferencedByActivities(context).execute({ type: "opportunity", id }),
       new IsOpportunityReferencedByQuotations(context).execute({ opportunityId: id }),
       new IsOpportunityReferencedByOrders(context).execute({ opportunityId: id }),
       new IsOpportunityReferencedByTargetSnapshots(context).execute({ opportunityId: id }),

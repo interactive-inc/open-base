@@ -18,7 +18,6 @@ import { orderInputSchema } from "@/api/http/commerce/order-input"
 import { contractInputSchema } from "@/api/http/commerce/contract-input"
 import { purchaseInputSchema } from "@/api/http/commerce/purchase-input"
 import { quotationInputSchema } from "@/api/http/commerce/quotation-input"
-import { activityInputSchema } from "@/api/http/commerce/activity-input"
 import { opportunityInputSchema } from "@/api/http/commerce/opportunity-input"
 import { counterpartyInputSchema } from "@/api/http/external/counterparty-input"
 import { offeringInputSchema } from "@/api/http/catalog/offering-input"
@@ -45,7 +44,6 @@ const deletable: Partial<Record<string, string>> = {
     "Delete a document you own with all its versions, including a withdrawn one. Decision records are never deleted, and a document that another document cites as a source is refused until the citing document drops it or is deleted. The deletion is kept in the audit log.",
   opportunity:
     "Delete a lead or opportunity with all its versions, including a lost or cancelled one. One that any activity, quotation, order or sales target snapshot still refers to, in any version, is refused.",
-  activity: "Delete a sales activity with all its versions, including a void one.",
   counterparty:
     "Delete a counterparty with all its versions. One that any opportunity, quotation, order, contract, purchase, invoice, payment, expense, journal entry, tax profile, client project, license, inquiry or extension field still refers to, in any version, is refused; set it inactive instead. Its subject can then be used by another counterparty. The deletion is kept in the audit log.",
 }
@@ -56,11 +54,6 @@ export function registerCatalogTools(server: McpServer) {
       "opportunity",
       opportunityInputSchema,
       "leads and opportunities. Start at lead, qualify before negotiation. A lost deal may be reopened as qualified. amount_yen is the expected amount in whole yen that sales targets weight by stage, or null while unknown",
-    ],
-    [
-      "activity",
-      activityInputSchema,
-      "sales activities tied to an open lead or opportunity. Void an activity to keep it, or delete a mistaken one",
     ],
     [
       "quotation",
@@ -165,7 +158,6 @@ export function registerCatalogTools(server: McpServer) {
       contract: "/commerce/contracts",
       purchase: "/commerce/purchases",
       quotation: "/commerce/quotations",
-      activity: "/commerce/activities",
       opportunity: "/commerce/opportunities",
       offering: "/catalog/offerings",
     }[catalog]

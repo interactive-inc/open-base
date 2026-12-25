@@ -1,21 +1,67 @@
-import { sqliteTable, text, integer, primaryKey, unique } from "drizzle-orm/sqlite-core"
+import { sql } from "drizzle-orm"
+import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { employees } from "@open-base/core/database/schema/company/revision/today"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
-export const activityCatalogRevisions = sqliteTable(
-  "activity_catalog_revisions",
+/** 活動の今の形。直した履歴は持たず、`revision` は同時に直したことに気づくための番号。 */
+export const activityRecords = sqliteTable(
+  "activity_records",
   {
-    recordId: text("record_id").notNull(),
+    id: text("id").primaryKey(),
     revision: integer("revision").notNull(),
-    actorAccountId: text("actor_account_id")
+    name: text("name").notNull(),
+    channel: text("channel").notNull(),
+    status: text("status").notNull(),
+    outcome: text("outcome"),
+    ownerEmployeeId: text("owner_employee_id").references(() => employees.id, {
+      onDelete: "restrict",
+    }),
+    activityOn: text("activity_on").notNull(),
+    startsAt: text("starts_at"),
+    endsAt: text("ends_at"),
+    location: text("location"),
+    createdByAccountId: text("created_by_account_id")
       .notNull()
       .references(() => systemAccounts.id, { onDelete: "restrict" }),
-    requestId: text("request_id").notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedByAccountId: text("updated_by_account_id")
+      .notNull()
+      .references(() => systemAccounts.id, { onDelete: "restrict" }),
+    updatedAt: text("updated_at").notNull(),
     idempotencyKey: text("idempotency_key").notNull(),
-    recordedAt: text("recorded_at").notNull(),
-    snapshotJson: text("snapshot_json").notNull(),
+    /** 長い本文を読み飛ばせるよう、最後の列に置く。 */
+    notes: text("notes").notNull(),
   },
   (t) => [
-    primaryKey({ columns: [t.recordId, t.revision] }),
-    unique().on(t.actorAccountId, t.idempotencyKey),
+    index("activity_records_day").on(
+      t.activityOn,
+      t.ownerEmployeeId,
+      t.channel,
+      t.status,
+      t.outcome,
+    ),
+    index("activity_records_planned")
+      .on(t.ownerEmployeeId, t.activityOn)
+      .where(sql`${t.status} = 'planned'`),
+  ],
+)
+
+/** 活動が指す記録。活動の日と状態を写し、記録ごとの活動を日の順に索引だけで読む。 */
+export const activityReferences = sqliteTable(
+  "activity_references",
+  {
+    type: text("type").notNull(),
+    recordId: text("record_id").notNull(),
+    activityId: text("activity_id")
+      .notNull()
+      .references(() => activityRecords.id, { onDelete: "cascade" }),
+    activityOn: text("activity_on").notNull(),
+    status: text("status").notNull(),
+    /** 並び。0が主な相手。 */
+    position: integer("position").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.type, t.recordId, t.activityOn, t.activityId] }),
+    index("activity_references_activity").on(t.activityId),
   ],
 )

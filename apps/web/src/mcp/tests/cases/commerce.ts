@@ -12,14 +12,18 @@ const opportunity = {
 }
 const activity = {
   id: crypto.randomUUID(),
-  opportunity_id: opportunity.id,
+  expected_revision: 0,
   name: "Call",
   channel: "call",
-  occurred_at: "2026-01-01T00:00:00Z",
+  status: "done",
+  outcome: "connected",
+  owner_employee_id: null,
+  activity_on: "2026-01-01",
+  starts_at: null,
+  ends_at: null,
+  location: null,
+  references: [{ type: "opportunity", id: opportunity.id }],
   notes: "Discuss next steps",
-  status: "recorded",
-  expected_revision: 0,
-  reason: "Record",
 }
 const quotation = {
   id: crypto.randomUUID(),
@@ -120,6 +124,23 @@ export const commerceCases: ToolCase[] = [
     method: "GET",
     path: "/commerce/contracts",
     query: { due_by: "2027-03-31" },
+  },
+  {
+    tool: "activity_records",
+    args: {
+      references: [
+        { type: "person", id: opportunity.id },
+        { type: "opportunity", id: opportunity.id },
+      ],
+      status: "planned",
+    },
+    rejectedArgs: [{ references: [{ type: "offering", id: opportunity.id }] }],
+    method: "GET",
+    path: "/commerce/activities",
+    query: {
+      reference: [`person:${opportunity.id}`, `opportunity:${opportunity.id}`],
+      status: "planned",
+    },
   },
   {
     tool: "purchase_records",

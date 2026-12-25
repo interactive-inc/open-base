@@ -4,6 +4,15 @@
 
 ## 未リリース
 
+- 互換性のない変更。活動（`/api/commerce/activities`、MCPの `activity_records`、`activity_save`、`activity_delete`）を、商談に限らず使え、予定も置ける形に作り替えた（`.docs/features/commerce/activities.md`）。更新の前に、名前が `activity_records` で終わるmigrationを当てる。
+  - 活動が指す相手と用件は `references` の並びで渡す。社外の人物、組織、商談、契約のうち一つ以上を指し、同席した社員も足せる。`opportunity_id` はなくなり、商談の無い活動も記録できる。指す記録は後から替えられ、失注か取消の商談の活動も新しく記録できる。
+  - `status` は `planned`、`done`、`cancelled` の三つになる。`recorded` は `done`、`void` は `cancelled` に当たる。済みの電話には、結果の `outcome` を付けられる。
+  - `occurred_at` の代わりに、日の `activity_on` と、省ける `starts_at`、`ends_at` を使う。担当の `owner_employee_id` と場所の `location` も持てる。無い項目は `null` にして全ての項目を送る。`reason` は受け取らない。
+  - 本文の3,000字の上限をなくした。一覧は先頭の500字（`notes_excerpt`）を返し、`id` を指定すると全てを返す。
+  - 直した履歴は残らない（`.docs/decisions/030-keep-only-the-current-row.md`）。一覧の `history` はなくなり、削除の応答から `deleted_revisions` がなくなる。
+  - 一覧は、指す記録（`reference=person:<ID>` の形で繰り返せる）、担当、状態、種類、結果、期間で絞れる。文字の検索には、記録、担当、1年までの期間のどれかが要る。
+  - `activity` は `opportunity` を有効にしなくても使え、`opportunity:read` を求めない。活動が指す種類ごとに、その台帳の参照権限が要る。
+  - このmigrationは、活動の最新の内容と商談への結び付き、作った人と最後に直した人を新しい表へ移し、`activity_catalog_revisions` を消す。前の版と理由は残らない。要るなら、当てる前に書き出す。活動の日には、前の `occurred_at` に書かれた日付を使う。当ててから新しい版を配備するまで、前の版では活動の読み書きと商談の削除が失敗する。続けて配備する。
 - 互換性のない変更。人事発令、雇用、所属、責任、部署を、会社の台帳だけで計算するようにした（`.docs/decisions/029-compute-personnel-actions-from-the-ledger.md`）。同じ事実を二重に持っていた期間の表、台帳と結び付ける表、一度きりの移行の表など28の表と、そのtriggerを消す。会社の台帳の表だけを写す利用側は、ほかの会社の表を写さずに済む。
   - 更新の前に `0090_company_one_time_records.sql` と `0091_company_ledger_only.sql` を当て、すぐ配備する。前の版のWorkerは消した表を読むので、当ててから配備が終わるまで会社の操作は失敗する。前の版には戻せないので、先にデータベースの写しを取る。
   - 二つのmigrationは、消す表にしか無い事実が台帳に全部あることを確かめ、一件でも足りなければ `CHECK constraint failed: missing = 0` で全体が止まって元のまま残る。止まるのは、台帳に記録の無い従業員、雇用、所属、上長、責任、部署、部署の操作、Accountとの対応と、会社の暦、雇用の属性に行が残っているとき。足りない記録は、前の版の会社のAPIで台帳に登録してから、もう一度当てる。

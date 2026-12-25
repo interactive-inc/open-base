@@ -1,5 +1,6 @@
 /** `.docs/features` の各機能文書の `slug`。危険度の宣言はこの名前で機能に結び付ける。 */
 export const featureSlugs = [
+  "activities",
   "ai-authority",
   "announcements",
   "approvals",

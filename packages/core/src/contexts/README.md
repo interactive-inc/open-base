@@ -13,8 +13,9 @@
   ↑
 仕事   work         project → plan
   ↑
-商い   commerce     opportunity → activity、quotation → order
+商い   commerce     opportunity → quotation → order
   ↑                 contract → purchase、inventory、target
+  ↑                 activity
 土台   external     organization、person → affiliation → contact、counterparty
        catalog、goal
   ↑

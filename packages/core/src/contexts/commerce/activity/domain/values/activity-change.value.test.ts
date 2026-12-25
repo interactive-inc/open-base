@@ -3,25 +3,57 @@ import { ActivityChangeValue } from "@open-base/core/commerce/activity/domain/va
 
 const props = {
   id: "00000000-0000-4000-8000-000000000001",
-  expectedRevision: 0,
-  opportunityId: "00000000-0000-4000-8000-000000000002",
+  expected_revision: 0,
   name: " 電話 ",
   channel: "call",
-  occurredAt: "2026-01-01T09:00:00+09:00",
-  notes: " 日程を確認 ",
-  status: "recorded",
+  status: "done",
+  outcome: "connected",
+  owner_employee_id: null,
+  activity_on: "2026-01-01",
+  starts_at: "2026-01-01T09:00:00+09:00",
+  ends_at: "2026-01-01T00:30:00Z",
+  location: null,
+  references: [{ type: "person", id: "00000000-0000-4000-8000-000000000002" }],
+  notes: "日程を確認\n",
 } as const
 
-test("営業活動の変更は検証した各項目を保持し、元の入力を変更しない", () => {
-  const input = { ...props, reason: " 訂正 " }
-  const change = new ActivityChangeValue(input)
-  expect(change).toEqual({ ...props, name: "電話", notes: "日程を確認", reason: "訂正" })
-  expect(input.reason).toBe(" 訂正 ")
+test("活動の変更は時刻をUTCにそろえ、本文は書いたまま持ち、元の入力を変更しない", () => {
+  const change = new ActivityChangeValue(props)
+  expect(change).toEqual({
+    ...props,
+    name: "電話",
+    starts_at: "2026-01-01T00:00:00.000Z",
+    ends_at: "2026-01-01T00:30:00.000Z",
+  })
+  expect(change.revision).toBe(1)
+  expect(props.name).toBe(" 電話 ")
   expect(Object.isFrozen(change)).toBe(true)
+  expect(change.equals(new ActivityChangeValue(props))).toBe(true)
+  expect(change.equals(new ActivityChangeValue({ ...props, notes: "" }))).toBe(false)
 })
 
-test("不正な版、日時、空の内容を持つ変更を作れない", () => {
-  for (const invalid of [{ expectedRevision: -1 }, { occurredAt: "2026-01-01" }, { notes: " " }]) {
+test("不正な番号と日、終わりが先の時刻、済みの電話でないものの結果を持つ変更を作れない", () => {
+  for (const invalid of [
+    { expected_revision: -1 },
+    { activity_on: "2026-02-30" },
+    { name: " " },
+    { ends_at: "2025-12-31T23:59:59Z" },
+    { starts_at: null },
+    { channel: "email" },
+    { status: "planned" },
+  ] as const) {
     expect(() => new ActivityChangeValue({ ...props, ...invalid })).toThrow()
+  }
+})
+
+test("相手か用件を一つ以上指し、同じ記録は一度だけ指す", () => {
+  const person = props.references[0]
+  const employee = { type: "employee", id: person.id } as const
+  expect(new ActivityChangeValue({ ...props, references: [person, employee] }).references).toEqual([
+    person,
+    employee,
+  ])
+  for (const references of [[], [employee], [person, person]]) {
+    expect(() => new ActivityChangeValue({ ...props, references })).toThrow()
   }
 })

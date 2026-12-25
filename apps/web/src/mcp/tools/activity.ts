@@ -1,0 +1,69 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { z } from "zod"
+import { activityInputSchema } from "@/api/http/commerce/activity-input"
+import { activityReferenceSchema } from "@/api/http/commerce/activity-reference.schema"
+import { apiRequest } from "@/mcp/lib/api-request"
+import { jsonResult } from "@/mcp/lib/json-result"
+import { segment } from "@/mcp/lib/segment"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
+
+/** 電話、メール、面談、訪問、作業の予定と記録。相手へ電話やメールを送ることはしない。 */
+export function registerActivityTools(server: McpServer) {
+  server.tool(
+    "activity_records",
+    "List activities (calls, emails, meetings, visits and tasks), planned or done, with the people, organizations, opportunities, contracts and participating employees they refer to. Names of the referred records are not returned. Pass references to list activities that refer to any of them. status planned returns the earliest day first; otherwise the latest day comes first. search needs an id, references, an owner or a period of up to a year. Lists return the first 500 characters of the notes; read one activity by id for the full notes before you change it.",
+    {
+      id: z.uuid().lowercase().optional(),
+      references: z.array(activityReferenceSchema).optional(),
+      owner_employee_id: z.uuid().lowercase().optional(),
+      status: z.enum(["planned", "done", "cancelled"]).optional(),
+      channel: z.enum(["call", "email", "meeting", "visit", "task", "other"]).optional(),
+      outcome: z
+        .enum(["connected", "absent", "unanswered", "refused"])
+        .optional()
+        .describe("Result of a finished call"),
+      from: z.iso.date().optional(),
+      to: z.iso.date().optional(),
+      search: z.string().trim().min(1).optional(),
+      offset: z.number().int().min(0).max(100000).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    toolAnnotations.readOnly,
+    async ({ references, ...query }) => {
+      const search = new URLSearchParams(
+        references?.map((reference) => ["reference", `${reference.type}:${reference.id}`]),
+      )
+      return jsonResult(await apiRequest(`/commerce/activities?${search.toString()}`, { query }))
+    },
+  )
+  server.tool(
+    "activity_save",
+    "Plan or record an activity, or change one, only with explicit user intent. It does not call, email or invite anyone. Expected revision 0 creates it. A change replaces every field and the previous content is not kept, so read the activity by id first and send all fields back with your change; after a 409 read again. references lists the counterpart first and needs at least one person, organization, opportunity or contract; add employees who took part as type employee. activity_on is the planned or actual day; when starts_at is given the day is taken from it in the company time zone. A done activity cannot be after today. outcome is only for a done call: connected, absent (the person was away), unanswered or refused. The owner must be an active employee when you set or change it. Retry with the same body and key.",
+    { idempotency_key: z.uuid().lowercase(), record: activityInputSchema },
+    { ...toolAnnotations.destructive, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/commerce/activities", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "activity_delete",
+    "Delete an activity recorded by mistake. To keep one that did not take place, save it as cancelled instead. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
+    {
+      id: z.uuid().lowercase(),
+      expected_revision: z.number().int().positive().max(2147483647),
+    },
+    toolAnnotations.destructive,
+    async ({ id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(`/commerce/activities/${segment(id)}`, {
+          method: "DELETE",
+          query: { expected_revision },
+        }),
+      ),
+  )
+}

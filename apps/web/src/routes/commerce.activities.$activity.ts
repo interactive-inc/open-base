@@ -13,17 +13,13 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と営業活動台帳の変更権限を検査し、読んだ最新の版で活動を全ての版ごと消す。版を削除と同じバッチで照合する
+// @authorization permission - 在籍と活動の参照と変更の権限を検査し、読んだ番号が今も同じ活動だけを消す。番号を削除と同じバッチで照合する
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await c.var.requireEmployedActor(
-      "activity:write",
-      "activity:read",
-      "opportunity:read",
-    )
+    const actor = await c.var.requireEmployedActor("activity:write", "activity:read")
     const context = withRevisionAccess(c, actor)
     const activityRepository = new ActivityRepository(context)
     const deleteActivity = new DeleteActivity(context, {

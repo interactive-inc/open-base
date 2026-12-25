@@ -638,6 +638,13 @@
       "when": 1700000090000,
       "tag": "0091_company_ledger_only",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "6",
+      "when": 1700000091000,
+      "tag": "0092_activity_records",
+      "breakpoints": true
     }
   ]
 }

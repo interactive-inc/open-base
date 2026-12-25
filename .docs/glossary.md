@@ -320,11 +320,15 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 商談 - Opportunity
 
-見込みから受注または失注までの一件の営業。[[features/commerce/sales-pipeline|商談と営業活動]]
+見込みから受注または失注までの一件の営業。[[features/commerce/sales-pipeline|商談]]
 
-## 営業活動 - Activity
+## 活動 - Activity
 
-商談に対する訪問、連絡などの活動の記録。
+相手との電話、メール、打合せ、訪問と、そのための作業の、予定か済んだ記録。人物、組織、商談、契約のどれかを必ず指す。[[features/commerce/activities|活動]]
+
+## 指す記録 - ActivityReference
+
+活動の相手、用件、同席した社員。種類（`person`、`organization`、`opportunity`、`contract`、`employee`）と識別子で表し、先頭が主な相手になる。
 
 ## 見積 - Quotation
 

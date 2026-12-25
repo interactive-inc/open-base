@@ -3,14 +3,13 @@ import { countAuditEvents } from "@tests/count-audit-events"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 
-test("見込み、商談化、活動、失注と再開を版と権限で保護する", async () => {
+test("見込み、商談化、失注と再開を版と権限で保護する", async () => {
   const { subjectOf, call, grant } = await employedApiFixture(
     "/",
-    "opportunity,activity,quotation,order,counterparty,organization",
+    "opportunity,quotation,order,counterparty,organization",
     ["opportunity:read", "opportunity:write", "counterparty:write", "organization:read"],
   )
-  const path = "commerce/opportunities",
-    log = "commerce/activities"
+  const path = "commerce/opportunities"
   const lead = {
     id: crypto.randomUUID(),
     name: "Example",
@@ -41,22 +40,6 @@ test("見込み、商談化、活動、失注と再開を版と権限で保護�
     expect(await (await call(path, qualified, key)).json()).toMatchObject({ revision: 2 })
   }
   expect((await call(path, { ...qualified, name: "Other" }, key)).status).toBe(409)
-  const activity = {
-    id: crypto.randomUUID(),
-    opportunity_id: lead.id,
-    name: "Call",
-    channel: "call",
-    occurred_at: "2026-01-01T00:00:00Z",
-    notes: "Discuss",
-    status: "recorded",
-    expected_revision: 0,
-    reason: "Record",
-  }
-  expect((await call(log, activity)).status).toBe(403)
-  await grant("activity:read").run()
-  await grant("activity:write").run()
-  expect((await call(log, { ...activity, opportunity_id: crypto.randomUUID() })).status).toBe(409)
-  expect((await call(log, activity)).status).toBe(200)
   const negotiating = { ...qualified, stage: "negotiating", expected_revision: 2 }
   expect((await call(path, { ...negotiating, customer_id: crypto.randomUUID() })).status).toBe(409)
   const attempts = await Promise.all([call(path, negotiating), call(path, negotiating)])
@@ -64,10 +47,6 @@ test("見込み、商談化、活動、失注と再開を版と権限で保護�
   const lost = { ...qualified, stage: "lost", expected_revision: 3 }
   expect((await call(path, lost)).status).toBe(400)
   expect((await call(path, { ...lost, loss_reason: "Budget" })).status).toBe(200)
-  expect((await call(log, { ...activity, id: crypto.randomUUID() })).status).toBe(409)
-  const cancellation = { ...activity, expected_revision: 1, status: "void" }
-  expect((await call(log, cancellation)).status).toBe(200)
-  expect((await call(log, { ...activity, expected_revision: 2 })).status).toBe(409)
   expect((await call(path, { ...qualified, expected_revision: 4 })).status).toBe(200)
   expect(await (await call(path + "?history=true&id=" + lead.id)).json()).toMatchObject({
     data: ["qualified", "lost", "negotiating", "qualified", "lead"].map((stage) => ({ stage })),
@@ -120,13 +99,18 @@ test("商談、活動、取引先は理由を省いて書けて消せ、指す�
   expect((await call("commerce/opportunities", qualified)).status).toBe(200)
   const activity = {
     id: crypto.randomUUID(),
-    opportunity_id: opportunity.id,
+    expected_revision: 0,
     name: "Call",
     channel: "call",
-    occurred_at: "2026-01-01T00:00:00Z",
+    status: "done",
+    outcome: null,
+    owner_employee_id: null,
+    activity_on: "2026-01-01",
+    starts_at: null,
+    ends_at: null,
+    location: null,
+    references: [{ type: "opportunity", id: opportunity.id }],
     notes: "Discuss",
-    status: "recorded",
-    expected_revision: 0,
   }
   expect((await call("commerce/activities", activity)).status).toBe(200)
 
@@ -145,7 +129,7 @@ test("商談、活動、取引先は理由を省いて書けて消せ、指す�
   expect(await remove(log, 2)).toMatchObject({ status: 409, error: "activity_revision_conflict" })
   expect(await remove(log, 1)).toMatchObject({
     status: 200,
-    body: { id: activity.id, deleted_revisions: 1 },
+    body: { id: activity.id },
   })
   expect((await remove(log, 1)).status).toBe(404)
   expect((await remove(deal, 2)).status).toBe(200)
