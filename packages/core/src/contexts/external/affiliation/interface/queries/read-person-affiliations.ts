@@ -4,13 +4,20 @@ import { z } from "zod"
 import { affiliationRevisions as affiliations } from "@open-base/core/database/schema/external/affiliation"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-const rowSchema = z.object({ id: z.string(), person_id: z.string() })
+const rowSchema = z.object({
+  id: z.string(),
+  person_id: z.string(),
+  is_current: z.number().transform((value) => value === 1),
+})
 
-type Props = Readonly<{ people: readonly string[] }>
+type Props = Readonly<{
+  people: readonly string[]
+  /** 続いている所属かを決める、会社の暦日。 */
+  on: string
+}>
 
 /**
- * 渡した人物の、終わったものも含む全ての所属の識別子。人物は最初の版から変わらないので、最初の版を読む。組織と役職は
- * 返さない。
+ * 渡した人物の全ての所属の識別子と、その日に続いている所属か。終わったものと取り消したものも返す。組織と役職は返さない。
  */
 export class ReadPersonAffiliations {
   constructor(private readonly c: Context) {
@@ -22,11 +29,16 @@ export class ReadPersonAffiliations {
       await this.c.env.DB.batch([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT affiliation.record_id AS id, person.value AS person_id
+          sql`SELECT affiliation.record_id AS id, person.value AS person_id,
+              json_extract(affiliation.snapshot_json, '$.status') = 'active'
+                AND coalesce(json_extract(affiliation.snapshot_json, '$.starts_on') <= ${props.on}, 1)
+                AND coalesce(json_extract(affiliation.snapshot_json, '$.ends_on') > ${props.on}, 1) AS is_current
             FROM json_each(${JSON.stringify(props.people)}) person
             CROSS JOIN ${affiliations} affiliation
               ON json_extract(affiliation.snapshot_json, '$.person_id') = person.value
-            WHERE affiliation.revision = 1`,
+            WHERE affiliation.revision = (
+              SELECT max(latest.revision) FROM ${affiliations} latest WHERE latest.record_id = affiliation.record_id
+            )`,
         ),
         ...this.c.var.revisions.access.guards,
       ])

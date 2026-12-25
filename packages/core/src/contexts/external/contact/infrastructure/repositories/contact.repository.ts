@@ -6,6 +6,7 @@ import { contactRevisions as contacts } from "@open-base/core/database/schema/ex
 import { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
 import { ContactEntity } from "@open-base/core/external/contact/domain/entities/contact.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 /** 宣伝のメールの同意か拒否を最後に受けた日と、その根拠。 */
@@ -61,6 +62,13 @@ const rowSchema = z.strictObject({
 
 const storage = { table: contacts, target: "contact" }
 
+/** 電話か宣伝のメールを断った人物を読んだ行。 */
+const refusalSchema = z.object({
+  id: z.string(),
+  refuses_calls: z.number().transform((value) => value === 1),
+  refuses_email: z.number().transform((value) => value === 1),
+})
+
 type ContactQuery = CatalogQuery &
   Readonly<{ owner?: z.infer<typeof rowSchema>["owner"]; value?: string }>
 
@@ -94,6 +102,62 @@ export class ContactRepository {
     )
   }
 
+  /**
+   * 人物と所属が持つ番号とアドレスのうち、断られたものがあり、断られていない使えるものが残っていない人物を読む。断られたかは
+   * 番号とアドレスごとに決める。同じ番号かアドレスを持つ全ての連絡先の記録を、持ち主が違うものも数え、宣伝のメールは、拒否
+   * より後の日に改めて同意を受けていれば、断られていないとみなす。取り消した連絡先は、断られた記録だけを数える。使えるのは、
+   * 取り消しておらず、その日に有効で、所属のものなら所属が続いている連絡先に限る。
+   */
+  async refusals(
+    query: Readonly<{
+      people: readonly string[]
+      affiliations: ReadonlyArray<Readonly<{ id: string; person_id: string; is_current: boolean }>>
+      on: string
+    }>,
+  ) {
+    const isLatest = sql`current.revision = (SELECT max(latest.revision) FROM ${contacts} latest WHERE latest.record_id = current.record_id)`
+
+    const statement = toD1Statement(
+      this.c.env.DB,
+      sql`WITH owned AS (
+          SELECT person.value AS person_id, 1 AS is_current, current.record_id, current.revision, current.snapshot_json
+          FROM json_each(${JSON.stringify(query.people)}) person
+          CROSS JOIN ${contacts} current ON ${this.at("$.owner.person_id")} = person.value
+          UNION ALL
+          SELECT json_extract(affiliation.value, '$.person_id'), json_extract(affiliation.value, '$.is_current'),
+            current.record_id, current.revision, current.snapshot_json
+          FROM json_each(${JSON.stringify(query.affiliations)}) affiliation
+          CROSS JOIN ${contacts} current ON ${this.at("$.owner.affiliation_id")} = json_extract(affiliation.value, '$.id')
+        ), reached AS (
+          SELECT person_id, ${this.at("$.channel.type")} AS type, ${this.savedValue()} AS value,
+            is_current AND ${this.at("$.status")} = 'active'
+              AND coalesce(${this.at("$.valid_from")} <= ${query.on}, 1)
+              AND coalesce(${this.at("$.valid_until")} > ${query.on}, 1) AS is_usable
+          FROM owned current WHERE ${isLatest}
+        ), refused AS (
+          SELECT wanted.value FROM (SELECT DISTINCT value FROM reached) wanted
+          CROSS JOIN ${contacts} current ON ${this.savedValue()} = wanted.value
+          WHERE ${isLatest}
+          GROUP BY wanted.value
+          HAVING max(${this.at("$.call_refusal.on")}) IS NOT NULL
+            OR max(${this.at("$.marketing_email.refusal.on")}) >= coalesce(
+              max(CASE WHEN ${this.at("$.status")} = 'active' THEN ${this.at("$.marketing_email.consent.on")} END), '')
+        ), judged AS (
+          SELECT person_id, type, is_usable, value IN (SELECT value FROM refused) AS is_refused FROM reached
+        )
+        SELECT person_id AS id,
+          max(type = 'phone' AND is_refused) AND NOT max(type = 'phone' AND NOT is_refused AND is_usable) AS refuses_calls,
+          max(type = 'email' AND is_refused) AND NOT max(type = 'email' AND NOT is_refused AND is_usable) AS refuses_email
+        FROM judged GROUP BY person_id HAVING refuses_calls OR refuses_email`,
+    )
+
+    const result = (
+      await this.c.env.DB.batch([statement, ...this.c.var.revisions.access.guards])
+    )[0]
+
+    return (result?.results ?? []).map((row) => refusalSchema.parse(row))
+  }
+
   async load(id: string, key: string) {
     const loaded = await this.c.var.revisions.load(contacts, {
       id,
@@ -125,35 +189,37 @@ export class ContactRepository {
     })
   }
 
-  /**
-   * 持ち主の種類と識別子で絞る条件。部署は組織と部署の両方で照合する。JSON の項目の場所は、束縛した値で渡すと索引が
-   * 使われないので、文に直に書く。
-   */
+  /** 持ち主の種類と識別子で絞る条件。部署は組織と部署の両方で照合する。 */
   private ownedBy(owner: z.infer<typeof rowSchema>["owner"]): SQL {
-    const at = (path: string) => sql`json_extract(current.snapshot_json, ${sql.raw(`'${path}'`)})`
-    const type = sql`${at("$.owner.type")} = ${owner.type}`
+    const type = sql`${this.at("$.owner.type")} = ${owner.type}`
 
     switch (owner.type) {
       case "person":
-        return sql`${type} AND ${at("$.owner.person_id")} = ${owner.person_id}`
+        return sql`${type} AND ${this.at("$.owner.person_id")} = ${owner.person_id}`
       case "affiliation":
-        return sql`${type} AND ${at("$.owner.affiliation_id")} = ${owner.affiliation_id}`
+        return sql`${type} AND ${this.at("$.owner.affiliation_id")} = ${owner.affiliation_id}`
       case "organization":
-        return sql`${type} AND ${at("$.owner.organization_id")} = ${owner.organization_id}`
+        return sql`${type} AND ${this.at("$.owner.organization_id")} = ${owner.organization_id}`
       case "department":
-        return sql`${type} AND ${at("$.owner.organization_id")} = ${owner.organization_id} AND ${at("$.owner.department_id")} = ${owner.department_id}`
+        return sql`${type} AND ${this.at("$.owner.organization_id")} = ${owner.organization_id} AND ${this.at("$.owner.department_id")} = ${owner.department_id}`
     }
   }
 
-  /**
-   * メールアドレスか番号が同じ連絡先に絞る条件。アドレスは大文字と小文字を区別せず、番号は記号を除いて比べる。式は索引
-   * `contact_value` と同じにする。
-   */
+  /** メールアドレスか番号が同じ連絡先に絞る条件。アドレスは大文字と小文字を区別せず、番号は記号を除いて比べる。 */
   private reaching(value: string): SQL {
-    const saved = sql`coalesce(lower(json_extract(current.snapshot_json, '$.channel.address')), ${this.withoutSymbols(sql`json_extract(current.snapshot_json, '$.channel.number')`)})`
     const wanted = ContactChangeValue.plainNumber(value)
 
-    return sql`${saved} IN (lower(${wanted}), ${this.withoutSymbols(sql`${wanted}`)})`
+    return sql`${this.savedValue()} IN (lower(${wanted}), ${this.withoutSymbols(sql`${wanted}`)})`
+  }
+
+  /** 小文字にしたメールアドレスか、記号を除いた番号。式は索引 `contact_value` と同じにする。 */
+  private savedValue(): SQL {
+    return sql`coalesce(lower(${this.at("$.channel.address")}), ${this.withoutSymbols(this.at("$.channel.number"))})`
+  }
+
+  /** 版の一つの項目。項目の場所は、束縛した値で渡すと索引が使われないので、文に直に書く。 */
+  private at(path: string): SQL {
+    return sql`json_extract(current.snapshot_json, ${sql.raw(`'${path}'`)})`
   }
 
   private withoutSymbols(number: SQL): SQL {

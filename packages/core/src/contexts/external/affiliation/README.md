@@ -34,7 +34,7 @@
 
 ## 他のcontextへの公開
 
-`interface/queries/read-person-affiliations` は、渡した人物の全ての所属の識別子を、終わったものも含めて返す。組織と役職は返さない。人物の所属が持つ連絡先を引くために `external/contact` が使う。
+`interface/queries/read-person-affiliations` は、渡した人物の全ての所属の識別子と、渡した日に続いている所属かを、終わったものと取り消したものも含めて返す。組織と役職は返さない。人物の所属が持つ連絡先を引くために `external/contact` が使う。
 
 ## 検証
 

@@ -191,8 +191,16 @@ test("電話を断った人物は電話の名簿に足さず、足した後に�
   const phone = contactOf(open.id)
   expect(await post("external/contacts", phone)).toMatchObject({ status: 200 })
   const call_refusal = { on: "2026-04-01", note: "Asked not to call" }
-  const refused = contactOf(closed.id, { call_refusal })
-  expect(await post("external/contacts", refused)).toMatchObject({ status: 200 })
+  // 断られた番号を、書き方を変えて登録し直しても、断られた番号のままになる。
+  const again = { channel: { type: "phone", number: "(03)11111111" } }
+  for (const extra of [
+    { channel: { type: "phone", number: "03-1111-1111" }, call_refusal },
+    again,
+  ]) {
+    expect(await post("external/contacts", contactOf(closed.id, extra))).toMatchObject({
+      status: 200,
+    })
+  }
   const both = [open, closed].map((person) => ({ type: "person", id: person.id }))
   expect(await add({ campaign_id, members: both })).toMatchObject({ added: 1, skipped: 1 })
   expect((await members(`campaign_id=${campaign_id}`)).data).toMatchObject([
