@@ -117,8 +117,8 @@ export class RecordPlanPhase {
       const latestGraph = await this.deps.phasesRepository.graph(projectId)
 
       return latestGraph.isCyclicWith(command)
-        ? new ConflictError("plan_dependency_cycle")
-        : new ConflictError("plan_write_conflict")
+        ? new ConflictError("plan_dependency_cycle", undefined, { cause: result })
+        : new ConflictError("plan_write_conflict", undefined, { cause: result })
     }
 
     return result
