@@ -147,7 +147,13 @@ test("リードと商談を、最新の版が指す間だけ参照とみなし�
 })
 
 test("相手、担当者、リード、商談は索引で引き、一覧は受け付けた日時の索引の順に読む", async () => {
-  const { db, issued, context, inquiries } = await setup()
+  const { db, issued, context, inquiries, save } = await setup()
+
+  // 値の無い版まで載せた索引は、相手も担当者も指さない問い合わせばかりだと、統計を取った後に使われなくなる。
+  await Promise.all(Array.from({ length: 30 }, () => save({})))
+  await db.exec("ANALYZE")
+  issued.length = 0
+
   const id = crypto.randomUUID()
   const received = "SCAN current USING INDEX inquiry_received"
   const listed: ReadonlyArray<readonly [Partial<Query>, string]> = [

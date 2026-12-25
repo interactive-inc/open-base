@@ -60,13 +60,13 @@ DROP TABLE _stage_inquiry_revisions;
 --> statement-breakpoint
 DROP TABLE _stage_inquiry_entries;
 --> statement-breakpoint
-CREATE INDEX inquiry_requester_person ON inquiry_revisions(json_extract(snapshot_json, '$.requester.person_id'));
+CREATE INDEX inquiry_requester_person ON inquiry_revisions(json_extract(snapshot_json, '$.requester.person_id')) WHERE json_extract(snapshot_json, '$.requester.person_id') IS NOT NULL;
 --> statement-breakpoint
 CREATE INDEX inquiry_requester_organization ON inquiry_revisions(json_extract(snapshot_json, '$.requester.organization_id')) WHERE json_extract(snapshot_json, '$.requester.organization_id') IS NOT NULL;
 --> statement-breakpoint
 CREATE INDEX inquiry_requester_counterparty ON inquiry_revisions(json_extract(snapshot_json, '$.requester.counterparty_id')) WHERE json_extract(snapshot_json, '$.requester.counterparty_id') IS NOT NULL;
 --> statement-breakpoint
-CREATE INDEX inquiry_assignee ON inquiry_revisions(json_extract(snapshot_json, '$.assignee_id'));
+CREATE INDEX inquiry_assignee ON inquiry_revisions(json_extract(snapshot_json, '$.assignee_id')) WHERE json_extract(snapshot_json, '$.assignee_id') IS NOT NULL;
 --> statement-breakpoint
 -- 受け付けた日時は時差を含めて受け取ったまま残すので、時刻に直して並べる。
 CREATE INDEX inquiry_received ON inquiry_revisions(julianday(json_extract(snapshot_json, '$.received_at')));

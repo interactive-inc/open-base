@@ -22,16 +22,18 @@ const revisionColumns = () => ({
 export const inquiryRevisions = sqliteTable("inquiry_revisions", revisionColumns(), (t) => [
   primaryKey({ columns: [t.recordId, t.revision] }),
   unique().on(t.actorAccountId, t.idempotencyKey),
-  index("inquiry_requester_person").on(
-    sql`json_extract(${t.snapshotJson}, '$.requester.person_id')`,
-  ),
+  index("inquiry_requester_person")
+    .on(sql`json_extract(${t.snapshotJson}, '$.requester.person_id')`)
+    .where(sql`json_extract(${t.snapshotJson}, '$.requester.person_id') IS NOT NULL`),
   index("inquiry_requester_organization")
     .on(sql`json_extract(${t.snapshotJson}, '$.requester.organization_id')`)
     .where(sql`json_extract(${t.snapshotJson}, '$.requester.organization_id') IS NOT NULL`),
   index("inquiry_requester_counterparty")
     .on(sql`json_extract(${t.snapshotJson}, '$.requester.counterparty_id')`)
     .where(sql`json_extract(${t.snapshotJson}, '$.requester.counterparty_id') IS NOT NULL`),
-  index("inquiry_assignee").on(sql`json_extract(${t.snapshotJson}, '$.assignee_id')`),
+  index("inquiry_assignee")
+    .on(sql`json_extract(${t.snapshotJson}, '$.assignee_id')`)
+    .where(sql`json_extract(${t.snapshotJson}, '$.assignee_id') IS NOT NULL`),
   index("inquiry_lead")
     .on(sql`json_extract(${t.snapshotJson}, '$.lead_id')`)
     .where(sql`json_extract(${t.snapshotJson}, '$.lead_id') IS NOT NULL`),
