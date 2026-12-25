@@ -137,7 +137,7 @@ pnpm --dir apps/cli start bootstrap --email you@example.com \
 
 COMMAND_IDはUUIDを使用します。初期化後はBOOTSTRAP_TOKENを設定から除去してAPIを再起動します。
 
-パスキーの配備でアカウントを追加するときは、管理者がパスキーのIdentityを作り、返ったパスキー招待のURLを本人へ渡します。OIDCの配備では、IdPのsubjectを指定して `oidc` のIdentityを作ります。パスキーを失くした人には `POST /api/system/accounts/{accountId}/passkey-enrollments` で招待を発行し直します。管理者が全員サインインできなくなったときは、BOOTSTRAP_TOKENを一時的に設定し、`POST /api/system/passkey-recoveries` で復旧用の招待を発行します。
+パスキーの配備でアカウントを追加するときは、管理者がパスキーのIdentityを作り、返ったパスキー招待のURLを本人へ渡します。OIDCの配備では、IdPのsubjectを指定して `oidc` のIdentityを作ります。パスキーを失くした人には `POST /api/system/accounts/{accountId}/passkey-enrollments` で招待を発行し直します。発行できるのは、相手の権限を全て自分も持つ管理者だけです。管理者が全員サインインできなくなったときは、BOOTSTRAP_TOKENを一時的に設定し、`POST /api/system/passkey-recoveries` で復旧用の招待を発行します。
 
 パスキーの招待を使って復旧すると、以前のパスキーとセッションは失効します。既存の鍵を残して追加するときは、本人がサインインし直してから追加します。
 

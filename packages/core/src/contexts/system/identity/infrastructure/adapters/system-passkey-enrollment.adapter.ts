@@ -1,11 +1,13 @@
 import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ForbiddenError } from "@open-base/core/lib/errors"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import type { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import type { PasskeyEnrollmentEntity } from "@open-base/core/system/identity/domain/entities/passkey-enrollment.entity"
+import { AuthorizeCredentialIssuance } from "@open-base/core/system/identity/interface/queries/authorize-credential-issuance"
 
 type SystemPasskeyEnrollmentTarget = Readonly<{
   accountId: AccountIdValue["value"]
@@ -54,18 +56,28 @@ export class SystemPasskeyEnrollmentAdapter {
     ]
   }
 
-  /** 招待だけを発行する。前の招待の失効と監査も同じbatchで行う。 */
+  /**
+   * 既存のAccountへ招待だけを発行する。前の招待の失効と監査も同じbatchで行う。
+   * 招待を使えば対象のAccountでサインインできるので、発行する人が対象の権限を全て持つことも、同じbatchで確かめる。
+   */
   async issue(
     enrollment: PasskeyEnrollmentEntity,
     audit: SystemAuditEventValue,
   ): Promise<"issued" | Error> {
     try {
-      const results = await this.c.env.DB.batch([...this.prepareIssue(enrollment, audit)])
+      const results = await this.c.env.DB.batch([
+        ...this.prepareIssuerGuard(enrollment),
+        ...this.prepareIssue(enrollment, audit),
+      ])
 
       return results.some((result) => !result.success)
         ? new Error("passkey enrollment issuance did not succeed")
         : "issued"
     } catch (caught) {
+      if (caught instanceof Error && caught.message.includes("integer overflow")) {
+        return new ForbiddenError("forbidden", "forbidden", { cause: caught })
+      }
+
       return caught instanceof Error ? caught : new Error("failed to issue passkey enrollment")
     }
   }
@@ -190,6 +202,27 @@ export class SystemPasskeyEnrollmentAdapter {
 
       return caught instanceof Error ? caught : new Error("failed to consume passkey enrollment")
     }
+  }
+
+  /** 発行する人がいないのは、運用者がbootstrap secretで行う復旧だけ。比べる権限が無いので、文を足さない。 */
+  private prepareIssuerGuard(
+    enrollment: PasskeyEnrollmentEntity,
+  ): ReadonlyArray<D1PreparedStatement> {
+    if (enrollment.issuedByAccountId === null) {
+      return []
+    }
+
+    return [
+      toD1Statement(
+        this.c.env.DB,
+        new AuthorizeCredentialIssuance(this.c).prepare({
+          actorAccountId: enrollment.issuedByAccountId,
+          accountId: enrollment.accountId,
+          now: enrollment.createdAt,
+          allowSelf: true,
+        }),
+      ),
+    ]
   }
 
   private toTarget(row: TargetRow): SystemPasskeyEnrollmentTarget | Error {

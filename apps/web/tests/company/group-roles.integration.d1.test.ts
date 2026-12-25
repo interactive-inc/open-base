@@ -1,4 +1,5 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
+import { ForbiddenError } from "@open-base/core/lib/errors"
 import { AuthorizeSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
 import type { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { SystemActorRoleGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-actor-role-guard.adapter"
@@ -10,7 +11,9 @@ import { AuthorizeMachineOperation } from "@open-base/core/system/authorization/
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { CheckActorAccountCoverage } from "@open-base/core/system/authorization/interface/queries/check-actor-account-coverage"
 import { ListSystemPermissionHolderAccounts } from "@open-base/core/system/authorization/interface/queries/list-system-permission-holder-accounts"
+import { IssuePasskeyEnrollment } from "@open-base/core/system/identity/application/issue-passkey-enrollment"
 import { SystemActorPrincipalGuardAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-actor-principal-guard.adapter"
+import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
 import { SystemPasswordResetAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-password-reset.adapter"
 import { AuthorizeCredentialIssuance } from "@open-base/core/system/identity/interface/queries/authorize-credential-issuance"
 import { createGroupRoleFixture, type RoleSource } from "@tests/company/group-role.test-support"
@@ -165,6 +168,17 @@ async function guardAnswers(
     "INSERT INTO system_password_credentials (identity_id, password_hash, changed_at, created_at, updated_at) VALUES (?, 'example-hash-before-reset', 100, 100, 100)",
     identityId,
   )
+  const passkeyId = crypto.randomUUID()
+  await fixture.run(
+    "INSERT INTO system_identity_bindings (id, account_id, provider, subject, created_at, activated_at) VALUES (?, ?, 'passkey', ?, 100, 100)",
+    passkeyId,
+    target.id,
+    target.id,
+  )
+  await fixture.run(
+    "INSERT INTO system_identity_profiles (identity_id, email, email_verified, updated_at) VALUES (?, 'you@example.com', 1, 100)",
+    passkeyId,
+  )
 
   const provisioned = new SystemAccountProvisioning(context).prepare({
     actorAccountId: actor.id,
@@ -177,6 +191,9 @@ async function guardAnswers(
     throw provisioned
   }
   const issuance = { actorAccountId: actor.id, accountId: target.id, now, allowSelf: false }
+  const enrollment = await new IssuePasskeyEnrollment(context, {
+    enrollments: new SystemPasskeyEnrollmentAdapter(context),
+  }).execute({ accountId: target.id, reason: "reissue", issuedByAccountId: actor.id, now })
 
   return {
     roleGuard: await passes(fixture.database, [
@@ -200,6 +217,12 @@ async function guardAnswers(
         () => true,
         () => false,
       ),
+    enrollment:
+      enrollment instanceof ForbiddenError
+        ? "forbidden"
+        : enrollment instanceof Error
+          ? enrollment
+          : "issued",
     principal: await passes(fixture.database, [
       new SystemActorPrincipalGuardAdapter(context).prepare(actor.id, target.principalId),
     ]),
@@ -277,6 +300,7 @@ describe("ほかの人のアカウントを操作する前の確かめ", () => {
     coverageIsKept: true,
     issuance: true,
     issuanceIsKept: true,
+    enrollment: "issued",
     principal: true,
     password: "reset",
     status: "updated",
@@ -302,6 +326,7 @@ describe("ほかの人のアカウントを操作する前の確かめ", () => {
         coverageIsKept: false,
         issuance: false,
         issuanceIsKept: false,
+        enrollment: "forbidden",
         principal: false,
         password: "forbidden",
         status: "forbidden",
