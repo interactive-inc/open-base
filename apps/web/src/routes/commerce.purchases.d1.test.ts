@@ -5,12 +5,16 @@ import { prepareReview } from "@tests/prepare-review"
 const path = "commerce/purchases"
 const procedure = "purchase_review@1"
 
-async function setup(permissions: string[] = ["counterparty:read"]) {
+async function setup(
+  permissions: string[] = ["counterparty:read"],
+  settings: { PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT?: string } = {},
+) {
   const api = await employedApiFixture(
     "/",
     "counterparty,organization,contract,purchase",
     ["counterparty:write", "organization:read", "purchase:read", "purchase:write", ...permissions],
     0,
+    settings,
   )
   return api
 }
@@ -69,6 +73,42 @@ const notice = {
   pending: [],
   delivery: "electronic",
   notified_on: "2026-06-01",
+}
+
+const contract = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  name: "Master agreement",
+  reference: null,
+  counterparty_id: supplier.id,
+  counterparty_revision: 1,
+  counterparty_name: supplier.name,
+  counterparty_role: "supplier",
+  kind: "master",
+  consumer: false,
+  formation: "electronic",
+  concluded_on: "2020-01-01",
+  starts_on: "2020-01-01",
+  ends_on: null,
+  renewal: { type: "none" },
+  termination_notice_days: null,
+  pricing: { method: "none" },
+  pricing_note: null,
+  obligations: [],
+  terms: "Common terms for orders",
+  documents: [],
+  status: "active",
+  termination: null,
+  change: { type: "concluded" },
+  reason: "Signed",
+}
+const terminated = {
+  ...contract,
+  expected_revision: 1,
+  status: "terminated",
+  termination: { notified_on: "2020-02-01", terminated_on: "2020-03-01", initiated_by: "mutual" },
+  change: { type: "terminated" },
+  reason: "Ended",
 }
 
 type Listed = {
@@ -343,33 +383,6 @@ test("契約を参照する依頼は、契約の権限と、同じ取引先と�
   expect((await call("external/counterparties", await subjectOf(supplier))).status).toBe(200)
   const other = { ...supplier, id: crypto.randomUUID(), name: "Other Supplier" }
   expect((await call("external/counterparties", await subjectOf(other))).status).toBe(200)
-  const contract = {
-    id: crypto.randomUUID(),
-    expected_revision: 0,
-    name: "Master agreement",
-    reference: null,
-    counterparty_id: supplier.id,
-    counterparty_revision: 1,
-    counterparty_name: supplier.name,
-    counterparty_role: "supplier",
-    kind: "master",
-    consumer: false,
-    formation: "electronic",
-    concluded_on: "2020-01-01",
-    starts_on: "2020-01-01",
-    ends_on: null,
-    renewal: { type: "none" },
-    termination_notice_days: null,
-    pricing: { method: "none" },
-    pricing_note: null,
-    obligations: [],
-    terms: "Common terms for orders",
-    documents: [],
-    status: "active",
-    termination: null,
-    change: { type: "concluded" },
-    reason: "Signed",
-  }
   expect((await call("commerce/contracts", contract)).status).toBe(200)
   const reference = { id: contract.id, revision: 1 }
   const linked = { ...request, id: crypto.randomUUID(), contract: reference }
@@ -389,14 +402,6 @@ test("契約を参照する依頼は、契約の権限と、同じ取引先と�
     ).status,
   ).toBe(409)
   expect((await call(path, linked)).status).toBe(200)
-  const terminated = {
-    ...contract,
-    expected_revision: 1,
-    status: "terminated",
-    termination: { notified_on: "2020-02-01", terminated_on: "2020-03-01", initiated_by: "mutual" },
-    change: { type: "terminated" },
-    reason: "Ended",
-  }
   expect((await call("commerce/contracts", terminated)).status).toBe(200)
   expect(
     (
@@ -408,4 +413,106 @@ test("契約を参照する依頼は、契約の権限と、同じ取引先と�
       })
     ).status,
   ).toBe(409)
+})
+
+test("承認を省く設定があるときだけ、有効な契約を指す依頼を申請番号なしで発注にし、契約と依頼の総額を残す", async () => {
+  const settings: { PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT?: string } = {}
+  const { subjectOf, call, fixture, db } = await setup(
+    ["counterparty:read", "contract:read", "contract:write"],
+    settings,
+  )
+  const expectRefusal = async (response: Response, status: number, code: string) => {
+    expect(response.status).toBe(status)
+    expect(await response.text()).toContain(code)
+  }
+  expect((await call("external/counterparties", await subjectOf(supplier))).status).toBe(200)
+  expect((await call("commerce/contracts", contract)).status).toBe(200)
+  const reference = { id: contract.id, revision: 1 }
+  /** 依頼を一つ記録し、承認を受けずに発注にする版を返す。 */
+  const requestUnder = async (linked: typeof reference | null) => {
+    const recorded = { ...request, id: crypto.randomUUID(), contract: linked }
+    expect((await call(path, recorded)).status).toBe(200)
+    return {
+      ...recorded,
+      expected_revision: 1,
+      notice,
+      status: "ordered",
+      change: { type: "ordered", application_number: null as number | null },
+      reason: "Monthly order",
+    }
+  }
+  const order = await requestUnder(reference)
+
+  await expectRefusal(await call(path, order), 409, "purchase_approval_required")
+  settings.PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT = "false"
+  await expectRefusal(await call(path, order), 409, "purchase_approval_required")
+  settings.PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT = "yes"
+  await expectRefusal(await call(path, order), 503, "purchase_approval_waiver_setting_invalid")
+  settings.PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT = "true"
+
+  await expectRefusal(await call(path, await requestUnder(null)), 409, "purchase_approval_required")
+  // 申請番号を書いた発注は、契約を指していても承認を確かめる。
+  const numbered = { ...order, change: { type: "ordered", application_number: 1 } }
+  await expectRefusal(await call(path, numbered), 503, "purchase_approval_unavailable")
+  await expectRefusal(
+    await call(path, numbered, undefined, undefined, procedure),
+    409,
+    "purchase_approval_invalid",
+  )
+  // 承認を省いても、購買の権限と、支払期日の上限は変わらない。
+  const outsider = fixture.people[1]!
+  expect((await call(path, order, undefined, undefined, undefined, outsider)).status).toBe(403)
+  await expectRefusal(
+    await call(path, { ...order, notice: { ...notice, payment_due_on: "2026-08-29" } }),
+    409,
+    "purchase_payment_due_exceeds_limit",
+  )
+
+  const key = crypto.randomUUID()
+  expect((await call(path, order, key)).status).toBe(200)
+  expect(await (await call(path, order, key)).json()).toEqual({ id: order.id, revision: 2 })
+  await expectRefusal(
+    await call(path, { ...order, reason: "Other" }, key),
+    409,
+    "idempotency_key_reused",
+  )
+  // 同じ依頼は、同時に発注しても一つだけ発注になる。
+  const next = await requestUnder(reference)
+  const rivals = await Promise.all([call(path, next), call(path, next)])
+  expect(rivals.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
+  // 統制の記録では、承認を照合したことにしない。
+  const controls = await db
+    .prepare(
+      "SELECT DISTINCT approval FROM system_operation_controls WHERE operation='POST /commerce/purchases' AND phase='completed'",
+    )
+    .all()
+  expect(controls.results).toEqual([{ approval: "not_verified" }])
+
+  // 設定を戻した後も記録を続けられ、変更は依頼の総額を超えられず、発注の根拠の契約はどの版でも読める。
+  delete settings.PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT
+  const amend = (unit_minor: number) =>
+    call(path, {
+      ...order,
+      expected_revision: 2,
+      lines: [{ ...order.lines[0]!, unit_minor, amount_minor: unit_minor }],
+      total_minor: unit_minor,
+      change: { type: "amended", agreed_on: "2026-06-02" },
+    })
+  await expectRefusal(await amend(500001), 409, "invalid_purchase_transition")
+  expect((await amend(400000)).status).toBe(200)
+  const history: { data: object[] } = await (
+    await call(path + "?id=" + order.id + "&history=true")
+  ).json()
+  const waived = { application_number: null, request_revision: 1, total_minor: 500000 }
+  expect(history.data).toMatchObject([
+    { status: "ordered", total_minor: 400000, contract: reference, approval: waived },
+    { status: "ordered", total_minor: 500000, contract: reference, approval: waived },
+    { status: "requested", contract: reference, approval: null },
+  ])
+
+  // 契約が終わると、終わる前に依頼した分も発注できない。
+  settings.PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT = "true"
+  const late = await requestUnder(reference)
+  expect((await call("commerce/contracts", terminated)).status).toBe(200)
+  await expectRefusal(await call(path, late), 409, "purchase_contract_unavailable")
 })

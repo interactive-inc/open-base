@@ -32,9 +32,15 @@ function change(
   fields: Fields,
   approval: ApprovedSubmission | null = null,
   accountId = requester,
+  isApprovalWaivedUnderContract = false,
 ) {
   const command = new PurchaseChangeValue(fields)
-  const entry = { accountId, approval, noticeDigest: command.notice ? digest : null }
+  const entry = {
+    accountId,
+    approval,
+    isApprovalWaivedUnderContract,
+    noticeDigest: command.notice ? digest : null,
+  }
 
   return previous ? previous.change(command, entry) : PurchaseEntity.open(command, entry)
 }
@@ -141,6 +147,52 @@ test("発注には直前の依頼の版を本文にした承認が要り、承�
     paymentDeadlineOn: "2026-07-31",
   })
   expect(order.version.approvalPayload).toBeNull()
+})
+
+test("契約を指す依頼だけを、導入先が決めたときに申請番号なしで発注にし、変更は依頼の総額を超えられない", () => {
+  const contract = { id: crypto.randomUUID(), revision: 1 }
+  const place = (isApprovalWaivedUnderContract: boolean, reference: Fields["contract"]) =>
+    change(
+      apply(null, { ...requested, contract: reference }),
+      { ...ordered(null), contract: reference },
+      null,
+      requester,
+      isApprovalWaivedUnderContract,
+    )
+  expectFailure(place(false, contract), ConflictError, "purchase_approval_required")
+  expectFailure(place(true, null), ConflictError, "purchase_approval_required")
+  const order = place(true, contract)
+  if (order instanceof ApplicationError) {
+    throw order
+  }
+  expect(order).toMatchObject({
+    version: { status: "ordered", contract },
+    approval: { application_number: null, request_revision: 1, total_minor: 520000 },
+    noticeDigest: digest,
+  })
+  const amend = (unit_minor: number) =>
+    change(
+      order,
+      next(order, {
+        change: { type: "amended", agreed_on: "2026-06-02" },
+        lines: [
+          { description: "Build", quantity: 1, unit: null, unit_minor, amount_minor: unit_minor },
+        ],
+        total_minor: unit_minor,
+      }),
+    )
+  expectFailure(amend(520001), ConflictError, "invalid_purchase_transition")
+  expect(amend(510000)).toMatchObject({
+    version: { contract, total_minor: 510000 },
+    approval: { application_number: null, total_minor: 520000 },
+  })
+  // 申請番号を書いた発注は、契約を指していても承認を確かめる。
+  const request = apply(null, { ...requested, contract })
+  expectFailure(
+    change(request, { ...ordered(), contract }, null, requester, true),
+    ConflictError,
+    "purchase_approval_invalid",
+  )
 })
 
 test("明示事項は値か未定の理由と予定の日が要り、手形は選べない", () => {

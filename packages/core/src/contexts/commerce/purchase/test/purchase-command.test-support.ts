@@ -59,7 +59,7 @@ export const notice: NonNullable<Fields["notice"]> = {
   notified_on: "2026-06-01",
 }
 
-export function ordered(application_number = 7): Fields {
+export function ordered(application_number: number | null = 7): Fields {
   return {
     ...requested,
     expected_revision: 1,

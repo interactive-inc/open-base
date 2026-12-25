@@ -156,7 +156,8 @@ const change = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("revised") }),
   z.strictObject({
     type: z.literal("ordered"),
-    application_number: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    /** 依頼の承認の申請番号。承認を省いて発注するなら null。 */
+    application_number: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
   }),
   z.strictObject({ type: z.literal("amended"), agreed_on: date }),
   z.strictObject({ type: z.literal("received") }),

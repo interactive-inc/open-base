@@ -102,7 +102,8 @@ type Props = Readonly<{
   change:
     | { type: "requested" }
     | { type: "revised" }
-    | { type: "ordered"; application_number: number }
+    /** `application_number` は依頼の承認の申請番号。承認を省いて発注するなら null。 */
+    | { type: "ordered"; application_number: number | null }
     | { type: "amended"; agreed_on: string }
     | { type: "received" }
     | { type: "inspected" }
@@ -118,6 +119,8 @@ type Props = Readonly<{
   procedure: string | undefined
   /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
   submission: SubmissionEvidence | ApplicationError | null
+  /** 契約を指す依頼の承認を省くと、導入先が決めているか。 */
+  isApprovalWaivedUnderContract: boolean
   /** 取引先が利用中で、仕入先の役割が今日有効か。依頼と発注の版で使う。 */
   isSupplierActive: boolean
   /** 取引先の名前と版が最新か。依頼と発注の版で使う。 */
@@ -128,7 +131,7 @@ type Props = Readonly<{
 
 /**
  * 購買の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。
- * 発注の版は、直前の依頼の版に結び付いた承認を確かめる。取引先と契約は、依頼と発注の版で確かめる。
+ * 申請番号のある発注の版は、直前の依頼の版に結び付いた承認を確かめる。取引先と契約は、依頼と発注の版で確かめる。
  */
 export class RecordPurchase {
   constructor(
@@ -178,7 +181,12 @@ export class RecordPurchase {
 
     let approval = null
 
-    if (props.change.type === "ordered" && loaded.latest && loaded.recordedAt) {
+    if (
+      props.change.type === "ordered" &&
+      props.change.application_number !== null &&
+      loaded.latest &&
+      loaded.recordedAt
+    ) {
       approval = ApprovedSubmission.verify({
         submission: props.submission,
         author: loaded.latest.requestedBy,
@@ -200,6 +208,7 @@ export class RecordPurchase {
     const entry = {
       accountId: props.accountId,
       approval,
+      isApprovalWaivedUnderContract: props.isApprovalWaivedUnderContract,
       noticeDigest:
         command.noticeDocument === null ? null : await toSha256Hex(command.noticeDocument),
     }

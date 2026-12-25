@@ -49,6 +49,7 @@ function requestOf(accountId: string = requester) {
     accountId,
     procedure: "purchase_review@1",
     submission: submissionFor(new PurchaseChangeValue(requested).approvalPayload!),
+    isApprovalWaivedUnderContract: false,
     ...facts,
   }
 }
@@ -57,6 +58,7 @@ function requestEntity() {
   const entity = PurchaseEntity.open(new PurchaseChangeValue(requested), {
     accountId: requester,
     approval: null,
+    isApprovalWaivedUnderContract: false,
     noticeDigest: null,
   })
   if (entity instanceof ApplicationError) {

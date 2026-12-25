@@ -12,6 +12,7 @@ import { IsContractActive } from "@open-base/core/commerce/contract/interface/qu
 import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
+import { parsePurchaseApprovalWaiver } from "@/api/http/commerce/parse-purchase-approval-waiver"
 import { purchaseInputSchema } from "@/api/http/commerce/purchase-input"
 import { RecordPurchase } from "@open-base/core/commerce/purchase/application/record-purchase"
 import { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
@@ -38,7 +39,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と購買台帳の変更権限を検査し、発注はSystemの承認、依頼と発注は取引先と契約の参照権限と今の状態を確かめる
+// @authorization permission - 在籍と購買台帳の変更権限を検査し、発注はSystemの承認か、承認を省くという導入先の決まりに合う契約、依頼と発注は取引先と契約の参照権限と今の状態を確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", purchaseInputSchema),
@@ -77,6 +78,9 @@ export const POST = factory.createHandlers(
         number: "application_number" in command.change ? command.change.application_number : null,
         procedure: c.env.PURCHASE_REQUEST_PROCEDURE,
       }),
+      isApprovalWaivedUnderContract: parsePurchaseApprovalWaiver(
+        c.env.PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT,
+      ),
       isSupplierActive:
         checksReferences &&
         (await new IsPartyActive(context).execute({

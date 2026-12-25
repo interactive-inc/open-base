@@ -10,9 +10,12 @@ type Props = Readonly<{
   version: PurchaseChangeValue
   /** 今の依頼を出した人。改めた依頼では改めた人に移る。 */
   requestedBy: string
-  /** 発注の承認。`request_revision` は承認した依頼の版で、`total_minor` は変更で超えられない総額。 */
+  /**
+   * 発注の承認。`request_revision` は承認した依頼の版で、`total_minor` は変更で超えられない総額。`application_number` は、
+   * 契約を指す依頼を承認を省いて発注したなら null。
+   */
   approval: Readonly<{
-    application_number: number
+    application_number: number | null
     request_revision: number
     total_minor: number
   }> | null
@@ -25,11 +28,13 @@ type Props = Readonly<{
 type Entry = Readonly<{
   accountId: string
   approval: ApprovedSubmission | null
+  /** 契約を指す依頼の承認を省くと、導入先が決めているか。 */
+  isApprovalWaivedUnderContract: boolean
   noticeDigest: string | null
 }>
 
 /**
- * 購買の版。依頼した版は承認に回し、承認を受けた依頼の版だけを発注にできる。
+ * 購買の版。依頼した版は承認に回し、承認を受けたか、承認を省ける依頼の版だけを発注にできる。
  * 発注した後の受領、検査、協議、支払の記録、変更、訂正を新しい版として足す。
  */
 export class PurchaseEntity {
@@ -124,7 +129,7 @@ export class PurchaseEntity {
 
     const approval =
       command.change.type === "ordered"
-        ? this.approve(command.change.application_number, entry.approval)
+        ? this.approve(command.change.application_number, entry)
         : this.approval
 
     if (approval instanceof ConflictError) {
@@ -138,11 +143,22 @@ export class PurchaseEntity {
     })
   }
 
-  /** この依頼の版を本文にした承認を確かめ、承認した総額を残す。 */
-  private approve(applicationNumber: number, approval: ApprovedSubmission | null) {
+  /** この依頼の版を本文にした承認か、申請番号が無ければ承認を省ける依頼かを確かめ、依頼の総額を残す。 */
+  private approve(applicationNumber: number | null, entry: Entry) {
     const payload = this.version.approvalPayload
 
-    if (!payload || !approval?.matches(applicationNumber, payload)) {
+    if (!payload) {
+      return new ConflictError("purchase_approval_invalid")
+    }
+
+    if (
+      applicationNumber === null &&
+      !(entry.isApprovalWaivedUnderContract && this.version.contract)
+    ) {
+      return new ConflictError("purchase_approval_required")
+    }
+
+    if (applicationNumber !== null && !entry.approval?.matches(applicationNumber, payload)) {
       return new ConflictError("purchase_approval_invalid")
     }
 

@@ -111,7 +111,7 @@ const rowSchema = z.strictObject({
   change: z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("requested") }),
     z.strictObject({ type: z.literal("revised") }),
-    z.strictObject({ type: z.literal("ordered"), application_number: z.number() }),
+    z.strictObject({ type: z.literal("ordered"), application_number: z.number().nullable() }),
     z.strictObject({ type: z.literal("amended"), agreed_on: z.string() }),
     z.strictObject({ type: z.literal("received") }),
     z.strictObject({ type: z.literal("inspected") }),
@@ -126,7 +126,7 @@ const rowSchema = z.strictObject({
   requested_by: z.uuid(),
   approval: z
     .strictObject({
-      application_number: z.number().int().positive(),
+      application_number: z.number().int().positive().nullable(),
       request_revision: z.number().int().positive(),
       total_minor: z.number().int().nonnegative(),
     })
