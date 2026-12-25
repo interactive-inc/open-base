@@ -155,7 +155,6 @@
   - Coreの `RecordOpportunity` を直接呼ぶ利用側は、`opportunityStageRepository` も渡す。`ReadForecastOpportunities` と `ReadConfirmedOrderTotals` は `limit` を受け取らず、`truncated` と、バッチを取り消す文の `guard` を返さない。
 - 権限を、本人に付けたロールと、部署とチームに付けたロールを合わせた一つのviewから読むようにした（`.docs/decisions/034-give-roles-to-departments-and-teams.md`）。グループに付けたロールは初めは無いので、だれの権限も変わらない。
   - 更新の前に `system_group_role_bindings` を作るmigrationを当て、続けて配備する。前の版のWorkerは、当てた後もそのまま動く。新しい版は、当てる前には権限を読めず、全ての要求を断る。
-  - Core を写して使う利用側は、写す前に、表 `system_group_role_bindings` と、view `system_group_members`、`system_account_role_bindings` を足す。会社の表を持たなければ、`system_group_members` だけを同じ名前と列で自分の表の上に作る。作り方は `packages/core/README.md` に書いた。
 - 部署とチームにロールを付けられるようにした。APIは `GET /api/company/unit-roles` と、`PUT`・`DELETE /api/company/units/{unit}/roles/{role}`、MCPは `company_unit_roles_list`、`company_unit_role_save`、`company_unit_role_delete`。部署に付けたロールはその下の部署の人にも効き、チームに付けたロールはそのチームの一員だけに効く。
   - `iam:write` か `system:admin` を含むロールは付けられず、付いたロールにこの二つを足す `PATCH /api/system/roles/{roleId}` は409で断る。
   - ロールの付いたチームに自分を足すと、403の `self_assignment` で断る。
@@ -165,7 +164,6 @@
 - パスキーの招待の発行し直し（`POST /api/system/accounts/{accountId}/passkey-enrollments`、MCPの `account_passkey_enrollments_create`、CLIの `accounts passkey-enrollments create`）を、相手の権限を全て自分も持つ管理者に限り、足りなければ403の `forbidden` で断る。パスワードの再設定と同じ条件になる。これまでは `iam:write` だけで、自分より強い人の招待を受け取り、その人としてサインインできた。運用者が `BOOTSTRAP_TOKEN` で行う復旧は変わらない。
 - 互換性のない変更。従業員の登録（`POST /api/company/employee-registrations`、CLIの `employees register`）で、ロールを選ばずに登録できるようにした。`role` を省くか `null` にすると何も付けず、応答の `role` も `null` になる。`member` を選ぶときも `employee:assign_role` が要るようになった。外部の識別子の取り込み（`POST /api/company/external-identity-imports`）でも、新しい人の `initial_role_id` を省ける。雇用が無いときに断る理由は `employment_and_role_required` から `employment_required` に変わる。
 - 互換性のない変更。チームに人を足す操作（`PUT /api/company/units/{unit}/members/{account}`）の危険度を中から高に上げ、自律のAIからは断る。
-- `copy:tables` で、`--existing` に渡したviewがSQLに入ることと、そのviewが読む表を求めることがあったのを直した。出すviewがほかのviewを読むときは、それも一緒に出す。
 - 互換性のない変更。どの種類のファイルも添付として預かる（`.docs/decisions/033-accept-any-file-and-serve-it-inert.md`）。PDF、JPEG、PNG、HEIC に限る確かめを外した。
   - 本体を返す `GET /api/system/attachments/:attachment` と `GET /api/work/tasks/:task/evidence/:attachment` の `Content-Type` は、いつも `application/octet-stream` になる。申告された元の種類は `X-Attachment-Content-Type` で返す。`Content-Security-Policy: sandbox` を足し、`Cache-Control` は `private, no-store, no-transform` になる。種類で表示を分けている利用側は、読む見出しを替える。
   - 種類の書式が崩れていれば、`attachment_content_type_invalid` で断る。`attachment_content_type_not_allowed` は無くなった。申告が無ければ `application/octet-stream` として記録する。
@@ -254,7 +252,6 @@
 - 互換性のない変更。添付を、添付と保全の表だけで使えるようにした（`.docs/decisions/025-keep-attachments-in-their-own-tables.md`）。更新の前に `0084_attachment_preservation_records.sql` と `0085_attachment_scan_state.sql` を当てる。どちらも、写せない行があれば全体が止まって元のまま残る。
   - `0084` は、保全の表の、監査の表への外部キーを外し、監査の記録のIDだけを残す。記録の引退で凍結したままの添付と、記録の保全の申請が指す紐付け前の添付を、期限の無い保全に直す。要らなければ、保全を解放する。
   - `0085` は、検査の状態、理由、時刻を添付の行へ移し、`system_attachment_scans` を無くす。この表を読む利用側は、`system_attachments` の `scan_state`、`scan_reason_code`、`scanned_at` を読む。当ててから新しい版を配備するまで、前の版では添付を預ける、取り出す、紐付ける操作が失敗する。続けて配備する。
-  - `copy:tables` で添付の表を取り出すときに要る表は、29から、添付と保全の2になる。
 - 添付を預ける本人が今も有効かを、予約と確定の両方で確かめるようにした。預ける途中でアカウントが止まったか、サインインや資格が切れたか取り消されたときは、401で断る。自分の添付には権限が要らないので、権限が変わっただけでは断らない。行の保存の応答が途切れたときは読み直し、書けていれば成功にする。
 - 紐付け前の添付の取り出し（`GET /api/system/attachments/:attachment`）で、保存先から読めないとき、行を読めないとき、暗号化に使った版の鍵が配備に無いときは、404や500でなく503を返す。
 - 紐付かない添付の掃除で、消せなかった添付を次の回の後ろへ回すようにした。同じ添付の失敗が続いても、残りの添付を消せる。
@@ -305,7 +302,6 @@
 - 互換性のない変更。Core の `WorkforceIdValue.restoreOpaque` をなくし、`restore` にまとめた。`EmploymentTypeValue` は `company/kernel` へ移した。`FingerprintPersonnelActionService` は引数を一つのまとまりで受け取り、申請の指紋は `FingerprintPersonnelActionRequestService` で作る。
 - 今も有効なアカウントを、view `system_active_accounts`（`account_id`、主体の種類の `kind`、`created_at`）から読むようにした。更新の前に `0080_active_accounts.sql` を当てる。通知の宛先、会社の判断の候補、承認の候補と判断する人の確認が、同じviewを読む。断る条件は変わらない。
   - 案件の閲覧と承認の確定で、読んだ後の変化を確かめる対象を、アカウントが有効な人のままかどうかに絞った。候補の人がパスワードを変えたり名前を変えたりしただけでは、ほかの人の閲覧や確定を断らない。
-  - アカウントの表の形が違う利用側は、同じ名前と列のviewを先に作れば、写した通知と承認のコードと表を使える。`copy:tables` の `--existing` に、写す先に既にあるviewも渡せる。写した通知のコードは、このviewが無いと動かない。
 - 承認の表の縛りを緩めた。更新の前に `0081_workflow_scope.sql` を当てる。手続きと判断の候補の表を作り直すが、行は変わらない。
   - 手続きの名前（申請の書式のコード）に、点とコロンを使える。`device.register` のような操作の名前を、そのまま手続きの名前にできる。
   - 基盤の対象（`context` が `system`）の案件を、提案のほかの対象にも結べる。提案を対象にする案件は、これまでどおり系列と版が同じことを確かめる。
@@ -337,11 +333,8 @@
 - パスキーの追加と削除、端末の承認、セッションの一覧と失効は、ブラウザのcookieのセッションだけで受け付け、Bearerのtokenがあれば、cookieがあっても `BROWSER_SESSION_REQUIRED` の401で断る。これまでは、ほかの人のセッションのtokenを持つ人が、直前のサインインも失効も確かめられずに、その人のアカウントへパスキーを追加し、端末を承認できた。セッションの読み取りとログアウトは、これまでどおりBearerを使える。
 - 判断者を付け替えた申請を、最後まで承認できない誤りを直した。これまでは、付け替えた後の判断者が最後の承認をすると500になり、申請は判断待ちのまま残った。残っている申請は、`0075_reassigned_task_approval.sql` を当てた後にもう一度承認すると終わる。
   - 却下が一つも無い判断の段を、却下で閉じる書き込みをデータベースが断る。候補が必要な承認の数より少ない段だけは、却下が無くても閉じられた。
-- 使うcontextだけを別のリポジトリへ写す道具を加えた（`.docs/decisions/023-share-contexts-by-copy.md`）。手順は `packages/core/README.md` にある。
-  - `pnpm run copy:contexts` は、入口とそこからimportで届くファイルをそのまま写し、一覧と中身の要約値を `manifest.json` に書く。写した先で変わったファイルがあれば、上書きせずに止まる。
-  - `pnpm run copy:tables` は、渡した表と、それに付く索引、trigger、viewを、全てのmigrationを流した最終の形から取り出し、既存のD1に足すSQLを書く。足りない表があれば、名前を挙げて止まる。写す先の中に書いたSQLは、中身の要約値を `manifest.json` の `tables` に残す。
-  - 写したCoreのコードを、TypeScriptの `lib` が `ES2023` のままでも型検査できる。`company/organization` と `governance/shareholder` は、これまで `ES2024` が要った。
-- 互換性のない変更。Core の `systemAccounts`（表 `system_accounts` の定義）を、`database/schema/system/identity/system-core` から `database/schema/system/identity/system-account` へ移した。アカウントを外部キーで指すだけの業務を写しても、パスワードやセッションの表の定義が付いてこない。表とデータは変わらず、migration は無い。
+- Core のコードを、TypeScriptの `lib` が `ES2023` のままでも型検査できるようにした。`company/organization` と `governance/shareholder` は、これまで `ES2024` が要った。
+- 互換性のない変更。Core の `systemAccounts`（表 `system_accounts` の定義）を、`database/schema/system/identity/system-core` から `database/schema/system/identity/system-account` へ移した。アカウントを外部キーで指すだけの業務は、パスワードやセッションの表の定義を読み込まない。表とデータは変わらず、migration は無い。
 - Core の `createContext`、`Context` の `env.DB`、`toD1Statement` などに、D1の束縛の代わりに `withSession` が返すsessionを渡せるようにした。型を、使う操作の `prepare` と `batch` だけの `D1Connection`（`lib/d1/d1-connection`）に狭めた。`c.env.DB` から `exec` や `withSession` を呼んでいた利用側は、自分の束縛から呼ぶ。
 - 互換性のない変更。Core の `RevisionAccess` の `audit` は、並べた引数をやめて `{ targetType, targetId, revision, action }` を一つ受け取る。操作の名前（`action`）は省けず、版の保存も `<対象の種類>.record.saved` を渡す。監査に残る内容は変わらない。
 - 評価の点の丸めが、小数の誤差でずれることがあった誤りを直した。整数のまま足して最後に割り、正規化点を小数2桁に四捨五入する。これまでは、ちょうど境目の値を切り捨てることがあり（76.225 が 76.23 でなく 76.22）、区分の点は `3.0100000000000002` のような値になった。自己評価の集計は読むたびに計算するので、前の評価票でも 0.01 変わることがある。判断の履歴に残した集計は変わらない。
@@ -508,7 +501,7 @@
 
 - 取引先との契約の台帳（`commerce/contract`）を加えた。締結、変更、更新、訂正、解約、誤登録の取消を版として追記し、期限を過ぎても自動で更新の版を作らない。更新か終了の判断が要る日までの契約を `due_by` で一覧できる。原本は本人が預けた添付を内容を固定して紐付ける。APIは `/api/commerce/contracts`、CLIは `base contract`、MCPは `contract_records` と `contract_save`、権限は `contract:read` と `contract:write`、機能のキーは `contract` で、前提の `counterparty` が無効なら無効になる。表は `0029_contracts.sql` が作り、`company:root` に権限を付ける。受注と購買からの参照はまだ無い。
 
-- `@open-base/core` の版を、リリースの暦日をsemverとして有効にした `YYYY.MMDD.N` で付ける。手順はREADMEの「リリース」にある。coreは `noUncheckedIndexedAccess` でも型検査を通し、別のworkspaceへ丸ごと写して使える。
+- `@open-base/core` の版を、リリースの暦日をsemverとして有効にした `YYYY.MMDD.N` で付ける。手順はREADMEの「リリース」にある。coreは `noUncheckedIndexedAccess` でも型検査を通す。
 
 - migrationの正本を `apps/web/src/db/migrations` から `packages/core/migrations` へ移した。ファイルの名前と内容は変えていない。配備の `apps/web/wrangler.jsonc` は、DBの `migrations_dir` を `../../packages/core/migrations` に書き換えること。`@open-base/core` は `pnpm pack` でdistとmigrationを含む配布物を作れるようになった。
 

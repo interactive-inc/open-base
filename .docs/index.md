@@ -72,7 +72,6 @@
 - [[decisions/020-export-only-the-purpose|ファイルの目的だけを公開する]]
 - [[decisions/021-personnel-actions-require-connected-records|人事発令は公開履歴へ接続した記録だけを変える]]
 - [[decisions/022-rerun-refused-writes-once|断られた書き込みは入口が一度だけ実行し直す]]
-- [[decisions/023-share-contexts-by-copy|使うcontextだけを写して共有し、入口は利用側が決める]]
 - [[decisions/024-save-company-changes-with-actor-and-audit|会社の保存に、書く主体の確かめと監査を並べる]]
 - [[decisions/025-keep-attachments-in-their-own-tables|添付を、添付と保全の表だけで使えるようにする]]
 - [[decisions/026-check-company-changes-around-the-touched-records|会社の変更の整合は、触れた記録とその参照先だけを保存の前に確かめる]]
