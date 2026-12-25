@@ -62,7 +62,7 @@ export async function employedApiFixture(
     now = fixture.context.env.NOW,
     headers: Readonly<Record<string, string>> = {},
     /** 省くと本文があれば POST、無ければ GET にする。 */
-    method?: "DELETE" | "PUT",
+    method?: "DELETE" | "PATCH" | "PUT",
   ) => {
     const env = new SystemSignedInSessionChannel({
       env: {

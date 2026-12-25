@@ -16,6 +16,8 @@ type Props = Readonly<{
   accountId: string
   /** 足す相手が、今サインインできる人か。 */
   isActiveAccount: boolean
+  /** チームにロールが付いていて、一員になると権限が増えるか。 */
+  hasRoles: boolean
   role: "owner" | "member"
   recordsByDefault: boolean
 }>
@@ -52,6 +54,14 @@ export class ChangeTeamMember {
 
     if (!isOwnChoice && !before.isManagedBy(props.actor)) {
       return new CompanyForbiddenError("チームの一員は持ち主だけが決められます", "unit_not_owner")
+    }
+
+    // 本人への割り当てで自分に付けられないのと同じく、自分をチームに足して自分の権限を増やすことはできない。
+    if (member === null && props.hasRoles && props.accountId === props.actor.accountId) {
+      return new CompanyForbiddenError(
+        "ロールの付いたチームに自分を足すことはできません",
+        "self_assignment",
+      )
     }
 
     if (member === null && !props.isActiveAccount) {

@@ -5,11 +5,14 @@ import { teamSettingsSchema } from "@/api/http/company/team-settings.schema"
 import { registerApiTool } from "@/mcp/lib/api-tool"
 import { intentNote } from "@/mcp/lib/intent-note"
 import { segment } from "@/mcp/lib/segment"
+import { stepUpNote } from "@/mcp/lib/step-up-note"
+import { stepUpToken } from "@/mcp/lib/step-up-token"
 import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 
 const root = "/company/units"
 const unitId = z.string().min(1).max(128)
 const accountId = z.uuid().lowercase()
+const roleId = z.uuid().lowercase()
 
 /** 会社の集まり。発令で一員が決まる部署と、持ち主が一員を決めるチームを、記録の置き場として扱う。 */
 export function registerCompanyUnitTools(server: McpServer) {
@@ -72,7 +75,7 @@ export function registerCompanyUnitTools(server: McpServer) {
   })
   registerApiTool(server, {
     name: "company_team_member_save",
-    description: `Add an account to a team, or change its role and whether its records go to this team by default. Owners decide the members; a member may change only their own default. ${intentNote}`,
+    description: `Add an account to a team, or change its role and whether its records go to this team by default. Owners decide the members; a member may change only their own default. A new member also gets the roles given to the team, so nobody can add themselves to a team that has roles, and an autonomous agent cannot add members. ${intentNote}`,
     annotations: { ...toolAnnotations.write, idempotentHint: true },
     input: {
       unit_id: unitId,
@@ -94,6 +97,36 @@ export function registerCompanyUnitTools(server: McpServer) {
     request: ({ unit_id, account_id }) => ({
       path: `${root}/${segment(unit_id)}/members/${segment(account_id)}`,
       method: "DELETE",
+    }),
+  })
+  registerApiTool(server, {
+    name: "company_unit_roles_list",
+    description:
+      "List the System Roles given to departments and teams, or to one of them. Members of a department and of the departments below it hold its roles; a team's roles reach only its own members. Requires iam:read.",
+    annotations: toolAnnotations.readOnly,
+    input: { unit_id: unitId.optional() },
+    request: (query) => ({ path: "/company/unit-roles", query }),
+  })
+  registerApiTool(server, {
+    name: "company_unit_role_save",
+    description: `Give a System Role to a department or team, so its members hold it while they belong there. Roles that can grant roles, resource-scoped roles, and permissions you do not hold are rejected. Requires iam:write. ${intentNote} ${stepUpNote}`,
+    annotations: { ...toolAnnotations.write, idempotentHint: true },
+    input: { unit_id: unitId, role_id: roleId, step_up_token: stepUpToken },
+    request: ({ unit_id, role_id, step_up_token }) => ({
+      path: `${root}/${segment(unit_id)}/roles/${segment(role_id)}`,
+      method: "PUT",
+      stepUpToken: step_up_token,
+    }),
+  })
+  registerApiTool(server, {
+    name: "company_unit_role_delete",
+    description: `Take a System Role away from a department or team. Roles granted directly to an Account stay. Requires iam:write. ${intentNote} ${stepUpNote}`,
+    annotations: { ...toolAnnotations.destructive, idempotentHint: true },
+    input: { unit_id: unitId, role_id: roleId, step_up_token: stepUpToken },
+    request: ({ unit_id, role_id, step_up_token }) => ({
+      path: `${root}/${segment(unit_id)}/roles/${segment(role_id)}`,
+      method: "DELETE",
+      stepUpToken: step_up_token,
     }),
   })
 }

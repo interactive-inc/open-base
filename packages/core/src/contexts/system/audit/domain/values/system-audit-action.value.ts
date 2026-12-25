@@ -30,6 +30,8 @@ const actions = Object.freeze({
   systemIamRoleUpdated: "system.iam.role.updated",
   systemIamRoleBindingCreated: "system.iam.role_binding.created",
   systemIamRoleBindingRevoked: "system.iam.role_binding.revoked",
+  systemIamGroupRoleBindingCreated: "system.iam.group_role_binding.created",
+  systemIamGroupRoleBindingRevoked: "system.iam.group_role_binding.revoked",
   systemIdentityAttached: "system.identity.attached",
   systemIdentityCreated: "system.identity.created",
   systemIdentityRevoked: "system.identity.revoked",

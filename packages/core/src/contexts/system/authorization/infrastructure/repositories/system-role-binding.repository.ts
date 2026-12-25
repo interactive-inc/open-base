@@ -35,40 +35,6 @@ export class SystemRoleBindingRepository {
     Object.freeze(this)
   }
 
-  async findMany(
-    accountId: AccountIdValue["value"],
-  ): Promise<ReadonlyArray<RoleBindingEntity> | Error> {
-    try {
-      const rows = await toD1Statement(
-        this.c.env.DB,
-        sql`SELECT id, account_id, role_id, resource_type, resource_id, created_at, revoked_at
-         FROM system_role_bindings
-         WHERE account_id = ${accountId}
-         ORDER BY created_at, id`,
-      ).all<BindingRow>()
-
-      if (!rows.success) {
-        return new Error("failed to list System role bindings")
-      }
-
-      const bindings: Array<RoleBindingEntity> = []
-
-      for (const row of rows.results) {
-        const binding = this.toBinding(row)
-
-        if (binding instanceof Error) {
-          return binding
-        }
-
-        bindings.push(binding)
-      }
-
-      return Object.freeze(bindings)
-    } catch (caught) {
-      return caught instanceof Error ? caught : new Error("failed to list System role bindings")
-    }
-  }
-
   async find(bindingId: RoleBindingEntity["id"]): Promise<RoleBindingEntity | null | Error> {
     try {
       const row = await toD1Statement(

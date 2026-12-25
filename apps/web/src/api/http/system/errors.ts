@@ -465,6 +465,17 @@ export class SystemRoleConflictError extends SystemHTTPException {
   }
 }
 
+/** グループに付いたロールへ、ほかの人にロールを割り当てる権限を足そうとした。 */
+export class SystemRoleGrantsRolesError extends SystemHTTPException {
+  constructor() {
+    super({
+      status: 409,
+      code: "role_grants_roles",
+      detail: "a role given to a group cannot grant roles to others",
+    })
+  }
+}
+
 export class SystemRoleInUseError extends SystemHTTPException {
   constructor() {
     super({ status: 409, code: "role_in_use", detail: "role is in use" })

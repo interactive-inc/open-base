@@ -1,5 +1,5 @@
 import { ids } from "@/mcp/tests/cases/ids"
-import type { ToolCase } from "@/mcp/tests/support/tool-cases"
+import { stepUp, type ToolCase } from "@/mcp/tests/support/tool-cases"
 
 const profile = {
   employeeId: "employee-1",
@@ -103,6 +103,27 @@ export const companyUnitCases: ReadonlyArray<ToolCase> = [
     args: { unit_id: "unit-1", account_id: ids.a },
     method: "DELETE",
     path: `${unit}/members/${ids.a}`,
+  },
+  {
+    tool: "company_unit_roles_list",
+    args: { unit_id: "unit-1" },
+    method: "GET",
+    path: "/company/unit-roles",
+    query: { unit_id: "unit-1" },
+  },
+  {
+    tool: "company_unit_role_save",
+    args: { unit_id: "unit-1", role_id: ids.c, step_up_token: stepUp },
+    method: "PUT",
+    path: `${unit}/roles/${ids.c}`,
+    headers: { "x-system-step-up": stepUp },
+  },
+  {
+    tool: "company_unit_role_delete",
+    args: { unit_id: "unit-1", role_id: ids.c, step_up_token: stepUp },
+    method: "DELETE",
+    path: `${unit}/roles/${ids.c}`,
+    headers: { "x-system-step-up": stepUp },
   },
 ]
 

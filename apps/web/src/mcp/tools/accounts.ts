@@ -139,7 +139,8 @@ export function registerAccountTools(server: McpServer) {
   })
   registerApiTool(server, {
     name: "account_role_bindings_list",
-    description: "List the System Role binding history of an Account. Requires iam:read.",
+    description:
+      "List the System Role binding history of an Account, including roles that come from its departments and teams. group_id is the department or team a role comes from, and null for a role granted to the Account itself. Requires iam:read.",
     annotations: toolAnnotations.readOnly,
     input: { account_id: accountId },
     request: ({ account_id }) => ({

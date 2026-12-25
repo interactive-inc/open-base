@@ -10,6 +10,7 @@ const securityTables = Object.freeze({
   system_accounts: "systemAccounts",
   system_bootstrap_state: "systemBootstrapState",
   system_browser_login_codes: "systemBrowserLoginCodes",
+  system_group_role_bindings: "systemGroupRoleBindings",
   system_iam_role_permissions: "systemIamRolePermissions",
   system_iam_roles: "systemIamRoles",
   system_identity_bindings: "systemIdentityBindings",
@@ -109,7 +110,7 @@ describe("System security table writes", () => {
           ? [`${path}: statement builder must not execute writes`]
           : []
       }
-      const audited = /\.prepareAppend\(|\bauditStatements\b/u.test(source)
+      const audited = /\.prepareAppend\(|\bauditStatements\b|\.access\.audit\(/u.test(source)
       const executesOutsideBatch = /\.(?:run|exec)\(/u.test(source)
       return [
         ...(audited ? [] : [`${path}: security write has no audit statement`]),

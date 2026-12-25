@@ -3,6 +3,7 @@ import type { AccountIdValue } from "@open-base/core/system/identity/domain/valu
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import { accountChanges } from "@open-base/core/database/statements/system/identity"
 import { SystemActorRoleGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-actor-role-guard.adapter"
 import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-last-root-guard.adapter"
@@ -34,6 +35,7 @@ type SystemRoleMutation =
   | "forbidden"
   | "managed_role"
   | "role_in_use"
+  | "role_grants_roles"
 
 /** namespaced permissionを束ねるSystem Roleを、割当と同じ正本へ保存する。 */
 export class SystemRoleCatalogRepository {
@@ -160,6 +162,7 @@ export class SystemRoleCatalogRepository {
           permissionKeys: [...new Set([...previous.permissionKeys, ...next.permissionKeys])],
           storedRoleId: previous.id,
         }),
+        ...(next.canGrantRoles ? [this.prepareNoGroupGuard(previous.id)] : []),
         toD1Statement(
           this.c.env.DB,
           sql`UPDATE system_iam_roles
@@ -209,6 +212,10 @@ export class SystemRoleCatalogRepository {
         return "conflict"
       }
 
+      if (isAbortedByGuard(caught, "role_grants_roles")) {
+        return "role_grants_roles"
+      }
+
       return caught instanceof Error ? caught : new Error("failed to update System IAM role")
     }
   }
@@ -233,6 +240,9 @@ export class SystemRoleCatalogRepository {
           this.c.env.DB,
           sql`SELECT CASE WHEN EXISTS (
              SELECT 1 FROM system_role_bindings
+             WHERE role_id = ${role.id} AND revoked_at IS NULL
+           ) OR EXISTS (
+             SELECT 1 FROM system_group_role_bindings
              WHERE role_id = ${role.id} AND revoked_at IS NULL
            ) THEN json_extract('', '$') ELSE 1 END AS ok`,
         ),
@@ -282,6 +292,17 @@ export class SystemRoleCatalogRepository {
            AND binding.revoked_at IS NULL
            AND account.token_version >= 9007199254740991
        ) THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
+    )
+  }
+
+  /** ほかの人にロールを割り当てる権限を足す前に、どのグループにも付いていないことを確かめる。 */
+  private prepareNoGroupGuard(roleId: IamRoleIdValue["value"]): D1PreparedStatement {
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN NOT EXISTS (
+         SELECT 1 FROM system_group_role_bindings
+         WHERE role_id = ${roleId} AND revoked_at IS NULL
+       ) THEN 1 ELSE json_extract('{}', 'role_grants_roles') END AS ok`,
     )
   }
 

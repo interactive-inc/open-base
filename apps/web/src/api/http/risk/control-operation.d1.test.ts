@@ -77,6 +77,14 @@ async function setup(database?: D1Database) {
       "/external/counterparties",
       ...controlHandlers("POST /external/counterparties", [handler("medium")]),
     )
+    .put(
+      "/company/units/:unit/members/:account",
+      ...controlHandlers("PUT /company/units/:unit/members/:account", [handler("joined")]),
+    )
+    .put(
+      "/company/units/:unit/roles/:role",
+      ...controlHandlers("PUT /company/units/:unit/roles/:role", [handler("given")]),
+    )
     .post(
       "/company/people",
       ...controlHandlers("POST /company/people", [
@@ -208,6 +216,24 @@ describe("操作の入口の危険度の統制", () => {
         approval: "not_required",
       }),
     ])
+  })
+
+  test("チームの一員になるとロールも付くので、自律のAIには人を足させず、ロールも付けさせない", async () => {
+    const { send, executed } = await setup()
+    for (const path of [
+      "/company/units/unit-1/members/account-1",
+      "/company/units/unit-1/roles/role-1",
+    ]) {
+      const denied = await send(path, { method: "PUT", principal: "agent" })
+      expect(denied.status).toBe(403)
+      expect(await denied.text()).toContain("agent_forbidden")
+    }
+    expect(executed).toEqual([])
+
+    const person = "/company/units/unit-1/members/account-1"
+    expect((await send(person, { method: "PUT" })).status).toBe(200)
+    expect((await send(person, { method: "PUT", channel: "mcp" })).status).toBe(200)
+    expect(executed).toEqual(["joined", "joined"])
   })
 
   test("409で断られた書き込みは一度だけ実行し直し、統制の記録は一度にする", async () => {

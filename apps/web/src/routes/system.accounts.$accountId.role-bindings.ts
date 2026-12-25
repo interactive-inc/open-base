@@ -18,6 +18,7 @@ import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/e
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-account-catalog.repository"
 import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-catalog.repository"
+import { ReadAccountRoleBindings } from "@open-base/core/system/authorization/interface/queries/read-account-role-bindings"
 import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-binding.repository"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
@@ -27,7 +28,7 @@ import { z } from "zod"
 
 const roleBindingAssignmentService = new RoleBindingAssignmentService()
 
-// @authorization permission iam:read - Accountが所有するSystem Role Binding履歴を読む
+// @authorization permission iam:read - Accountに付いたRole Bindingの履歴を、本人の分とグループの分の両方から読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
   if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:read")) {
     throw new SystemForbiddenError()
@@ -44,8 +45,7 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   if (account === null) {
     throw new SystemAccountNotFoundError()
   }
-  const systemRoleBindingRepository = new SystemRoleBindingRepository(context)
-  const bindings = await systemRoleBindingRepository.findMany(accountId)
+  const bindings = await new ReadAccountRoleBindings(context).execute({ accountId })
   if (bindings instanceof Error) {
     throw new SystemIAMUnavailableError()
   }
@@ -55,11 +55,9 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
       role_bindings: bindings.map((binding) => ({
         id: binding.id,
         account_id: binding.accountId,
+        group_id: binding.groupId,
         role_id: binding.roleId,
-        resource:
-          binding.resource === null
-            ? null
-            : { type: binding.resource.type, id: binding.resource.id },
+        resource: binding.resource,
         created_at: binding.createdAt.toISOString(),
         revoked_at: binding.revokedAt?.toISOString() ?? null,
       })),

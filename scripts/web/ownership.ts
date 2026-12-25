@@ -68,6 +68,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
     "organization-tree",
     "organization-units",
     "reporting-lines",
+    "unit-roles",
     "units",
     "application-requests",
     "application-templates",

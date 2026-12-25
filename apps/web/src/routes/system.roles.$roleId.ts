@@ -7,6 +7,7 @@ import {
   SystemIAMUnavailableError,
   SystemManagedRoleImmutableError,
   SystemRoleConflictError,
+  SystemRoleGrantsRolesError,
   SystemRoleInUseError,
   SystemRoleInvalidError,
   SystemRoleNotFoundError,
@@ -168,6 +169,9 @@ export const PATCH = systemFactory.createHandlers(
     }
     if (update === "conflict") {
       throw new SystemRoleConflictError()
+    }
+    if (update === "role_grants_roles") {
+      throw new SystemRoleGrantsRolesError()
     }
 
     return context.json(

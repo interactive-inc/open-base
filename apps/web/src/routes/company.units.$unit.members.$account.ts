@@ -2,6 +2,7 @@ import { zValidator } from "@hono/zod-validator"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { ChangeTeamMember } from "@open-base/core/company/organization/application/change-team-member"
 import { DeleteTeamMember } from "@open-base/core/company/organization/application/delete-team-member"
+import { ReadGroupRoleBindings } from "@open-base/core/system/authorization/interface/queries/read-group-role-bindings"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { z } from "zod"
@@ -20,7 +21,7 @@ const paramSchema = z.object({
   account: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
 })
 
-// @authorization permission - チームの持ち主かorg:writeを持つ人が一員を決める。既定の置き場は本人も選べる
+// @authorization permission - チームの持ち主かorg:writeを持つ人が一員を決める。既定の置き場は本人も選べる。ロールの付いたチームに自分は足せない
 export const PUT = companyFactory.createHandlers(
   zValidator("param", paramSchema, (validation) => {
     if (!validation.success) {
@@ -44,12 +45,17 @@ export const PUT = companyFactory.createHandlers(
     if (account instanceof Error) {
       throw new CompanyReadUnavailableError(account)
     }
+    const roles = await new ReadGroupRoleBindings(company).execute({ groupId: param.unit })
+    if (roles instanceof Error) {
+      throw new CompanyReadUnavailableError(roles)
+    }
     const changeTeamMember = new ChangeTeamMember(company, deps)
     const result = await changeTeamMember.execute({
       actor,
       unitId: param.unit,
       accountId: param.account,
       isActiveAccount: account?.status === "active",
+      hasRoles: roles.length > 0,
       role: body.role,
       recordsByDefault: body.records_by_default,
     })

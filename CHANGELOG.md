@@ -7,6 +7,11 @@
 - 権限を、本人に付けたロールと、部署とチームに付けたロールを合わせた一つのviewから読むようにした（`.docs/decisions/034-give-roles-to-departments-and-teams.md`）。グループに付けたロールは初めは無いので、だれの権限も変わらない。
   - 更新の前に `system_group_role_bindings` を作るmigrationを当て、続けて配備する。前の版のWorkerは、当てた後もそのまま動く。新しい版は、当てる前には権限を読めず、全ての要求を断る。
   - Core を写して使う利用側は、写す前に、表 `system_group_role_bindings` と、view `system_group_members`、`system_account_role_bindings` を足す。会社の表を持たなければ、`system_group_members` だけを同じ名前と列で自分の表の上に作る。作り方は `packages/core/README.md` に書いた。
+- 部署とチームにロールを付けられるようにした。APIは `GET /api/company/unit-roles` と、`PUT`・`DELETE /api/company/units/{unit}/roles/{role}`、MCPは `company_unit_roles_list`、`company_unit_role_save`、`company_unit_role_delete`。部署に付けたロールはその下の部署の人にも効き、チームに付けたロールはそのチームの一員だけに効く。
+  - `iam:write` か `system:admin` を含むロールは付けられず、付いたロールにこの二つを足す `PATCH /api/system/roles/{roleId}` は409で断る。付いているロールは消せない。
+  - ロールの付いたチームに自分を足すと、403の `self_assignment` で断る。
+  - `GET /api/system/accounts/{accountId}/role-bindings` に、部署とチームから来たロールと、どこから来たかの `group_id` が加わる。本人に付けたロールは `null` になる。
+- 互換性のない変更。チームに人を足す操作（`PUT /api/company/units/{unit}/members/{account}`）の危険度を中から高に上げ、自律のAIからは断る。
 - `copy:tables` で、`--existing` に渡したviewがSQLに入ることと、そのviewが読む表を求めることがあったのを直した。出すviewがほかのviewを読むときは、それも一緒に出す。
 - 互換性のない変更。どの種類のファイルも添付として預かる（`.docs/decisions/033-accept-any-file-and-serve-it-inert.md`）。PDF、JPEG、PNG、HEIC に限る確かめを外した。1つ25MBまでは変わらない。
   - 本体を返す `GET /api/system/attachments/:attachment` と `GET /api/work/tasks/:task/evidence/:attachment` の `Content-Type` は、いつも `application/octet-stream` になる。申告された元の種類は `X-Attachment-Content-Type` で返す。`Content-Security-Policy: sandbox` を足し、`Cache-Control` は `private, no-store, no-transform` になる。種類で表示を分けている利用側は、読む見出しを替える。
