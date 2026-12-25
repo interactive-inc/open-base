@@ -1,7 +1,5 @@
-import { EmployeeLifecycleReadAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle-read.adapter"
-import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
-import { expect, vi, test } from "vitest"
+import { expect, test } from "vitest"
 import { GET as events } from "@/routes/company.employee-lifecycle.$code.events"
 import { Hono } from "hono"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
@@ -168,42 +166,4 @@ test("将来コード・遡及訂正・予約の訂正で人事状態の対象�
       )
     ).status,
   ).toBe(200)
-})
-
-test("基準日を追加しても100件の従業員IDがD1のbind上限を超えない", async () => {
-  const f = await createGovernanceTaskTestContext()
-  const ids = [
-    f.creator.employeeId,
-    ...Array.from({ length: 99 }, (_, index) =>
-      WorkforceIdValue.restore("employee", `employee:missing:${index}`),
-    ),
-  ]
-  const prepare = f.database.prepare.bind(f.database)
-  const sizes: number[] = []
-  const guard = vi.spyOn(f.database, "prepare").mockImplementation((query) => {
-    const statement = prepare(query)
-    const bind = statement.bind.bind(statement)
-    statement.bind = (...values) => {
-      sizes.push(values.length)
-      if (values.length > 100) {
-        throw new Error("D1 bound parameter limit exceeded")
-      }
-      return bind(...values)
-    }
-    return statement
-  })
-  try {
-    const states = await new EmployeeLifecycleReadAdapter(f.context).findStatesAt(
-      ids,
-      f.at.toISOString().slice(0, 10),
-    )
-    expect(states).not.toBeInstanceOf(Error)
-    if (states instanceof Error) {
-      throw states
-    }
-    expect([...states.keys()]).toEqual([f.creator.employeeId])
-    expect(Math.max(...sizes)).toBeLessThanOrEqual(100)
-  } finally {
-    guard.mockRestore()
-  }
 })

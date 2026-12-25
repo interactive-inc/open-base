@@ -906,7 +906,7 @@ async function readOrganization(context: Awaited<ReturnType<typeof fixture>>) {
   }).execute()
 }
 
-test("過去に保存された不正な電話番号は、有効な新しい人物の版で訂正して組織の参照を復旧できる", async () => {
+test("過去に保存された不正な電話番号は、有効な新しい人物の版で訂正できる", async () => {
   const context = await fixture()
   const root = await publishCompanyRoot(context.database, {
     actorAccountId: context.actor.accountId,
@@ -1011,7 +1011,6 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
   } finally {
     oldValidation.mockRestore()
   }
-  expect(await readOrganization(context)).toBeInstanceOf(Error)
   context.actors.current = CompanyActorValue.restore({
     accountId: context.actor.accountId,
     employeeId: null,

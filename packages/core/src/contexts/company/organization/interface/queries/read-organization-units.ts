@@ -11,8 +11,6 @@ import {
 } from "@open-base/core/database/schema/company/organization/organization"
 import { asc, eq } from "drizzle-orm"
 
-type ReadFailure = Readonly<{ ok: false; cause: unknown }>
-
 /** 追記式の台帳から、組織単位の期間を版と一緒に読む。 */
 export class ReadOrganizationUnits {
   constructor(private readonly c: Context) {
@@ -68,17 +66,12 @@ export class ReadOrganizationUnits {
     return revision
   }
 
-  async readRevision(): Promise<Readonly<{ ok: true; revision: number }> | ReadFailure> {
-    try {
-      return { ok: true, revision: await this.revision() }
-    } catch (cause) {
-      return { ok: false, cause }
-    }
-  }
-
   async readSnapshot(
     asOf: CalendarDate,
-  ): Promise<Readonly<{ ok: true; snapshot: OrganizationUnitSnapshotValue }> | ReadFailure> {
+  ): Promise<
+    | Readonly<{ ok: true; snapshot: OrganizationUnitSnapshotValue }>
+    | Readonly<{ ok: false; cause: unknown }>
+  > {
     try {
       const revision = await this.revision()
 

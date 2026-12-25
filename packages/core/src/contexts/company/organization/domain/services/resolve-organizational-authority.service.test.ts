@@ -1,793 +1,291 @@
-import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
-import type { ManagementRelation } from "@open-base/core/company/organization/domain/values/management-relation.value"
-import { OrganizationalAuthorityProjectionValue } from "@open-base/core/company/organization/domain/values/organizational-authority-projection.value"
-import { ResolveOrganizationalAuthorityService } from "@open-base/core/company/organization/domain/services/resolve-organizational-authority.service"
-import { ResolveWorkforceManagementRelationsService } from "@open-base/core/company/organization/domain/services/resolve-workforce-management-relations.service"
-import type { AccountEmployeeLink } from "@open-base/core/company/workforce/domain/values/account-employee-link.value"
-import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/values/org-assignment-period.value"
-import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-import type { OrganizationUnitId } from "@open-base/core/company/kernel/domain/values/organization-unit-id.value"
+import { ResolveOrganizationalAuthorityService } from "@open-base/core/company/organization/domain/services/resolve-organizational-authority.service"
+import type { ProcedureAuthorityCriterion } from "@open-base/core/company/organization/domain/values/procedure-authority-criterion.value"
+import { WorkforceDayValue } from "@open-base/core/company/organization/domain/values/workforce-day.value"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { WorkforceStateResolutionError } from "@open-base/core/company/workforce/domain/errors"
+import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
-import { WorkforceStateValue } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
-import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workforce/domain/values/workforce-responsibility-type.value"
-
-type Projection = Parameters<typeof OrganizationalAuthorityProjectionValue.create>[0]
-type ReportingRelation = Extract<ManagementRelation, Readonly<{ reportingRelationId: unknown }>>
 
 const asOf = CalendarDateValue.restore("2026-06-01")
-const startsOn = CalendarDateValue.restore("2026-01-01")
-const subjectId = employeeId("employee-1")
-const managerId = employeeId("employee-2")
-const executiveId = employeeId("employee-3")
-const organizationManagerId = employeeId("employee-4")
-const inactiveId = employeeId("employee-5")
-const productId = organizationUnitId("organization-product")
-const financeId = organizationUnitId("organization-finance")
+const names = ["subject", "manager", "executive", "owner", "retired"] as const
 
-function employeeId(value: string): EmployeeId {
-  return WorkforceIdValue.restore("employee", testLiteralId(value))
+type Name = (typeof names)[number]
+
+const id = (name: string) => WorkforceIdValue.restore("employee", testLiteralId(name))
+
+function resource(
+  type: ResourceRevisionValue["type"],
+  key: string,
+  attributes: ResourceRevisionValue["attributes"],
+) {
+  const created = ResourceRevisionValue.restore({
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
+    type,
+    id: testLiteralId(`${type}-${key}`),
+    revision: 2,
+    state: "active",
+    effectiveFrom: CalendarDateValue.restore("2026-01-01"),
+    effectiveTo: null,
+    attributes,
+  })
+
+  if (created instanceof Error) {
+    throw created
+  }
+
+  return created
 }
 
-function organizationUnitId(value: string): OrganizationUnitId {
-  return WorkforceIdValue.restore("organization_unit", testLiteralId(value))
-}
+const unit = (key: string) =>
+  resource("organization-unit", key, {
+    organizationUnitId: testLiteralId(key),
+    code: key.toUpperCase(),
+    officialName: `Example ${key}`,
+    kind: "TEAM",
+    parentOrganizationUnitId: null,
+  })
 
-function assignment(props: {
-  employeeId: EmployeeId
-  managerEmployeeId: EmployeeId | null
-  organizationUnitId: OrganizationUnitId
-  suffix?: string
-  assignmentType?: "PRIMARY" | "CONCURRENT"
-}): OrgAssignmentPeriod {
-  const suffix = props.suffix ?? "primary"
-
-  return {
-    periodId: WorkforceIdValue.restore(
-      "period",
-      testLiteralId(`assignment-${props.employeeId}-${suffix}`),
-    ),
-    revision: 3,
-    startsOn,
-    endsOn: null,
-    isVoid: false,
-    recordedByActionId: WorkforceIdValue.restore(
-      "personnel_action",
-      testLiteralId("action-fixture"),
-    ),
-    recordedAt: 1,
-    employmentId: WorkforceIdValue.restore(
-      "employment",
-      testLiteralId(`employment-${props.employeeId}`),
-    ),
-    employeeId: props.employeeId,
-    organizationUnitId: props.organizationUnitId,
-    assignmentType: props.assignmentType ?? "PRIMARY",
+const assignment = (name: Name, unitKey: string, assignmentType = "PRIMARY") =>
+  resource("assignment", `${name}-${unitKey}`, {
+    employeeId: id(name),
+    employmentId: testLiteralId(`employment-${name}`),
+    organizationUnitId: testLiteralId(unitKey),
+    assignmentType,
     positionTitle: null,
-    managerEmployeeId: props.managerEmployeeId,
-  }
-}
-
-function responsibility(props: {
-  employeeId: EmployeeId
-  organizationUnitId: OrganizationUnitId
-  responsibilityType?: string
-}): OrgResponsibilityPeriod {
-  const responsibilityType = props.responsibilityType ?? "MANAGER"
-  return {
-    periodId: WorkforceIdValue.restore(
-      "period",
-      testLiteralId(
-        `responsibility-${props.employeeId}-${props.organizationUnitId}-${responsibilityType}`,
-      ),
-    ),
-    revision: 4,
-    startsOn,
-    endsOn: null,
-    isVoid: false,
-    recordedByActionId: WorkforceIdValue.restore(
-      "personnel_action",
-      testLiteralId("action-fixture"),
-    ),
-    recordedAt: 1,
-    employmentId: WorkforceIdValue.restore(
-      "employment",
-      testLiteralId(`employment-${props.employeeId}`),
-    ),
-    employeeId: props.employeeId,
-    organizationUnitId: props.organizationUnitId,
-    responsibilityType: new WorkforceResponsibilityTypeValue({ type: responsibilityType }).type,
-  }
-}
-
-function state(props: {
-  employeeId: EmployeeId
-  managerEmployeeId?: EmployeeId | null
-  organizationUnitId?: OrganizationUnitId
-  concurrentAssignments?: ReadonlyArray<OrgAssignmentPeriod>
-  responsibilities?: ReadonlyArray<OrgResponsibilityPeriod>
-  status?: "ACTIVE" | "ON_LEAVE" | "TERMINATED"
-  stateAsOf?: WorkforceStateValue["asOf"]
-}): WorkforceStateValue {
-  const status = props.status ?? "ACTIVE"
-  const employmentId =
-    status === "TERMINATED"
-      ? null
-      : WorkforceIdValue.restore("employment", testLiteralId(`employment-${props.employeeId}`))
-  const primaryAssignment =
-    status === "TERMINATED" || props.organizationUnitId === undefined
-      ? null
-      : assignment({
-          employeeId: props.employeeId,
-          managerEmployeeId: props.managerEmployeeId ?? null,
-          organizationUnitId: props.organizationUnitId,
-        })
-
-  return new WorkforceStateValue({
-    employeeId: props.employeeId,
-    asOf: props.stateAsOf ?? asOf,
-    status,
-    employmentId,
-    primaryAssignment,
-    concurrentAssignments: status === "TERMINATED" ? [] : (props.concurrentAssignments ?? []),
-    responsibilities: status === "TERMINATED" ? [] : (props.responsibilities ?? []),
   })
-}
 
-function link(employee: EmployeeId, account: string = `account-${employee}`): AccountEmployeeLink {
-  return {
-    employeeId: employee,
-    accountId: WorkforceIdValue.restore("system_account", testLiteralId(account)),
-  }
-}
-
-/** 公開した指揮命令が無いときの上長関係。所属に記録した上長だけになる。 */
-function assignmentRelations(
-  states: ReadonlyArray<WorkforceStateValue>,
-): ReadonlyArray<ManagementRelation> {
-  const relations = new ResolveWorkforceManagementRelationsService().resolve({
-    states,
-    reportingRelations: [],
+const reporting = (name: string, manager: string, unitKey = "product") =>
+  resource("reporting-relation", `${name}-${manager}`, {
+    employeeId: id(name),
+    managerEmployeeId: id(manager),
+    organizationUnitId: testLiteralId(unitKey),
   })
-  if (relations instanceof Error) {
-    throw relations
-  }
-  return relations
-}
 
-function baseProjection(overrides: Partial<Projection> = {}): Projection {
-  const states = [
-    state({ employeeId: subjectId, managerEmployeeId: managerId, organizationUnitId: productId }),
-    state({ employeeId: managerId, managerEmployeeId: executiveId, organizationUnitId: productId }),
-    state({
-      employeeId: executiveId,
-      organizationUnitId: financeId,
-      responsibilities: [
-        responsibility({ employeeId: executiveId, organizationUnitId: financeId }),
-        responsibility({
-          employeeId: executiveId,
-          organizationUnitId: financeId,
-          responsibilityType: "PEOPLE_OPERATIONS",
-        }),
-      ],
-    }),
-    state({
-      employeeId: organizationManagerId,
-      organizationUnitId: productId,
-      responsibilities: [
-        responsibility({ employeeId: organizationManagerId, organizationUnitId: productId }),
-      ],
-    }),
-    state({ employeeId: inactiveId, status: "TERMINATED" }),
-  ]
+const link = (name: string, account = name) =>
+  resource("account-employee-link", `${name}-${account}`, {
+    employeeId: id(name),
+    accountId: testLiteralId(`account-${account}`),
+  })
 
-  return {
-    snapshot: {
-      schemaVersion: 1,
-      source: "lifecycle",
-      asOf,
-      organizationRevision: 7,
-      companyRevision: 5,
-    },
-    subjectEmployeeId: subjectId,
-    criteria: [],
-    states,
-    managementRelations: assignmentRelations(overrides.states ?? states),
-    accountLinks: states.map((item) => link(item.employeeId)),
-    ...overrides,
-  }
-}
+const responsibility = (name: Name, unitKey: string, code: string) => [
+  resource("responsibility", code, { code, officialName: code }),
+  resource("authority-scope", unitKey, {
+    scopeType: "organization-unit",
+    scopeId: testLiteralId(unitKey),
+  }),
+  resource("responsibility-assignment", `${name}-${unitKey}-${code}`, {
+    responsibilityId: testLiteralId(`responsibility-${code}`),
+    authorityScopeId: testLiteralId(`authority-scope-${unitKey}`),
+    holderType: "employee",
+    holderId: id(name),
+    delegationAllowed: false,
+  }),
+]
 
-/** 同じ時点の情報として確かめ、確かめられたものだけから候補を選ぶ。 */
-function resolve(props: Projection) {
-  const projection = OrganizationalAuthorityProjectionValue.create(props)
+const standard = [
+  unit("product"),
+  unit("finance"),
+  assignment("subject", "product"),
+  assignment("subject", "finance", "CONCURRENT"),
+  assignment("owner", "product"),
+  ...names.map((name) => link(name)),
+]
 
-  return projection instanceof OrganizationalAuthorityError
-    ? projection
-    : new ResolveOrganizationalAuthorityService().resolve(projection)
-}
-
-function expectError(projection: Projection, code: OrganizationalAuthorityError["code"]): void {
-  const result = resolve(projection)
-
-  expect(result).toBeInstanceOf(OrganizationalAuthorityError)
-  expect(result).toMatchObject({ code })
-}
-
-function reportingRelation(
-  id: string,
-  employee: EmployeeId,
-  manager: EmployeeId,
-): ReportingRelation {
-  return {
-    reportingRelationId: id,
-    reportingRelationRevision: 2,
-    employeeId: employee,
-    managerEmployeeId: manager,
-    organizationUnitId: productId,
+function dayOf(resources: ReadonlyArray<ResourceRevisionValue>) {
+  return WorkforceDayValue.create({
     asOf,
-  }
+    companyRevision: 7,
+    organizationRevision: 3,
+    employees: names.map((name) => ({
+      id: id(name),
+      code: `CODE-${name}`,
+      revision: 1,
+      status: name === "retired" ? "TERMINATED" : name === "executive" ? "ON_LEAVE" : "ACTIVE",
+      employmentId: name === "retired" ? null : testLiteralId(`employment-${name}`),
+    })),
+    resources,
+  })
 }
 
-describe("resolveOrganizationalAuthority", () => {
-  test("requires the observed Company revision for independent reporting evidence", () => {
-    expectError(
-      baseProjection({
-        snapshot: { ...baseProjection().snapshot, companyRevision: undefined },
-        managementRelations: [reportingRelation("relation", subjectId, managerId)],
-      }),
-      "organizational_authority_snapshot_invalid",
-    )
+function resolve(
+  resources: ReadonlyArray<ResourceRevisionValue>,
+  criteria: ReadonlyArray<ProcedureAuthorityCriterion>,
+  input: Readonly<{
+    subject?: string | null
+    targetUnitCode?: string | null
+    active?: ReadonlyArray<string>
+  }> = {},
+) {
+  const day = dayOf(resources)
+
+  if (day instanceof Error) {
+    throw day
+  }
+
+  const resolved = new ResolveOrganizationalAuthorityService().resolve({
+    day,
+    criteria,
+    subjectEmployeeId: input.subject === null ? null : id(input.subject ?? "subject"),
+    targetUnitCode: input.targetUnitCode ?? null,
+    activeAccountIds: new Set(
+      (input.active ?? names).map((name) => testLiteralId(`account-${name}`)),
+    ),
   })
 
-  test("rejects overlapping legacy and public ownership even when the managers agree", () => {
-    for (const manager of [managerId, executiveId]) {
-      expect(
-        new ResolveWorkforceManagementRelationsService().resolve({
-          states: baseProjection().states,
-          reportingRelations: [reportingRelation("relation", subjectId, manager)],
-        }),
-      ).toMatchObject({ code: "organizational_authority_reporting_source_conflict" })
-    }
-  })
+  return resolved instanceof Error
+    ? resolved.code
+    : resolved.map((candidate) => [
+        candidate.qualification.criterionIndex,
+        names.find((name) => id(name) === candidate.employeeId),
+        candidate.qualification.evidence.kind,
+      ])
+}
 
-  test("combines distinct scopes while checking cycles across both sources", () => {
-    const projection = baseProjection({ criteria: [{ kind: "direct_manager" }] })
-    const combined = new ResolveWorkforceManagementRelationsService().resolve({
-      states: projection.states,
-      reportingRelations: [
-        { ...reportingRelation("relation", subjectId, executiveId), organizationUnitId: financeId },
-      ],
-    })
-    if (combined instanceof Error) {
-      throw combined
-    }
-    const resolved = resolve({
-      ...projection,
-      managementRelations: combined,
-    })
-    if (resolved instanceof Error) {
-      throw resolved
-    }
-    expect(resolved.candidates.map((candidate) => candidate.employeeId)).toEqual([
-      managerId,
-      executiveId,
-    ])
-
-    const cyclic = new ResolveWorkforceManagementRelationsService().resolve({
-      states: projection.states,
-      reportingRelations: [reportingRelation("cycle", executiveId, subjectId)],
-    })
-    if (cyclic instanceof Error) {
-      throw cyclic
-    }
-    expectError(
-      { ...projection, managementRelations: cyclic },
-      "organizational_authority_manager_cycle",
-    )
-  })
-
-  test("resolves multiple managers in one unit without creating assignments", () => {
-    const relations = [
-      reportingRelation("relation-2", subjectId, organizationManagerId),
-      reportingRelation("relation-1", subjectId, executiveId),
+describe("判断できる人を、ある日の会社の状態から選ぶ", () => {
+  test("条件の順に候補を並べ、所属の部署、指定した部署、責任の種類から選ぶ", () => {
+    const resources = [
+      ...standard,
+      reporting("subject", "manager"),
+      reporting("manager", "executive"),
+      ...responsibility("owner", "product", "MANAGER"),
+      ...responsibility("subject", "finance", "FINANCE_APPROVER"),
     ]
-    const projection = baseProjection({
-      criteria: [{ kind: "direct_manager" }],
-      managementRelations: relations,
-    })
-    const before = structuredClone(projection)
-    // 候補は上長のEmployee IDの順に並ぶ
-    const expectedCandidates = [
-      {
-        employeeId: executiveId,
-        accountId: link(executiveId).accountId,
-        qualification: {
-          criterionIndex: 0,
-          evidence: { kind: "direct_manager" as const, reportingRelation: relations[1] },
-        },
-      },
-      {
-        employeeId: organizationManagerId,
-        accountId: link(organizationManagerId).accountId,
-        qualification: {
-          criterionIndex: 0,
-          evidence: { kind: "direct_manager" as const, reportingRelation: relations[0] },
-        },
-      },
-    ].sort((left, right) => left.employeeId.localeCompare(right.employeeId))
-    expect(resolve(projection)).toEqual({
-      snapshot: projection.snapshot,
-      candidates: expectedCandidates,
-    })
-    expect(projection).toEqual(before)
-    expect(projection.states[0]?.concurrentAssignments).toEqual([])
-  })
 
-  test("does not restore assignment managers when explicit relations are empty", () => {
-    const projection = baseProjection({
-      criteria: [{ kind: "direct_manager" }, { kind: "management_chain" }],
-      managementRelations: [],
-    })
-    expect(resolve(projection)).toEqual({
-      snapshot: projection.snapshot,
-      candidates: [],
-    })
-  })
-
-  test("preserves assignment provenance exactly for existing callers", () => {
-    const projection = baseProjection({ criteria: [{ kind: "direct_manager" }] })
-    expect(resolve(projection)).toEqual({
-      snapshot: projection.snapshot,
-      candidates: [
-        {
-          employeeId: managerId,
-          accountId: link(managerId).accountId,
-          qualification: {
-            criterionIndex: 0,
-            evidence: {
-              kind: "direct_manager",
-              assignment: {
-                employeeId: subjectId,
-                managerEmployeeId: managerId,
-                organizationUnitId: productId,
-                assignmentPeriodId: WorkforceIdValue.restore(
-                  "period",
-                  testLiteralId(`assignment-${subjectId}-primary`),
-                ),
-                assignmentRevision: 3,
-                asOf,
-              },
-            },
-          },
-        },
-      ],
-    })
-  })
-
-  test("uses deterministic relation paths through a branching management chain", () => {
-    const first = reportingRelation("first", subjectId, managerId)
-    const second = reportingRelation("second", subjectId, executiveId)
-    const third = reportingRelation("third", managerId, organizationManagerId)
-    const fourth = reportingRelation("fourth", executiveId, organizationManagerId)
-    const projection = baseProjection({
-      criteria: [{ kind: "management_chain" }],
-      managementRelations: [fourth, second, third, first],
-    })
-    const result = resolve(projection)
-    expect(result).toEqual(
-      resolve({
-        ...projection,
-        managementRelations: [...projection.managementRelations].reverse(),
-        states: [...projection.states].reverse(),
-      }),
-    )
-    expect(result).toMatchObject({
-      candidates: [
-        { employeeId: managerId, qualification: { evidence: { path: [first] } } },
-        { employeeId: executiveId, qualification: { evidence: { path: [second] } } },
-        {
-          employeeId: organizationManagerId,
-          qualification: { evidence: { path: [first, third] } },
-        },
-      ],
-    })
-  })
-
-  test("rejects a cycle among independent relations including self management", () => {
-    for (const relations of [
-      [reportingRelation("self", subjectId, subjectId)],
-      [
-        reportingRelation("a", subjectId, managerId),
-        reportingRelation("b", managerId, executiveId),
-        reportingRelation("c", executiveId, subjectId),
-      ],
-    ]) {
-      expectError(
-        baseProjection({ managementRelations: relations }),
-        "organizational_authority_manager_cycle",
-      )
-    }
-  })
-
-  test("rejects missing or inactive relation endpoints", () => {
-    for (const missing of [employeeId("employee-missing"), inactiveId]) {
-      for (const relation of [
-        reportingRelation("relation", missing, managerId),
-        reportingRelation("relation", subjectId, missing),
-      ]) {
-        expectError(
-          baseProjection({ managementRelations: [relation] }),
-          missing === inactiveId
-            ? "organizational_authority_state_invalid"
-            : "organizational_authority_employee_reference_missing",
-        )
-      }
-    }
-  })
-
-  test("rejects relations from another date and unresolved duplicate source versions", () => {
-    const relation = reportingRelation("relation", subjectId, managerId)
-    expectError(
-      baseProjection({
-        managementRelations: [{ ...relation, asOf: CalendarDateValue.restore("2026-06-02") }],
-      }),
-      "organizational_authority_state_as_of_mismatch",
-    )
-    expectError(
-      baseProjection({
-        managementRelations: [relation, { ...relation, reportingRelationRevision: 3 }],
-      }),
-      "organizational_authority_period_duplicate",
-    )
-    for (const revision of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
-      expectError(
-        baseProjection({
-          managementRelations: [{ ...relation, reportingRelationRevision: revision }],
-        }),
-        "organizational_authority_period_invalid",
-      )
-    }
-  })
-
-  test("rejects assignment evidence that changes its manager, unit, or source revision", () => {
-    const relation = baseProjection().managementRelations[0]!
-    for (const changed of [
-      { ...relation, managerEmployeeId: executiveId },
-      { ...relation, organizationUnitId: financeId },
-      { ...relation, assignmentRevision: 4 },
-      {
-        ...relation,
-        assignmentPeriodId: WorkforceIdValue.restore("period", testLiteralId("missing")),
-      },
-    ]) {
-      expectError(
-        baseProjection({ managementRelations: [changed] }),
-        "organizational_authority_period_invalid",
-      )
-    }
-  })
-
-  test("resolves every canonical criterion in criterion and opaque ID order", () => {
-    const criteria: Projection["criteria"] = [
-      { kind: "direct_manager" },
-      { kind: "subject_organization_manager" },
-      { kind: "target_organization_manager", organizationUnitId: financeId },
-      { kind: "management_chain" },
-      {
-        kind: "responsibility",
-        responsibilityType: new WorkforceResponsibilityTypeValue({ type: "PEOPLE_OPERATIONS" })
-          .type,
-        organizationUnitId: null,
-      },
-      { kind: "employee", employeeId: organizationManagerId },
-    ]
-    const result = resolve(baseProjection({ criteria }))
-
-    expect(result).not.toBeInstanceOf(Error)
-    expect(result).toMatchObject({
-      snapshot: { source: "lifecycle", asOf, organizationRevision: 7 },
-      candidates: [
-        {
-          employeeId: managerId,
-          qualification: {
-            criterionIndex: 0,
-            evidence: {
-              kind: "direct_manager",
-              assignment: {
-                employeeId: subjectId,
-                managerEmployeeId: managerId,
-                organizationUnitId: productId,
-                assignmentRevision: 3,
-                asOf,
-              },
-            },
-          },
-        },
-        {
-          employeeId: organizationManagerId,
-          qualification: {
-            criterionIndex: 1,
-            evidence: {
-              kind: "organization_manager",
-              scope: "subject",
-              responsibility: {
-                employeeId: organizationManagerId,
-                organizationUnitId: productId,
-                responsibilityRevision: 4,
-                asOf,
-              },
-            },
-          },
-        },
-        {
-          employeeId: executiveId,
-          qualification: {
-            criterionIndex: 2,
-            evidence: { kind: "organization_manager", scope: "target" },
-          },
-        },
-        {
-          employeeId: managerId,
-          qualification: {
-            criterionIndex: 3,
-            evidence: { kind: "management_chain", path: [{ managerEmployeeId: managerId }] },
-          },
-        },
-        {
-          employeeId: executiveId,
-          qualification: {
-            criterionIndex: 3,
-            evidence: {
-              kind: "management_chain",
-              path: [{ managerEmployeeId: managerId }, { managerEmployeeId: executiveId }],
-            },
-          },
-        },
-        {
-          employeeId: executiveId,
-          qualification: {
-            criterionIndex: 4,
-            evidence: {
-              kind: "responsibility",
-              responsibility: {
-                employeeId: executiveId,
-                organizationUnitId: financeId,
-                responsibilityType: "PEOPLE_OPERATIONS",
-              },
-            },
-          },
-        },
-        {
-          employeeId: organizationManagerId,
-          qualification: { criterionIndex: 5, evidence: { kind: "employee" } },
-        },
-      ],
-    })
-  })
-
-  test("keeps zero candidates distinct from an invalid projection", () => {
-    const result = resolve(
-      baseProjection({
-        subjectEmployeeId: null,
-        criteria: [
+    expect(
+      resolve(
+        resources,
+        [
+          { kind: "employee", employeeCode: "CODE-executive" },
           { kind: "direct_manager" },
-          { kind: "subject_organization_manager" },
+          { kind: "department_manager" },
+          { kind: "target_department_manager" },
+          { kind: "responsibility", responsibilityType: "MANAGER", organizationUnitCode: null },
+          {
+            kind: "responsibility",
+            responsibilityType: "MANAGER",
+            organizationUnitCode: "FINANCE",
+          },
           { kind: "management_chain" },
         ],
-      }),
-    )
-
-    expect(result).toEqual({ snapshot: baseProjection().snapshot, candidates: [] })
+        { targetUnitCode: "PRODUCT" },
+      ),
+    ).toEqual([
+      [0, "executive", "employee"],
+      [1, "manager", "direct_manager"],
+      [2, "owner", "organization_manager"],
+      [3, "owner", "organization_manager"],
+      [4, "owner", "responsibility"],
+      [6, "manager", "management_chain"],
+      [6, "executive", "management_chain"],
+    ])
   })
 
-  test("excludes self, inactive employees, and employees without an Account link", () => {
-    const result = resolve(
-      baseProjection({
-        criteria: [
-          { kind: "employee", employeeId: subjectId },
-          { kind: "employee", employeeId: inactiveId },
-          { kind: "employee", employeeId: organizationManagerId },
+  test("発令が書いた古い符号の責任者も、部署の責任者として選ぶ", () => {
+    expect(
+      resolve(
+        [...standard, ...responsibility("owner", "product", "department_manager")],
+        [{ kind: "department_manager" }],
+      ),
+    ).toEqual([[0, "owner", "organization_manager"]])
+  })
+
+  test("所属していない部署への責任は、判断の資格にしない", () => {
+    expect(
+      resolve(
+        [...standard, ...responsibility("owner", "finance", "MANAGER")],
+        [{ kind: "target_department_manager" }],
+        { targetUnitCode: "FINANCE" },
+      ),
+    ).toEqual([])
+  })
+
+  test("本人、退職した人、使えないアカウントの人は候補にしない", () => {
+    expect(
+      resolve(
+        standard,
+        [
+          { kind: "employee", employeeCode: "CODE-subject" },
+          { kind: "employee", employeeCode: "CODE-retired" },
+          { kind: "employee", employeeCode: "CODE-manager" },
+          { kind: "employee", employeeCode: "CODE-owner" },
         ],
-        accountLinks: [link(subjectId), link(inactiveId)],
-      }),
-    )
-
-    expect(result).toEqual({ snapshot: baseProjection().snapshot, candidates: [] })
+        { active: ["subject", "retired", "owner"] },
+      ),
+    ).toEqual([[3, "owner", "employee"]])
   })
 
-  test("is deterministic when states, links, and concurrent assignments arrive unordered", () => {
-    const branchManagerId = employeeId("employee-6")
-    const concurrent = assignment({
-      employeeId: subjectId,
-      managerEmployeeId: branchManagerId,
-      organizationUnitId: financeId,
-      suffix: "concurrent",
-      assignmentType: "CONCURRENT",
-    })
-    const projection = baseProjection({
-      criteria: [{ kind: "management_chain" }],
-      states: [
-        state({ employeeId: branchManagerId }),
-        ...baseProjection().states.map((item) =>
-          item.employeeId === subjectId
-            ? state({
-                employeeId: subjectId,
-                managerEmployeeId: managerId,
-                organizationUnitId: productId,
-                concurrentAssignments: [concurrent],
-              })
-            : item,
-        ),
-      ].reverse(),
-      accountLinks: [link(branchManagerId), ...baseProjection().accountLinks].reverse(),
-    })
-
-    const first = resolve(projection)
-    const second = resolve({
-      ...projection,
-      states: [...projection.states].reverse(),
-      accountLinks: [...projection.accountLinks].reverse(),
-    })
-
-    expect(first).toEqual(second)
-    expect(first).toMatchObject({
-      candidates: [
-        { employeeId: managerId },
-        { employeeId: branchManagerId },
-        { employeeId: executiveId },
-      ],
-    })
-  })
-
-  test("rejects a cycle anywhere in the loaded management graph", () => {
-    expectError(
-      baseProjection({
-        states: baseProjection().states.map((item) =>
-          item.employeeId === executiveId
-            ? state({
-                employeeId: executiveId,
-                managerEmployeeId: subjectId,
-                organizationUnitId: financeId,
-              })
-            : item,
-        ),
-      }),
-      "organizational_authority_manager_cycle",
-    )
-  })
-
-  test("rejects duplicate Employee states and mismatched business dates", () => {
-    expectError(
-      baseProjection({ states: [...baseProjection().states, baseProjection().states[0]!] }),
-      "organizational_authority_employee_duplicate",
-    )
-    expectError(
-      baseProjection({
-        states: baseProjection().states.map((item) =>
-          item.employeeId === subjectId
-            ? new WorkforceStateValue({ ...item, asOf: CalendarDateValue.restore("2026-06-02") })
-            : item,
-        ),
-      }),
-      "organizational_authority_state_as_of_mismatch",
-    )
-  })
-
-  test("rejects period ownership drift, duplicate periods, and dangling managers", () => {
-    const subject = baseProjection().states[0]!
-    const manager = baseProjection().states[1]!
-    expectError(
-      baseProjection({
-        states: [
-          new WorkforceStateValue({
-            ...subject,
-            primaryAssignment: { ...subject.primaryAssignment!, employeeId: managerId },
-          }),
-          ...baseProjection().states.slice(1),
+  test("上長が分かれても、届く人を一度ずつ近い順に並べる", () => {
+    expect(
+      resolve(
+        [
+          ...standard,
+          reporting("subject", "manager"),
+          reporting("subject", "owner", "finance"),
+          reporting("manager", "executive"),
+          reporting("owner", "executive"),
         ],
-      }),
-      "organizational_authority_period_invalid",
+        [{ kind: "management_chain" }],
+      ),
+    ).toHaveLength(3)
+  })
+
+  test("本人のいない手続きでは、本人から決まる条件に候補を出さない", () => {
+    expect(
+      resolve(
+        [...standard, reporting("subject", "manager")],
+        [{ kind: "direct_manager" }, { kind: "department_manager" }, { kind: "management_chain" }],
+        { subject: null },
+      ),
+    ).toEqual([])
+  })
+
+  test.each([
+    [
+      "上長の輪",
+      [reporting("subject", "manager"), reporting("manager", "subject")],
+      "manager_cycle",
+    ],
+    ["自分が上長", [reporting("subject", "subject")], "manager_cycle"],
+    ["退職した上長", [reporting("subject", "retired")], "state_invalid"],
+    ["いない上長", [reporting("subject", "unknown")], "employee_reference_missing"],
+    ["いない人のアカウント", [link("unknown")], "account_employee_missing"],
+    ["一人に二つのアカウント", [link("subject", "second")], "account_employee_duplicate"],
+  ])("%sがあれば誰も選ばない", (_, broken, code) => {
+    expect(resolve([...standard, ...broken], [{ kind: "direct_manager" }])).toBe(
+      `organizational_authority_${code}`,
     )
-    expectError(
-      baseProjection({
-        states: [
-          subject,
-          new WorkforceStateValue({
-            ...manager,
-            primaryAssignment: {
-              ...manager.primaryAssignment!,
-              periodId: subject.primaryAssignment!.periodId,
-            },
-          }),
-          ...baseProjection().states.slice(2),
+  })
+
+  test("一つのアカウントが二人につながっていれば誰も選ばない", () => {
+    expect(
+      resolve(
+        [
+          ...standard.filter((entry) => entry.id !== link("manager").id),
+          link("manager", "subject"),
         ],
-      }),
-      "organizational_authority_period_duplicate",
-    )
-    expectError(
-      baseProjection({
-        states: [
-          new WorkforceStateValue({
-            ...subject,
-            primaryAssignment: {
-              ...subject.primaryAssignment!,
-              managerEmployeeId: employeeId("employee-missing"),
-            },
-          }),
-          ...baseProjection().states.slice(1),
-        ],
-      }),
+        [{ kind: "direct_manager" }],
+      ),
+    ).toBe("organizational_authority_account_duplicate")
+  })
+
+  test("条件が指す相手や本人を引けなければ、候補なしとは答えない", () => {
+    expect(resolve(standard, [{ kind: "employee", employeeCode: "UNKNOWN" }])).toBe(
       "organizational_authority_employee_reference_missing",
     )
-  })
-
-  test("rejects an inactive manager and a responsibility without an assignment", () => {
-    expectError(
-      baseProjection({
-        states: baseProjection().states.map((item) =>
-          item.employeeId === managerId
-            ? state({ employeeId: managerId, status: "TERMINATED" })
-            : item,
-        ),
-      }),
-      "organizational_authority_state_invalid",
+    expect(resolve(standard, [{ kind: "target_department_manager" }])).toBe(
+      "organizational_authority_organization_reference_missing",
     )
-    expectError(
-      baseProjection({
-        states: baseProjection().states.map((item) =>
-          item.employeeId === organizationManagerId
-            ? new WorkforceStateValue({ ...item, primaryAssignment: null })
-            : item,
-        ),
-      }),
-      "organizational_authority_period_invalid",
-    )
-  })
-
-  test("rejects ambiguous or dangling Account links", () => {
-    expectError(
-      baseProjection({
-        accountLinks: [...baseProjection().accountLinks, link(subjectId, "account-another")],
-      }),
-      "organizational_authority_account_employee_duplicate",
-    )
-    expectError(
-      baseProjection({
-        accountLinks: [link(subjectId, "account-shared"), link(managerId, "account-shared")],
-      }),
-      "organizational_authority_account_duplicate",
-    )
-    expectError(
-      baseProjection({
-        accountLinks: [link(employeeId("employee-missing"))],
-      }),
-      "organizational_authority_account_employee_missing",
-    )
-  })
-
-  test("rejects missing subject and explicit Employee references", () => {
-    expectError(
-      baseProjection({ subjectEmployeeId: employeeId("employee-missing") }),
+    expect(resolve(standard, [{ kind: "direct_manager" }], { subject: "unknown" })).toBe(
       "organizational_authority_subject_missing",
     )
-    expectError(
-      baseProjection({
-        criteria: [{ kind: "employee", employeeId: employeeId("employee-missing") }],
-      }),
-      "organizational_authority_employee_reference_missing",
-    )
   })
 
-  test("requires a nonnegative lifecycle revision", () => {
-    expectError(
-      baseProjection({
-        snapshot: { ...baseProjection().snapshot, organizationRevision: -1 },
-      }),
-      "organizational_authority_snapshot_invalid",
+  test("主務が二つある従業員がいれば、その日の状態を作らない", () => {
+    expect(dayOf([...standard, assignment("subject", "finance", "PRIMARY")])).toBeInstanceOf(
+      WorkforceStateResolutionError,
     )
   })
 })

@@ -45,14 +45,6 @@ export class RevalidatePersonnelActionExecutionAdapter {
       return guards
     }
 
-    // 確かめる途中で組織の版が進んだだけで、権限の不足ではない。
-    if (
-      guards.cause instanceof CompanyConflictError &&
-      guards.cause.code === "organization_revision_conflict"
-    ) {
-      return guards.cause
-    }
-
     // 同時の実行が先に確定すると、案件と組織の版が進み、この実行の資格は確かめられなくなる。
     const executed = await new PersonnelActionAdapter(this.c).findByOperationId(
       `application:${input.request.applicationId}`,

@@ -66,9 +66,7 @@ export class GetManagementDashboard {
 
       const activeStates = companySnapshot.employees.filter((state) => state.status === "ACTIVE")
 
-      const unitById = new Map(
-        companySnapshot.organization.units.map((unit) => [unit.organizationUnitId, unit]),
-      )
+      const unitById = new Map(companySnapshot.units.map((unit) => [unit.organizationUnitId, unit]))
 
       const headcountByUnitName = new Map<string, number>()
 

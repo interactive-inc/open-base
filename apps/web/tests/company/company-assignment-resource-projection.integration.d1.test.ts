@@ -10,7 +10,7 @@ import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/inte
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { ResolveCanonicalOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-canonical-organization-authority.adapter"
+import { ResolveOrganizationalAuthorityCandidatesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-organizational-authority-candidates.adapter"
 import { createCompanyAssignmentResourceTestContext } from "@tests/company/company-assignment-resource.test-support"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
@@ -174,14 +174,12 @@ describe("公開Assignmentと業務の所属期間", () => {
         .map((resource) => z.string().parse(resource.readText("managerEmployeeId")))
         .sort(),
     ).toEqual([f.people[2]!.employeeId, f.people[3]!.employeeId].sort())
-    const resolution = await new ResolveCanonicalOrganizationAuthorityAdapter(
+    const resolution = await new ResolveOrganizationalAuthorityCandidatesAdapter(
       f.context,
-    ).resolveCanonicalOrganizationAuthority({
+    ).resolveOrganizationalAuthorityCandidates({
       subjectEmployeeId: f.people[0]!.employeeId,
       criteria: [{ kind: "direct_manager" }],
-      employeeRows: f.people.map((person) => ({ id: person.employeeId, code: null })),
-      targetDepartmentCode: null,
-      asOf: "2030-07-01",
+      resolvedAt: "2030-07-01T00:00:00Z",
     })
     if (resolution instanceof Error) {
       throw resolution
@@ -874,14 +872,12 @@ describe("公開Assignmentと業務の所属期間", () => {
         .map((resource) => resource.readText("managerEmployeeId"))
         .sort((left, right) => (left ?? "").localeCompare(right ?? "")),
     ).toEqual([manager.employeeId, additional.employeeId].sort())
-    const resolution = await new ResolveCanonicalOrganizationAuthorityAdapter(
+    const resolution = await new ResolveOrganizationalAuthorityCandidatesAdapter(
       f.context,
-    ).resolveCanonicalOrganizationAuthority({
+    ).resolveOrganizationalAuthorityCandidates({
       subjectEmployeeId: f.people[0]!.employeeId,
       criteria: [{ kind: "direct_manager" }],
-      employeeRows: f.people.map((person) => ({ id: person.employeeId, code: null })),
-      targetDepartmentCode: null,
-      asOf: "2030-04-01",
+      resolvedAt: "2030-04-01T00:00:00Z",
     })
     if (resolution instanceof Error) {
       throw resolution

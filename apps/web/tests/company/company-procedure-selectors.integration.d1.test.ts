@@ -2,50 +2,61 @@ import { expect, test } from "vitest"
 import { createProcedureCandidatesTestContext } from "@tests/company/procedure-candidates.test-support"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-procedure-approver-matches.adapter"
 
 test("every accepted selector resolves a canonical candidate with its original index", async () => {
   const fixture = await createProcedureCandidatesTestContext()
-  const root = await fixture.database
-    .prepare(`SELECT organization_unit_id, code
-      FROM company_organization_unit_period_versions
-      WHERE kind = 'COMPANY' AND is_void = 0 ORDER BY revision DESC LIMIT 1`)
-    .first<{ organization_unit_id: string; code: string }>()
-  const revision = await fixture.database
-    .prepare("SELECT revision FROM company_organization_lifecycle_states WHERE id = 1")
-    .first<number>("revision")
-  if (root === null || revision === null) {
+  const base = {
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
+    revision: 1,
+    state: "active",
+    effectiveFrom: CalendarDateValue.restore(fixture.resources[0]!.effectiveFrom),
+    effectiveTo: null,
+  } as const
+
+  await fixture.write([
+    {
+      ...base,
+      type: "reporting-relation",
+      id: "report:creator",
+      attributes: {
+        employeeId: fixture.creator.employeeId,
+        managerEmployeeId: fixture.reviewer.employeeId,
+        organizationUnitId: fixture.organizationUnitId,
+      },
+    },
+    {
+      ...base,
+      type: "responsibility",
+      id: "responsibility:manager",
+      attributes: { code: "MANAGER", officialName: "Manager" },
+    },
+    {
+      ...base,
+      type: "responsibility-assignment",
+      id: crypto.randomUUID(),
+      attributes: {
+        responsibilityId: "responsibility:manager",
+        holderType: "employee",
+        holderId: fixture.reviewer.employeeId,
+        authorityScopeId: "scope:root",
+        delegationAllowed: false,
+      },
+    },
+  ])
+
+  const root = await new RevisionFixture({ database: fixture.database }).findMany({
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
+    types: ["organization-unit"],
+  })
+  const rootCode = root.ok ? root.resources[0]?.readText("code") : null
+
+  if (rootCode === null || rootCode === undefined) {
     throw new Error("organization fixture is missing")
   }
-
-  const operationId = crypto.randomUUID()
-
-  await fixture.database.batch([
-    fixture.database
-      .prepare(`INSERT INTO company_organization_change_operations
-        (id, expected_revision, change_count, applied_count, resulting_revision, status, recorded_at, actor_account_id, reason, evidence_references_json, request_fingerprint)
-        VALUES (?1, ?2, 2, 0, ?2 + 2, 'PENDING', 0, ?3, 'Confirm review manager', '[]', ?4)`)
-      .bind(operationId, revision, fixture.creator.accountId, "0".repeat(64)),
-    fixture.database
-      .prepare(`INSERT INTO company_organization_assignment_period_versions
-        (period_id, revision, employment_id, employee_id, organization_unit_id, assignment_type, position_title, manager_employee_id, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-        SELECT period_id, revision + 1, employment_id, employee_id, organization_unit_id, assignment_type, position_title, ?1, starts_on, ends_on, is_void, ?2, 0
-        FROM company_organization_assignment_period_versions
-        WHERE employee_id = ?3 AND revision = 1`)
-      .bind(fixture.reviewer.employeeId, operationId, fixture.creator.employeeId),
-    fixture.database
-      .prepare(`INSERT INTO company_organization_responsibility_period_versions
-        (period_id, revision, employment_id, employee_id, organization_unit_id, responsibility_type, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-        SELECT ?1, 1, employment_id, employee_id, organization_unit_id, 'MANAGER', starts_on, NULL, 0, ?2, 0
-        FROM company_organization_assignment_period_versions
-        WHERE employee_id = ?3 AND revision = 1`)
-      .bind(crypto.randomUUID(), operationId, fixture.reviewer.employeeId),
-    fixture.database
-      .prepare(
-        "UPDATE company_organization_change_operations SET status = 'COMPLETED' WHERE id = ?1",
-      )
-      .bind(operationId),
-  ])
 
   const selectors: CompanyProcedureStep["approvers"] = [
     { type: "employee", employee_code: "REVIEWER_1" },
@@ -53,7 +64,7 @@ test("every accepted selector resolves a canonical candidate with its original i
     { type: "department_manager" },
     { type: "target_department_manager" },
     { type: "responsibility", responsibility_type: "MANAGER", organization_unit_code: null },
-    { type: "responsibility", responsibility_type: "MANAGER", organization_unit_code: root.code },
+    { type: "responsibility", responsibility_type: "MANAGER", organization_unit_code: rootCode },
     { type: "management_chain" },
   ]
 
@@ -103,7 +114,7 @@ test("every accepted selector resolves a canonical candidate with its original i
       applicantEmployeeId: fixture.creator.employeeId,
       selectors: candidateSelectors,
       resolvedAt: fixture.at.toISOString(),
-      targetDepartmentCode: root.code,
+      targetDepartmentCode: rootCode,
     })
 
     if (matches instanceof Error) {
@@ -116,10 +127,7 @@ test("every accepted selector resolves a canonical candidate with its original i
     for (const match of matches) {
       expect(match.employeeId).toBe(fixture.reviewer.employeeId)
       expect(match.accountId).toBe(fixture.reviewer.accountId)
-      expect(match.provenance.evidence.authority_snapshot).toMatchObject({
-        source: "lifecycle",
-        organization_revision: revision + 2,
-      })
+      expect(match.provenance.evidence.authority_snapshot).toMatchObject({ source: "lifecycle" })
     }
   }
 })

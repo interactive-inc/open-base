@@ -504,6 +504,7 @@ export const schema = {
   companyProfileChangeReceipts,
   employees,
   companyUnits,
+  companyUnitMembers,
   companyAssignments,
   companyReportingLines,
   companyExternalAccounts,

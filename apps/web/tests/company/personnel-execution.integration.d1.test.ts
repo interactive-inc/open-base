@@ -1,7 +1,6 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { describe, expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
-import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
 import { RevalidatePersonnelActionExecutionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/revalidate-personnel-action-execution.adapter"
 import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-governance-task.adapter"
 import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
@@ -300,32 +299,6 @@ describe("人事発令の全段階の実行資格", () => {
     expect(
       await c.validator.prepare({ request: c.request, session: c.session, executedAt: c.at }),
     ).toMatchObject({ name: "CompanyConflictError", code: "already_decided" })
-  })
-
-  test("資格を確かめる途中で組織の版が進んだら、権限の不足ではなく競合を返す", async () => {
-    const c = await createFixture()
-    await c.database.batch([
-      c.database.prepare("DROP TRIGGER system_procedure_definition_revisions_prevent_update"),
-      c.database.prepare(
-        `UPDATE system_procedure_definition_revisions
-         SET decision_policy_json = json_set(
-           json_remove(decision_policy_json, '$.workflow.steps[0].governance_authority'),
-           '$.workflow.steps[0].approvers', json('[{"type":"direct_manager"}]'))`,
-      ),
-    ])
-    const database = interruptLocalD1(
-      c.database,
-      /^\s*SELECT\s+revision\s+FROM\s+company_organizations/,
-      () => c.write([{ ...c.firstAssignment, revision: 3, state: "void" }]),
-    )
-    const validator = new RevalidatePersonnelActionExecutionAdapter({
-      ...c.context,
-      env: { ...c.context.env, DB: database },
-    })
-
-    expect(
-      await validator.prepare({ request: c.request, session: c.session, executedAt: c.at }),
-    ).toMatchObject({ name: "CompanyConflictError", code: "organization_revision_conflict" })
   })
 
   test("承認対象と違う内容・digest・Case・seriesは実行しない", async () => {

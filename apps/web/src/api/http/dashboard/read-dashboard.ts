@@ -31,9 +31,7 @@ export async function readDashboard(context: Context, now: string) {
   if (companySnapshot instanceof Error) {
     return companySnapshot
   }
-  const unitById = new Map(
-    companySnapshot.organization.units.map((unit) => [unit.organizationUnitId, unit]),
-  )
+  const unitById = new Map(companySnapshot.units.map((unit) => [unit.organizationUnitId, unit]))
   const departmentCounts = new Map<string, number>()
   const activeStates = companySnapshot.employees.filter((state) => state.status === "ACTIVE")
   for (const state of activeStates) {

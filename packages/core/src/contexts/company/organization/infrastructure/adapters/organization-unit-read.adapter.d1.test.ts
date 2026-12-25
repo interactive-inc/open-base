@@ -100,14 +100,15 @@ describe("ReadOrganizationUnits", () => {
         ],
       },
     })
-    expect(await repository.readRevision()).toEqual({ ok: true, revision: 2 })
   })
 
   test("singleton state欠損をfail closedにする", async () => {
     const binding = (await createDatabase()).binding
     await binding.prepare("DELETE FROM company_organization_lifecycle_states").run()
 
-    const result = await new ReadOrganizationUnits(createContext(binding)).readRevision()
+    const result = await new ReadOrganizationUnits(createContext(binding)).readSnapshot(
+      CalendarDateValue.restore("2026-06-01"),
+    )
     expect(result.ok).toBe(false)
     if (!result.ok) {
       expect(result.cause).toEqual(

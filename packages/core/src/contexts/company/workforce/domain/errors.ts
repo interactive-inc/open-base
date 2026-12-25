@@ -1,11 +1,5 @@
 import { DomainError } from "@open-base/core/lib/errors"
 
-type WorkforceStateResolutionCode =
-  | "employment_state_ambiguous"
-  | "status_state_missing"
-  | "status_state_ambiguous"
-  | "primary_assignment_state_ambiguous"
-
 export class InvalidCompanyActorError extends DomainError {
   readonly code = "invalid_company_actor"
 
@@ -42,9 +36,12 @@ export class WorkforceSnapshotChangedError extends DomainError {
   }
 }
 
+/** 同じ日に主務が二つある。どちらかを選んで判断の資格を決めない。 */
 export class WorkforceStateResolutionError extends DomainError {
-  constructor(readonly code: WorkforceStateResolutionCode) {
-    super(code)
+  readonly code = "primary_assignment_state_ambiguous"
+
+  constructor() {
+    super("employee has more than one primary assignment")
     this.name = "WorkforceStateResolutionError"
   }
 }

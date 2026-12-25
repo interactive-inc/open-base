@@ -69,15 +69,11 @@ export class ResolveCompanyProcedureApproverMatchesAdapter {
           evidence: {
             ...candidate.qualification.evidence,
             authority_snapshot: {
-              schema_version: resolution.snapshot.schemaVersion,
-              source: resolution.snapshot.source,
+              schema_version: 1,
+              source: "lifecycle",
               as_of: resolution.snapshot.asOf,
               organization_revision: resolution.snapshot.organizationRevision,
-              ...(resolution.snapshot.companyRevision === undefined
-                ? {}
-                : {
-                    company_revision: resolution.snapshot.companyRevision,
-                  }),
+              company_revision: resolution.snapshot.companyRevision,
             },
           },
         },

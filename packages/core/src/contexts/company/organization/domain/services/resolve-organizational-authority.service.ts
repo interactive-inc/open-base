@@ -1,323 +1,234 @@
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import type { SystemAccountId } from "@open-base/core/company/kernel/domain/values/system-account-id.value"
+import { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type { ManagementRelation } from "@open-base/core/company/organization/domain/values/management-relation.value"
 import type { OrganizationalAuthorityEvidence } from "@open-base/core/company/organization/domain/values/organizational-authority-evidence.value"
-import type { OrganizationalAuthorityProjectionValue } from "@open-base/core/company/organization/domain/values/organizational-authority-projection.value"
-import { WorkforceStateValue } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
-import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/values/org-assignment-period.value"
-import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
-import type { AccountEmployeeLink } from "@open-base/core/company/workforce/domain/values/account-employee-link.value"
+import type { ProcedureAuthorityCriterion } from "@open-base/core/company/organization/domain/values/procedure-authority-criterion.value"
+import type { WorkforceDayValue } from "@open-base/core/company/organization/domain/values/workforce-day.value"
+import type { ResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/responsibility-period.value"
+
+type Props = Readonly<{
+  day: WorkforceDayValue
+  subjectEmployeeId: EmployeeId | null
+  criteria: ReadonlyArray<ProcedureAuthorityCriterion>
+  /** 条件が対象の部署の責任者のときの、対象の部署。 */
+  targetUnitCode: string | null
+  /** 今使えるアカウント。ほかのアカウントにつながる従業員は候補にしない。 */
+  activeAccountIds: ReadonlySet<string>
+}>
 
 type Candidate = Readonly<{
   employeeId: EmployeeId
   evidence: OrganizationalAuthorityEvidence
 }>
 
-type OrganizationalAuthorityResolution = Readonly<{
-  snapshot: OrganizationalAuthorityProjectionValue["snapshot"]
-  candidates: ReadonlyArray<
-    Readonly<{
-      employeeId: EmployeeId
-      accountId: SystemAccountId
-      qualification: Readonly<{
-        criterionIndex: number
-        evidence: OrganizationalAuthorityEvidence
-      }>
-    }>
-  >
+type QualifiedCandidate = Readonly<{
+  employeeId: EmployeeId
+  accountId: SystemAccountId
+  qualification: Readonly<{
+    criterionIndex: number
+    evidence: OrganizationalAuthorityEvidence
+  }>
 }>
 
+/** ある日の会社の状態だけから、判断できる人を条件ごとに選ぶ。食い違いや引けない相手があれば、誰も選ばない。 */
 export class ResolveOrganizationalAuthorityService {
-  /** Companyの固定済みWorkforce projectionだけから組織上の判断候補を解決する。 */
-  resolve(projection: OrganizationalAuthorityProjectionValue): OrganizationalAuthorityResolution {
-    const statesByEmployee = new Map(projection.states.map((state) => [state.employeeId, state]))
-    const linksByEmployee = new Map<EmployeeId, AccountEmployeeLink>()
-
-    for (const link of projection.accountLinks) {
-      linksByEmployee.set(link.employeeId, link)
-    }
-
-    const candidates: OrganizationalAuthorityResolution["candidates"][number][] = []
-
-    for (const entry of projection.criteria.entries()) {
-      for (const candidate of this.candidatesOf({
-        criterion: entry[1],
-        statesByEmployee,
-        managementRelations: projection.managementRelations,
-        subjectEmployeeId: projection.subjectEmployeeId,
-        asOf: projection.snapshot.asOf,
-      })) {
-        if (candidate.employeeId === projection.subjectEmployeeId) {
-          continue
-        }
-
-        const state = statesByEmployee.get(candidate.employeeId)
-        const link = linksByEmployee.get(candidate.employeeId)
-
-        if (state === undefined || !state.isEligible || link === undefined) {
-          continue
-        }
-
-        candidates.push({
-          employeeId: candidate.employeeId,
-          accountId: link.accountId,
-          qualification: { criterionIndex: entry[0], evidence: candidate.evidence },
-        })
-      }
-    }
-
-    return { snapshot: projection.snapshot, candidates }
+  constructor() {
+    Object.freeze(this)
   }
 
-  private candidatesOf(props: {
-    criterion: OrganizationalAuthorityProjectionValue["criteria"][number]
-    statesByEmployee: ReadonlyMap<EmployeeId, WorkforceStateValue>
-    managementRelations: ReadonlyArray<ManagementRelation>
-    subjectEmployeeId: EmployeeId | null
-    asOf: CalendarDate
-  }): ReadonlyArray<Candidate> {
-    if (props.criterion.kind === "employee") {
-      return [
-        {
-          employeeId: props.criterion.employeeId,
-          evidence: { kind: "employee", employeeId: props.criterion.employeeId },
-        },
-      ]
+  resolve(props: Props): ReadonlyArray<QualifiedCandidate> | OrganizationalAuthorityError {
+    const violation = props.day.findViolation()
+
+    if (violation !== null) {
+      return violation
     }
 
     if (
-      props.subjectEmployeeId === null &&
-      props.criterion.kind !== "target_organization_manager" &&
-      props.criterion.kind !== "responsibility"
+      props.subjectEmployeeId !== null &&
+      props.day.findEmployee(props.subjectEmployeeId) === undefined
     ) {
-      return []
+      return new OrganizationalAuthorityError("organizational_authority_subject_missing")
     }
 
-    const subject =
-      props.subjectEmployeeId === null
-        ? undefined
-        : props.statesByEmployee.get(props.subjectEmployeeId)
+    const accounts = new Map(
+      props.day.accountLinks
+        .filter((link) => props.activeAccountIds.has(link.accountId))
+        .map((link) => [link.employeeId, link.accountId]),
+    )
 
-    const subjectAssignments =
-      subject === undefined
-        ? []
-        : subject.assignments.toSorted(ResolveOrganizationalAuthorityService.compareAssignments)
+    const qualified: QualifiedCandidate[] = []
 
-    if (props.criterion.kind === "direct_manager") {
-      return props.managementRelations
-        .filter((relation) => relation.employeeId === props.subjectEmployeeId)
-        .toSorted(ResolveOrganizationalAuthorityService.compareManagementRelations)
-        .map((relation) => {
-          const evidence: OrganizationalAuthorityEvidence =
-            "assignmentPeriodId" in relation
-              ? { kind: "direct_manager", assignment: relation }
-              : { kind: "direct_manager", reportingRelation: relation }
+    for (const entry of props.criteria.entries()) {
+      const candidates = this.candidatesOf(props, entry[1])
 
-          return { employeeId: relation.managerEmployeeId, evidence }
-        })
+      if (candidates instanceof OrganizationalAuthorityError) {
+        return candidates
+      }
+
+      for (const candidate of candidates) {
+        const accountId = accounts.get(candidate.employeeId)
+
+        if (
+          accountId !== undefined &&
+          candidate.employeeId !== props.subjectEmployeeId &&
+          props.day.findEmployee(candidate.employeeId)?.isEligible === true
+        ) {
+          qualified.push({
+            employeeId: candidate.employeeId,
+            accountId,
+            qualification: { criterionIndex: entry[0], evidence: candidate.evidence },
+          })
+        }
+      }
     }
 
-    const responsibilities = [...props.statesByEmployee.values()]
-      .flatMap((state) => state.responsibilities)
-      .toSorted(ResolveOrganizationalAuthorityService.compareResponsibilities)
+    return qualified
+  }
 
-    if (props.criterion.kind === "subject_organization_manager") {
-      return subjectAssignments.flatMap((assignment) =>
-        responsibilities
-          .filter(
-            (responsibility) =>
-              responsibility.responsibilityType === "MANAGER" &&
-              responsibility.organizationUnitId === assignment.organizationUnitId,
+  private candidatesOf(
+    props: Props,
+    criterion: ProcedureAuthorityCriterion,
+  ): ReadonlyArray<Candidate> | OrganizationalAuthorityError {
+    if (criterion.kind === "employee") {
+      const employee = props.day.findEmployeeByCode(criterion.employeeCode)
+
+      return employee === undefined
+        ? new OrganizationalAuthorityError("organizational_authority_employee_reference_missing")
+        : [
+            {
+              employeeId: employee.employeeId,
+              evidence: { kind: "employee", employeeId: employee.employeeId },
+            },
+          ]
+    }
+
+    if (criterion.kind === "target_department_manager") {
+      return this.inUnit(props, props.targetUnitCode, "MANAGER", (responsibility) => ({
+        kind: "organization_manager",
+        subjectAssignment: null,
+        responsibility,
+      }))
+    }
+
+    if (criterion.kind === "responsibility") {
+      const evidenceOf = (
+        responsibility: ResponsibilityPeriod,
+      ): OrganizationalAuthorityEvidence => ({ kind: "responsibility", responsibility })
+
+      return criterion.organizationUnitCode === null
+        ? this.responsibilitiesOf(props.day, criterion.responsibilityType).map((held) => ({
+            employeeId: held.employeeId,
+            evidence: evidenceOf(held),
+          }))
+        : this.inUnit(
+            props,
+            criterion.organizationUnitCode,
+            criterion.responsibilityType,
+            evidenceOf,
           )
-          .map(
-            (responsibility): Candidate => ({
+    }
+
+    if (criterion.kind === "department_manager") {
+      const subject =
+        props.subjectEmployeeId === null
+          ? undefined
+          : props.day.findEmployee(props.subjectEmployeeId)
+
+      return (subject?.assignments ?? [])
+        .toSorted((left, right) => left.organizationUnitId.localeCompare(right.organizationUnitId))
+        .flatMap((assignment) =>
+          this.responsibilitiesOf(props.day, "MANAGER")
+            .filter((held) => held.organizationUnitId === assignment.organizationUnitId)
+            .map((responsibility) => ({
               employeeId: responsibility.employeeId,
               evidence: {
                 kind: "organization_manager",
-                scope: "subject",
-                subjectAssignment: this.assignmentEvidence(assignment, props.asOf),
-                responsibility: this.responsibilityEvidence(responsibility, props.asOf),
+                subjectAssignment: assignment,
+                responsibility,
               },
-            }),
-          ),
-      )
-    }
-
-    if (props.criterion.kind === "target_organization_manager") {
-      const criterion = props.criterion
-
-      return responsibilities
-        .filter(
-          (responsibility) =>
-            responsibility.responsibilityType === "MANAGER" &&
-            responsibility.organizationUnitId === criterion.organizationUnitId,
-        )
-        .map(
-          (responsibility): Candidate => ({
-            employeeId: responsibility.employeeId,
-            evidence: {
-              kind: "organization_manager",
-              scope: "target",
-              subjectAssignment: null,
-              responsibility: this.responsibilityEvidence(responsibility, props.asOf),
-            },
-          }),
+            })),
         )
     }
 
-    if (props.criterion.kind === "responsibility") {
-      const criterion = props.criterion
-
-      return responsibilities
-        .filter(
-          (responsibility) =>
-            responsibility.responsibilityType === criterion.responsibilityType &&
-            (criterion.organizationUnitId === null ||
-              responsibility.organizationUnitId === criterion.organizationUnitId),
-        )
-        .map(
-          (responsibility): Candidate => ({
-            employeeId: responsibility.employeeId,
-            evidence: {
-              kind: "responsibility",
-              responsibility: this.responsibilityEvidence(responsibility, props.asOf),
-            },
-          }),
-        )
+    if (criterion.kind === "direct_manager") {
+      return this.relationsOf(props.day, props.subjectEmployeeId).map((relation) => ({
+        employeeId: relation.managerEmployeeId,
+        evidence: { kind: "direct_manager", relation },
+      }))
     }
 
-    if (props.subjectEmployeeId === null) {
-      return []
-    }
-
-    return this.managementChainCandidates({
-      managementRelations: props.managementRelations,
-      subjectEmployeeId: props.subjectEmployeeId,
-    })
+    return this.managementChain(props)
   }
 
-  private managementChainCandidates(props: {
-    managementRelations: ReadonlyArray<ManagementRelation>
-    subjectEmployeeId: EmployeeId
-  }): ReadonlyArray<Candidate> {
-    const edgesByEmployee = new Map<EmployeeId, ManagementRelation[]>()
+  private inUnit(
+    props: Props,
+    code: string | null,
+    responsibilityType: string,
+    evidenceOf: (responsibility: ResponsibilityPeriod) => OrganizationalAuthorityEvidence,
+  ): ReadonlyArray<Candidate> | OrganizationalAuthorityError {
+    const unit = code === null ? undefined : props.day.findUnitByCode(code)
 
-    for (const relation of props.managementRelations.toSorted(
-      ResolveOrganizationalAuthorityService.compareManagementRelations,
-    )) {
-      const edges = edgesByEmployee.get(relation.employeeId)
+    return unit === undefined
+      ? new OrganizationalAuthorityError("organizational_authority_organization_reference_missing")
+      : this.responsibilitiesOf(props.day, responsibilityType)
+          .filter((held) => held.organizationUnitId === unit.organizationUnitId)
+          .map((held) => ({ employeeId: held.employeeId, evidence: evidenceOf(held) }))
+  }
 
-      if (edges === undefined) {
-        edgesByEmployee.set(relation.employeeId, [relation])
-      } else {
-        edges.push(relation)
-      }
-    }
+  /** 近い上長から順に、届く人を一度ずつ並べる。 */
+  private managementChain(props: Props): ReadonlyArray<Candidate> {
+    const pending = this.relationsOf(props.day, props.subjectEmployeeId).map((relation) => [
+      relation,
+    ])
 
-    const pending = (edgesByEmployee.get(props.subjectEmployeeId) ?? []).map((edge) => ({
-      employeeId: edge.managerEmployeeId,
-      path: [edge],
-    }))
-
-    const visited = new Set<EmployeeId>([props.subjectEmployeeId])
+    const visited = new Set<string | null>([props.subjectEmployeeId])
     const candidates: Candidate[] = []
 
-    for (let index = 0; index < pending.length; index += 1) {
-      const current = pending[index]
+    for (const path of pending) {
+      const employeeId = path[path.length - 1]?.managerEmployeeId
 
-      if (current === undefined) {
+      if (employeeId === undefined || visited.has(employeeId)) {
         continue
       }
 
-      if (visited.has(current.employeeId)) {
-        continue
-      }
-
-      visited.add(current.employeeId)
-
-      candidates.push({
-        employeeId: current.employeeId,
-        evidence: { kind: "management_chain", path: current.path },
-      })
+      visited.add(employeeId)
+      candidates.push({ employeeId, evidence: { kind: "management_chain", path } })
 
       pending.push(
-        ...(edgesByEmployee.get(current.employeeId) ?? []).map((edge) => ({
-          employeeId: edge.managerEmployeeId,
-          path: [...current.path, edge],
-        })),
+        ...this.relationsOf(props.day, employeeId).map((relation) => [...path, relation]),
       )
     }
 
     return candidates
   }
 
-  private assignmentEvidence(assignment: OrgAssignmentPeriod, asOf: CalendarDate) {
-    return {
-      employeeId: assignment.employeeId,
-      managerEmployeeId: assignment.managerEmployeeId,
-      organizationUnitId: assignment.organizationUnitId,
-      assignmentPeriodId: assignment.periodId,
-      assignmentRevision: assignment.revision,
-      asOf,
-    }
+  private relationsOf(
+    day: WorkforceDayValue,
+    employeeId: EmployeeId | null,
+  ): ReadonlyArray<ManagementRelation> {
+    return day.managementRelations
+      .filter((relation) => relation.employeeId === employeeId)
+      .toSorted(
+        (left, right) =>
+          left.managerEmployeeId.localeCompare(right.managerEmployeeId) ||
+          left.organizationUnitId.localeCompare(right.organizationUnitId) ||
+          left.reportingRelationId.localeCompare(right.reportingRelationId),
+      )
   }
 
-  private responsibilityEvidence(responsibility: OrgResponsibilityPeriod, asOf: CalendarDate) {
-    return {
-      employeeId: responsibility.employeeId,
-      organizationUnitId: responsibility.organizationUnitId,
-      responsibilityType: responsibility.responsibilityType,
-      responsibilityPeriodId: responsibility.periodId,
-      responsibilityRevision: responsibility.revision,
-      asOf,
-    }
-  }
-
-  private static compareAssignments(
-    this: void,
-    left: OrgAssignmentPeriod,
-    right: OrgAssignmentPeriod,
-  ): number {
-    return (
-      String(left.managerEmployeeId).localeCompare(String(right.managerEmployeeId)) ||
-      left.organizationUnitId.localeCompare(right.organizationUnitId) ||
-      left.periodId.localeCompare(right.periodId)
-    )
-  }
-
-  private static compareManagementRelations(
-    this: void,
-    left: ManagementRelation,
-    right: ManagementRelation,
-  ): number {
-    const leftSource =
-      "assignmentPeriodId" in left
-        ? `assignment:${left.assignmentPeriodId}`
-        : `reporting-relation:${left.reportingRelationId}`
-
-    const rightSource =
-      "assignmentPeriodId" in right
-        ? `assignment:${right.assignmentPeriodId}`
-        : `reporting-relation:${right.reportingRelationId}`
-
-    return (
-      left.managerEmployeeId.localeCompare(right.managerEmployeeId) ||
-      left.organizationUnitId.localeCompare(right.organizationUnitId) ||
-      leftSource.localeCompare(rightSource)
-    )
-  }
-
-  private static compareResponsibilities(
-    this: void,
-    left: OrgResponsibilityPeriod,
-    right: OrgResponsibilityPeriod,
-  ): number {
-    return (
-      left.employeeId.localeCompare(right.employeeId) ||
-      left.organizationUnitId.localeCompare(right.organizationUnitId) ||
-      left.responsibilityType.localeCompare(right.responsibilityType) ||
-      left.periodId.localeCompare(right.periodId)
-    )
+  private responsibilitiesOf(
+    day: WorkforceDayValue,
+    type: string,
+  ): ReadonlyArray<ResponsibilityPeriod> {
+    return day.employees
+      .flatMap((employee) => employee.responsibilities)
+      .filter((held) => held.responsibilityType === type)
+      .toSorted(
+        (left, right) =>
+          left.employeeId.localeCompare(right.employeeId) ||
+          left.organizationUnitId.localeCompare(right.organizationUnitId) ||
+          left.periodId.localeCompare(right.periodId),
+      )
   }
 }

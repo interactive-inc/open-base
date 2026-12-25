@@ -7,42 +7,19 @@ export class CompanyAuthoritySnapshotAdapter {
     Object.freeze(this)
   }
 
-  /** 従業員番号は可変。公開対応と移行中の旧対応が指す従業員を保存直前に再検査する。 */
+  /**
+   * 台帳、組織、発令のどれかが変われば変わる値。従業員番号は、台帳が変わらなくても日付が変わると新しい番号に
+   * 替わりうるので、判断に使う番号とアカウントの持ち主も一緒に比べる。
+   */
   private snapshotSql(references: string): SQL {
     return sql`SELECT json_array(
+  (SELECT json_group_array(revision) FROM (SELECT revision FROM company_organizations ORDER BY id)),
   (SELECT revision FROM company_organization_lifecycle_states WHERE id = 1),
-  (SELECT count(*) FROM company_organization_change_operations WHERE status = 'PENDING'),
-  (SELECT count(*) FROM company_employment_period_versions),
-  (SELECT count(*) FROM company_employee_status_period_versions),
-  (SELECT count(*) FROM company_organization_unit_period_versions),
-  (SELECT count(*) FROM company_organization_assignment_period_versions),
-  (SELECT count(*) FROM company_organization_responsibility_period_versions),
   (SELECT count(*) FROM company_personnel_actions),
-  (SELECT count(*) FROM company_account_employee_links),
-  (SELECT count(*) FROM company_account_employee_resource_bindings),
-  (SELECT count(*) FROM company_resource_revisions),
-  (SELECT json_group_array(json_array(resource_type, resource_id, organization_id,
-    employee_id, resource_revision, lifecycle_revision, last_action_id)) FROM (
-    SELECT * FROM company_workforce_resource_bindings
-    WHERE employee_id IN (
-      SELECT employee_id FROM company_account_employee_resource_bindings
-      WHERE account_id IN (SELECT value FROM json_each(${references}, '$.accountIds'))
-      UNION
-      SELECT employee_id FROM company_account_employee_links
-      WHERE account_id IN (SELECT value FROM json_each(${references}, '$.accountIds'))
-    ) ORDER BY resource_type, resource_id
-  )),
-  (SELECT count(*) FROM company_employees),
-  (SELECT json_group_array(json_array(id, code)) FROM (
-    SELECT id, code FROM company_employees
+  (SELECT json_group_array(json_array(id, code, account_id)) FROM (
+    SELECT id, code, account_id FROM company_employees
     WHERE code IN (SELECT value FROM json_each(${references}, '$.employeeCodes'))
-      OR id IN (
-        SELECT employee_id FROM company_account_employee_resource_bindings
-        WHERE account_id IN (SELECT value FROM json_each(${references}, '$.accountIds'))
-        UNION
-        SELECT employee_id FROM company_account_employee_links
-        WHERE account_id IN (SELECT value FROM json_each(${references}, '$.accountIds'))
-      )
+      OR account_id IN (SELECT value FROM json_each(${references}, '$.accountIds'))
     ORDER BY id
   ))
 ) AS snapshot`

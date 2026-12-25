@@ -1,19 +1,14 @@
 import { DomainError } from "@open-base/core/lib/errors"
 
 type OrganizationalAuthorityErrorCode =
-  | "organizational_authority_snapshot_invalid"
-  | "organizational_authority_employee_duplicate"
-  | "organizational_authority_state_as_of_mismatch"
   | "organizational_authority_state_invalid"
-  | "organizational_authority_period_invalid"
-  | "organizational_authority_period_duplicate"
   | "organizational_authority_employee_reference_missing"
+  | "organizational_authority_organization_reference_missing"
   | "organizational_authority_subject_missing"
   | "organizational_authority_account_employee_duplicate"
   | "organizational_authority_account_duplicate"
   | "organizational_authority_account_employee_missing"
   | "organizational_authority_manager_cycle"
-  | "organizational_authority_reporting_source_conflict"
 
 type OrganizationChangeValidationCode =
   | "empty_change"

@@ -1,82 +1,76 @@
-import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { ManagementRelation } from "@open-base/core/company/organization/domain/values/management-relation.value"
 import type { OrganizationalAuthorityEvidence } from "@open-base/core/company/organization/domain/values/organizational-authority-evidence.value"
+import type { ResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/responsibility-period.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 
+/** 判断の資格の根拠を、手続きの証拠として残す形にする。根拠にした台帳の記録と版を必ず含める。 */
 export class CanonicalOrganizationAuthorityEvidenceAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  serialize(value: OrganizationalAuthorityEvidence): Readonly<Record<string, unknown>> {
+  serialize(
+    value: OrganizationalAuthorityEvidence,
+    asOf: CalendarDate,
+  ): Readonly<Record<string, unknown>> {
     if (value.kind === "employee") {
       return { type: "employee", employee_id: value.employeeId }
     }
 
     if (value.kind === "direct_manager") {
-      if ("reportingRelation" in value) {
-        return {
-          type: "reporting_relation",
-          employee_id: value.reportingRelation.employeeId,
-          manager_employee_id: value.reportingRelation.managerEmployeeId,
-          organization_unit_id: value.reportingRelation.organizationUnitId,
-          reporting_relation_id: value.reportingRelation.reportingRelationId,
-          reporting_relation_revision: value.reportingRelation.reportingRelationRevision,
-          as_of: value.reportingRelation.asOf,
-        }
-      }
-
-      return {
-        type: "lifecycle_assignment",
-        employee_id: value.assignment.employeeId,
-        manager_employee_id: value.assignment.managerEmployeeId,
-        organization_unit_id: value.assignment.organizationUnitId,
-        assignment_period_id: value.assignment.assignmentPeriodId,
-        assignment_revision: value.assignment.assignmentRevision,
-        as_of: value.assignment.asOf,
-      }
+      return { type: "reporting_relation", ...this.relation(value.relation), as_of: asOf }
     }
 
-    if (value.kind === "organization_manager") {
+    if (value.kind === "management_chain") {
       return {
-        type: "lifecycle_responsibility",
-        scope: value.scope,
-        subject_assignment: value.subjectAssignment,
-        employee_id: value.responsibility.employeeId,
-        organization_unit_id: value.responsibility.organizationUnitId,
-        responsibility_period_id: value.responsibility.responsibilityPeriodId,
-        responsibility_revision: value.responsibility.responsibilityRevision,
-        as_of: value.responsibility.asOf,
+        type: "management_chain",
+        path: value.path.map((relation) => ({ ...this.relation(relation), as_of: asOf })),
       }
     }
 
     if (value.kind === "responsibility") {
       return {
         type: "responsibility",
-        employee_id: value.responsibility.employeeId,
-        organization_unit_id: value.responsibility.organizationUnitId,
+        ...this.responsibility(value.responsibility),
         responsibility_type: value.responsibility.responsibilityType,
-        responsibility_period_id: value.responsibility.responsibilityPeriodId,
-        responsibility_revision: value.responsibility.responsibilityRevision,
-        as_of: value.responsibility.asOf,
+        as_of: asOf,
       }
     }
 
     return {
-      type: "management_chain",
-      path: value.path.map((edge) => ({
-        employee_id: edge.employeeId,
-        manager_employee_id: edge.managerEmployeeId,
-        organization_unit_id: edge.organizationUnitId,
-        ...("assignmentPeriodId" in edge
-          ? {
-              assignment_period_id: edge.assignmentPeriodId,
-              assignment_revision: edge.assignmentRevision,
-            }
+      type: "lifecycle_responsibility",
+      scope: value.subjectAssignment === null ? "target" : "subject",
+      subject_assignment:
+        value.subjectAssignment === null
+          ? null
           : {
-              reporting_relation_id: edge.reportingRelationId,
-              reporting_relation_revision: edge.reportingRelationRevision,
-            }),
-        as_of: edge.asOf,
-      })),
+              employee_id: value.subjectAssignment.employeeId,
+              organization_unit_id: value.subjectAssignment.organizationUnitId,
+              assignment_period_id: value.subjectAssignment.periodId,
+              assignment_revision: value.subjectAssignment.revision,
+            },
+      ...this.responsibility(value.responsibility),
+      as_of: asOf,
+    }
+  }
+
+  private relation(relation: ManagementRelation) {
+    return {
+      employee_id: relation.employeeId,
+      manager_employee_id: relation.managerEmployeeId,
+      organization_unit_id: relation.organizationUnitId,
+      reporting_relation_id: relation.reportingRelationId,
+      reporting_relation_revision: relation.reportingRelationRevision,
+    }
+  }
+
+  private responsibility(responsibility: ResponsibilityPeriod) {
+    return {
+      employee_id: responsibility.employeeId,
+      organization_unit_id: responsibility.organizationUnitId,
+      responsibility_period_id: responsibility.periodId,
+      responsibility_revision: responsibility.revision,
     }
   }
 }

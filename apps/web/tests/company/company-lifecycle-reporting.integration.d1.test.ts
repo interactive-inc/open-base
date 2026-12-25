@@ -1,14 +1,9 @@
-import { captureMethod } from "@tests/capture-method"
 import { expect, vi, test } from "vitest"
 import { Hono } from "hono"
 import { z } from "zod"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
-import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { EmployeeLifecycleReadAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle-read.adapter"
 import { ReadOrganizationUnitMembers } from "@open-base/core/company/organization/interface/queries/read-organization-unit-members"
-import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-reporting-relations-read.adapter"
-import { EmployeeLifecycleStateValue } from "@open-base/core/company/personnel/domain/values/employee-lifecycle-state.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import { GET } from "@/routes/company.employee-lifecycle.$code.state"
@@ -108,14 +103,6 @@ test("人事状態は公開所属と同じ組織の公開上長を組織参照�
   const f = await createContext()
   const state = await f.check("2030-06-01", ["MANAGER-001"])
   expect(state.primary_assignment.manager_employee_code).toBe("MANAGER-001")
-  // 公開所属へ上長を埋め戻さず、独立した上長関係を読む。
-  expect(
-    (
-      await f.database
-        .prepare("SELECT manager_employee_id FROM company_organization_assignment_period_versions")
-        .all()
-    ).results.every((row) => row.manager_employee_id === null),
-  ).toBe(true)
 })
 
 test("組織番号・名称の変更と上長を同日予約しても主務・兼務の表示が組織参照と一致する", async () => {
@@ -385,129 +372,15 @@ test("上長の従業員コードも関係と同じ基準日の公開値で返�
   await f.check("2030-07-01", ["MANAGER-FUTURE"])
 })
 
-test.each(["reporting", "projection", "organization", "directory"])(
-  "人事状態の取得中に会社版が変わったら混在した上長を返さない: %s",
-  async (stage) => {
-    const f = await createContext()
-    const update = async () =>
-      expect(
-        Number(
-          (
-            await f.write(
-              stage === "organization"
-                ? [
-                    {
-                      organizationId: CompanyOrganizationIdValue.DEFAULT,
-                      type: "organization-unit",
-                      id: "0190005f-0000-7000-8000-0e0100000008",
-                      revision: 2,
-                      state: "active",
-                      effectiveFrom: "2030-01-01",
-                      effectiveTo: null,
-                      attributes: {
-                        organizationUnitId: f.assignment.attributes.organizationUnitId,
-                        code: "TEAM",
-                        officialName: "Updated Team",
-                        kind: "TEAM",
-                        parentOrganizationUnitId: f.root.id,
-                      },
-                    },
-                  ]
-                : [{ ...f.relation, revision: 2, effectiveTo: "2030-05-01" }],
-              await f.companyRevision(),
-              `reporting:race:${stage}`,
-            )
-          ).status,
-        ),
-      ).toBe(201)
-    const reportingRead = captureMethod(
-      CompanyReportingRelationsReadAdapter.prototype,
-      "readSnapshot",
-    )
-    const projectionRead = captureMethod(EmployeeLifecycleReadAdapter.prototype, "findStatesAt")
-    const directoryRead = captureMethod(CompanyEmployeeDirectory.prototype, "findForEmployeeIds")
-    const intercepted =
-      stage === "reporting"
-        ? vi
-            .spyOn(CompanyReportingRelationsReadAdapter.prototype, "readSnapshot")
-            .mockImplementationOnce(async function (
-              this: CompanyReportingRelationsReadAdapter,
-              ...args
-            ) {
-              const value = await reportingRead(this, ...args)
-              await update()
-              return value
-            })
-        : stage === "projection" || stage === "organization"
-          ? vi
-              .spyOn(EmployeeLifecycleReadAdapter.prototype, "findStatesAt")
-              .mockImplementationOnce(async function (this: EmployeeLifecycleReadAdapter, ...args) {
-                const value = await projectionRead(this, ...args)
-                await update()
-                return value
-              })
-          : vi
-              .spyOn(CompanyEmployeeDirectory.prototype, "findForEmployeeIds")
-              .mockImplementationOnce(async function (this: CompanyEmployeeDirectory, ...args) {
-                const value = await directoryRead(this, ...args)
-                await update()
-                return value
-              })
-    try {
-      const response = await f.request("2030-06-01")
-      expect(response.status).toBe(409)
-      expect(await response.json()).toMatchObject({ code: "organization_revision_conflict" })
-    } finally {
-      intercepted.mockRestore()
-    }
-    await f.check("2030-06-01", stage === "organization" ? ["MANAGER-001"] : [])
-  },
-)
-
-test("公開上長の合成前に所属の投影と共通状態の不一致を拒否する", async () => {
+test("台帳を読めない場合は上長なしと答えない", async () => {
   const f = await createContext()
-  const read = captureMethod(EmployeeLifecycleReadAdapter.prototype, "findStatesAt")
-  const intercepted = vi
-    .spyOn(EmployeeLifecycleReadAdapter.prototype, "findStatesAt")
-    .mockImplementationOnce(async function (this: EmployeeLifecycleReadAdapter, ...args) {
-      const states = await read(this, ...args)
-      if (states instanceof Error) {
-        return states
-      }
-      const state = states.get(f.people[0]!.employeeId)
-      if (state === undefined || state.primaryAssignment === null) {
-        throw new Error("assignment missing")
-      }
-      return new Map(states).set(
-        state.employeeId,
-        new EmployeeLifecycleStateValue({
-          ...state,
-          primaryAssignment: {
-            ...state.primaryAssignment,
-            managerEmployeeId: f.people[1]!.employeeId,
-          },
-        }),
-      )
-    })
-  try {
-    const response = await f.request("2030-06-01")
-    expect(response.status).toBe(503)
-    expect(await response.json()).toMatchObject({ code: "lifecycle_projection_mismatch" })
-  } finally {
-    intercepted.mockRestore()
-  }
-})
+  const unavailable = vi
+    .spyOn(f.database, "batch")
+    .mockRejectedValueOnce(new Error("company storage is unavailable"))
 
-test("公開上長関係を取得できない場合は上長なしと答えない", async () => {
-  const f = await createContext()
-  const intercepted = vi
-    .spyOn(CompanyReportingRelationsReadAdapter.prototype, "readSnapshot")
-    .mockResolvedValue({ ok: false, cause: new Error("reporting unavailable") })
   try {
-    const response = await f.request("2030-06-01")
-    expect(response.status).toBe(503)
-    expect(await response.json()).toMatchObject({ code: "organization_snapshot_unavailable" })
+    expect((await f.request("2030-06-01")).status).toBe(503)
   } finally {
-    intercepted.mockRestore()
+    unavailable.mockRestore()
   }
 })

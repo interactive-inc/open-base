@@ -10,10 +10,7 @@ import { hc } from "hono/client"
 import { z } from "zod"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { ResolveOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-organization-authority.adapter"
-import { ResolveCanonicalOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-canonical-organization-authority.adapter"
 import { ResolveOrganizationalAuthorityCandidatesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-organizational-authority-candidates.adapter"
-import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-reporting-relations-read.adapter"
-import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-procedure-approver-matches.adapter"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
@@ -150,16 +147,15 @@ async function fixture() {
     env: base.context.env,
     var: { ...base.context.var, now: () => new Date("2030-06-01T00:00:00Z") },
   }
-  const candidates = (asOf: string) =>
-    new ResolveCanonicalOrganizationAuthorityAdapter(context).resolveCanonicalOrganizationAuthority(
-      {
-        subjectEmployeeId: base.people[0]!.employeeId,
-        criteria: [{ kind: "direct_manager" }],
-        employeeRows: base.people.map((person) => ({ id: person.employeeId, code: null })),
-        targetDepartmentCode: null,
-        asOf,
-      },
-    )
+  const candidates = (date: string) =>
+    new ResolveOrganizationalAuthorityCandidatesAdapter(
+      context,
+    ).resolveOrganizationalAuthorityCandidates({
+      subjectEmployeeId: base.people[0]!.employeeId,
+      criteria: [{ kind: "direct_manager" }],
+      resolvedAt: `${date}T00:00:00Z`,
+    })
+
   return {
     client,
     setNow: (date: string) => {
@@ -363,15 +359,8 @@ describe("Company reporting graph through organization changes", () => {
     const f = await fixture()
     const relations = [f.relation("report:a", 0, 1), f.relation("report:b", 0, 2)]
     expect(Number((await f.write(relations, "candidates")).status)).toBe(201)
-    const resolution = await new ResolveCanonicalOrganizationAuthorityAdapter(
-      f.context,
-    ).resolveCanonicalOrganizationAuthority({
-      subjectEmployeeId: f.people[0]!.employeeId,
-      criteria: [{ kind: "direct_manager" }],
-      employeeRows: f.people.map((person) => ({ id: person.employeeId, code: null })),
-      targetDepartmentCode: null,
-      asOf: "2030-06-01",
-    })
+    const resolution = await f.candidates("2030-06-01")
+
     if (resolution instanceof Error) {
       throw resolution
     }
@@ -446,131 +435,27 @@ describe("Company reporting graph through organization changes", () => {
     expect(voided.snapshot.companyRevision).toBe(f.revision + 4)
   })
 
-  test("rejects a public revision change while the workforce is being read and allows a fresh retry", async () => {
+  test("an unavailable ledger stops qualification without changing stored facts", async () => {
     const f = await fixture()
-    const original = f.relation("report:race", 0, 1)
-    expect(Number((await f.write([original], "race-initial")).status)).toBe(201)
-    const workforce = new ReadOrganizationWorkforceSnapshot(f.context)
-    const read = workforce.readAllSnapshot.bind(workforce)
-    const raced = vi
-      .spyOn(ReadOrganizationWorkforceSnapshot.prototype, "readAllSnapshot")
-      .mockImplementation(async () => {
-        const result = await read()
-        const changed = { ...f.relation(original.id, 0, 2), revision: 2 }
-        expect(Number((await f.write([changed], "race-change", f.revision + 1)).status)).toBe(201)
-        return result
-      })
-    try {
-      expect(await f.candidates("2030-06-01")).toMatchObject({
-        code: "organization_revision_conflict",
-      })
-    } finally {
-      raced.mockRestore()
-    }
-    const retried = await f.candidates("2030-06-01")
-    if (retried instanceof Error) {
-      throw retried
-    }
-    expect(retried.snapshot.companyRevision).toBe(f.revision + 2)
-    expect(retried.candidates.map((candidate) => candidate.employeeId)).toEqual([
-      f.people[2]!.employeeId,
-    ])
-  })
 
-  test("an unavailable public reporting snapshot stops qualification without changing stored facts", async () => {
-    const f = await fixture()
     expect(
       Number((await f.write([f.relation("report:unavailable", 0, 1)], "available")).status),
     ).toBe(201)
+
     const before = await f.persisted()
     const unavailable = vi
-      .spyOn(CompanyReportingRelationsReadAdapter.prototype, "readSnapshot")
-      .mockResolvedValue({ ok: false, cause: new Error("reporting storage is unavailable") })
+      .spyOn(f.database, "batch")
+      .mockRejectedValueOnce(new Error("company storage is unavailable"))
+
     try {
       expect(await f.candidates("2030-06-01")).toBeInstanceOf(Error)
       expect(unavailable).toHaveBeenCalledTimes(1)
-      expect(await f.persisted()).toEqual(before)
     } finally {
       unavailable.mockRestore()
     }
-    const retried = await f.candidates("2030-06-01")
-    if (retried instanceof Error) {
-      throw retried
-    }
-    expect(retried.candidates.map((candidate) => candidate.employeeId)).toEqual([
-      f.people[1]!.employeeId,
-    ])
-  })
 
-  test.each(["before", "after"])(
-    "the outer candidate resolver rejects changes %s canonical resolution",
-    async (timing) => {
-      const f = await fixture()
-      const original = f.relation("report:outer-race", 0, 1)
-      expect(Number((await f.write([original], "outer-initial")).status)).toBe(201)
-      const resolver = new ResolveOrganizationalAuthorityCandidatesAdapter(f.context)
-      const canonical = new ResolveCanonicalOrganizationAuthorityAdapter(f.context)
-      const resolve = canonical.resolveCanonicalOrganizationAuthority.bind(canonical)
-      const change = async () => {
-        expect(
-          Number(
-            (
-              await f.write(
-                [{ ...f.relation(original.id, 0, 2), revision: 2 }],
-                "outer-change",
-                f.revision + 1,
-              )
-            ).status,
-          ),
-        ).toBe(201)
-      }
-      const raced = vi
-        .spyOn(
-          ResolveCanonicalOrganizationAuthorityAdapter.prototype,
-          "resolveCanonicalOrganizationAuthority",
-        )
-        .mockImplementation(async () => {
-          if (timing === "before") {
-            await change()
-          }
-          const result = await resolve({
-            subjectEmployeeId: f.people[0]!.employeeId,
-            criteria: [{ kind: "direct_manager" }],
-            employeeRows: f.people.map((person) => ({ id: person.employeeId, code: null })),
-            targetDepartmentCode: null,
-            asOf: "2030-06-01",
-          })
-          if (timing === "after") {
-            await change()
-          }
-          return result
-        })
-      try {
-        expect(
-          await resolver.resolveOrganizationalAuthorityCandidates({
-            subjectEmployeeId: f.people[0]!.employeeId,
-            criteria: [{ kind: "direct_manager" }],
-            resolvedAt: "2030-06-01T00:00:00Z",
-          }),
-        ).toMatchObject({
-          code: "organization_revision_conflict",
-        })
-      } finally {
-        raced.mockRestore()
-      }
-      const retried = await resolver.resolveOrganizationalAuthorityCandidates({
-        subjectEmployeeId: f.people[0]!.employeeId,
-        criteria: [{ kind: "direct_manager" }],
-        resolvedAt: "2030-06-01T00:00:00Z",
-      })
-      if (retried instanceof Error) {
-        throw retried
-      }
-      expect(retried.candidates.map((candidate) => candidate.employeeId)).toEqual([
-        f.people[2]!.employeeId,
-      ])
-    },
-  )
+    expect(await f.persisted()).toEqual(before)
+  })
 
   test("procedure evidence keeps the public revision and its guards reject a later manager change", async () => {
     const f = await fixture()

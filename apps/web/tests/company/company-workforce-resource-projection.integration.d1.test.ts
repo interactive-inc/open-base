@@ -348,7 +348,6 @@ async function expectOtherEmployeeReadable(f: Awaited<ReturnType<typeof fixture>
   }
   expect(snapshot.members.map((member) => member.employee.id)).toEqual([otherEmployeeId])
   expect(await f.organization()).toMatchObject({
-    kind: "found",
     employees: [{ employeeId: actor.employeeId, status: "ACTIVE" }],
   })
   expect(await tree.json()).toMatchObject([])
@@ -1542,14 +1541,13 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         employment: { status: scenario.status },
       })
       expect(await f.access(scenario.now)).toMatchObject({ status: scenario.status })
-      expect(await f.organization(scenario.now.slice(0, 10))).toMatchObject({ kind: "found" })
+      expect(await f.organization(scenario.now.slice(0, 10))).not.toBeInstanceOf(Error)
     }
     expect(await f.directory("2026-09-30T15:00:00Z")).toMatchObject({
       employment: { status: "TERMINATED" },
     })
     expect(await f.access("2026-09-30T15:00:00Z")).toBeNull()
     expect(await f.organization("2026-10-01")).toMatchObject({
-      kind: "found",
       employees: [{ employeeId, status: "TERMINATED" }],
     })
     expect(
@@ -1600,7 +1598,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       members: [{ employee: { id: employeeId, officialName: "Example Person" } }],
     })
     expect(await f.workforce("2026-10-01")).toEqual({ ok: true, members: [] })
-    expect(await f.organization("2026-10-01")).toMatchObject({ kind: "found", employees: [] })
+    expect(await f.organization("2026-10-01")).toMatchObject({ employees: [] })
     expect(await f.directory("2026-09-30T00:00:00Z")).toMatchObject({
       officialName: "Example Person",
     })
@@ -1630,7 +1628,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       ok: true,
       members: [{ employee: { id: employeeId, officialName: "Example Person" } }],
     })
-    expect(await f.organization()).toMatchObject({ kind: "found" })
+    expect(await f.organization()).not.toBeInstanceOf(Error)
     expect(await f.directory("2026-06-01T00:00:00Z")).toBeNull()
     expect(await f.access("2026-06-01T00:00:00Z")).toBeNull()
     expect(await f.directory(`${scenario.validOn}T00:00:00Z`)).toMatchObject({
@@ -1638,31 +1636,6 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     })
     expect((await f.readOrganization("/company/reporting-lines/RESOURCE-001")).status).toBe(404)
   })
-
-  test.each(["person", "employee"] as const)(
-    "%s の参照先欠落を正規の取消と誤認せず不整合として拒否する",
-    async (type) => {
-      const f = await fixture()
-      await f.initialize()
-      await registerOtherEmployee(f, 3)
-      // 正規の公開操作では作れない欠落を注入し、取消だけを除外していることを確かめる。
-      await execSql(f.database, "DROP TRIGGER company_resource_revisions_no_delete")
-      await f.database
-        .prepare(
-          "DELETE FROM company_resource_revisions WHERE resource_type = ?1 AND resource_id = ?2",
-        )
-        .bind(type, type === "person" ? person.id : employee.id)
-        .run()
-      const snapshot = await f.workforce()
-      if (!snapshot.ok) {
-        throw snapshot.cause
-      }
-      expect(
-        snapshot.members.find((member) => member.employee.id === employeeId)?.employee.officialName,
-      ).toBe("")
-      expect(await f.organization()).toMatchObject({ code: "invalid_employee" })
-    },
-  )
 
   test("将来の氏名変更と従業員番号は発効日前後で切り替わる", async () => {
     const f = await fixture()

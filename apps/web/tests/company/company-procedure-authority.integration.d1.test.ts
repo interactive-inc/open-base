@@ -6,7 +6,6 @@ import { CompanyProcedureDecisionValue } from "@open-base/core/company/organizat
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
-import { execSql } from "@tests/system/exec-sql.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
@@ -19,40 +18,35 @@ import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domai
 import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
 
 describe("Company Taskの判断時点の資格", () => {
-  test("旧Account対応を撤去しても公開対応先の従業員変更を保存時に検知する", async () => {
+  test("判断者のアカウントが指す従業員の番号が変われば、保存時に検知する", async () => {
     const fixture = await createExternalIdentityImportTestContext()
+
     expect((await fixture.application.execute(fixture.input)).kind).toBe("applied")
+
     const database = fixture.database
-    const link = await database
-      .prepare("SELECT account_id, employee_id FROM company_account_employee_resource_bindings")
-      .first<{ account_id: string; employee_id: string }>()
-    if (link === null) {
-      throw new Error("public Account correspondence missing")
+    const linked = await database
+      .prepare("SELECT id, account_id FROM company_employees WHERE account_id IS NOT NULL")
+      .first<{ id: string; account_id: string }>()
+
+    if (linked === null) {
+      throw new Error("Account correspondence missing")
     }
-    await execSql(database, "DROP TRIGGER IF EXISTS company_account_employee_links_delete_guard")
-    await database
-      .prepare("DELETE FROM company_account_employee_links WHERE account_id = ?1")
-      .bind(link.account_id)
-      .run()
+
     const guard = await new CompanyAuthoritySnapshotGuard(createContext(database)).execute({
       employeeCodes: [],
-      accountIds: [new AccountIdValue({ value: link.account_id }).value],
+      accountIds: [new AccountIdValue({ value: linked.account_id }).value],
     })
+
     if (guard instanceof Error) {
       throw guard
     }
+
+    await database.batch([guard])
     await database
-      .prepare(`UPDATE company_workforce_resource_bindings
-        SET lifecycle_revision = lifecycle_revision + 1
-        WHERE resource_type = 'employee' AND employee_id = ?1`)
-      .bind(link.employee_id)
+      .prepare("UPDATE company_employees SET code = 'RENUMBERED' WHERE id = ?1")
+      .bind(linked.id)
       .run()
-    expect(
-      await database.batch([guard]).then(
-        () => null,
-        (cause: unknown) => cause,
-      ),
-    ).toBeInstanceOf(Error)
+    await expect(database.batch([guard])).rejects.toThrow()
   })
 
   test("両製品の実migrationで、従業員指定の再検査と保存時の変更検知を行う", async () => {

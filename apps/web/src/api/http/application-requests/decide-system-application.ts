@@ -277,14 +277,6 @@ export async function decideSystemApplication(
       dueAt: proposal.currentTaskDueAt,
       decidedAt: input.decidedAt,
     }))
-  if (
-    hasCurrentAuthority instanceof CompanyConflictError &&
-    hasCurrentAuthority.code === "organization_revision_conflict"
-  ) {
-    return new ConflictError("decision authority changed during approval", "authority_changed", {
-      cause: hasCurrentAuthority,
-    })
-  }
   if (hasCurrentAuthority instanceof Error) {
     return new ForbiddenError("decision authority cannot be revalidated", "forbidden", {
       cause: hasCurrentAuthority,

@@ -1,173 +1,115 @@
-import type { Context } from "@open-base/core/lib/database/execution-context"
-import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { ProcedureAuthorityCriterion } from "@open-base/core/company/organization/domain/values/procedure-authority-criterion.value"
-import { ResolveCanonicalOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-canonical-organization-authority.adapter"
-import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-reporting-relations-read.adapter"
-import { ReadCompanyDay } from "@open-base/core/company/revision/interface/queries/read-company-day"
 import {
-  CompanyOperationError,
   CompanyConflictError,
-  CompanyUnavailableError,
+  CompanyOperationError,
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-import { sql } from "drizzle-orm"
-import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
-import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { ResolveOrganizationalAuthorityService } from "@open-base/core/company/organization/domain/services/resolve-organizational-authority.service"
+import type { ProcedureAuthorityCriterion } from "@open-base/core/company/organization/domain/values/procedure-authority-criterion.value"
+import { CanonicalOrganizationAuthorityEvidenceAdapter } from "@open-base/core/company/organization/infrastructure/adapters/canonical-organization-authority-evidence.adapter"
+import { ReadWorkforceDay } from "@open-base/core/company/organization/interface/queries/read-workforce-day"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 
-type Resolution = Exclude<
-  Awaited<
-    ReturnType<
-      ResolveCanonicalOrganizationAuthorityAdapter["resolveCanonicalOrganizationAuthority"]
-    >
-  >,
-  Error
->
-
-async function readOrganizationRevision(c: Context): Promise<number | CompanyOperationError> {
-  try {
-    const revision = await toD1Statement(
-      c.env.DB,
-      sql`SELECT revision FROM ${organizationLifecycleState} WHERE id = 1`,
-    ).first<number>("revision")
-
-    return revision === null
-      ? new CompanyUnavailableError(
-          "組織 revision がありません",
-          "organization_snapshot_unavailable",
-        )
-      : revision
-  } catch (cause) {
-    return new CompanyUnavailableError(
-      "組織 revision を読み出せません",
-      "organization_snapshot_unavailable",
-      { cause },
-    )
-  }
-}
-
-async function resolveSnapshot(
-  c: Context,
-  resolvedAt: string,
-): Promise<Resolution["snapshot"] | CompanyOperationError> {
-  const asOf = new ResolveCompanyBusinessDateService().resolve({
-    now: resolvedAt,
-    timeZone: c.env.COMPANY_TIME_ZONE,
-  })
-  if (typeof asOf !== "string") {
-    return new CompanyUnexpectedError("判断資格の基準日を解決できません", { cause: asOf })
-  }
-
-  const organizationRevision = await readOrganizationRevision(c)
-  const companyRevision = await new CompanyReportingRelationsReadAdapter(c).readRevision()
-  if (!companyRevision.ok) {
-    return new CompanyUnavailableError(
-      "Company revisionを読み出せません",
-      "organization_snapshot_unavailable",
-      { cause: companyRevision.cause },
-    )
-  }
-  return organizationRevision instanceof CompanyOperationError
-    ? organizationRevision
-    : {
-        schemaVersion: 1,
-        source: "lifecycle",
-        asOf,
-        organizationRevision,
-        companyRevision: companyRevision.revision,
-      }
-}
-
-function revisionConflict(): CompanyConflictError {
-  return new CompanyConflictError(
-    "組織 revision が変化したため判断資格を固定できません",
-    "organization_revision_conflict",
-  )
-}
-
-type ResolutionInput = {
+type ResolutionInput = Readonly<{
   subjectEmployeeId: EmployeeId | null
   criteria: ReadonlyArray<ProcedureAuthorityCriterion>
   resolvedAt: string
   targetDepartmentCode?: string | null
-}
+}>
+
+type Resolution = Readonly<{
+  /** 候補を選んだ時点の会社。証拠と一緒に残す。 */
+  snapshot: Readonly<{ asOf: string; organizationRevision: number; companyRevision: number }>
+  candidates: ReadonlyArray<
+    Readonly<{
+      employeeId: EmployeeId
+      accountId: AccountIdValue["value"]
+      qualification: Readonly<{
+        criterionIndex: number
+        evidence: Readonly<Record<string, unknown>>
+      }>
+    }>
+  >
+}>
 
 export class ResolveOrganizationalAuthorityCandidatesAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  /** canonical Company組織だけから判断候補と変更不能な証拠snapshotを解決する。 */
+  /** 営業日の会社の状態から、判断の候補と、変更不能な証拠を決める。 */
   async resolveOrganizationalAuthorityCandidates(
     input: ResolutionInput,
   ): Promise<Resolution | CompanyOperationError> {
-    const snapshot = await resolveSnapshot(this.c, input.resolvedAt)
+    const asOf = new ResolveCompanyBusinessDateService().resolve({
+      now: input.resolvedAt,
+      timeZone: this.c.env.COMPANY_TIME_ZONE,
+    })
 
-    if (snapshot instanceof CompanyOperationError) {
-      return snapshot
+    if (typeof asOf !== "string") {
+      return new CompanyUnexpectedError("判断資格の基準日を解決できません", { cause: asOf })
     }
 
-    try {
-      const employeeRows = await new ReadCompanyDay(this.c).execute<
-        Readonly<{ id: EmployeeId; code: string | null }>
-      >({
-        selection: sql`SELECT id, code FROM day_employees`,
-        asOf: CalendarDateValue.restore(snapshot.asOf),
-      })
+    const day = await new ReadWorkforceDay(this.c).execute({
+      asOf: CalendarDateValue.restore(asOf),
+    })
 
-      if (employeeRows instanceof Error) {
-        return new CompanyUnavailableError(
-          "従業員情報を読み出せません",
-          "organization_snapshot_unavailable",
-          { cause: employeeRows },
-        )
-      }
+    if (day instanceof CompanyOperationError) {
+      return day
+    }
 
-      const resolution = await new ResolveCanonicalOrganizationAuthorityAdapter(
-        this.c,
-      ).resolveCanonicalOrganizationAuthority({
-        subjectEmployeeId: input.subjectEmployeeId,
-        criteria: input.criteria,
-        employeeRows,
-        targetDepartmentCode: input.targetDepartmentCode ?? null,
-        asOf: snapshot.asOf,
-      })
+    const accounts = await new SystemAccountDirectory(this.c).findMany(
+      day.accountLinks.flatMap((link) =>
+        AccountIdValue.isValid(link.accountId) ? [link.accountId] : [],
+      ),
+    )
 
-      if (resolution instanceof CompanyOperationError) {
-        return resolution
-      }
+    if (accounts instanceof Error) {
+      return new CompanyUnexpectedError("組織上の判断資格を解決できません", { cause: accounts })
+    }
 
-      const finalOrganizationRevision = await readOrganizationRevision(this.c)
+    const candidates = new ResolveOrganizationalAuthorityService().resolve({
+      day,
+      subjectEmployeeId: input.subjectEmployeeId,
+      criteria: input.criteria,
+      targetUnitCode: input.targetDepartmentCode ?? null,
+      activeAccountIds: new Set(
+        accounts.filter((account) => account.status === "active").map((account) => account.id),
+      ),
+    })
 
-      if (finalOrganizationRevision instanceof CompanyOperationError) {
-        return finalOrganizationRevision
-      }
+    if (candidates instanceof Error) {
+      return new CompanyConflictError(
+        "組織投影が不整合なため判断資格を固定できません",
+        candidates.code,
+        { cause: candidates },
+      )
+    }
 
-      const finalCompanyRevision = await new CompanyReportingRelationsReadAdapter(
-        this.c,
-      ).readRevision()
-
-      if (!finalCompanyRevision.ok) {
-        return new CompanyUnavailableError(
-          "Company revisionを読み出せません",
-          "organization_snapshot_unavailable",
-          { cause: finalCompanyRevision.cause },
-        )
-      }
-
-      if (
-        snapshot.organizationRevision !== resolution.snapshot.organizationRevision ||
-        finalOrganizationRevision !== resolution.snapshot.organizationRevision ||
-        snapshot.companyRevision !== resolution.snapshot.companyRevision ||
-        finalCompanyRevision.revision !== resolution.snapshot.companyRevision
-      ) {
-        return revisionConflict()
-      }
-
-      return resolution
-    } catch (cause) {
-      return new CompanyUnexpectedError("組織上の判断資格を解決できません", { cause })
+    return {
+      snapshot: {
+        asOf: day.asOf,
+        organizationRevision: day.organizationRevision,
+        companyRevision: day.companyRevision,
+      },
+      candidates: candidates.map((candidate) => ({
+        employeeId: candidate.employeeId,
+        accountId: new AccountIdValue({ value: candidate.accountId }).value,
+        qualification: {
+          criterionIndex: candidate.qualification.criterionIndex,
+          evidence: {
+            ...new CanonicalOrganizationAuthorityEvidenceAdapter(this.c).serialize(
+              candidate.qualification.evidence,
+              day.asOf,
+            ),
+            system_account_id: candidate.accountId,
+          },
+        },
+      })),
     }
   }
 }

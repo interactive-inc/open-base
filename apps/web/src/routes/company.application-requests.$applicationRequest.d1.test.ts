@@ -518,10 +518,8 @@ async function setupOverlap() {
 
 test("判断の途中で会社の版が進んだら、権限の不足ではなく競合を返す", async () => {
   const f = await setupOverlap()
-  const database = interruptLocalD1(
-    f.fixture.database,
-    /^\s*SELECT\s+revision\s+FROM\s+company_organizations/,
-    () => f.fixture.write([{ ...f.fixture.resources[0]!, revision: 2 }]),
+  const database = interruptLocalD1(f.fixture.database, /company_resource_effective_periods/, () =>
+    f.fixture.write([{ ...f.fixture.resources[0]!, revision: 2 }]),
   )
 
   expect(await f.decide("approve", database)).toMatchObject({
