@@ -11,12 +11,12 @@ import { campaignOf } from "@open-base/core/marketing/campaign/test/campaign.tes
 const campaign = campaignOf()
 type Addition = Parameters<CampaignMemberRepository["add"]>[0]
 
-const memberOf = (extra: Partial<{ isExcluded: boolean; refusesCalls: boolean }> = {}) => ({
+const memberOf = (extra: Partial<{ is_excluded: boolean; refuses_calls: boolean }> = {}) => ({
   type: "lead" as const,
   id: crypto.randomUUID(),
-  isExcluded: false,
-  refusesCalls: false,
-  refusesEmail: false,
+  is_excluded: false,
+  refuses_calls: false,
+  refuses_email: false,
   ...extra,
 })
 
@@ -57,8 +57,8 @@ test("対象外の相手とこの手段で断った相手を足さず、足し�
   const members = [
     memberOf(),
     memberOf(),
-    memberOf({ isExcluded: true }),
-    memberOf({ refusesCalls: true }),
+    memberOf({ is_excluded: true }),
+    memberOf({ refuses_calls: true }),
   ]
   const { added, execute } = add({ listed: 1 })
   expect(await execute({ members })).toEqual({ added: 1, already_members: 1, skipped: 2 })

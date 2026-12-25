@@ -7,7 +7,7 @@
 - 多くの相手にまとめて声を掛ける企画と、声を掛ける相手の名簿を、キャンペーンとして記録できるようにした（機能キー `campaign`、権限 `campaign:read` と `campaign:write`、危険度は低）。使うには、更新の前に表を足すmigration（`campaigns`、`campaign_members`）を当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。
   - APIは `GET`・`POST /api/marketing/campaigns` と `DELETE /api/marketing/campaigns/:campaign`、MCPは `campaign_records`、`campaign_save`、`campaign_delete`。
   - ほかのキャンペーンを親にして何段でも束ねられる。親をたどると自分に戻る付け替えは、409の `campaign_cycle` で断る。
-  - 名簿には、リードと社外の人物を、識別子を並べるか、リードの一覧と同じ条件を渡して、まとめて足せる。送り直しても増えない。対象外のリードは足さず、手段が電話なら電話を断った相手、メールなら宣伝のメールを断った相手を足さない。後から断られた相手は、一覧の `is_reachable` が `false` になる。
+  - 名簿には、リードと社外の人物を、識別子を並べるか、リードの一覧と同じ条件を渡して、まとめて足せる。送り直しても増えない。対象外のリードと利用停止にした人物は足さず、手段が電話なら電話を断った相手、メールなら宣伝のメールを断った相手を足さない。後から断られた相手は、一覧の `is_reachable` が `false` になる。
   - 名簿のAPIは `GET`・`POST /api/marketing/campaigns/members`、`POST /api/marketing/campaigns/members/additions`、`DELETE /api/marketing/campaigns/:campaign/members/:type/:record`、人数は `GET /api/marketing/campaigns/summaries`。MCPは `campaign_member_records`、`campaign_member_add`、`campaign_member_save`、`campaign_member_delete`、`campaign_summary`。
   - 名簿に居るリードは `lead_referenced`、人物は `person_referenced` で消さない。Coreの `DeleteLead` と `DeletePerson` を直接呼ぶ利用側は、`IsCampaignMember` の答えを `isReferenced` に含める。
 - 活動が、リード（`lead`）とキャンペーン（`campaign`）も指せるようにした。まだ社外の人物にも組織にも登録していない相手への電話を残せる。指すには、それぞれの参照の権限が要る。活動が指すリードは `lead_referenced`、キャンペーンは `campaign_referenced` で消さない。Coreの `DeleteLead` と `DeleteCampaign` を直接呼ぶ利用側は、`IsReferencedByActivities` の答えも `isReferenced` に含める。

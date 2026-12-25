@@ -39,7 +39,7 @@
 
 ## 他の所有者から指すこと
 
-所属は `external/affiliation`、連絡先と宣伝のメールの同意は `external/contact`、個人の取引先の主体は `external/counterparty` が持ち、人物が記録されていることは `interface/queries` の公開操作で渡す。人物のある版が記録されていることは `interface/queries/has-person-revision` が渡し、個人情報の請求（`compliance/privacy`）が人物の操作で訂正した版を参照として残すときに使う。人物どうしの関係は採用していない提案で、持たない。
+所属は `external/affiliation`、連絡先と宣伝のメールの同意は `external/contact`、個人の取引先の主体は `external/counterparty` が持ち、人物が記録されていることは `interface/queries` の公開操作で渡す。人物のある版が記録されていることは `interface/queries/has-person-revision` が渡し、個人情報の請求（`compliance/privacy`）が人物の操作で訂正した版を参照として残すときに使う。`interface/queries/read-person-statuses` は、渡した人物のうち記録のあるものの今の利用状態を返し、`marketing/campaign` の名簿の入口が、利用停止にした人物を外すときに使う。人物どうしの関係は採用していない提案で、持たない。
 
 ## 検証
 

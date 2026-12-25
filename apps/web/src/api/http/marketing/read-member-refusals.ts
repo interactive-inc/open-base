@@ -1,12 +1,13 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadPersonRefusals } from "@open-base/core/external/contact/interface/queries/read-person-refusals"
+import { ReadPersonStatuses } from "@open-base/core/external/person/interface/queries/read-person-statuses"
 import { ReadLeadRefusals } from "@open-base/core/marketing/lead/interface/queries/read-lead-refusals"
 
 type Member = Readonly<{ type: "lead" | "person"; id: string }>
 
 /**
- * リードと社外の人物が、対象外か、電話と宣伝のメールを断ったかを読む。リードは自分の記録、人物は連絡先の記録で決まる。
- * 記録の無いリードは返さない。人物が記録されているかは確かめない。
+ * リードと社外の人物が、対象外か、電話と宣伝のメールを断ったかを読む。リードは自分の記録で、人物は利用状態と連絡先の記録で
+ * 決まる。記録の無い相手は返さない。
  */
 export async function readMemberRefusals(
   context: Context,
@@ -17,29 +18,22 @@ export async function readMemberRefusals(
     ...new Set(members.filter((member) => member.type === type).map((member) => member.id)),
   ]
 
-  const people = idsOf("person")
-
-  const [leads, refusing] = await Promise.all([
+  const [leads, people, refusing] = await Promise.all([
     new ReadLeadRefusals(context).execute({ ids: idsOf("lead") }),
-    new ReadPersonRefusals(context).execute({ people, on: today }),
+    new ReadPersonStatuses(context).execute({ ids: idsOf("person") }),
+    new ReadPersonRefusals(context).execute({ people: idsOf("person"), on: today }),
   ])
 
   const refusals = new Map(refusing.map((person) => [person.id, person]))
 
   return [
-    ...leads.map((lead) => ({
-      type: "lead" as const,
-      id: lead.id,
-      isExcluded: lead.is_excluded,
-      refusesCalls: lead.refuses_calls,
-      refusesEmail: lead.refuses_email,
-    })),
-    ...people.map((id) => ({
+    ...leads.map((lead) => ({ type: "lead" as const, ...lead })),
+    ...people.map((person) => ({
       type: "person" as const,
-      id,
-      isExcluded: false,
-      refusesCalls: refusals.get(id)?.refuses_calls ?? false,
-      refusesEmail: refusals.get(id)?.refuses_email ?? false,
+      id: person.id,
+      is_excluded: person.status === "inactive",
+      refuses_calls: refusals.get(person.id)?.refuses_calls ?? false,
+      refuses_email: refusals.get(person.id)?.refuses_email ?? false,
     })),
   ]
 }

@@ -10,11 +10,13 @@ export class CampaignChannelValue {
   }
 
   /** 相手に、この手段で声を掛けてよいか。対象外の相手には、どの手段でも掛けない。 */
-  accepts(target: Readonly<{ isExcluded: boolean; refusesCalls: boolean; refusesEmail: boolean }>) {
+  accepts(
+    target: Readonly<{ is_excluded: boolean; refuses_calls: boolean; refuses_email: boolean }>,
+  ) {
     return !(
-      target.isExcluded ||
-      (this.name === "call" && target.refusesCalls) ||
-      (this.name === "email" && target.refusesEmail)
+      target.is_excluded ||
+      (this.name === "call" && target.refuses_calls) ||
+      (this.name === "email" && target.refuses_email)
     )
   }
 }

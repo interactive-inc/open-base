@@ -9,7 +9,6 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { AreKnownPeople } from "@open-base/core/external/person/interface/queries/are-known-people"
 import { AddCampaignMembers } from "@open-base/core/marketing/campaign/application/add-campaign-members"
 import { CampaignMemberRepository } from "@open-base/core/marketing/campaign/infrastructure/repositories/campaign-member.repository"
 import { CampaignRepository } from "@open-base/core/marketing/campaign/infrastructure/repositories/campaign.repository"
@@ -27,11 +26,10 @@ export const POST = factory.createHandlers(
     }
     const actor = await c.var.requireEmployedActor("campaign:write", "campaign:read")
     const named = command.members ?? []
-    const people = named.filter((member) => member.type === "person").map((member) => member.id)
-    if (command.leads !== undefined || named.length > people.length) {
+    if (command.leads !== undefined || named.some((member) => member.type === "lead")) {
       requireReadableFeature(c, actor, { key: "lead", message: "lead_reference_forbidden" })
     }
-    if (people.length > 0) {
+    if (named.some((member) => member.type === "person")) {
       requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
     }
     const today = c.var.businessDateOf(actor.now.toISOString())
@@ -45,13 +43,7 @@ export const POST = factory.createHandlers(
               ...filter,
               owner_employee_id: unassigned ? null : filter.owner_employee_id,
             })
-          ).map((lead) => ({
-            type: "lead" as const,
-            id: lead.id,
-            isExcluded: lead.is_excluded,
-            refusesCalls: lead.refuses_calls,
-            refusesEmail: lead.refuses_email,
-          }))
+          ).map((lead) => ({ type: "lead" as const, ...lead }))
     const campaignRepository = new CampaignRepository(context)
     const campaignMemberRepository = new CampaignMemberRepository(context)
     const addCampaignMembers = new AddCampaignMembers(context, {
@@ -65,8 +57,7 @@ export const POST = factory.createHandlers(
       key: key.data,
       areMembersKnown:
         command.leads !== undefined ||
-        (members.length === new Set(named.map((member) => `${member.type}:${member.id}`)).size &&
-          (await new AreKnownPeople(context).execute({ ids: people }))),
+        members.length === new Set(named.map((member) => `${member.type}:${member.id}`)).size,
       isAssigneeActive:
         command.assignee_employee_id !== null &&
         (await c.var.employees.allActiveOn([command.assignee_employee_id], today)),

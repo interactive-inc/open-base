@@ -17,9 +17,9 @@ type Props = Readonly<{
     Readonly<{
       type: "lead" | "person"
       id: string
-      isExcluded: boolean
-      refusesCalls: boolean
-      refusesEmail: boolean
+      is_excluded: boolean
+      refuses_calls: boolean
+      refuses_email: boolean
     }>
   >
   key: string

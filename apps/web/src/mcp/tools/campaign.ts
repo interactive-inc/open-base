@@ -71,7 +71,7 @@ export function registerCampaignTools(server: McpServer) {
   )
   server.tool(
     "campaign_member_records",
-    "List the members of one campaign, or the campaigns one lead or person is a member of. Only types and IDs are returned: read their names with lead_records or external_person_records, passing the IDs as ids. Never contact a member whose is_reachable is false: they are excluded, or refused this campaign's means of contact, possibly after they were added. Pass status pending to find whom to approach next.",
+    "List the members of one campaign, or the campaigns one lead or person is a member of. Only types and IDs are returned: read their names with lead_records or external_person_records, passing the IDs as ids. Never contact a member whose is_reachable is false: they are excluded or inactive, or refused this campaign's means of contact, possibly after they were added. Pass status pending to find whom to approach next.",
     {
       campaign_id: z.uuid().lowercase().optional(),
       member: z.strictObject(member).optional(),
@@ -93,7 +93,7 @@ export function registerCampaignTools(server: McpServer) {
   )
   server.tool(
     "campaign_member_add",
-    "Add leads or people to a campaign, any number at once, only with explicit user intent. It does not contact anyone. Send either members (types and IDs) or leads (conditions as in lead_records; every matching lead is added, and all leads when no condition is given, so check the matches with lead_records first). Excluded leads are skipped, and so are those who refused calls for a call campaign or marketing email for an email campaign; the response only counts them. People already listed are left as they are, so sending the same request again adds nobody. New members start as pending with the given assignee. Returns added, already_members and skipped.",
+    "Add leads or people to a campaign, any number at once, only with explicit user intent. It does not contact anyone. Send either members (types and IDs) or leads (conditions as in lead_records; every matching lead is added, and all leads when no condition is given, so check the matches with lead_records first). Excluded leads and inactive people are skipped, and so are those who refused calls for a call campaign or marketing email for an email campaign; the response only counts them. People already listed are left as they are, so sending the same request again adds nobody. New members start as pending with the given assignee. Returns added, already_members and skipped.",
     { idempotency_key: z.uuid().lowercase(), addition: campaignMemberAdditionSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, addition }) =>

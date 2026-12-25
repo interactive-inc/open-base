@@ -174,7 +174,7 @@ test("条件に当たるリードを足し、対象外と電話を断ったリ�
   expect(await audited.first("count")).toBe(0)
 })
 
-test("電話を断った人物は電話の名簿に足さず、足した後に断ると掛けてよい相手から外す", async () => {
+test("電話を断った人物と利用停止の人物は電話の名簿に足さず、足した後に断ると掛けてよい相手から外す", async () => {
   const { add, post, campaignWith, members } = await setup([
     ...campaigns,
     ...counterparts,
@@ -184,8 +184,8 @@ test("電話を断った人物は電話の名簿に足さず、足した後に�
     "contact:write",
   ])
   const campaign_id = await campaignWith({ channel: "call" })
-  const [open, closed] = [personOf(), personOf()]
-  for (const person of [open, closed]) {
+  const [open, closed, stopped] = [personOf(), personOf(), { ...personOf(), status: "inactive" }]
+  for (const person of [open, closed, stopped]) {
     expect(await post("external/people", person)).toMatchObject({ status: 200 })
   }
   const phone = contactOf(open.id)
@@ -201,8 +201,8 @@ test("電話を断った人物は電話の名簿に足さず、足した後に�
       status: 200,
     })
   }
-  const both = [open, closed].map((person) => ({ type: "person", id: person.id }))
-  expect(await add({ campaign_id, members: both })).toMatchObject({ added: 1, skipped: 1 })
+  const all = [open, closed, stopped].map((person) => ({ type: "person", id: person.id }))
+  expect(await add({ campaign_id, members: all })).toMatchObject({ added: 1, skipped: 2 })
   expect((await members(`campaign_id=${campaign_id}`)).data).toMatchObject([
     { type: "person", id: open.id, is_reachable: true },
   ])
