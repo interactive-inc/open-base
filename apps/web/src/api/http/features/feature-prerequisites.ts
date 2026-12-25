@@ -15,6 +15,7 @@ export const featurePrerequisites: Readonly<Record<string, ReadonlyArray<string>
   driving: ["vehicle"],
   target: ["opportunity", "order"],
   invoice: ["counterparty", "tax"],
+  billing: ["counterparty"],
   expense: ["tax"],
   budget: ["journal"],
   "fixed-asset": ["journal"],

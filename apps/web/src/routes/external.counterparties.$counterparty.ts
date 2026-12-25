@@ -20,6 +20,7 @@ import { IsCounterpartyReferencedByExtensions } from "@open-base/core/app/collec
 import { IsExternalReferencedByInquiries } from "@open-base/core/support/inquiry/interface/queries/is-external-referenced-by-inquiries"
 import { IsCounterpartyReferencedByBankAccounts } from "@open-base/core/external/bank-account/interface/queries/is-counterparty-referenced-by-bank-accounts"
 import { IsCounterpartyReferencedByCreditLimits } from "@open-base/core/external/credit-limit/interface/queries/is-counterparty-referenced-by-credit-limits"
+import { IsCounterpartyReferencedByBillingPlans } from "@open-base/core/accounting/billing/interface/queries/is-counterparty-referenced-by-billing-plans"
 import { DeleteCustomer } from "@open-base/core/external/counterparty/application/delete-customer"
 import { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 
@@ -28,7 +29,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と顧客台帳の変更権限を検査し、読んだ最新の版で取引先を全ての版ごと消す。商談、見積、受注、契約、購買、請求書、入金、経費、仕訳、消費税の登録、案件、ライセンス、問い合わせ、口座、与信の限度額、追加の項目からの参照が残れば断り、版を削除と同じバッチで照合して、消したことを監査に残す
+// @authorization permission - 在籍と顧客台帳の変更権限を検査し、読んだ最新の版で取引先を全ての版ごと消す。商談、見積、受注、契約、購買、請求書、入金、請求の予定、経費、仕訳、消費税の登録、案件、ライセンス、問い合わせ、口座、与信の限度額、追加の項目からの参照が残れば断り、版を削除と同じバッチで照合して、消したことを監査に残す
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -84,6 +85,9 @@ export const DELETE = factory.createHandlers(
         counterpartyId: counterparty,
       })) ||
       (await new IsCounterpartyReferencedByCreditLimits(context).execute({
+        counterpartyId: counterparty,
+      })) ||
+      (await new IsCounterpartyReferencedByBillingPlans(context).execute({
         counterpartyId: counterparty,
       }))
     const result = await deleteCustomer.execute({

@@ -9,6 +9,7 @@ export const featureSlugs = [
   "attendance-shifts",
   "audit",
   "bank-accounts",
+  "billing-plans",
   "budgets",
   "campaigns",
   "client-project",

@@ -90,6 +90,7 @@ export const featureRouteRegistry: Readonly<
     ],
     incident: ["/compliance/incidents", "/compliance/incident-deadlines"],
     invoice: ["/accounting/invoices"],
+    billing: ["/accounting/billing-plans"],
     expense: ["/accounting/expenses"],
   },
   /** 導入する組織が無効にするまで有効の業務。 */

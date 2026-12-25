@@ -140,6 +140,7 @@ const dependencies: Record<string, readonly string[]> = {
     "accounting/tax",
     "accounting/journal",
   ],
+  "accounting/billing": [],
   "governance/shareholder": ["external/organization", "external/person"],
   "governance/resolution": ["company/kernel", "company/officer", "governance/shareholder"],
   "compliance/incident": [

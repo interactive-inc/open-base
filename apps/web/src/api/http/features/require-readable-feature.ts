@@ -21,6 +21,7 @@ type Feature = Readonly<{
     | "order"
     | "organization"
     | "person"
+    | "project"
     | "purchase"
     | "quotation"
     | "shareholder"

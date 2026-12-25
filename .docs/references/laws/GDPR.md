@@ -23,6 +23,7 @@ features:
   - quotations
   - orders
   - signatures
+  - billing-plans
   - activities
   - inquiries
   - surveys

@@ -8,6 +8,7 @@ import { recruitmentCases } from "@/mcp/tests/cases/recruitment"
 import { taxCases } from "@/mcp/tests/cases/tax"
 import { journalCases } from "@/mcp/tests/cases/journal"
 import { invoiceCases } from "@/mcp/tests/cases/invoice"
+import { billingPlanCases } from "@/mcp/tests/cases/billing-plan"
 import { expenseCases } from "@/mcp/tests/cases/expense"
 import { announcementCases } from "@/mcp/tests/cases/announcement"
 import { licenseCases } from "@/mcp/tests/cases/license"
@@ -113,6 +114,7 @@ const cases = [
   taxCases,
   journalCases,
   invoiceCases,
+  billingPlanCases,
   expenseCases,
   announcementCases,
   licenseCases,

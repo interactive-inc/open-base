@@ -7,6 +7,8 @@ import type { routeOperations } from "@/api/route-operations"
  * 失敗にする。統制は各業務に書かず、`api/http/risk/control-operation.ts` が入口で強制する。
  */
 export const operationRiskCatalog = {
+  "GET /accounting/billing-plans": { feature: "billing-plans", level: "medium" },
+  "POST /accounting/billing-plans": { feature: "billing-plans", level: "medium" },
   "GET /accounting/budgets": { feature: "budgets", level: "medium" },
   "POST /accounting/budgets": {
     feature: "budgets",

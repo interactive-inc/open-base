@@ -48,7 +48,7 @@ const deletable: Partial<Record<string, string>> = {
   opportunity:
     "Delete an opportunity with all its versions, including a won or lost one. One that any activity, quotation, order or sales target snapshot still refers to, in any version, or that the latest version of an inquiry points at, is refused.",
   counterparty:
-    "Delete a counterparty with all its versions. One that any opportunity, quotation, order, contract, purchase, invoice, payment, expense, journal entry, tax profile, client project, license, inquiry or extension field still refers to, in any version, is refused; set it inactive instead. Its subject can then be used by another counterparty. The deletion is kept in the audit log.",
+    "Delete a counterparty with all its versions. One that any opportunity, quotation, order, contract, purchase, invoice, payment, billing plan, expense, journal entry, tax profile, client project, license, inquiry, bank account, credit limit or extension field still refers to, in any version, is refused; set it inactive instead. Its subject can then be used by another counterparty. The deletion is kept in the audit log.",
 }
 
 /** 名前が機能のキーと違う台帳と、その機能。 */

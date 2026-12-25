@@ -4,6 +4,11 @@
 
 ## 未リリース
 
+- 一つの取引を、いつ、いくら請求するかの予定と、請求した事実を、請求の予定として記録できるようにした（`.docs/features/accounting/billing-plans.md`。機能キー `billing`、権限 `billing:read`・`billing:write`、危険度は中）。前提の `counterparty` が無効なら無効になる。使うには、更新の前に名前が `billing_plans` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。請求書と仕訳は作らない。
+  - APIは `GET`・`POST /api/accounting/billing-plans`、MCPは `billing_plan_records` と `billing_plan_save`。
+  - 総額を、請求する日、支払の期日、額を持つ回に分ける。取り消していない回の合計は、総額を超えない。請求した回は、請求前に戻すまで変えない。回の数に上限は無い。
+  - 元の受注、案件、契約を一つだけ指せ、同じ元の記録の予定は一つだけになる。元の記録の無い取引にも作れる。
+  - 請求の予定が指す取引先と案件は、`counterparty_referenced` と `client_project_referenced` で消さない。Coreの `DeleteCustomer` と `DeleteClientProject` を直接呼ぶ利用側は、`IsCounterpartyReferencedByBillingPlans` と `IsProjectReferencedByBillingPlans` の答えも `isReferenced` に含める。
 - 問い合わせの担当者と、カスタマーハラスメントの引き上げ先のロールは、入口が読んだ答えで確かめる。APIとMCPの応答は変わらない。Coreの `RecordInquiry` を直接呼ぶ利用側は、担当者の主体の種類とアカウントが使えるか（`assignee`。担当者がいなければ `null`）を、`RecordInquiryHarassment` を直接呼ぶ利用側は、引き上げ先のロールが引き上げた事案を読めるか（`canRoleReadEscalated`。引き上げない版では `false`）を渡し、どちらも `directory` を渡さない。`InquiryDirectoryAdapter` は無くした。
 - 会社の情報を読むたびに、会社の台帳の全ての版を読んでいたのをやめた。会社の情報の版だけを読む。
 - 人事の理由を伏せる人が会社の変更の一覧と版の履歴を読むたびに、会社の台帳の全ての版を読んでいたのをやめた。返す版と同じ操作の版だけを読む。答えは変わらない。

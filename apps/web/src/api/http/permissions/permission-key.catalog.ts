@@ -52,6 +52,7 @@ import { PRIVACY_PERMISSION_KEYS } from "@open-base/core/compliance/privacy/perm
 import { INCIDENT_PERMISSION_KEYS } from "@open-base/core/compliance/incident/permissions"
 import { WHISTLEBLOWING_PERMISSION_KEYS } from "@open-base/core/compliance/whistleblowing/permissions"
 import { INVOICE_PERMISSION_KEYS } from "@open-base/core/accounting/invoice/permissions"
+import { BILLING_PERMISSION_KEYS } from "@open-base/core/accounting/billing/permissions"
 import { EXPENSE_PERMISSION_KEYS } from "@open-base/core/accounting/expense/permissions"
 import { QUOTATION_PERMISSION_KEYS } from "@open-base/core/commerce/quotation/permissions"
 import { ACTIVITY_PERMISSION_KEYS } from "@open-base/core/commerce/activity/permissions"
@@ -119,6 +120,7 @@ const PERMISSION_KEYS = [
   ...INCIDENT_PERMISSION_KEYS,
   ...WHISTLEBLOWING_PERMISSION_KEYS,
   ...INVOICE_PERMISSION_KEYS,
+  ...BILLING_PERMISSION_KEYS,
   ...EXPENSE_PERMISSION_KEYS,
   ...QUOTATION_PERMISSION_KEYS,
   ...ACTIVITY_PERMISSION_KEYS,

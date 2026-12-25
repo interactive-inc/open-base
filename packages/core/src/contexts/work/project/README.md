@@ -8,8 +8,8 @@
 
 一覧は、先に一ページの版を選んでから、残った案件の工数だけを足す。取引先、案件、作業日は版の索引、種類と従業員は記録の索引で引くので、どちらの表から読むかをリポジトリが決める。従業員と作業日の両方で絞るときは、その従業員の記録から読む。
 
-他の業務が案件に記録を足すときは、`interface/queries/is-project-open` で最新の版が予定か進行中かを先に確かめる。いまは `work/plan` が使う。
+他の業務が案件に記録を足すときは、`interface/queries/is-project-open` で最新の版が予定か進行中かを先に確かめる。いまは `work/plan` が使う。請求の予定の元にできるかは、`interface/queries/is-customer-project` が、相手の取引先の、取り消していない案件かで答える。最後の請求は案件が終わった後になるので、完了した案件も真になる。
 
-案件と工数は全ての版ごと消せる（`application/delete-client-project`）。工数は工数を記録する権限を持つ人なら誰でも消せる。ログは残さない（`.docs/decisions/015-work-records-leave-no-log.md`）。工数が指す案件は `project_no_revision_delete` のtriggerが、工程と作業報告が指す案件は、入口が `work/plan` の `interface/queries/is-project-referenced-by-plans` を呼び、ユースケースが `client_project_referenced` で断る。理由は省ける。
+案件と工数は全ての版ごと消せる（`application/delete-client-project`）。工数は工数を記録する権限を持つ人なら誰でも消せる。ログは残さない（`.docs/decisions/015-work-records-leave-no-log.md`）。工数が指す案件は `project_no_revision_delete` のtriggerが、工程と作業報告が指す案件と、請求の予定が指す案件は、入口が `work/plan` の `interface/queries/is-project-referenced-by-plans` と `accounting/billing` の `is-project-referenced-by-billing-plans` を呼び、ユースケースが `client_project_referenced` で断る。理由は省ける。
 
 目標、商品・サービス、取引先を消す入口は、`interface/queries` の `is-objective-referenced-by-projects`、`is-offering-referenced-by-projects`、`is-counterparty-referenced-by-projects` を先に呼び、案件の版が指していれば消さない。

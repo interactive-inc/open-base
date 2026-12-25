@@ -22,6 +22,7 @@ import { registerRecruitmentTools } from "@/mcp/tools/recruitment"
 import { registerTaxTools } from "@/mcp/tools/tax"
 import { registerJournalTools } from "@/mcp/tools/journal"
 import { registerInvoiceTools } from "@/mcp/tools/invoice"
+import { registerBillingPlanTools } from "@/mcp/tools/billing-plan"
 import { registerExpenseTools } from "@/mcp/tools/expense"
 import { registerAnnouncementTools } from "@/mcp/tools/announcement"
 import { registerLicenseTools } from "@/mcp/tools/license"
@@ -74,6 +75,7 @@ const featureTools = [
   ["tax", registerTaxTools],
   ["journal", registerJournalTools],
   ["invoice", registerInvoiceTools],
+  ["billing", registerBillingPlanTools],
   ["expense", registerExpenseTools],
   ["announcement", registerAnnouncementTools],
   ["license", registerLicenseTools],
