@@ -33,7 +33,8 @@ export class ReadCommandsBeyondEmployee {
 
   /**
    * 操作の全対象を、その版が従業員本人のものかで照合する。人物とその外部アカウントは、その時点で従業員が指していた
-   * 人物のものを本人とする。
+   * 人物のものを本人とする。`CROSS JOIN` は、渡した操作から順に版を引かせ、単項 + は、従業員一人の版だけを読ませる。
+   * 統計の無いDBでは、会社の全ての版か、会社の版の番号の範囲を読む計画が選ばれるため。
    */
   async execute(props: Props): Promise<ReadonlySet<string>> {
     const rows = await toD1Statement(
@@ -51,10 +52,10 @@ export class ReadCommandsBeyondEmployee {
                   CASE r.resource_type WHEN 'person' THEN r.resource_id ELSE json_extract(r.attributes_json, '$.personId') END
                 AND e.revision = (SELECT max(prior.revision) FROM ${companyResourceRevisions} prior
                   WHERE prior.organization_id = r.organization_id AND prior.resource_type = 'employee'
-                    AND prior.resource_id = ${props.employeeId} AND prior.organization_revision <= r.organization_revision)))
+                    AND prior.resource_id = ${props.employeeId} AND +prior.organization_revision <= r.organization_revision)))
           ), 0)) AS is_own
           FROM json_each(${JSON.stringify([...new Set(props.commandIds)])}) command
-          JOIN ${companyResourceRevisions} r
+          CROSS JOIN ${companyResourceRevisions} r
             ON r.organization_id = ${props.organizationId} AND r.command_id = command.value
           WHERE r.resource_type IN (SELECT value FROM json_each(${JSON.stringify(ReadCommandsBeyondEmployee.personnelTypes)}))
           GROUP BY r.command_id`,

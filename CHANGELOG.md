@@ -6,6 +6,7 @@
 
 - 問い合わせの担当者と、カスタマーハラスメントの引き上げ先のロールは、入口が読んだ答えで確かめる。APIとMCPの応答は変わらない。Coreの `RecordInquiry` を直接呼ぶ利用側は、担当者の主体の種類とアカウントが使えるか（`assignee`。担当者がいなければ `null`）を、`RecordInquiryHarassment` を直接呼ぶ利用側は、引き上げ先のロールが引き上げた事案を読めるか（`canRoleReadEscalated`。引き上げない版では `false`）を渡し、どちらも `directory` を渡さない。`InquiryDirectoryAdapter` は無くした。
 - 会社の情報を読むたびに、会社の台帳の全ての版を読んでいたのをやめた。会社の情報の版だけを読む。
+- 人事の理由を伏せる人が会社の変更の一覧と版の履歴を読むたびに、会社の台帳の全ての版を読んでいたのをやめた。返す版と同じ操作の版だけを読む。答えは変わらない。
 - 契約書や注文書などを、だれに送り、だれが、いつ署名したかを、署名の記録として残せるようにした（`.docs/features/commerce/signatures.md`。機能キー `signature`、権限 `signature:read`・`signature:write`、危険度は中）。署名は外の製品か紙で行い、この機能は送信も、結果の受け取りも、証明書の検証もしない。使うには、更新の前に名前が `signatures` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。
   - APIは `GET`・`POST /api/commerce/signatures` と、書類を返す `GET /api/commerce/signatures/:signature/revisions/:revision/documents/:attachmentId`、MCPは `signature_records` と `signature_save`。書類を開くURLは `record_attachment_url` が示す。
   - 準備（`prepared`）、送付（`sent`）、締結（`completed`）か取り消し（`cancelled`）の順に記録する。紙などで済んだ署名は、最初の版を締結にする。送った後は宛先と原本を変えられず、締結の後は返ってきた書類を足すだけになる。順番が入れ替わって届いた結果と、二度届いた結果は、理由ごとの409で断る。
