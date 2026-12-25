@@ -334,3 +334,106 @@ test("a candidate consolidated from normal and escalation selectors holds a sing
   }
   expect(second.caseStatus).toBe("approved")
 })
+
+/** 従業員番号を順に名指しする段階。最初の人は申請者で、判断者にはなれない。 */
+const named = (indexes: ReadonlyArray<number>): CompanyProcedureStep["approvers"] =>
+  indexes.map((index) => ({
+    type: "employee",
+    employee_code: index === 0 ? "APPLICANT" : `REVIEWER_${index}`,
+  }))
+
+const reviewStep: CompanyProcedureStep = {
+  key: "review",
+  name: "Review",
+  approvers: [],
+  approval_mode: "any",
+  condition_mode: "all",
+  conditions: [],
+  due_days: null,
+  escalation_approvers: [],
+  rejection_behavior: "reject",
+  allow_delegation: true,
+}
+
+test.each([
+  { mode: "any", approvers: [1, 2], excluded: [], required: 1, candidates: [1, 2] },
+  { mode: "all", approvers: [1, 2, 3], excluded: [], required: 3, candidates: [1, 2, 3] },
+  { mode: "minimum", approvers: [1, 2, 3], excluded: [], required: 2, candidates: [1, 2, 3] },
+  { mode: "minimum", approvers: [1, 2], excluded: [2], required: null, candidates: [] },
+  { mode: "all", approvers: [0, 1], excluded: [], required: 1, candidates: [1] },
+  { mode: "all", approvers: [1, 2], excluded: [1], required: 1, candidates: [2] },
+  { mode: "any", approvers: [0], excluded: [], required: null, candidates: [] },
+] as const)(
+  "必要な人数は、申請者と外す人を除いた候補から決め、足りなければ段階を開かない: %j",
+  async (scenario) => {
+    const c = await createProcedureCandidatesTestContext()
+    const step: CompanyProcedureStep = {
+      ...reviewStep,
+      approvers: named(scenario.approvers),
+      approval_mode: scenario.mode,
+      ...(scenario.mode === "minimum" ? { minimum_approvals: 2 } : {}),
+    }
+    const policy = CompanyProcedureDecisionValue.create({
+      approverRoles: [],
+      workflow: { version: 1, steps: [step] },
+    })
+    if (policy instanceof Error) {
+      throw policy
+    }
+    const resolved = await new ResolveCompanyProcedureTask(c.context).resolveCompanyProcedureTask({
+      policy,
+      payload: {},
+      applicant: {
+        employeeId: c.creator.employeeId,
+        employeeCode: "APPLICANT",
+        employmentStatus: null,
+        organizationUnitId: null,
+        organizationUnitCode: null,
+        organizationUnitName: null,
+        positionTitle: null,
+      },
+      activatedAt: c.at,
+      afterTaskKey: null,
+      excludedEmployeeIds: new Set(scenario.excluded.map((index) => c.people[index]!.employeeId)),
+    })
+
+    if (scenario.required === null) {
+      expect(resolved).toMatchObject({ name: "UnresolvableWorkflowStepError", stepKey: "review" })
+      return
+    }
+    if (resolved === null || resolved instanceof Error) {
+      throw resolved ?? new Error("task missing")
+    }
+    expect(resolved.task.requiredApprovals).toBe(scenario.required)
+    expect(resolved.task.candidates.map((candidate) => candidate.accountId)).toEqual(
+      scenario.candidates.map((index) => c.people[index]!.accountId),
+    )
+  },
+)
+
+test("期限を過ぎてから加わる判断者の資格は、期限になるまで認めない", async () => {
+  const c = await createProcedureCandidatesTestContext()
+  const dueAt = new Date(c.at.getTime() + 1000)
+  const isQualified = (index: number, decidedAt: Date, excluded: ReadonlyArray<number> = []) =>
+    new RevalidateCompanyProcedureAuthority(c.context).revalidate({
+      step: {
+        ...reviewStep,
+        approvers: named([1]),
+        escalation_approvers: named([2]),
+        due_days: 1,
+      },
+      representedAccountId: c.people[index]!.accountId,
+      subjectEmployeeId: c.creator.employeeId,
+      targetDepartmentCode: null,
+      excludedEmployeeIds: new Set(excluded.map((each) => c.people[each]!.employeeId)),
+      dueAt,
+      decidedAt,
+    })
+
+  expect(await isQualified(1, c.at)).toBe(true)
+  expect(await isQualified(2, c.at)).toBe(false)
+  expect(await isQualified(1, dueAt)).toBe(true)
+  expect(await isQualified(2, dueAt)).toBe(true)
+  expect(await isQualified(2, dueAt, [2])).toBe(false)
+  expect(await isQualified(3, dueAt)).toBe(false)
+})
