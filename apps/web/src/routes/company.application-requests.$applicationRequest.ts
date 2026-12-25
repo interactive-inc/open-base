@@ -1,10 +1,9 @@
+import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import { reviseSystemApplication } from "@/api/http/application-requests/revise-system-application"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { withdrawSystemApplication } from "@/api/http/application-requests/withdraw-system-application"
-import { toApplicationCurrentStep } from "@/api/http/application-requests/to-application-current-step"
-import { toApplicationStatus } from "@/api/http/application-requests/to-application-status"
 import { factory } from "@/api/http/factory"
 import { jsonPayloadSchema } from "@/lib/json-payload-schema"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
@@ -148,11 +147,12 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
             created_at: attestation.decidedAt.toISOString(),
           })),
         }
+  const state = new ApplicationStateValue({ proposal })
 
   return c.json(
     zAppApplication.parse({
       id: proposal.number,
-      decision_target: toApplicationDecisionTarget(proposal),
+      decision_target: toApplicationDecisionTarget(state),
       can_decide:
         currentCandidate &&
         !attestations.some(
@@ -167,8 +167,8 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
       applicant_name: participantNames.get(proposal.createdByAccountId) ?? "",
       subject: null,
       target_department: null,
-      status: toApplicationStatus(proposal.status),
-      current_step: toApplicationCurrentStep(proposal),
+      status: state.status,
+      current_step: state.currentStep,
       payload: payload.value,
       created_at: proposal.createdAt.toISOString(),
       approvals:
@@ -217,7 +217,7 @@ export const PUT = factory.createHandlers(
     return c.json(
       zAppApplicationUpdated.parse({
         id: result.number,
-        status: toApplicationStatus(result.status),
+        status: ApplicationStateValue.statusOf(result.status),
         payload: payload.value,
       }),
       200,

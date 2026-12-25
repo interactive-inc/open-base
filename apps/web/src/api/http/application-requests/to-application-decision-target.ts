@@ -1,11 +1,11 @@
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
+import type { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
 
-/** 本文と同じProposal snapshotから、判断時に送り返す参照を作る。 */
-export function toApplicationDecisionTarget(proposal: SystemProposalView) {
+/** 判断するときに送り返してもらう対象を、応答の形にする。 */
+export function toApplicationDecisionTarget(state: ApplicationStateValue) {
   return {
-    proposal_version: proposal.version,
-    proposal_digest: proposal.digest,
-    task_key: proposal.currentTaskKey ?? proposal.lastTaskKey,
-    task_round: proposal.currentTaskRound ?? proposal.lastTaskRound,
+    proposal_version: state.decisionTarget.proposalVersion,
+    proposal_digest: state.decisionTarget.proposalDigest,
+    task_key: state.decisionTarget.taskKey,
+    task_round: state.decisionTarget.taskRound,
   }
 }

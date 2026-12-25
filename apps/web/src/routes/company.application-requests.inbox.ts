@@ -1,3 +1,4 @@
+import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { factory } from "@/api/http/factory"
@@ -5,8 +6,6 @@ import { toListPage } from "@/lib/to-list-page"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { InternalError, UnauthorizedError } from "@/lib/errors"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
-import { toApplicationCurrentStep } from "@/api/http/application-requests/to-application-current-step"
-import { toApplicationStatus } from "@/api/http/application-requests/to-application-status"
 import { z } from "zod"
 
 /** 承認待ち一覧（GET /application-requests/inbox）の 1 件。applicant_name を含む。 */
@@ -70,14 +69,17 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
 
   return c.json(
     zAppApplicationInboxList.parse({
-      data: result.proposals.map((proposal) => ({
-        id: proposal.number,
-        template_name: proposal.title,
-        applicant_name: names.get(proposal.createdByAccountId) ?? "",
-        current_step: toApplicationCurrentStep(proposal),
-        status: toApplicationStatus(proposal.status),
-        created_at: proposal.createdAt.toISOString(),
-      })),
+      data: result.proposals.map((proposal) => {
+        const state = new ApplicationStateValue({ proposal })
+        return {
+          id: proposal.number,
+          template_name: proposal.title,
+          applicant_name: names.get(proposal.createdByAccountId) ?? "",
+          current_step: state.currentStep,
+          status: state.status,
+          created_at: proposal.createdAt.toISOString(),
+        }
+      }),
       total: result.total,
     }),
     200,

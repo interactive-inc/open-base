@@ -1,3 +1,4 @@
+import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
 import { factory } from "@/api/http/factory"
 import { toListPage } from "@/lib/to-list-page"
@@ -5,8 +6,6 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { InternalError, UnauthorizedError } from "@/lib/errors"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
-import { toApplicationCurrentStep } from "@/api/http/application-requests/to-application-current-step"
-import { toApplicationStatus } from "@/api/http/application-requests/to-application-status"
 import { z } from "zod"
 
 /** 本人の申請一覧（GET /application-requests/me）の 1 件。template_id と payload を含む。 */
@@ -61,12 +60,13 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
     if (payload instanceof Error) {
       throw new InternalError("invalid application payload", { cause: payload })
     }
+    const state = new ApplicationStateValue({ proposal })
     return {
       id: proposal.number,
       template_id: proposal.procedureNumber,
       template_name: proposal.title,
-      status: toApplicationStatus(proposal.status),
-      current_step: toApplicationCurrentStep(proposal),
+      status: state.status,
+      current_step: state.currentStep,
       payload: payload.value,
       created_at: proposal.createdAt.toISOString(),
     }

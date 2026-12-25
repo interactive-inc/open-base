@@ -1,3 +1,4 @@
+import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
 import { factory } from "@/api/http/factory"
@@ -9,9 +10,6 @@ import { toListPage } from "@/lib/to-list-page"
 import { z } from "zod"
 import { zEmployeeId } from "@/api/http/company/employee-id.schema"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
-import { toApplicationCurrentStep } from "@/api/http/application-requests/to-application-current-step"
-import { toApplicationStatus } from "@/api/http/application-requests/to-application-status"
-import { toSystemStatuses } from "@/api/http/application-requests/to-system-statuses"
 
 // @authorization permission - application:read:all保持者だけに限定する
 export const GET = factory.createHandlers(
@@ -52,7 +50,8 @@ export const GET = factory.createHandlers(
     const result = await systemProposalQuery(c).list({
       creatorAccountIds,
       actorAccountId: null,
-      statuses: toSystemStatuses(query.status),
+      statuses:
+        query.status === undefined ? null : ApplicationStateValue.systemStatusesOf(query.status),
       procedureKey:
         query.template_code === undefined || query.template_code === ""
           ? null
@@ -83,6 +82,7 @@ export const GET = factory.createHandlers(
       zAppApplicationAdminList.parse({
         data: result.proposals.map((proposal) => {
           const participant = participantByAccount.get(proposal.createdByAccountId)
+          const state = new ApplicationStateValue({ proposal })
           return {
             id: proposal.number,
             template_code: proposal.procedureKey,
@@ -91,8 +91,8 @@ export const GET = factory.createHandlers(
             applicant_id: participant?.employeeId ?? null,
             applicant_name: participant?.employeeName ?? "",
             applicant_dept_name: participant?.departmentName ?? null,
-            current_step: toApplicationCurrentStep(proposal),
-            status: toApplicationStatus(proposal.status),
+            current_step: state.currentStep,
+            status: state.status,
             created_at: proposal.createdAt.toISOString(),
           }
         }),

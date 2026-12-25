@@ -1,7 +1,6 @@
+import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
 import { reviseSystemApplication } from "@/api/http/application-requests/revise-system-application"
 import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
-import { toApplicationCurrentStep } from "@/api/http/application-requests/to-application-current-step"
-import { toApplicationStatus } from "@/api/http/application-requests/to-application-status"
 import { InternalError, UnauthorizedError } from "@/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { jsonPayloadSchema } from "@/lib/json-payload-schema"
@@ -38,11 +37,12 @@ export const POST = factory.createHandlers(
     if (payload instanceof Error) {
       throw new InternalError("invalid application payload", { cause: payload })
     }
+    const state = new ApplicationStateValue({ proposal: result })
     return c.json(
       {
         id: result.number,
-        status: toApplicationStatus(result.status),
-        current_step: toApplicationCurrentStep(result),
+        status: state.status,
+        current_step: state.currentStep,
         payload: payload.value,
       },
       200,
