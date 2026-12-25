@@ -12,7 +12,9 @@ const rowSchema = z.strictObject({
   expected_revision: z.union([z.literal(0), z.literal(1)]),
   quotation_id: z.uuid(),
   quotation_revision: z.number().int().min(2).max(2147483647),
-  application_number: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  application_number: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
+  /** 申請番号の無い受注だけが持つ、承認を省いた理由。 */
+  approval_waiver: z.literal("list_price").optional(),
   confirmation_reference: z.string().trim().min(1).max(300),
   status: z.enum(["confirmed", "cancelled"]),
   reason: z.string().trim().min(1).max(1000),
@@ -85,7 +87,7 @@ export class OrderRepository {
   private restore(json: string): OrderEntity {
     const row = rowSchema.parse(JSON.parse(json))
 
-    return new OrderEntity({
+    const order = new OrderEntity({
       id: row.id,
       revision: row.expected_revision === 0 ? 1 : 2,
       quotationId: row.quotation_id,
@@ -96,6 +98,13 @@ export class OrderRepository {
       reason: row.reason,
       agreement: new OrderAgreementValue(row.agreement),
     })
+
+    // 承認を省いた理由は申請番号の有無から導けるので、保存した値と違えば壊れた記録として扱う。
+    if (order.approvalWaiver !== row.approval_waiver) {
+      throw new Error("inconsistent order")
+    }
+
+    return order
   }
 
   private toRow(order: OrderEntity): z.infer<typeof rowSchema> {
@@ -105,6 +114,7 @@ export class OrderRepository {
       quotation_id: order.quotationId,
       quotation_revision: order.quotationRevision,
       application_number: order.applicationNumber,
+      approval_waiver: order.approvalWaiver,
       confirmation_reference: order.confirmationReference,
       status: order.status,
       reason: order.reason,

@@ -230,7 +230,7 @@ for (const [name, path, record] of [
       expected_revision: 0,
       quotation_id: quotation.id,
       quotation_revision: 2,
-      application_number: 1,
+      application_number: null,
       confirmation_reference: "CONF-01",
       status: "confirmed",
       reason: "Received",

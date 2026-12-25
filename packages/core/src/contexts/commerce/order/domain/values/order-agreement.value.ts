@@ -116,4 +116,14 @@ export class OrderAgreementValue {
     this.terms = value.terms
     Object.freeze(this)
   }
+
+  /** 値引きが無く、どの明細の単価も、値引きの前の単価以上か。値引きの前の単価を書いていない明細があれば false。 */
+  get isAtListPrice() {
+    return this.lines.every(
+      (item) =>
+        item.discount_minor === 0 &&
+        item.list_unit_minor !== undefined &&
+        item.unit_minor >= item.list_unit_minor,
+    )
+  }
 }

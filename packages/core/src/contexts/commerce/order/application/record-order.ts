@@ -17,7 +17,8 @@ type Props = Readonly<{
   expected_revision: 0 | 1
   quotation_id: string
   quotation_revision: number
-  application_number: number
+  /** 見積の承認の申請番号。承認を省いて受注するなら null。 */
+  application_number: number | null
   confirmation_reference: string
   status: "cancelled" | "confirmed"
   reason: string
@@ -25,6 +26,8 @@ type Props = Readonly<{
   procedure: string | undefined
   /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
   submission: SubmissionEvidence | ApplicationError | null
+  /** 値引きも単価の引き下げも無い見積の承認を省くと、導入先が決めているか。 */
+  isApprovalWaivedAtListPrice: boolean
   /** 取り消していない案件に割り当てているか。案件は受注を参照する側なので、入口が読んで渡す。 */
   isAllocated: boolean
   /** 指定の版で提出した見積の本文と、提出した人と時刻。提出した版が無いか、取消なら null。 */
@@ -85,12 +88,8 @@ export class RecordOrder {
       return this.deps.orderRepository.save(cancelled, props.key)
     }
 
-    if (loaded.confirmed) {
+    if (loaded.confirmed || change.expectedRevision !== 0) {
       return new ConflictError("invalid_order_transition")
-    }
-
-    if (!props.procedure) {
-      return new UnavailableError("order_approval_unavailable")
     }
 
     if (!props.quotation) {
@@ -101,8 +100,39 @@ export class RecordOrder {
       return new ConflictError("order_quotation_outdated")
     }
 
+    const approval =
+      change.applicationNumber === null ? null : this.verifyApproval(props, props.quotation)
+
+    if (approval instanceof ApplicationError) {
+      return approval
+    }
+
+    const order = OrderEntity.confirm(
+      change,
+      new ApprovedQuotationValue({
+        approval,
+        isWaivedAtListPrice: props.isApprovalWaivedAtListPrice,
+        payload: props.quotation.payload,
+      }),
+    )
+
+    if (!order) {
+      return new ConflictError(
+        change.applicationNumber === null ? "order_approval_required" : "invalid_order_transition",
+      )
+    }
+
+    return this.deps.orderRepository.save(order, props.key)
+  }
+
+  /** 見積の通貨を扱う手続きで、提出した人の申請を本人以外が承認したことを確かめる。 */
+  private verifyApproval(props: Props, quotation: NonNullable<Props["quotation"]>) {
+    if (!props.procedure) {
+      return new UnavailableError("order_approval_unavailable")
+    }
+
     const procedure = new ApprovalProcedureValue({ configured: props.procedure }).forCurrency(
-      props.quotation.payload.currency,
+      quotation.payload.currency,
     )
 
     if (!procedure) {
@@ -111,8 +141,8 @@ export class RecordOrder {
 
     const approval = ApprovedSubmission.verify({
       submission: props.submission,
-      author: props.quotation.submittedBy,
-      submittedAt: props.quotation.submittedAt,
+      author: quotation.submittedBy,
+      submittedAt: quotation.submittedAt,
       procedure,
     })
 
@@ -124,18 +154,6 @@ export class RecordOrder {
       return new ConflictError("order_approval_invalid", undefined, { cause: approval })
     }
 
-    const order = OrderEntity.confirm(
-      change,
-      new ApprovedQuotationValue({
-        approval,
-        payload: props.quotation.payload,
-      }),
-    )
-
-    if (!order) {
-      return new ConflictError("invalid_order_transition")
-    }
-
-    return this.deps.orderRepository.save(order, props.key)
+    return approval
   }
 }

@@ -12,6 +12,7 @@ import { IsQuotationCurrent } from "@open-base/core/commerce/quotation/interface
 import { ReadSubmittedQuotation } from "@open-base/core/commerce/quotation/interface/queries/read-submitted-quotation"
 import { IsOrderAllocated } from "@open-base/core/work/project/interface/queries/is-order-allocated"
 import { orderInputSchema } from "@/api/http/commerce/order-input"
+import { parseOrderApprovalWaiver } from "@/api/http/commerce/parse-order-approval-waiver"
 import { RecordOrder } from "@open-base/core/commerce/order/application/record-order"
 import { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -37,7 +38,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と受注台帳の変更権限を検査する
+// @authorization permission - 在籍と受注台帳の変更権限を検査し、受注の確定はSystemの承認か、承認を省くという導入先の決まりに合う見積を求める
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", orderInputSchema),
@@ -83,6 +84,9 @@ export const POST = factory.createHandlers(
         number: command.status === "confirmed" ? command.application_number : null,
         procedure: c.env.SALES_QUOTATION_PROCEDURE,
       }),
+      isApprovalWaivedAtListPrice: parseOrderApprovalWaiver(
+        c.env.ORDER_APPROVAL_WAIVED_AT_LIST_PRICE,
+      ),
       isAllocated: await new IsOrderAllocated(context).execute({ id: command.id }),
       quotation,
       isQuotationCurrent:

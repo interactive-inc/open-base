@@ -66,7 +66,7 @@ export function registerCatalogTools(server: McpServer) {
     [
       "order",
       orderInputSchema,
-      "sales orders backed by an approved quotation and a customer confirmation reference. Confirm or cancel an order without modifying its accepted terms.",
+      "sales orders backed by an approved quotation and a customer confirmation reference. Confirm or cancel an order without modifying its accepted terms. application_number is the approved application of the quotation. Send null only when your company takes orders at list price without an approval: no line may be discounted or offered below its list_unit_minor, and every line must carry one; otherwise it is refused.",
     ],
     [
       "contract",

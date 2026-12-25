@@ -56,7 +56,32 @@ function approvedWith(number: number, body: unknown) {
   if (approval instanceof ApplicationError) {
     throw approval
   }
-  return new ApprovedQuotationValue({ approval, payload })
+  return new ApprovedQuotationValue({ approval, isWaivedAtListPrice: false, payload })
+}
+/** 明細を一部だけ変えた見積を、申請番号なしで受注する。 */
+function confirmWithoutApproval(isWaivedAtListPrice: boolean, ...patches: object[]) {
+  const lines = patches.map((patch) => ({
+    ...agreement.lines[0]!,
+    list_unit_minor: 100,
+    discount_minor: 0,
+    ...patch,
+  }))
+  const total_minor = lines.reduce(
+    (sum, line) => sum + line.quantity * line.unit_minor - line.discount_minor,
+    0,
+  )
+  return OrderEntity.confirm(
+    new OrderChangeValue({ ...confirmation, application_number: null }),
+    new ApprovedQuotationValue({
+      approval: null,
+      isWaivedAtListPrice,
+      payload: {
+        ...payload,
+        total_minor,
+        quotation_terms: JSON.stringify({ ...agreement, lines, total_minor }),
+      },
+    }),
+  )
 }
 function confirmedOrder() {
   const order = OrderEntity.confirm(new OrderChangeValue(confirmation), approvedWith(7, payload))
@@ -81,6 +106,21 @@ test("受注には見積の版と申請番号と金額が一致する承認が�
     ),
   ).toBeNull()
   expect(OrderEntity.confirm(new OrderChangeValue(cancellation), approved)).toBeNull()
+})
+
+test("導入先が決めたときだけ、値引きも単価の引き下げも無い見積を申請番号なしで受注し、理由を残す", () => {
+  expect(confirmWithoutApproval(false, {})).toBeNull()
+  expect(confirmWithoutApproval(true, {}, { unit_minor: 101 })).toMatchObject({
+    applicationNumber: null,
+    approvalWaiver: "list_price",
+  })
+  // 安くした明細か、値引きの前の単価を書いていない明細が一つでもあれば、承認が要る。
+  expect(confirmWithoutApproval(true, {}, { discount_minor: 1 })).toBeNull()
+  expect(confirmWithoutApproval(true, {}, { unit_minor: 99 })).toBeNull()
+  expect(confirmWithoutApproval(true, {}, { list_unit_minor: undefined })).toBeNull()
+  // 高くした明細で、ほかの明細の値引きを埋め合わせることはできない。
+  expect(confirmWithoutApproval(true, { unit_minor: 200 }, { unit_minor: 99 })).toBeNull()
+  expect(confirmedOrder().approvalWaiver).toBeUndefined()
 })
 
 test("手続きの設定は見積と同じ通貨のときだけ使う", () => {

@@ -242,13 +242,14 @@ const permissions = [
 
 const reviewed = "quotation_review@1:JPY"
 
-/** 取引先、商品、商談を一つずつ登録し、それぞれの内容と、版を足す関数を返す。 */
-async function prepareSale() {
+/** 取引先、商品、商談を一つずつ登録し、それぞれの内容と、版を足す関数を返す。`settings` は呼び出しのたびに読む。 */
+async function prepareSale(settings: { ORDER_APPROVAL_WAIVED_AT_LIST_PRICE?: string } = {}) {
   const api = await employedApiFixture(
     "/",
     "opportunity,activity,quotation,order,counterparty,organization,offering,person",
     permissions,
     0,
+    settings,
   )
   const save = async (path: string, body: unknown) => {
     const response = await api.call(path, body)
@@ -312,7 +313,7 @@ async function prepareSale() {
     status: "draft",
     reason: "Prepare",
   }
-  const orderOf = (quotationId: string, applicationNumber: number) => ({
+  const orderOf = (quotationId: string, applicationNumber: number | null) => ({
     id: crypto.randomUUID(),
     expected_revision: 0,
     quotation_id: quotationId,
@@ -330,14 +331,19 @@ async function prepareSale() {
 
 type Sale = Awaited<ReturnType<typeof prepareSale>>
 
-/** 見積を下書きして提出し、承認を受けて、申請番号を返す。 */
-async function approveQuotation(sale: Sale, quotation: Sale["quotation"]) {
+/** 見積を下書きして提出する。 */
+async function submitQuotation(sale: Sale, quotation: Sale["quotation"]) {
   await sale.save("commerce/quotations", quotation)
   await sale.save("commerce/quotations", {
     ...quotation,
     expected_revision: 1,
     status: "submitted",
   })
+}
+
+/** 見積を下書きして提出し、承認を受けて、申請番号を返す。 */
+async function approveQuotation(sale: Sale, quotation: Sale["quotation"]) {
+  await submitQuotation(sale, quotation)
   const listed: { data: { approval_payload: Record<string, unknown> }[] } = await (
     await sale.call(`commerce/quotations?id=${quotation.id}`)
   ).json()
@@ -512,4 +518,121 @@ test("省ける項目が無かったころに提出し、承認を待つ見積�
     .bind(order.id)
     .all()
   expect(saved.results).toEqual([{ agreement: terms }, { agreement: terms }])
+})
+
+/** 商品に定価100のプランを足し、明細がそのプランの定価を写した見積を、明細の一部だけを変えて作る関数を返す。 */
+async function preparePricedQuotation(sale: Sale) {
+  const plan = {
+    id: crypto.randomUUID(),
+    name: "Standard",
+    prices: [{ currency: "JPY", amount_minor: 100, starts_on: "2020-01-01", ends_on: null }],
+  }
+  await sale.save("catalog/offerings", { ...sale.product, expected_revision: 1, plans: [plan] })
+  return (...patches: object[]) => {
+    const lines = patches.map((patch) => ({
+      ...sale.quotation.lines[0]!,
+      offering_revision: 2,
+      plan_id: plan.id,
+      list_unit_minor: 100,
+      discount_minor: 0,
+      ...patch,
+    }))
+    return {
+      ...sale.quotation,
+      id: crypto.randomUUID(),
+      lines,
+      total_minor: lines.reduce(
+        (sum, line) => sum + line.quantity * line.unit_minor - line.discount_minor,
+        0,
+      ),
+    }
+  }
+}
+
+test("承認を省く設定があるときだけ、値引きも単価の引き下げも無い見積を申請番号なしで受注し、省いた理由を残す", async () => {
+  const settings: { ORDER_APPROVAL_WAIVED_AT_LIST_PRICE?: string } = {}
+  const sale = await prepareSale(settings)
+  const quote = await preparePricedQuotation(sale)
+  // 承認の手続きの設定が無くても、承認を省く受注は確定できる。
+  const take = (order: ReturnType<Sale["orderOf"]>, key?: string) =>
+    sale.call("commerce/orders", order, key)
+  const expectRefusal = async (response: Response, status: number, code: string) => {
+    expect(response.status).toBe(status)
+    expect(await response.text()).toContain(code)
+  }
+  const quotation = quote({}, { unit_minor: 120 })
+  await submitQuotation(sale, quotation)
+  const order = sale.orderOf(quotation.id, null)
+
+  await expectRefusal(await take(order), 409, "order_approval_required")
+  settings.ORDER_APPROVAL_WAIVED_AT_LIST_PRICE = "false"
+  await expectRefusal(await take(order), 409, "order_approval_required")
+  settings.ORDER_APPROVAL_WAIVED_AT_LIST_PRICE = "yes"
+  await expectRefusal(await take(order), 503, "order_approval_waiver_setting_invalid")
+  settings.ORDER_APPROVAL_WAIVED_AT_LIST_PRICE = "true"
+
+  for (const patch of [{ discount_minor: 1 }, { unit_minor: 99 }, { list_unit_minor: undefined }]) {
+    const lowered = quote({}, patch)
+    await submitQuotation(sale, lowered)
+    await expectRefusal(await take(sale.orderOf(lowered.id, null)), 409, "order_approval_required")
+  }
+  // 申請番号を書いた受注は、単価を下げていない見積でも承認を確かめる。
+  await expectRefusal(await take(sale.orderOf(quotation.id, 1)), 503, "order_approval_unavailable")
+  await expectRefusal(await sale.take(sale.orderOf(quotation.id, 1)), 409, "order_approval_invalid")
+  // 提出していない見積は、承認を省いても受注できない。
+  const draft = quote({})
+  await sale.save("commerce/quotations", draft)
+  await expectRefusal(await take(sale.orderOf(draft.id, null)), 409, "order_approval_invalid")
+
+  // 承認を省いても、受注の権限は要る。
+  expect(
+    (
+      await sale.call(
+        "commerce/orders",
+        order,
+        undefined,
+        undefined,
+        undefined,
+        sale.fixture.people[1]!,
+      )
+    ).status,
+  ).toBe(403)
+  const key = crypto.randomUUID()
+  expect((await take(order, key)).status).toBe(200)
+  expect(await (await take(order, key)).json()).toEqual({ id: order.id, revision: 1 })
+  await expectRefusal(await take({ ...order, reason: "Other" }, key), 409, "idempotency_key_reused")
+  // 申請番号の無い受注は何件でも確定できるが、同じ見積からは、同時に確定しても一つだけ受注になる。
+  const next = quote({})
+  await submitQuotation(sale, next)
+  const rivals = await Promise.all(
+    [sale.orderOf(next.id, null), sale.orderOf(next.id, null)].map((rival) => take(rival)),
+  )
+  expect(rivals.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
+
+  // 設定を戻した後も取り消せて、どの版でも省いた理由を読める。
+  delete settings.ORDER_APPROVAL_WAIVED_AT_LIST_PRICE
+  const cancelled = { ...order, expected_revision: 1, status: "cancelled", reason: "Withdrawn" }
+  await expectRefusal(await take({ ...cancelled, application_number: 1 }), 409, "invalid_order")
+  expect((await take(cancelled)).status).toBe(200)
+  const waived = { application_number: null, approval_waiver: "list_price" }
+  expect(
+    await (await sale.call(`commerce/orders?id=${order.id}&history=true`)).json(),
+  ).toMatchObject({
+    data: [
+      { status: "cancelled", ...waived },
+      { status: "confirmed", ...waived },
+    ],
+  })
+})
+
+test("承認を省く設定があっても、承認を受けた受注は申請番号を持ち、省いた理由を持たない", async () => {
+  const sale = await prepareSale({ ORDER_APPROVAL_WAIVED_AT_LIST_PRICE: "true" })
+  const quotation = (await preparePricedQuotation(sale))({ discount_minor: 10 })
+  const order = sale.orderOf(quotation.id, await approveQuotation(sale, quotation))
+  expect((await sale.take(order)).status).toBe(200)
+  const listed: { data: object[] } = await (
+    await sale.call(`commerce/orders?id=${order.id}`)
+  ).json()
+  expect(listed.data[0]).toMatchObject({ application_number: order.application_number })
+  expect(listed.data[0]).not.toHaveProperty("approval_waiver")
 })

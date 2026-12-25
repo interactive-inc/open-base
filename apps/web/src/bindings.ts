@@ -77,6 +77,9 @@ export type Bindings = {
   PROJECT_OFFERING_CONNECTOR?: string
   PROJECT_REFERENCE_DIRECTORY?: { fetch(request: Request): Promise<Response> }
   SALES_QUOTATION_PROCEDURE?: string
+  // 値引きも単価の引き下げも無い見積を、承認なしで受注してよいか（"true" か "false"）。
+  // 未設定なら、すべての受注に承認を求める。
+  ORDER_APPROVAL_WAIVED_AT_LIST_PRICE?: string
   PURCHASE_REQUEST_PROCEDURE?: string
   RECRUITMENT_OFFER_PROCEDURE?: string
   // 与信の限度額を判断する申請の手続き（`<key>@<revision>`）。未設定なら承認を記録しない。

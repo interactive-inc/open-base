@@ -7,7 +7,7 @@ type Props = Readonly<{
   revision: 1 | 2
   quotationId: string
   quotationRevision: number
-  applicationNumber: number
+  applicationNumber: number | null
   confirmationReference: string
   status: "confirmed" | "cancelled"
   reason: string
@@ -39,7 +39,12 @@ export class OrderEntity {
     Object.freeze(this)
   }
 
-  /** 承認済みの見積から、新しい受注を確定する。 */
+  /** 申請番号の無い受注の、承認を省いた理由。`list_price` は、見積に値引きも単価の引き下げも無かったことを表す。 */
+  get approvalWaiver() {
+    return this.applicationNumber === null ? ("list_price" as const) : undefined
+  }
+
+  /** 承認を受けたか、承認を省ける見積から、新しい受注を確定する。 */
   static confirm(change: OrderChangeValue, approved: ApprovedQuotationValue): OrderEntity | null {
     if (change.status !== "confirmed" || change.expectedRevision !== 0) {
       return null
