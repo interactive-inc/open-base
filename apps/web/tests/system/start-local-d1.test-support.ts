@@ -63,6 +63,12 @@ type Template = Readonly<{
 
 installWorkerdStdioGuard()
 
+/**
+ * 読み込んだ時点の時計。templateと作業ディレクトリの置き場はmachineの全プロセスで共有するので、testが時計を偽にしても、
+ * 使った時刻と古いものを選ぶ時刻は本当の時刻にする。偽の時刻で選ぶと、使用中のtemplateを古いとみなして消しうる。
+ */
+const realNow = Date.now
+
 /** Miniflareが D1 の Durable Object を永続化する、persist directory 内の相対位置。 */
 export const D1_OBJECT_DIRECTORY = join("d1", "miniflare-D1DatabaseObject")
 
@@ -564,7 +570,7 @@ function readCachedTemplate(cache: string): Template | null {
   if (!files.every((file) => existsSync(join(directory, D1_OBJECT_DIRECTORY, file)))) {
     return null
   }
-  const now = new Date()
+  const now = new Date(realNow())
   utimesSync(cache, now, now)
   return {
     directory,
@@ -614,7 +620,7 @@ export function publishTemplate(cache: string, built: Template): Template {
 
 /** 使われなくなった古いkeyのtemplateを消す。 */
 function removeStaleTemplates(root: string, current: string): void {
-  const threshold = Date.now() - TEMPLATE_CACHE_RETENTION_MS
+  const threshold = realNow() - TEMPLATE_CACHE_RETENTION_MS
   for (const entry of readdirSync(root)) {
     const path = join(root, entry)
     if (path === current) {
@@ -708,7 +714,7 @@ function scratchDirectory(): string {
  */
 export function removeAbandonedScratchDirectories(
   root: string = tmpdir(),
-  now: number = Date.now(),
+  now: number = realNow(),
 ): void {
   const threshold = now - UNOWNED_SCRATCH_RETENTION_MS
   for (const entry of readdirSync(root)) {

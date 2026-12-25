@@ -2,7 +2,15 @@ import { spawn } from "node:child_process"
 import { once } from "node:events"
 import { afterEach, beforeEach, describe, expect, vi, test } from "vitest"
 import type { Mock } from "vitest"
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
@@ -173,8 +181,9 @@ describe("startRuntime", () => {
   })
 })
 
+const hour = 60 * 60 * 1000
+
 describe("強制終了で残った作業ディレクトリの片付け", () => {
-  const hour = 60 * 60 * 1000
   let root = ""
 
   beforeEach(() => {
@@ -182,6 +191,7 @@ describe("強制終了で残った作業ディレクトリの片付け", () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     rmSync(root, { recursive: true, force: true })
   })
 
@@ -233,6 +243,13 @@ describe("強制終了で残った作業ディレクトリの片付け", () => {
     expect(existsSync(boundary)).toBe(true)
   })
 
+  test("testが時計を進めたあとでも、作ったばかりの作業ディレクトリは所有者の記録が無くても残す", () => {
+    const fresh = scratch("local-d1-test-unowned-fresh")
+    vi.setSystemTime(Date.now() + 48 * hour)
+    removeAbandonedScratchDirectories(root)
+    expect(existsSync(fresh)).toBe(true)
+  })
+
   test("templateのcacheと他の名前のディレクトリには触れない", async () => {
     const cache = scratch("local-d1-test-template-cache")
     const past = new Date(Date.now() - 2 * hour)
@@ -252,6 +269,7 @@ describe("publishTemplate", () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     rmSync(root, { recursive: true, force: true })
   })
 
@@ -305,5 +323,26 @@ describe("publishTemplate", () => {
 
     expect(published.file).toBe("first-template.sqlite")
     expect(existsSync(join(root, "second"))).toBe(false)
+  })
+
+  test.each([
+    ["二日進めた", 48 * hour],
+    ["二日戻した", -48 * hour],
+  ])("testが時計を%sあとでも、使った時刻と消す古いtemplateは本当の時刻で決める", (_, shift) => {
+    const now = Date.now()
+    const cache = join(root, "cache", "key")
+    const recent = join(root, "cache", "recent")
+    const stale = join(root, "cache", "stale")
+    mkdirSync(recent, { recursive: true })
+    mkdirSync(stale)
+    const longAgo = new Date(now - 25 * hour)
+    utimesSync(stale, longAgo, longAgo)
+
+    vi.useFakeTimers({ now: now + shift })
+    publishTemplate(cache, built("fresh"))
+
+    expect(existsSync(recent)).toBe(true)
+    expect(existsSync(stale)).toBe(false)
+    expect(Math.abs(statSync(cache).mtimeMs - now)).toBeLessThan(hour)
   })
 })
