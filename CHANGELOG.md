@@ -4,6 +4,23 @@
 
 ## 未リリース
 
+- 互換性のない変更。添付を、添付と保全の表だけで使えるようにした（`.docs/decisions/025-keep-attachments-in-their-own-tables.md`）。更新の前に `0084_attachment_preservation_records.sql` と `0085_attachment_scan_state.sql` を当てる。どちらも、写せない行があれば全体が止まって元のまま残る。
+  - `0084` は、保全の表の、監査の表への外部キーを外し、監査の記録のIDだけを残す。記録の引退で凍結したままの添付と、記録の保全の申請が指す紐付け前の添付を、期限の無い保全に直す。要らなければ、保全を解放する。
+  - `0085` は、検査の状態、理由、時刻を添付の行へ移し、`system_attachment_scans` を無くす。この表を読む利用側は、`system_attachments` の `scan_state`、`scan_reason_code`、`scanned_at` を読む。当ててから新しい版を配備するまで、前の版では添付を預ける、取り出す、紐付ける操作が失敗する。続けて配備する。
+  - `copy:tables` で添付の表を取り出すときに要る表は、29から、添付と保全の2になる。
+- 添付を預ける本人が今も有効かを、予約と確定の両方で確かめるようにした。預ける途中でアカウントが止まったか、資格が切れたか、権限が変わったときは、401で断る。行の保存の応答が途切れたときは読み直し、書けていれば成功にする。
+- 紐付け前の添付の取り出し（`GET /api/system/attachments/:attachment`）で、保存先から読めないときと、行を読めないときは、404や500でなく503を返す。取り出しの途中で本人の権限が変わったときも、401で断る。
+- 紐付かない添付の掃除で、消せなかった添付を次の回の後ろへ回すようにした。同じ添付の失敗が続いても、残りの添付を消せる。
+- 添付の保存先で、`att/` の下でないキーを読み書きしないようにした。
+- 添付の閲覧、保全、消去の監査の補足に、要求のIDを足した。保全の監査には版も入る。消去の実行の監査は、案件のID、番号、内容の要約を、許した資格の欄でなく補足に残す。
+- 個人データの消去の権限の無い人には、申請の範囲の誤りや案件の有無より先に、403を返す。
+- 互換性のない変更。Core の添付の処理は、権限を確かめない。入口が確かめ、`withRevisionAccess` で渡す。
+  - 行の読み書きを `AttachmentEntity` と `AttachmentRepository` にまとめた。`AttachmentAdapter`、`AttachmentScanAdapter`、`AttachmentScanEntity`、`StoreEncryptedAttachmentAdapter`、`AttachmentReadGuardAdapter`、`SystemAttachmentEvidenceRepository`、`AttachmentPreservationAuthorizationAdapter` は無くした。
+  - `StoreAttachment` と `ScanAttachment` は `AttachmentEntity` を返す。検査の状態は `scan` でなく `scanState` で読む。`ScanAttachment` には検査器（`scanner`）を渡す。紐付け前の添付は `ReadUnlinkedAttachment` で取り出す。
+  - 消去の `AttachmentErasureRequestAdapter`、`AttachmentErasureDecisionAuditAdapter`、`ExecuteAttachmentErasureAdapter` は、`authentication`、実行する人、時刻を受け取らず、主体から読む。
+  - `AttachmentReconciliationAdapter` を無くした。照合は `ReconcileAttachments` が結果を返し、実行の記録は `SystemBatchJobRunAdapter`、知らせることは入口が受け持つ。
+  - `AuthorizeAuditPolicy` の名前を `AuthorizeAdministratorOperation` に変えた。動きは変わらない。
+- `RevisionAccess` の `audit` に、理由の符号（`reasonCode`）と記録のID（`eventId`）を渡せるようにし、版（`revision`）を省けるようにした。`audit` を自分で作る利用側は、渡された値を残す。
 - 互換性のない変更。`system:admin` が、会社の台帳のほかの権限を兼ねなくなった。`system:admin` でできるのは会社の初期化だけになり、会社の台帳の読み書きは、操作ごとの権限で決まる。
   - 用意しているシステム管理者のロール（`company:root`）には、足りなかった `employee:attributes:read` を `0082_company_open_identifiers.sql` で足す。用意しているどのロールも、これまでできたことが続けてできる。
   - 自分で作ったロールのうち、`system:admin` だけで会社の台帳を読み書きしていたものには、更新の前に権限を足す。会社、組織、定義の読み書きは `org:manage`、人と従業員の閲覧は `employee:read`、等級の履歴と確定した発令の閲覧は `employee:attributes:read`、従業員の編集は `employee:update`、人事発令の確定は `employee:lifecycle:apply`、役員等の任期は `officer:manage`、等級と役職の定義は `grade:manage` と `position:manage`。人と従業員の登録と取消は `org:manage` と `employee:lifecycle:apply`、等級の割当は `org:manage` と `employee_event:manage`、アカウントとの対応は `org:manage` と `account:manage` の両方が要る。足さないと403になる。
