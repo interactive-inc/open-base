@@ -6,7 +6,7 @@
 
 - 互換性のない変更。添付の本体を溜めずに流して預かり、流して返す（`.docs/decisions/036-seal-attachments-in-chunks-and-stream-them.md`）。1つ25MBの上限を外し、要求の本文の上限（1,000,000バイト）も添付を預ける道には掛けない。預けられる大きさは、配備先が受け付ける要求の本体の大きさ（契約で決まる）までになる。
   - 更新の前に、名前が `attachment_chunks` で終わるmigrationを当てる。行、索引、trigger、外部キーは変わらず、これまでの添付は移し替えずに読める。前の版は、migrationの後の表でもそのまま動くが、新しい版が預かった添付は読めない。
-  - 預ける要求は、form-dataをやめ、`POST /api/system/attachments?file_name=<名前>` にファイルをそのまま本体として送る。種類は `Content-Type`、大きさは `Content-Length` で受け取り、大きさが無ければ411（`attachment_length_required`）、届いた量が違えば400（`attachment_byte_size_mismatch`）で断る。`attachment_file_required` と `attachment_byte_size_exceeded` は無くなった。
+  - 預ける要求は、form-dataをやめ、`POST /api/system/attachments?file_name=<名前>` にファイルをそのまま本体として送る。種類は `Content-Type`、大きさは `Content-Length` で受け取り、大きさが無ければ411（`attachment_length_required`）、届いた量が違えば400（`attachment_byte_size_mismatch`）で断る。`attachment_file_required` と `attachment_byte_size_exceeded` は無くなった。ファイル名がURLに入るので、クエリ文字列を配備先の実行ログに残さない設定（`redact_query_string`）を確かめる。
   - 本体を返す二つの道（`GET /api/system/attachments/:attachment` と `GET /api/work/tasks/:task/evidence/:attachment`）は、`Range` の一つの範囲を206で返す。本体に重ならない範囲は416（`attachment_range_not_satisfiable`）で断る。閲覧の監査に、返した範囲（`range`）が残る。
   - 返している途中で本体が壊れていると分かったら、応答を途中で切り、実行ログに `system_attachment_response_failed` を残す。受け取る側は、状態の番号だけでなく、本体を最後まで読めたかを確かめる。
   - 本体を書き終えていない添付は、預けた本人にも返さない（404の `attachment_not_pending`）。

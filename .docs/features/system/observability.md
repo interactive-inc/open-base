@@ -67,7 +67,7 @@ reviewed: 2026-12-19
 
 ## 収集と費用
 
-`apps/web/wrangler.local.json` の observability、upload_source_maps、analytics_engine_datasets、logpush と vars の `OPERATION_LOGS=1` を配備先ごとに検討する。ローカル用の認証設定、DB、ホストは流用しない。ログとトレースの採取率は検証用に 1。運用時は件数と費用を測り、例えばトレースを 0.05 から始める。API の例外は応答に変換するので Issues には出ない。API は前の節の記録で、定期処理などの未処理例外は Issues で調べる。場所の復元にはソースマップを使う。自動の起動ログは無効にし、クエリ文字列のマスキングを指定している。トレースの URL パス、SQL、例外、依存ライブラリの出力は配備前に疑似データで点検する。
+`apps/web/wrangler.local.json` の observability、upload_source_maps、analytics_engine_datasets、logpush と vars の `OPERATION_LOGS=1` を配備先ごとに検討する。ローカル用の認証設定、DB、ホストは流用しない。ログとトレースの採取率は検証用に 1。運用時は件数と費用を測り、例えばトレースを 0.05 から始める。API の例外は応答に変換するので Issues には出ない。API は前の節の記録で、定期処理などの未処理例外は Issues で調べる。場所の復元にはソースマップを使う。自動の起動ログは無効にし、クエリ文字列のマスキングを指定している。クエリ文字列には、預けるファイルの名前や検索の言葉が入る。トレースの URL パス、SQL、例外、依存ライブラリの出力は配備前に疑似データで点検する。
 
 集計は `OPERATION_METRICS` のバインディングで有効になる。環境別にデータセットを分ける。index1 は api、mcp、query、cron、ingress の区分。blob1〜3 は操作、経路、結果。double1〜4 は時間（ミリ秒）、HTTP ステータス、読み取り行数、書き込み行数。該当しない数値は 0。ingress は入口拒否だけを数える。次の SQL は直近 1 時間を操作別に集計する。サンプリング補正後の推計値を監査件数に使わない。
 
