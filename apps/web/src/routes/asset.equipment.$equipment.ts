@@ -6,6 +6,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { IsReferencedByFiles } from "@open-base/core/knowledge/file/interface/queries/is-referenced-by-files"
 import { DeleteAsset } from "@open-base/core/asset/equipment/application/delete-asset"
 import { AssetRepository } from "@open-base/core/asset/equipment/infrastructure/repositories/asset.repository"
 
@@ -14,7 +15,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と備品台帳の変更権限を検査し、備品か施設を読んだ最新の版で全ての版ごと消す。予約のどれかの版が施設を指していれば断る
+// @authorization permission - 在籍と備品台帳の変更権限を検査し、備品か施設を読んだ最新の版で全ての版ごと消す。予約のどれかの版が施設を指しているか、ファイルが付いていれば断る
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -32,7 +33,9 @@ export const DELETE = factory.createHandlers(
     const result = await deleteAsset.execute({
       id,
       expected_revision,
-      isReferenced: await new IsFacilityReferencedByBookings(context).execute({ facilityId: id }),
+      isReferenced:
+        (await new IsFacilityReferencedByBookings(context).execute({ facilityId: id })) ||
+        (await new IsReferencedByFiles(context).execute({ type: "equipment", id })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

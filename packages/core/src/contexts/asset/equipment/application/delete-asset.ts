@@ -10,7 +10,7 @@ type Deps = Readonly<{
 type Props = Readonly<{
   id: string
   expected_revision: number
-  /** 予約のどれかの版が施設を指しているか。指す側は上の業務なので、入口が読んで渡す。 */
+  /** 予約のどれかの版が施設を指しているか、ファイルが付いているか。指す側は上の業務なので、入口が読んで渡す。 */
   isReferenced: boolean
 }>
 

@@ -37,7 +37,7 @@ export function registerScreeningTools(server: McpServer) {
   )
   server.tool(
     "screening_delete",
-    "Delete a request that never had a result, with all its versions. A record that ever had a result is kept and refused with screening_result_retained; correct or cancel it instead. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    "Delete a request that never had a result, with all its versions. A record that ever had a result is kept and refused with screening_result_retained; correct or cancel it instead. One that has a file on it is refused with screening_referenced: unlink or delete the file first. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>

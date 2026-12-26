@@ -36,7 +36,7 @@
 
 ## 削除
 
-誤って入れたリードは、理由を求めずに全ての版ごと消せる（`application/delete-lead`）。断られた記録か宣伝のメールの同意を持つリードは `lead_consent_retained`、ほかのリードの最新の版が残した方として指すリードは `lead_referenced` で断る。ほかの業務の記録が指しているかは、入口が公開の照会で読んで真偽を渡し、指していれば同じ `lead_referenced` で断る。
+誤って入れたリードは、理由を求めずに全ての版ごと消せる（`application/delete-lead`）。断られた記録か宣伝のメールの同意を持つリードは `lead_consent_retained`、ほかのリードの最新の版が残した方として指すリードは `lead_referenced` で断る。ほかの業務の記録が指しているかと、ファイルが付いているかは、入口が公開の照会で読んで真偽を渡し、どちらかなら同じ `lead_referenced` で断る。
 
 ## 他のcontextへの公開
 

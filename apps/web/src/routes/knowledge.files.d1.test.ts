@@ -8,6 +8,7 @@ import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { recordExternalOrganization } from "@tests/external-subject"
 import { grantPermissions } from "@tests/grant-permissions"
+import { registerOpportunityStage } from "@tests/register-opportunity-stage"
 
 const root = "knowledge/files"
 
@@ -439,4 +440,128 @@ test("消すと全ての版と付け先が無くなり、古い版では消さ�
   expect(await audits("file.record.deleted")).toMatchObject([{ target_id: file.id }])
   // 消したファイルの添付は使い終わっているので、同じ依頼を送っても戻らない。
   expect(await save(file)).toMatchObject(refused(409, "file_attachment_invalid"))
+})
+
+test("ファイルが付いた記録は消せず、外すと消せる", async () => {
+  const types = [
+    "activity",
+    "organization",
+    "person",
+    "lead",
+    "opportunity",
+    "project",
+    "campaign",
+    "equipment",
+    "screening",
+  ] as const
+  const tools = await setup([
+    ...types.flatMap((type) => [`${type}:read`, `${type}:write`]),
+    "counterparty:read",
+    "counterparty:write",
+    "screening:request",
+    "opportunity:stage",
+    "offering:read",
+  ])
+  const { call, person, subjectOf, register, recordOf, organizationOf, saved, linkTo } = tools
+  const kept = await organizationOf()
+  const subject = await organizationOf()
+  const customer = await register(
+    "external/counterparties",
+    await subjectOf({
+      id: crypto.randomUUID(),
+      name: "Example Customer",
+      status: "active",
+      relationships: [{ role: "customer", starts_on: null, ends_on: null }],
+      reason: "Register",
+    }),
+  )
+  const targets = {
+    organization: ["external/organizations", (await organizationOf()).id],
+    person: ["external/people", (await recordOf("person")).id],
+    lead: ["marketing/leads", (await recordOf("lead")).id],
+    campaign: ["marketing/campaigns", (await recordOf("campaign")).id],
+    equipment: ["asset/equipment", (await recordOf("equipment")).id],
+    opportunity: [
+      "commerce/opportunities",
+      await register("commerce/opportunities", {
+        name: "Example",
+        customer_id: null,
+        stage_id: (await registerOpportunityStage(call)).id,
+        close_on: null,
+        owner_employee_id: null,
+        organization_unit_id: null,
+        stakeholders: [],
+      }),
+    ],
+    activity: [
+      "commerce/activities",
+      await register("commerce/activities", {
+        name: "Call",
+        channel: "call",
+        status: "planned",
+        outcome: null,
+        owner_employee_id: null,
+        activity_on: "2099-01-10",
+        starts_at: null,
+        ends_at: null,
+        location: null,
+        references: [kept],
+        notes: "",
+      }),
+    ],
+    project: [
+      "work/projects",
+      await register("work/projects", {
+        kind: "project",
+        name: "Website renewal",
+        customer_id: customer,
+        offering_id: null,
+        owner_employee_id: person.employeeId,
+        description: "",
+        status: "active",
+        starts_on: null,
+        due_on: null,
+        planned_minutes: null,
+        remaining_minutes: null,
+        work_items: [],
+      }),
+    ],
+    screening: [
+      "external/screenings",
+      await register("external/screenings", {
+        subject,
+        status: "requested",
+        result: null,
+        checked_on: null,
+        valid_until: null,
+        method: null,
+        note: null,
+        reason: "Before trading",
+      }),
+    ],
+  } satisfies Record<(typeof types)[number], readonly [string, string]>
+
+  for (const type of types) {
+    const [path, id] = targets[type]
+    const link = { type, id }
+    const file = await saved([link, kept])
+    const remove = async () => {
+      const response = await call(
+        `${path}/${id}?expected_revision=1${type === "project" ? "&kind=project" : ""}`,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        {},
+        "DELETE",
+      )
+      return { status: response.status, ...((await response.json()) as Json) }
+    }
+    expect({ type, ...(await remove()) }).toMatchObject({ type, status: 409 })
+    expect(JSON.stringify(await remove())).toMatch(/_referenced"/)
+    expect(await linkTo("DELETE", file.id, link)).toMatchObject({ status: 200 })
+    expect({ type, ...(await remove()) }).toMatchObject({ type, status: 200 })
+  }
 })

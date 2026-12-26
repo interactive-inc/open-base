@@ -11,6 +11,7 @@ import { IsOpportunityReferencedByOrders } from "@open-base/core/commerce/order/
 import { IsOpportunityReferencedBySignatures } from "@open-base/core/commerce/signature/interface/queries/is-opportunity-referenced-by-signatures"
 import { IsOpportunityReferencedByTargetSnapshots } from "@open-base/core/commerce/target/interface/queries/is-opportunity-referenced-by-target-snapshots"
 import { IsReferencedByInquiries } from "@open-base/core/support/inquiry/interface/queries/is-referenced-by-inquiries"
+import { IsReferencedByFiles } from "@open-base/core/knowledge/file/interface/queries/is-referenced-by-files"
 import { DeleteOpportunity } from "@open-base/core/commerce/opportunity/application/delete-opportunity"
 import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 
@@ -19,7 +20,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と商談台帳の変更権限を検査し、読んだ最新の版で商談を全ての版ごと消す。活動、問い合わせの最新の版、見積、受注、署名の記録、営業目標の見込みの写しからの参照が残れば断る
+// @authorization permission - 在籍と商談台帳の変更権限を検査し、読んだ最新の版で商談を全ての版ごと消す。活動、問い合わせの最新の版、見積、受注、署名の記録、営業目標の見込みの写しからの参照か、付いたファイルが残れば断る
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -39,6 +40,7 @@ export const DELETE = factory.createHandlers(
       new IsOpportunityReferencedByOrders(context).execute({ opportunityId: id }),
       new IsOpportunityReferencedBySignatures(context).execute({ opportunityId: id }),
       new IsOpportunityReferencedByTargetSnapshots(context).execute({ opportunityId: id }),
+      new IsReferencedByFiles(context).execute({ type: "opportunity", id }),
     ])
     const result = await deleteOpportunity.execute({
       id,

@@ -10,6 +10,6 @@
 
 他の業務が案件に記録を足すときは、`interface/queries/is-project-open` で最新の版が予定か進行中かを先に確かめる。いまは `work/plan` が使う。請求の予定と売上の計上の元にできるかは、`interface/queries/is-customer-project` が、相手の取引先の、取り消していない案件かで答える。最後の請求と計上は案件が終わった後になるので、完了した案件も真になる。受注の明細とそれを引き受けた案件に売上を二重に計上しないように、`read-order-line-projects` が明細を引き受けた案件を、`read-project-order-line` が案件の引き受けた明細を返す。引き受けた明細は最初の版から変えないので、最初の版だけを読む。
 
-案件と工数は全ての版ごと消せる（`application/delete-client-project`）。工数は工数を記録する権限を持つ人なら誰でも消せる。ログは残さない（`.docs/decisions/015-work-records-leave-no-log.md`）。工数が指す案件は `project_no_revision_delete` のtriggerが、工程と作業報告、請求の予定、売上の計上が指す案件は、入口が `work/plan` の `interface/queries/is-project-referenced-by-plans`、`accounting/billing` の `is-project-referenced-by-billing-plans`、`accounting/revenue` の `is-project-referenced-by-revenue-schedules` を呼び、ユースケースが `client_project_referenced` で断る。理由は省ける。
+案件と工数は全ての版ごと消せる（`application/delete-client-project`）。工数は工数を記録する権限を持つ人なら誰でも消せる。ログは残さない（`.docs/decisions/015-work-records-leave-no-log.md`）。工数が指す案件は `project_no_revision_delete` のtriggerが、工程と作業報告、請求の予定、売上の計上が指す案件と、ファイルが付いた案件は、入口が `work/plan` の `interface/queries/is-project-referenced-by-plans`、`accounting/billing` の `is-project-referenced-by-billing-plans`、`accounting/revenue` の `is-project-referenced-by-revenue-schedules`、`knowledge/file` の `is-referenced-by-files` を呼び、ユースケースが `client_project_referenced` で断る。理由は省ける。
 
 目標、商品・サービス、取引先を消す入口は、`interface/queries` の `is-objective-referenced-by-projects`、`is-offering-referenced-by-projects`、`is-counterparty-referenced-by-projects` を先に呼び、案件の版が指していれば消さない。

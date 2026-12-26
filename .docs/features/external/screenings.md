@@ -52,6 +52,7 @@ reviewed: 2026-12-25
 - 最初の版では、相手の種類の機能と参照の権限が要り（`screening_subject_forbidden`）、相手が記録されていることを確かめる（`screening_subject_not_found`）。
 - どの版にも理由が要る。
 - 結果を一度でも付けた記録は、取り消した後も消さない（`screening_result_retained`）。確かめてから取引を始めたことを、後から示す材料になる。
+- [[files|ファイル]]が付いた依頼は消さない（`screening_referenced`）。先に外すか、ファイルを消す。
 - 組織、人物、取引先の応答、一覧、検索には、確認の結果も、確認があることも出さない。確認のある組織は `organization_referenced`、人物は `person_referenced` で消さず、断る文は、指しているのが確認だとは言わない。
 - 閲覧した識別子と版を監査に残す。相手、結果、方法、覚え書きは監査に含めない。監査を記録できなければ内容を返さない。保存と削除も、同じバッチで識別子と版だけを監査（`screening.record.saved`、`screening.record.deleted`）に残す。
 

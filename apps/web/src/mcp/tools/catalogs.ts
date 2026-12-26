@@ -32,7 +32,7 @@ const deletable: Partial<Record<string, string>> = {
   booking:
     "Delete a facility reservation, whoever made it, with all its versions, including a cancelled, started or past one.",
   equipment:
-    "Delete an equipment unit or facility with all its versions, including loan, return, repair and retirement history. A facility that any reservation still refers to is refused: delete those reservations first. Its tag can then be reused.",
+    "Delete an equipment unit or facility with all its versions, including loan, return, repair and retirement history. A facility that any reservation still refers to, or a unit or facility that has a file on it, is refused: delete those reservations and unlink those files first. Its tag can then be reused.",
   offering:
     "Delete a product or service with all its versions. One that any inventory item, quotation, order or client project still refers to, in any version, is refused.",
   price_list:
@@ -46,7 +46,7 @@ const deletable: Partial<Record<string, string>> = {
   document:
     "Delete a document you own with all its versions, including a withdrawn one. Decision records are never deleted, and a document that another document cites as a source is refused until the citing document drops it or is deleted. The deletion is kept in the audit log.",
   opportunity:
-    "Delete an opportunity with all its versions, including a won or lost one. One that any activity, quotation, order or sales target snapshot still refers to, in any version, or that the latest version of an inquiry points at, is refused.",
+    "Delete an opportunity with all its versions, including a won or lost one. One that any activity, quotation, order or sales target snapshot still refers to, in any version, that the latest version of an inquiry points at, or that has a file on it, is refused.",
   counterparty:
     "Delete a counterparty with all its versions. One that any opportunity, quotation, order, contract, purchase, invoice, payment, billing plan, revenue schedule, payment request, expense, journal entry, tax profile, client project, license, inquiry, bank account, credit limit or extension field still refers to, in any version, is refused; set it inactive instead. Its subject can then be used by another counterparty. The deletion is kept in the audit log.",
 }

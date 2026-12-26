@@ -21,7 +21,7 @@
 
 ## 削除
 
-結果を一度も付けていない依頼だけを、読んだ最新の版を前提に、全ての版ごと消す（`application/delete-screening`）。
+結果を一度も付けていない依頼だけを、読んだ最新の版を前提に、全ての版ごと消す（`application/delete-screening`）。ファイルが付いているかは、入口が `knowledge/file` の公開の照会で読んで真偽を渡し、付いていれば断る。
 
 ## 他のcontextへの公開
 

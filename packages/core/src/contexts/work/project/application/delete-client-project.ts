@@ -11,7 +11,7 @@ type Props = Readonly<{
   readonly id: string
   readonly expected_revision: number
   kind: "project" | "effort"
-  /** 工程、作業報告、請求の予定、売上の計上のどれかが案件を指しているか。どれも案件を参照する側なので、入口が読んで渡す。 */
+  /** 工程、作業報告、請求の予定、売上の計上のどれかが案件を指しているか、ファイルが付いているか。どれも案件を参照する側なので、入口が読んで渡す。 */
   isReferenced: boolean
 }>
 

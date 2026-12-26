@@ -86,7 +86,7 @@ export function registerActivityTools(server: McpServer) {
   )
   server.tool(
     "activity_delete",
-    "Delete an activity recorded by mistake. To keep one that did not take place, save it as cancelled instead. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
+    "Delete an activity recorded by mistake. To keep one that did not take place, save it as cancelled instead. One that has a file on it is refused: unlink or delete the file first. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     {
       id: z.uuid().lowercase(),
       expected_revision: z.number().int().positive().max(2147483647),
