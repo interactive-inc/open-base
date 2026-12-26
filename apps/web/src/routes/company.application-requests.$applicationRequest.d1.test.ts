@@ -844,6 +844,79 @@ test("消去の申請を取り下げると、同じ添付の消去を申請し�
   expect((await submit()).status).toBe(201)
 })
 
+test("合議の最後の反対票で承認に決まっても、反対した人の要求では消去せず、承認した人の送り直しで進む", async () => {
+  const { call, fixture, role } = await employedApiFixture(
+    "/",
+    "health",
+    ["personal_data:erase"],
+    0,
+  )
+  await prepareReview(fixture, call, "privacy_erasure")
+  const attachmentId = await insertAttachment(fixture)
+  const db = fixture.database
+  const body = fixture.resources.find((resource) => resource.type === "collective-body")!
+  const assignment = fixture.resources.find(
+    (resource) => resource.type === "responsibility-assignment",
+  )!
+  await fixture.write([
+    { ...body, revision: 2, attributes: { ...body.attributes, quorumValue: 3 } },
+    {
+      ...assignment,
+      revision: 2,
+      attributes: { ...assignment.attributes, authorityScopeId: null },
+    },
+  ])
+  const step = {
+    ...fixture.step,
+    governance_authority: { ...fixture.step.governance_authority, scope: null },
+  }
+  await db.batch([
+    db.prepare("DROP TRIGGER system_procedure_definition_revisions_prevent_update"),
+    db
+      .prepare(
+        `UPDATE system_procedure_definition_revisions
+         SET decision_policy_json = json_set(decision_policy_json, '$.workflow.steps', json(?))`,
+      )
+      .bind(JSON.stringify([step])),
+    ...fixture.people
+      .slice(1)
+      .map((person) =>
+        db
+          .prepare(
+            "INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES(?,?,?,0)",
+          )
+          .bind(crypto.randomUUID(), person.accountId, role),
+      ),
+  ])
+  const as = (index: number, path: string, record?: unknown) =>
+    call(path, record, undefined, undefined, undefined, fixture.people[index]!)
+  const submitted = await as(0, "company/personal-data-erasure-requests", {
+    request_id: crypto.randomUUID(),
+    template_code: "privacy_erasure",
+    reason: "Requested by the owner",
+    target: { kind: "attachment", attachment_id: attachmentId },
+  })
+  const { application_id } = z.object({ application_id: z.number() }).parse(await submitted.json())
+  const path = `company/application-requests/${application_id}`
+  const { decision_target } = z
+    .object({ decision_target: z.unknown() })
+    .parse(await (await as(1, path)).json())
+  const decide = async (index: number, action: "approve" | "reject") => {
+    const response = await as(index, `${path}/${action}`, { decision_target, comment: "Reviewed" })
+    return [
+      response.status,
+      await response.json(),
+      await db.prepare("SELECT status FROM system_cases").first<string>("status"),
+    ]
+  }
+
+  expect(await decide(1, "approve")).toEqual([200, { status: "pending" }, "pending"])
+  expect(await decide(2, "approve")).toEqual([200, { status: "pending" }, "pending"])
+  expect(await decide(3, "reject")).toEqual([200, { status: "approved" }, "approved"])
+  expect(await decide(3, "reject")).toEqual([200, { status: "approved" }, "approved"])
+  expect(await decide(1, "approve")).toEqual([200, { status: "approved" }, "executed"])
+})
+
 test("消去の申請も、申請した人の上長が判断できる", async () => {
   const { call, fixture } = await employedApiFixture(
     "/",

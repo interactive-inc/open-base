@@ -80,7 +80,12 @@ export async function decideSystemApplication(
     decidedAt: input.decidedAt,
     authoritySubject,
   })
-  if (decided instanceof ApplicationError || decided.status !== "approved") {
+  // 合議では、反対票で人数が揃い、承認に決まることがある。続きの操作は、承認した人の要求だけが動かす。
+  if (
+    decided instanceof ApplicationError ||
+    decided.status !== "approved" ||
+    input.action === "reject"
+  ) {
     return decided
   }
   const completed = await completeSystemApplication(c, access, input, decided.operationKey)
