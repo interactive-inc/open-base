@@ -271,7 +271,7 @@ test("差し替えと消去は、付いた記録の全てを直せる人だけ�
 })
 
 test("見積は商談も読める人に限り、止めた業務の記録と、止めたファイルの機能からは何も返さない", async () => {
-  const { organizationOf, recordOf, saved, answer, list, colleague } = await setup(both)
+  const { organizationOf, recordOf, saved, save, answer, list, colleague } = await setup(both)
   const customer = await organizationOf()
   const file = await saved([customer, await recordOf("person")])
   const quoting = await colleague(2, ["quotation:read"])
@@ -287,6 +287,10 @@ test("見積は商談も読める人に限り、止めた業務の記録と、�
   expect((await list(`id=${file.id}`, { features: "file,organization" }))[0]?.links).toMatchObject([
     customer,
   ])
+  // 止めた業務の記録にも付いていれば、直せる権限を持っていても差し替えられない。
+  expect(
+    await save({ ...file, expected_revision: 1, links: [] }, { features: "file,organization" }),
+  ).toMatchObject(refused(403, "file_link_forbidden"))
   expect(await answer(`${root}?id=${file.id}`, undefined, { features: "file" })).toMatchObject(
     refused(404, "file_not_found"),
   )
