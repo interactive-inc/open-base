@@ -23,7 +23,7 @@
 
 ## データベースの保護
 
-版の連番、更新と削除の拒否、外の書類の ID の重なりの拒否は、名前が `_signatures.sql` で終わるmigrationのtriggerで確かめる。索引 `signature_external_document` は外の書類の ID、`signature_subject` は指す先から記録を引く。`signature_expiry` は、準備と送付の版だけを期限の順に持ち、期限で絞る一覧を頁の大きさだけ読んで止める。状態と名前だけで探す一覧は全ての版を読むが、2万件の版で0.1秒に収まるので、索引を持たない。
+版の連番、更新と削除の拒否、外の書類の ID の重なりの拒否は、名前が `_signatures.sql` で終わるmigrationのtriggerで確かめる。索引 `signature_external_document` は外の書類の ID、`signature_subject` は指す先から記録を引く。`signature_expiry` は、準備と送付の版だけを期限の順に持ち、期限で絞る一覧は、頁が埋まるまで期限の順に読む。その日までの期限を持つ、締結か取り消しの済んだ記録の前の版は、読んで飛ばす。状態と名前だけで探す一覧は全ての版を読むが、2万件の版で0.1秒に収まるので、索引を持たない。
 
 ## 他のcontextへの公開
 
