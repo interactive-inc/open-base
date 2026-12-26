@@ -18,6 +18,11 @@ export function registerProjectTools(server: McpServer) {
       id: z.uuid().lowercase().optional(),
       project_id: z.uuid().lowercase().optional().describe("Filter effort by project"),
       customer_id: z.uuid().lowercase().optional().describe("Filter projects by customer"),
+      opportunity_id: z
+        .uuid()
+        .lowercase()
+        .optional()
+        .describe("Filter projects by the opportunity they came from"),
       employee_id: z
         .string()
         .regex(/^\S{1,128}$/)
@@ -41,7 +46,7 @@ export function registerProjectTools(server: McpServer) {
   )
   server.tool(
     "project_save",
-    "Create or revise a project record at the user's request. Include kind, UUID id, expected_revision (0 for creation) and the full record. work_items divide a project so that effort can be counted part by part; they are not the work items of the tasks tools. Always send the whole list, or [] for none. Effort can point only at an open item of its project with work_item_id, or null for none. An item that effort points at cannot be removed: close it. The reason is optional. Only the recorder can change effort. Retry a failed request with the same body and key.",
+    "Create or revise a project record at the user's request. Include kind, UUID id, expected_revision (0 for creation) and the full record. work_items divide a project so that effort can be counted part by part; they are not the work items of the tasks tools. Always send the whole list, or [] for none. Effort can point only at an open item of its project with work_item_id, or null for none. An item that effort points at cannot be removed: close it. opportunity_id names the opportunity a project came from: leave it null when the project has an allocation, since the order already tells, and it is refused then or when that opportunity was cancelled. completed_on is the day the work ended, today or earlier, and only a completed project has one. Leaving either out sets it to null, so send the current value back when you revise. The reason is optional. Only the recorder can change effort. Retry a failed request with the same body and key.",
     {
       idempotency_key: z.uuid().lowercase(),
       record: projectInputSchema,

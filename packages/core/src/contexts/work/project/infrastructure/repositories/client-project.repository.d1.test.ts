@@ -5,6 +5,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 import { IsCounterpartyReferencedByProjects } from "@open-base/core/work/project/interface/queries/is-counterparty-referenced-by-projects"
+import { IsOpportunityReferencedByProjects } from "@open-base/core/work/project/interface/queries/is-opportunity-referenced-by-projects"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -77,7 +78,8 @@ async function setup(schema?: string) {
   )
   /** 記録の一つの版を、保存した形のまま入れる文。 */
   const insert = (
-    record: ReturnType<typeof projectOf | typeof effortOf>,
+    record: ReturnType<typeof projectOf | typeof effortOf> &
+      Readonly<{ opportunity_id?: string | null }>,
     revision = 1,
     employee = member,
   ) => {
@@ -179,6 +181,46 @@ test("検索の索引は案件と工数の入ったDBに当たり、前の版を
   expect(await lastPlan()).toContain(
     "SEARCH history USING INDEX project_revisions_by_project (project_id=?)",
   )
+})
+
+test("商談の索引は案件の入ったDBに当たり、前の版を商談と終えた日の無い案件として読み、商談から案件を索引で引く", async () => {
+  const migration = names.find((name) => name.endsWith("_project_opportunity.sql"))!
+  const { db, context, insert, lastPlan } = await setup(
+    names
+      .filter((name) => name < migration)
+      .map(sqlOf)
+      .join("\n"),
+  )
+  const former = { ...projectOf(), status: "completed" }
+  await db.batch([...insert(former), ...insert(effortOf(former.id))])
+  const rows = async () =>
+    (await db.prepare("SELECT * FROM project_revisions ORDER BY rowid").all()).results
+  const before = await rows()
+  await execSql(db, sqlOf(migration))
+  expect(before).toHaveLength(2)
+  expect(await rows()).toEqual(before)
+
+  const opportunityId = crypto.randomUUID()
+  const [linked, cleared] = [projectOf(), projectOf()]
+  await db.batch([
+    ...insert({ ...linked, opportunity_id: opportunityId }),
+    ...insert({ ...cleared, opportunity_id: opportunityId }),
+    ...insert({ ...cleared, opportunity_id: null }, 2),
+  ])
+  const repository = new ClientProjectRepository(context)
+  expect(await repository.list({ kind: "project", ...page, id: former.id })).toMatchObject([
+    { status: "completed", opportunity_id: null, completed_on: null },
+  ])
+  expect(
+    await repository.list({ kind: "project", ...page, opportunity_id: opportunityId }),
+  ).toMatchObject([{ id: linked.id, revision: 1, opportunity_id: opportunityId }])
+  expect(await lastPlan()).toContain("SEARCH v USING INDEX project_opportunity (<expr>=?)")
+  const isReferenced = new IsOpportunityReferencedByProjects(context)
+  expect(await isReferenced.execute({ opportunityId })).toBe(true)
+  expect(await lastPlan()).toContain(
+    "SEARCH project_revisions USING INDEX project_opportunity (<expr>=?)",
+  )
+  expect(await isReferenced.execute({ opportunityId: crypto.randomUUID() })).toBe(false)
 })
 
 test("どの索引で引いても、一覧は識別子の順にページを進む", async () => {

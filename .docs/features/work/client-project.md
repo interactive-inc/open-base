@@ -19,6 +19,7 @@ permissions:
   - project:write
   - project:record
   - objective:read
+  - opportunity:read
 settings:
   - COMPANY_TIME_ZONE
   - PROJECT_CUSTOMER_CONNECTOR
@@ -43,7 +44,9 @@ reviewed: 2026-12-26
 - 案件を顧客と商品に結びつけて登録し、予定工数と残り見込みを記録する。
 - 担当者が自分の工数を記録、訂正し、取り消す。工数を記録する権限を持つ人は、誰の工数でも全ての版ごと消せる。
 - 案件を作業の区切り（`work_items`）に分け、工数を区切りに付けて（`work_item_id`）、区切りごとの実績を見る。設計と実装のように、どこに時間が掛かったかを比べるときに使う。
-- 案件を取引先（`customer_id`）と名前の一部（`search`）で、工数を案件（`project_id`）、記録した従業員（`employee_id`）、作業日の範囲（`from`、`to`。両端の日を含む）で絞って読む。APIは `GET /api/work/projects`（`kind` に `project` か `effort`）、MCPは `project_records`。
+- 案件の元になった[[sales-pipeline|商談]]を残し（`opportunity_id`）、商談から、始めた案件を引く。
+- 案件を終えた日を残す（`completed_on`）。予定の日（`due_on`）までに終えたかと、いつ終えたかが、状態を直した日と別に分かる。
+- 案件を取引先（`customer_id`）、商談（`opportunity_id`）、名前の一部（`search`）で、工数を案件（`project_id`）、記録した従業員（`employee_id`）、作業日の範囲（`from`、`to`。両端の日を含む）で絞って読む。APIは `GET /api/work/projects`（`kind` に `project` か `effort`）、MCPは `project_records`。
 - 案件を全ての版ごと消す。工数、[[project-plans|工程と依存]]の工程、作業報告、[[billing-plans|請求の予定]]、[[revenue-schedules|売上の計上]]が指す案件と、[[files|ファイル]]が付いた案件は消さず、`client_project_referenced` で断る。APIは `DELETE /api/work/projects/:record`（`kind` に `project` か `effort`、`expected_revision` に読んだ最新の版）、MCPは `project_delete`。保存、閲覧、削除のログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。
 - 実績、完了時の見込み、予定との差を見る。初版の予定は当初値として残る。
 - [[orders|受注]]の明細から、引き受ける数量を指定して案件を作る。一つの明細を複数の案件に分けられる。
@@ -64,6 +67,10 @@ reviewed: 2026-12-26
 - 閲覧の権限（`project:read`）を持つ人は、全ての案件と、全員の工数を過去の版と理由まで読める。工数を記録する権限だけでは、一覧を読めない。
 - 受注明細からの割り当てでは、同時に作られても合計が明細の数量を超えない。案件の取消で数量が戻り、完了では戻らない。取り消した案件は再開できない。
 - 外部台帳の照会は3秒以内に応答がなければ失敗とし、社内の台帳へ自動で切り替えない。照会した時点の版を案件に残す。外部台帳を使う設定では、受注明細からの割り当てを止める。受注と案件で同じ識別子が別のものを指すのを防ぐため。
+- 商談は省け、新しく指定するときだけ、商談の機能が有効で、記録する人が商談の参照権限（`opportunity:read`）を持つこと（`opportunity_reference_forbidden`）、記録があること（`project_opportunity_unavailable`）、取り消した商談でないこと（`project_opportunity_cancelled`）を保存の前に確かめる。商談の段階と、案件の顧客が商談の取引先と同じかは確かめない。商談を指したことのある案件が残る間は、その商談を消せない（`opportunity_referenced`）。
+- 受注の明細を割り当てた案件には、商談を書けない（`project_opportunity_set_by_order`）。受注が見積の商談を持つので、受注からたどる。両方に書くと食い違い得る。
+- 終えた日は、完了の状態の版だけに書け、会社の今日より後の日は断る（`project_completed_in_future`）。分からなければ省く。受注の明細を割り当てた案件は、完了の後に版を足せないので、完了の版に書く。
+- 案件を直すときに商談か終えた日を省くと、商品と同じく `null` になる。残すなら、読んだ値をそのまま送る。
 - 上位の目標は、新しく指定するときと変えるときだけ、目標の機能が有効で、記録する人が目標の参照権限（`objective:read`）を持ち、閲覧の範囲に入る有効な目標の版であることを保存の前に確かめる。参照を変えない更新は、目標を閉じた後も続けられる。案件の一覧は目標の識別子と版だけを返し、目標の内容は返さない。
 
 ## 法令と保守

@@ -192,6 +192,10 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
       "offering_id" in patch ? "project_allocation_local_only" : "order_reference_invalid",
     )
   }
+  // 割り当てた案件の商談は受注から分かるので、同じ商談でも書かせない。
+  const linked = await call(projects, { ...project, opportunity_id: draft.opportunity_id })
+  expect(linked.status).toBe(409)
+  expect(await linked.text()).toContain("project_opportunity_set_by_order")
   for (let i = 0; i < 2; i++) {
     expect((await call(projects, project, handoff)).status).toBe(200)
   }

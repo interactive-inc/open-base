@@ -20,6 +20,7 @@ type Props = Readonly<
         status: "cancelled" | "planned" | "active" | "completed"
         starts_on: string | null
         due_on: string | null
+        completed_on?: string | null | undefined
         planned_minutes: number | null
         remaining_minutes: number | null
         work_items: ReadonlyArray<{ id: string; name: string; status: "open" | "closed" }>
@@ -27,6 +28,7 @@ type Props = Readonly<
         expected_revision: number
         allocation?: { order_id: string; line_number: number; quantity: number } | undefined
         offering_id?: string | null | undefined
+        opportunity_id?: string | null | undefined
         objective?: { id: string; revision: number } | undefined
         reason?: string | undefined
       }
@@ -43,6 +45,8 @@ type Props = Readonly<
       }
   ) & {
     key: string
+    /** 会社の暦日。 */
+    today: string
     /** 参照を確かめた台帳。外部台帳の記録は、入口が問い合わせて有効と確かめてから渡す。 */
     customerSource: ProjectReferenceSourceValue
     offeringSource: ProjectReferenceSourceValue
@@ -50,6 +54,10 @@ type Props = Readonly<
     isCustomerActive: boolean
     /** 新しく指す商品・サービスを、その日に提供しているか。外部台帳の商品では使わない。 */
     isOfferingActive: boolean
+    /** 新しく指す商談が記録されているか。 */
+    isOpportunityKnown: boolean
+    /** 新しく指す商談を取り消しているか。 */
+    isOpportunityCancelled: boolean
     /** 新しく指す目標が有効で、記録する人に見えるか。 */
     isObjectiveVisible: boolean
     /** 新しく割り当てる受注の明細。確定している受注か明細が無ければ null。 */
@@ -82,12 +90,14 @@ export class RecordClientProject {
             customer_id: props.customer_id,
             allocation: props.allocation,
             offering_id: props.offering_id,
+            opportunity_id: props.opportunity_id,
             objective: props.objective,
             owner_employee_id: props.owner_employee_id,
             description: props.description,
             status: props.status,
             starts_on: props.starts_on,
             due_on: props.due_on,
+            completed_on: props.completed_on,
             planned_minutes: props.planned_minutes,
             remaining_minutes: props.remaining_minutes,
             work_items: props.work_items,
@@ -125,6 +135,18 @@ export class RecordClientProject {
 
     if (added.offeringId && props.offeringSource.isLocal && !props.isOfferingActive) {
       return new ConflictError("project_offering_inactive")
+    }
+
+    if (added.opportunityId && !props.isOpportunityKnown) {
+      return new ConflictError("project_opportunity_unavailable")
+    }
+
+    if (added.opportunityId && props.isOpportunityCancelled) {
+      return new ConflictError("project_opportunity_cancelled")
+    }
+
+    if (command.isCompletedAfter(props.today)) {
+      return new ConflictError("project_completed_in_future")
     }
 
     if (added.objective && !props.isObjectiveVisible) {

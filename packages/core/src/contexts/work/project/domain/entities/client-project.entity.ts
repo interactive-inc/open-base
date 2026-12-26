@@ -126,7 +126,10 @@ export class ClientProjectEntity {
     }).checked()
   }
 
-  /** 受注を割り当てられるのは、顧客と商品がこのアプリの台帳にある案件だけにする。 */
+  /**
+   * 受注を割り当てられるのは、顧客と商品がこのアプリの台帳にある案件だけにする。割り当てた案件の商談は受注から分かるので、
+   * 別に書くと食い違い得る。
+   */
   private checked(): ClientProjectEntity | ConflictError {
     if (
       this.version.action.kind === "project" &&
@@ -134,6 +137,14 @@ export class ClientProjectEntity {
       (!this.sources?.customer.isLocal || !this.sources.offering?.isLocal)
     ) {
       return new ConflictError("project_allocation_local_only")
+    }
+
+    if (
+      this.version.action.kind === "project" &&
+      this.version.action.allocation &&
+      this.version.action.opportunity_id
+    ) {
+      return new ConflictError("project_opportunity_set_by_order")
     }
 
     return this

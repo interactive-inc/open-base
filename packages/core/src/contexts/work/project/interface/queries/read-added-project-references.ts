@@ -19,7 +19,14 @@ export class ReadAddedProjectReferences {
 
   async execute(props: Props) {
     const repository = new ClientProjectRepository(this.c)
-    const none = { customerId: null, offeringId: null, objective: null, allocation: null }
+
+    const none = {
+      customerId: null,
+      offeringId: null,
+      opportunityId: null,
+      objective: null,
+      allocation: null,
+    }
 
     if (await repository.replay(props.key, props.command)) {
       return none

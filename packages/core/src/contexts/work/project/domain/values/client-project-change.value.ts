@@ -7,11 +7,13 @@ type Props = Readonly<
       name: string
       customer_id: string
       offering_id?: string | null | undefined
+      opportunity_id?: string | null | undefined
       owner_employee_id: string
       description: string
       status: "active" | "cancelled" | "planned" | "completed"
       starts_on: string | null
       due_on: string | null
+      completed_on?: string | null | undefined
       planned_minutes: number | null
       remaining_minutes: number | null
       work_items: ReadonlyArray<{ id: string; name: string; status: "open" | "closed" }>
@@ -64,6 +66,8 @@ const schema = z.discriminatedUnion("kind", [
         })
         .optional(),
       offering_id: id.nullable().default(null),
+      /** 案件の元になった商談。受注の明細を割り当てた案件では、受注から分かるので持たない。 */
+      opportunity_id: id.nullable().default(null),
       /** 案件が貢献する上位の目標の版。目標の業務の公開の照会で、閲覧できる有効な目標かを保存の前に確かめる。 */
       objective: z
         .strictObject({
@@ -76,6 +80,8 @@ const schema = z.discriminatedUnion("kind", [
       status: z.enum(["planned", "active", "completed", "cancelled"]),
       starts_on: z.iso.date().nullable(),
       due_on: z.iso.date().nullable(),
+      /** 案件を終えた日。完了の版だけが持つ。 */
+      completed_on: z.iso.date().nullable().default(null),
       planned_minutes: minutes.nullable(),
       remaining_minutes: minutes.nullable(),
       /** 工数を分けて数える、案件の作業の区切り。工数を新しく付けられるのは、開いている区切りだけ。 */
@@ -88,6 +94,10 @@ const schema = z.discriminatedUnion("kind", [
     })
     .refine(
       (item) => item.starts_on === null || item.due_on === null || item.starts_on <= item.due_on,
+    )
+    .refine(
+      (item) => item.completed_on === null || item.status === "completed",
+      "completed_on without completion",
     ),
   z.strictObject({
     ...common,
@@ -138,6 +148,7 @@ export class ClientProjectChangeValue {
       return {
         customerId: null,
         offeringId: null,
+        opportunityId: null,
         objective: null,
         allocation: null,
         workItemId: before === this.action.work_item_id ? null : this.action.work_item_id,
@@ -149,12 +160,23 @@ export class ClientProjectChangeValue {
     return {
       customerId: before?.customer_id === this.action.customer_id ? null : this.action.customer_id,
       offeringId: before?.offering_id === this.action.offering_id ? null : this.action.offering_id,
+      opportunityId:
+        before?.opportunity_id === this.action.opportunity_id ? null : this.action.opportunity_id,
       objective: sameJson(before?.objective, this.action.objective)
         ? null
         : (this.action.objective ?? null),
       allocation: previous ? null : (this.action.allocation ?? null),
       workItemId: null,
     }
+  }
+
+  /** 案件を終えた日が、渡した日より後か。 */
+  isCompletedAfter(day: string) {
+    return (
+      this.action.kind === "project" &&
+      this.action.completed_on !== null &&
+      this.action.completed_on > day
+    )
   }
 
   /** 前の版にあって、この版に無い作業の区切りの識別子。 */

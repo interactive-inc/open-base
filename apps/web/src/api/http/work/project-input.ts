@@ -30,6 +30,8 @@ export const projectInputSchema = z.discriminatedUnion("kind", [
         })
         .optional(),
       offering_id: id.nullable().default(null),
+      /** 案件の元になった商談。受注の明細を割り当てた案件では、受注から分かるので書かない。 */
+      opportunity_id: id.nullable().default(null),
       /** 案件が貢献する上位の目標の版。目標の業務の公開操作で、閲覧できる有効な目標かを保存と同じバッチで確かめる。 */
       objective: z
         .strictObject({
@@ -42,6 +44,8 @@ export const projectInputSchema = z.discriminatedUnion("kind", [
       status: z.enum(["planned", "active", "completed", "cancelled"]),
       starts_on: z.iso.date().nullable(),
       due_on: z.iso.date().nullable(),
+      /** 案件を終えた日。状態が完了の版だけに書き、会社の今日までの日にする。 */
+      completed_on: z.iso.date().nullable().default(null),
       planned_minutes: minutes.nullable(),
       remaining_minutes: minutes.nullable(),
       /** 工数を分けて数える、案件の作業の区切り。分けなければ空にする。 */
@@ -51,6 +55,10 @@ export const projectInputSchema = z.discriminatedUnion("kind", [
     })
     .refine(
       (item) => item.starts_on === null || item.due_on === null || item.starts_on <= item.due_on,
+    )
+    .refine(
+      (item) => item.completed_on === null || item.status === "completed",
+      "completed_on without completion",
     ),
   z.strictObject({
     ...common,

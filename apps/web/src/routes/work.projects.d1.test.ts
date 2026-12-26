@@ -1,6 +1,9 @@
 import { test, expect } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
+import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
+import { grantPermissions } from "@tests/grant-permissions"
+import { registerOpportunityStage } from "@tests/register-opportunity-stage"
 
 const path = "work/projects"
 
@@ -208,6 +211,117 @@ test("顧客が有効かは、UTCでなく会社の日付で確かめる", async
   }
   expect(await sendAt("2027-04-01T14:59:59Z")).toMatch(/^409 .*project_customer_inactive/)
   expect(await sendAt("2027-04-01T15:00:00Z")).toMatch(/^200/)
+})
+
+test("終えた日は完了の版だけが持ち、日本では朝9時を待たずに、日付が変われば今日の日を受ける", async () => {
+  const { call, project } = await staffed()
+  const send = async (change: Record<string, unknown>, now = "2027-04-01T00:00:00Z") => {
+    const body = { ...project, ...change }
+    const response = await call(path, body, undefined, undefined, undefined, undefined, now)
+    return { status: response.status, body: await response.text() }
+  }
+  const completed = { expected_revision: 1, status: "completed", completed_on: "2027-04-02" }
+  expect(await send({ completed_on: "2027-04-01" })).toMatchObject({ status: 400 })
+  expect(await send({})).toMatchObject({ status: 200 })
+  const early = await send(completed, "2027-04-01T14:59:59Z")
+  expect(early.status).toBe(409)
+  expect(early.body).toContain("project_completed_in_future")
+  expect(await send(completed, "2027-04-01T15:00:00Z")).toMatchObject({ status: 200 })
+  // 省くと、商品と同じく null になる。
+  expect(await send({ expected_revision: 2, status: "completed" })).toMatchObject({ status: 200 })
+  const history = await call(`${path}?kind=project&id=${project.id}&history=true`)
+  expect(await history.json()).toMatchObject({
+    data: [
+      { status: "completed", completed_on: null },
+      { status: "completed", completed_on: "2027-04-02" },
+      { status: "active", completed_on: null, opportunity_id: null },
+    ],
+  })
+})
+
+test("商談を指す案件を商談から引け、指す間は商談を消さず、取り消した商談は新しく指せない", async () => {
+  const fixture = await employedApiFixture(
+    "/",
+    "project,counterparty,organization,opportunity",
+    [
+      "project:read",
+      "project:write",
+      "counterparty:read",
+      "counterparty:write",
+      "organization:read",
+      "opportunity:read",
+      "opportunity:write",
+      "opportunity:stage",
+    ],
+    0,
+  )
+  const { call, db } = fixture
+  const stage = await registerOpportunityStage(call)
+  const opportunity = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Renewal",
+    customer_id: null,
+    stage_id: stage.id,
+    close_on: null,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders: [],
+  }
+  const other = { ...opportunity, id: crypto.randomUUID() }
+  for (const item of [opportunity, other]) {
+    expect((await call("commerce/opportunities", item)).status).toBe(200)
+  }
+  const plain = await projectOf(fixture)
+  const project = { ...plain, opportunity_id: opportunity.id }
+  const send = async (
+    record: Record<string, unknown>,
+    options: { features?: string; as?: typeof fixture.person } = {},
+  ) => {
+    const response = await call(path, record, undefined, options.features, undefined, options.as)
+    return `${response.status} ${await response.text()}`
+  }
+
+  // 商談を読めない人と、商談の機能が無い配備には、記録があるかを答えない。
+  const clerk = fixture.fixture.people[1]!
+  await grantPermissions(db, clerk.accountId, ["project:write", "counterparty:read"])
+  for (const id of [opportunity.id, crypto.randomUUID()]) {
+    for (const options of [{ as: clerk }, { features: "project,counterparty,organization" }]) {
+      expect(await send({ ...plain, opportunity_id: id }, options)).toMatch(
+        /^403 .*opportunity_reference_forbidden/,
+      )
+    }
+  }
+  expect(await send({ ...plain, opportunity_id: crypto.randomUUID() })).toMatch(
+    /^409 .*project_opportunity_unavailable/,
+  )
+  expect(await send(project)).toMatch(/^200/)
+  expect(await send({ ...plain, id: crypto.randomUUID() })).toMatch(/^200/)
+  const found = await call(`${path}?kind=project&opportunity_id=${opportunity.id}`)
+  expect(await found.json()).toMatchObject({
+    data: [{ id: project.id, opportunity_id: opportunity.id }],
+  })
+  expect((await call(`${path}?kind=effort&opportunity_id=${opportunity.id}`)).status).toBe(400)
+
+  // 指し続ける案件は、商談を読めない人も、商談を取り消した後も直せる。
+  const cancel = { expected_revision: 1, status: "cancelled", reason: "Duplicate" }
+  for (const item of [opportunity, other]) {
+    expect((await call("commerce/opportunities", { ...item, ...cancel })).status).toBe(200)
+  }
+  expect(await send({ ...project, expected_revision: 1, name: "Renamed" }, { as: clerk })).toMatch(
+    /^200/,
+  )
+  const moved = { ...project, expected_revision: 2, opportunity_id: other.id }
+  expect(await send(moved)).toMatch(/^409 .*project_opportunity_cancelled/)
+  expect(await send({ ...plain, expected_revision: 2 })).toMatch(/^200/)
+
+  // 外した後も、前の版が指す商談は消さない。
+  const remove = (id: string) => deleteRecord(call, `commerce/opportunities/${id}`, 2)
+  expect(await remove(opportunity.id)).toMatchObject({
+    status: 409,
+    error: "opportunity_referenced",
+  })
+  expect(await remove(other.id)).toMatchObject({ status: 200 })
 })
 
 test("案件と工数は読んだ版で消せ、工数・工程が指す案件は消せない", async () => {

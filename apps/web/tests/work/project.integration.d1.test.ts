@@ -47,6 +47,7 @@ test("records project effort, computes forecasts, and retains corrected revision
         new RecordClientProject(c, { clientProjectRepository: store }).execute({
           ...command,
           key,
+          today: "2026-11-04",
           customerSource: new ProjectReferenceSourceValue({ external: null }),
           offeringSource: new ProjectReferenceSourceValue({ external: null }),
           isCustomerActive:
@@ -63,6 +64,8 @@ test("records project effort, computes forecasts, and retains corrected revision
               id: command.offering_id,
               date: "2026-11-04",
             })),
+          isOpportunityKnown: false,
+          isOpportunityCancelled: false,
           isObjectiveVisible: false,
           orderLine: null,
         }),

@@ -22,7 +22,7 @@ const sourceSchema = z.discriminatedUnion("kind", [
   }),
 ])
 
-/** 保存した版のJSONの形。参照先の台帳と作業の区切りは、残す前に記録した版には無い。 */
+/** 保存した版のJSONの形。参照先の台帳、商談、終えた日、作業の区切りは、残す前に記録した版には無い。 */
 const rowSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     id: z.string(),
@@ -39,12 +39,14 @@ const rowSchema = z.discriminatedUnion("kind", [
       })
       .optional(),
     offering_id: z.string().nullable().default(null),
+    opportunity_id: z.string().nullable().default(null),
     objective: z.strictObject({ id: z.string(), revision: z.number() }).optional(),
     owner_employee_id: z.string(),
     description: z.string(),
     status: z.enum(["planned", "active", "completed", "cancelled"]),
     starts_on: z.string().nullable(),
     due_on: z.string().nullable(),
+    completed_on: z.string().nullable().default(null),
     planned_minutes: z.number().nullable(),
     remaining_minutes: z.number().nullable(),
     work_items: z
@@ -77,6 +79,7 @@ type Query = Readonly<{
   id?: string
   project_id?: string
   customer_id?: string
+  opportunity_id?: string
   /** 工数を記録した従業員。 */
   employee_id?: string
   /** 工数の作業日の範囲。両端の日を含む。 */
@@ -115,9 +118,12 @@ export class ClientProjectRepository {
       query.employee_id === undefined && (query.from !== undefined || query.to !== undefined)
 
     const isFoundByVersion =
-      isFoundByDay || query.customer_id !== undefined || query.project_id !== undefined
+      isFoundByDay ||
+      query.customer_id !== undefined ||
+      query.opportunity_id !== undefined ||
+      query.project_id !== undefined
 
-    // 索引は、取引先と案件と作業日が版に、種類と従業員が記録にある。統計の無いSQLiteは件数を見ずに読む順を選ぶので、
+    // 索引は、取引先と商談と案件と作業日が版に、種類と従業員が記録にある。統計の無いSQLiteは件数を見ずに読む順を選ぶので、
     // どちらから読むかを結合の順で決める。
     const source = isFoundByVersion
       ? sql`${projectRevisions} v CROSS JOIN ${projectRecords} r ON r.id = v.record_id`
@@ -131,6 +137,9 @@ export class ClientProjectRepository {
       query.id === undefined ? undefined : sql`r.id = ${query.id}`,
       query.project_id === undefined ? undefined : sql`v.project_id = ${query.project_id}`,
       query.customer_id === undefined ? undefined : sql`v.customer_id = ${query.customer_id}`,
+      query.opportunity_id === undefined
+        ? undefined
+        : sql`json_extract(v.snapshot_json, '$.opportunity_id') = ${query.opportunity_id}`,
       query.employee_id === undefined ? undefined : sql`r.employee_id = ${query.employee_id}`,
       query.from === undefined
         ? undefined
@@ -436,12 +445,14 @@ export class ClientProjectRepository {
       customer_id: action.customer_id,
       allocation: action.allocation,
       offering_id: action.offering_id,
+      opportunity_id: action.opportunity_id,
       objective: action.objective,
       owner_employee_id: action.owner_employee_id,
       description: action.description,
       status: action.status,
       starts_on: action.starts_on,
       due_on: action.due_on,
+      completed_on: action.completed_on,
       planned_minutes: action.planned_minutes,
       remaining_minutes: action.remaining_minutes,
       work_items: action.work_items,

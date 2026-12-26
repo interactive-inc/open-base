@@ -4,6 +4,8 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { RecordClientProject } from "@open-base/core/work/project/application/record-client-project"
 import { ReadAddedProjectReferences } from "@open-base/core/work/project/interface/queries/read-added-project-references"
 import { IsOfferingActive } from "@open-base/core/catalog/offering/interface/queries/is-offering-active"
+import { AreKnownOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/are-known-opportunities"
+import { ReadCancelledOpportunityIds } from "@open-base/core/commerce/opportunity/interface/queries/read-cancelled-opportunity-ids"
 import { ReadOrderAgreement } from "@open-base/core/commerce/order/interface/queries/read-order-agreement"
 import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { IsObjectiveVisible } from "@open-base/core/goal/objective/interface/queries/is-objective-visible"
@@ -28,6 +30,7 @@ const querySchema = z
     id: z.uuid().lowercase().optional(),
     project_id: z.uuid().lowercase().optional(),
     customer_id: z.uuid().lowercase().optional(),
+    opportunity_id: z.uuid().lowercase().optional(),
     /** 工数を記録した従業員。 */
     employee_id: z
       .string()
@@ -53,6 +56,7 @@ const querySchema = z
   )
   .refine((query) => query.from === undefined || query.to === undefined || query.from <= query.to)
   .refine((query) => query.customer_id === undefined || query.kind === "project")
+  .refine((query) => query.opportunity_id === undefined || query.kind === "project")
   .refine((query) => query.search === undefined || query.kind !== "effort")
 
 // @authorization permission - 現在在籍しクライアント案件の全件参照権限を持つ本人に限る
@@ -72,7 +76,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 現在の在籍と操作権限を検査し、工数の変更は記録本人に限る。新しく指す取引先、商品、目標、受注は、それぞれの参照権限を検査する
+// @authorization permission - 現在の在籍と操作権限を検査し、工数の変更は記録本人に限る。新しく指す取引先、商品、商談、目標、受注は、それぞれの参照権限を検査する
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", projectInputSchema),
@@ -99,6 +103,12 @@ export const POST = factory.createHandlers(
     }
     if (added.offeringId) {
       requireReadableFeature(c, actor, { key: "offering", message: "project_reference_forbidden" })
+    }
+    if (added.opportunityId) {
+      requireReadableFeature(c, actor, {
+        key: "opportunity",
+        message: "opportunity_reference_forbidden",
+      })
     }
     if (added.objective) {
       requireReadableFeature(c, actor, {
@@ -142,6 +152,10 @@ export const POST = factory.createHandlers(
       added.offeringId !== null &&
       offeringSource.isLocal &&
       (await new IsOfferingActive(context).execute({ id: added.offeringId, date: today }))
+    const opportunityIds = added.opportunityId ? [added.opportunityId] : []
+    const cancelledOpportunityIds = await new ReadCancelledOpportunityIds(context).execute({
+      ids: opportunityIds,
+    })
     const isObjectiveVisible =
       added.objective !== null &&
       (await new IsObjectiveVisible(context).execute({
@@ -160,10 +174,13 @@ export const POST = factory.createHandlers(
     const result = await recordClientProject.execute({
       ...command,
       key: key.data,
+      today,
       customerSource,
       offeringSource,
       isCustomerActive,
       isOfferingActive,
+      isOpportunityKnown: await new AreKnownOpportunities(context).execute({ ids: opportunityIds }),
+      isOpportunityCancelled: cancelledOpportunityIds.length > 0,
       isObjectiveVisible,
       orderLine:
         order && line
