@@ -32,12 +32,14 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,project
 ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,order,project
 ```
 
-[[features/commerce/orders|受注の確定]]に使う承認手続きを `SALES_QUOTATION_PROCEDURE` に指定します。活動履歴には `activity`、営業目標と予測には `target` を追加します。
+[[features/commerce/orders|受注の確定]]に使う承認手続きを `SALES_QUOTATION_PROCEDURE` に指定します。値引きも単価の引き下げもない見積を承認なしで受注する会社だけ、`ORDER_APPROVAL_WAIVED_AT_LIST_PRICE=true` を設定します。活動履歴には `activity`、営業目標と予測には `target` を追加します。
 
 ### 会計業務を組み合わせる
 
 - `tax` と `journal` はそれぞれ単独で有効にできます。仕訳に税区分を付けるには `tax`、仕訳に取引先を付ける場合や取引先の登録情報を保存する場合には `counterparty` も必要です。
 - 請求と入金には `invoice,counterparty,tax`、経費精算には `expense,tax` を指定します。
+- 請求の予定の `billing` と売上の計上の `revenue` には、どちらも `counterparty` が必要です。
+- 支払依頼の `payment-request` は単独で有効にできます。取引先、口座、購買を指す依頼には、それぞれ `counterparty`、`bank-account`、`purchase` も必要です。
 - 予算管理の `budget` と固定資産の `fixed-asset` には、どちらも `journal` が必要です。
 
 ## 承認と運用の設定
@@ -50,10 +52,11 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,ord
 
 ### 取引と会計
 
-- 与信限度額の承認には `CREDIT_LIMIT_APPROVAL_PROCEDURE`、購買と外注の発注には `PURCHASE_REQUEST_PROCEDURE` を使います。
+- 与信限度額の承認には `CREDIT_LIMIT_APPROVAL_PROCEDURE`、購買と外注の発注には `PURCHASE_REQUEST_PROCEDURE` を使います。仕入先との契約で決めた額の範囲の依頼を承認なしで発注する会社だけ、`PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT=true` を設定します。
 - 仕訳の計上と締めには `JOURNAL_APPROVAL_PROCEDURE`、予算の確定には `BUDGET_APPROVAL_PROCEDURE` を使います。
 - 固定資産の登録・訂正・除却・売却には `FIXED_ASSET_APPROVAL_PROCEDURE` を使います。承認が必要な取得価額の基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN`、償却・除却の仕訳案に使う科目は `FIXED_ASSET_JOURNAL_ACCOUNTS` で指定します。
 - 請求書の交付と取消には `INVOICE_APPROVAL_PROCEDURE`、仕訳案の科目には `INVOICE_JOURNAL_ACCOUNTS` を使います。
+- 支払依頼の承認と取消には `PAYMENT_REQUEST_APPROVAL_PROCEDURE` を使います。
 - 経費の承認と取消には `EXPENSE_APPROVAL_PROCEDURE`、仕訳案の科目には `EXPENSE_JOURNAL_ACCOUNTS` を使います。未登録の相手からの仕入れの上限を集計する課税期間の初日は `EXPENSE_TAX_PERIOD_START` で指定します。
 
 ### 問い合わせと社内手続き
@@ -80,6 +83,8 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,ord
 - `access`（既定）は `/api` と `/mcp` を Cloudflare Access で保護します。
 - `both` は通常の入口に加え、`/connector` に完全一致する要求だけを専用の認証で受け付けます。
 - `connector` は専用の MCP だけを公開します。CLI、初期設定、承認画面も使えなくなるため、初期設定を先に済ませてください。人が承認する運用には通常の入口も必要です。
+
+ツールの一覧は、どのアカウントにも同じものを返します。権限が無いツールは、呼び出したときに拒否します。一覧から消えるのは、`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` で無効にした機能のツールだけです。
 
 ### マイグレーションと配備
 

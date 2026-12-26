@@ -31,7 +31,7 @@ portless
 
 ## MCP で試す
 
-ローカルの MCP クライアントで [`.mcp.json`](.mcp.json) の `base` を有効にします。ツール一覧はログイン前でも取得できます。業務の操作には CLI でログインした本人の権限が適用されます。
+ローカルの MCP クライアントで [`.mcp.json`](.mcp.json) の `base` を有効にします。ツール一覧はログイン前でも取得でき、無効にした機能のツールも含みます。業務の操作には CLI でログインした本人の権限が適用されます。
 
 - [目標管理と評価](.docs/features/talent/performance-review.md#mcp-で評価票を提出する)は標準で有効です。`review_sheets_list` で自分の評価票を取得できます。初期化直後は空の一覧が返ります。
 - [図書貸出](.docs/features/app/connected-apps.md#図書貸出の操作例)を試すには、`apps/web/.env` に `ENABLED_OPT_IN_APPS=collection` を設定してサーバーを再起動します。`collection_change` の `command` に[台帳の定義例](examples/library.json)を渡すと、下書きが作成されます。
@@ -63,3 +63,7 @@ vp run test
 ## リリース
 
 開発は `main` で行い、リリース済みの版を `release` で管理します。[リリース手順](.docs/deployment.md#リリース)と[変更履歴](CHANGELOG.md)を参照してください。
+
+## ライセンス
+
+[MIT License](LICENSE) で公開しています。
