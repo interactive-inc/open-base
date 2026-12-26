@@ -420,7 +420,7 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ## 署名の記録 - SignatureEntity
 
-外の署名の製品か紙で署名する書類の一件。準備、送付、締結、取り消しのどれかの状態と、宛先、送った原本、外の書類の ID、署名した日、返ってきた書類を持つ。送った後は宛先と原本を変えない。署名が有効なことは表さない。`commerce/signature`。[[features/commerce/signatures|署名の記録]]
+外の署名の製品か紙で署名する書類の一件。準備、送付、締結、取り消しのどれかの状態と、宛先、送った原本、外の書類の ID、署名を頼む期限、署名した日、返ってきた書類を持つ。送った後は宛先と原本と期限を変えない。署名が有効なことは表さない。`commerce/signature`。[[features/commerce/signatures|署名の記録]]
 
 ## 購買 - Purchase
 
@@ -576,7 +576,7 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ## クライアント案件 - ClientProject
 
-受注を引き受けて進める案件と、その工数。[[features/work/client-project|クライアント案件]]
+受注を引き受けて進める案件と、その工数。受注の前から始めた案件は、元の商談を指せる。[[features/work/client-project|クライアント案件]]
 
 ## 作業の区切り - ClientProject.work_items
 
