@@ -39,6 +39,7 @@ import { registerObjectiveTools } from "@/mcp/tools/objective"
 import { registerOpportunityStageTools } from "@/mcp/tools/opportunity-stage"
 import { registerTargetTools } from "@/mcp/tools/target"
 import { registerBudgetTools } from "@/mcp/tools/budget"
+import { registerFileTools } from "@/mcp/tools/file"
 import { registerFixedAssetTools } from "@/mcp/tools/fixed-asset"
 import { registerRegulationTools } from "@/mcp/tools/regulation"
 import { registerOrganizationTools } from "@/mcp/tools/organization"
@@ -83,6 +84,7 @@ const featureTools = [
   ["payment-request", registerPaymentRequestTools],
   ["expense", registerExpenseTools],
   ["announcement", registerAnnouncementTools],
+  ["file", registerFileTools],
   ["license", registerLicenseTools],
   ["vehicle", registerVehicleTools],
   ["inventory", registerInventoryTools],

@@ -33,6 +33,7 @@ test("MCP returns the URL of an attached original or receipt without reading it"
     for (const [kind, route] of [
       ["contract", "/commerce/contracts/:contract/revisions/:revision/documents/:attachmentId"],
       ["expense", "/accounting/expenses/:expense/revisions/:revision/evidence/:attachmentId"],
+      ["file", "/knowledge/files/:file/revisions/:revision/attachments/:attachmentId"],
       [
         "journal_entry",
         "/accounting/journals/entries/:entry/revisions/:revision/evidence/:attachmentId",

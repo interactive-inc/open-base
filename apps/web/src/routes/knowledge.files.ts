@@ -1,0 +1,72 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/to-http-exception"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { zValidator } from "@hono/zod-validator"
+import { factory } from "@/api/http/factory"
+import { HTTPException } from "hono/http-exception"
+import { z } from "zod"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { areFileLinksKnown } from "@/api/http/knowledge/are-file-links-known"
+import { fileInputSchema } from "@/api/http/knowledge/file-input"
+import { fileQuerySchema } from "@/api/http/knowledge/file-query"
+import { permittedFileLinkTypes } from "@/api/http/knowledge/permitted-file-link-types"
+import { readVisibleFileLinkTypes } from "@/api/http/knowledge/read-visible-file-link-types"
+import { requireFileLinkAccess } from "@/api/http/knowledge/require-file-link-access"
+import { RecordFile } from "@open-base/core/knowledge/file/application/record-file"
+import { FileRepository } from "@open-base/core/knowledge/file/infrastructure/repositories/file.repository"
+
+// @authorization permission - 在籍と、付いた記録のどれか一つを読む権限を検査し、読める種類の付け先だけを返す。読めないファイルは無いファイルと同じに断り、読んだファイルの識別子と版だけを監査に残す
+export const GET = factory.createHandlers(
+  verifyBearer,
+  zValidator("query", fileQuerySchema),
+  async (c) => {
+    const query = c.req.valid("query")
+    const actor = await requireFileLinkAccess(
+      c,
+      "read",
+      "link" in query ? [query.link.type] : (await readVisibleFileLinkTypes(c, query.id)).visible,
+    )
+    const fileRepository = new FileRepository(withRevisionAccess(c, actor))
+    const data = await fileRepository.list({
+      history: false,
+      ...query,
+      visibleTypes: permittedFileLinkTypes(c, actor.permissionKeys, "read"),
+    })
+    return c.json({
+      data,
+      next_offset: data.length === query.limit ? query.offset + query.limit : null,
+    })
+  },
+)
+
+// @authorization permission - 在籍と、作るときは付ける記録の全て、直すときは付いた記録の全てを直す権限を検査する。読めないファイルは無いファイルと同じに断り、本人が預けて、まだどの記録にも紐付いていない添付だけを受け付ける
+export const POST = factory.createHandlers(
+  verifyBearer,
+  zValidator("json", fileInputSchema),
+  async (c) => {
+    const command = c.req.valid("json")
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
+    const actor = await requireFileLinkAccess(
+      c,
+      "write",
+      command.expected_revision === 0
+        ? command.links.map((link) => link.type)
+        : (await readVisibleFileLinkTypes(c, command.id)).all,
+    )
+    const context = withRevisionAccess(c, actor)
+    const fileRepository = new FileRepository(context)
+    const recordFile = new RecordFile(context, { fileRepository })
+    const result = await recordFile.execute({
+      ...command,
+      key: key.data,
+      areLinkedRecordsKnown: await areFileLinksKnown(context, command.links),
+    })
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
+    return c.json(result)
+  },
+)

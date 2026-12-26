@@ -1,0 +1,442 @@
+import { expect, test } from "vitest"
+import type { z } from "zod"
+import type { fileLinkSchema } from "@/api/http/knowledge/file-link.schema"
+import { campaignOf } from "@open-base/core/marketing/campaign/test/campaign.test-support"
+import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
+import { createAttachmentStorage } from "@tests/attachment-storage"
+import { deleteRecord } from "@tests/delete-record"
+import { employedApiFixture } from "@tests/employed-api"
+import { recordExternalOrganization } from "@tests/external-subject"
+import { grantPermissions } from "@tests/grant-permissions"
+
+const root = "knowledge/files"
+
+type Json = Record<string, unknown>
+type Link = z.infer<typeof fileLinkSchema>
+type Row = Json & { id: string; revision: number; links: ReadonlyArray<Json & Link> }
+
+/** ほかの業務の記録の最初の版。どれも、ほかの記録を指さない形にする。 */
+const records = {
+  person: ["external/people", { name: "Example", kana: null, status: "active" }],
+  lead: ["marketing/leads", leadOf()],
+  campaign: ["marketing/campaigns", campaignOf()],
+  equipment: [
+    "asset/equipment",
+    {
+      tag: "UNIT-1",
+      kind: "equipment",
+      action: "register",
+      name: "Display",
+      location: "Office",
+      holder_id: null,
+      due_on: null,
+    },
+  ],
+} as const
+
+async function setup(permissions: string[], features = "all") {
+  const storage = createAttachmentStorage()
+  const api = await employedApiFixture("/", features, permissions, 1, storage.env)
+  const { db, person, fixture } = api
+
+  type Options = { as?: typeof person; key?: string; features?: string; method?: "PUT" | "DELETE" }
+
+  const answer = async (path: string, body?: unknown, options: Options = {}) => {
+    const response = await api.call(
+      path,
+      body,
+      options.key,
+      options.features,
+      undefined,
+      options.as,
+      undefined,
+      {},
+      options.method,
+    )
+    return { status: response.status, ...((await response.json()) as Json) }
+  }
+
+  const upload = (content: string, owner = person) =>
+    storage.store(db, {
+      ownerAccountId: owner.accountId,
+      name: "proposal.pdf",
+      content,
+      at: fixture.at,
+    })
+
+  /** ほかの業務の記録を、その入口から登録する。 */
+  const register = async (path: string, body: Json) => {
+    const id = crypto.randomUUID()
+    expect(await answer(path, { ...body, id, expected_revision: 0 })).toMatchObject({
+      status: 200,
+    })
+    return id
+  }
+
+  const recordOf = async (type: keyof typeof records): Promise<Link> => ({
+    type,
+    id: await register(records[type][0], records[type][1]),
+  })
+
+  /** 組織は、権限が無くても置けるように表へ直に入れる。 */
+  const organizationOf = async (): Promise<Link> => recordExternalOrganization(db, person.accountId)
+
+  const fileOf = async (links: ReadonlyArray<Link>, name = "Proposal") => ({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name,
+    ...(await upload(`${name} ${crypto.randomUUID()}`)),
+    links,
+  })
+
+  const save = (body: Json, options?: Options) => answer(root, body, options)
+
+  const saved = async (links: ReadonlyArray<Link>, name?: string) => {
+    const file = await fileOf(links, name)
+    expect(await save(file)).toEqual({ status: 200, id: file.id, revision: 1 })
+    return file
+  }
+
+  const list = async (query: string, options?: Options) => {
+    const page = await answer(`${root}?${query}`, undefined, options)
+    expect(page, JSON.stringify(page)).toMatchObject({ status: 200 })
+    return (page as unknown as { data: Row[] }).data
+  }
+
+  const linkTo = (method: "PUT" | "DELETE", id: string, link: Link, options?: Options) =>
+    answer(`${root}/${id}/links/${link.type}/${link.id}`, undefined, { ...options, method })
+
+  const remove = async (id: string, revision: number, as = person) => {
+    const removed = await deleteRecord(api.call, `${root}/${id}`, revision, as)
+    return { status: removed.status, ...removed.body }
+  }
+
+  const colleague = async (index: number, granted: string[]) => {
+    const person = fixture.people[index]!
+    await grantPermissions(db, person.accountId, granted)
+    return person
+  }
+
+  const audits = async (action: string) => {
+    const rows = await db
+      .prepare(
+        "SELECT target_type,target_id,before_json,after_json,metadata_json FROM system_audit_events WHERE action=? ORDER BY rowid",
+      )
+      .bind(action)
+      .all<Record<string, string | null>>()
+    return rows.results
+  }
+
+  return {
+    ...api,
+    answer,
+    upload,
+    register,
+    recordOf,
+    organizationOf,
+    fileOf,
+    save,
+    saved,
+    list,
+    linkTo,
+    remove,
+    colleague,
+    audits,
+  }
+}
+
+const refused = (status: number, error: string) => ({ status, error })
+const both = ["organization:read", "organization:write", "person:read", "person:write"]
+
+test("作り、差し替え、題名を直すたびに版を残し、記録に付いたファイルは最新の版で、一つのファイルは全ての版で読める", async () => {
+  const { person, organizationOf, recordOf, saved, save, upload, list, audits } = await setup(both)
+  const customer = await organizationOf()
+  const contact = await recordOf("person")
+  const file = await saved([customer, contact])
+  await saved([contact], "Other")
+  const replacement = { ...(await upload("second")), file_name: "proposal.pdf" }
+  const second = { ...file, expected_revision: 1, ...replacement, links: undefined }
+  expect(await save(second)).toEqual({ status: 200, id: file.id, revision: 2 })
+  expect(await save({ ...second, expected_revision: 2, name: "Final" })).toMatchObject({
+    status: 200,
+    revision: 3,
+  })
+  const linked = { linked_by_account_id: person.accountId, linked_at: expect.any(String) }
+  const links = expect.arrayContaining([
+    { ...customer, ...linked },
+    { ...contact, ...linked },
+  ])
+  expect(await list(`link=organization:${customer.id}`)).toEqual([
+    {
+      id: file.id,
+      record_id: file.id,
+      revision: 3,
+      name: "Final",
+      ...replacement,
+      links,
+      actor_account_id: person.accountId,
+      recorded_at: expect.any(String),
+      request_id: expect.any(String),
+    },
+  ])
+  expect((await list(`link=person:${contact.id}`)).map((row) => row.name).sort()).toEqual([
+    "Final",
+    "Other",
+  ])
+  expect(await list(`id=${file.id}&history=true`)).toMatchObject([
+    { revision: 3, name: "Final", sha256: replacement.sha256 },
+    { revision: 2, name: "Proposal", sha256: replacement.sha256 },
+    { revision: 1, name: "Proposal", sha256: file.sha256 },
+  ])
+  expect(await list(`id=${file.id}`)).toMatchObject([{ revision: 3, links }])
+  // 監査には識別子と版だけを残し、題名とファイル名を残さない。
+  const logs = [...(await audits("file.record.saved")), ...(await audits("file.records.read"))]
+  expect(logs.length).toBeGreaterThan(4)
+  expect(JSON.stringify(logs)).not.toMatch(/Proposal|Final|proposal\.pdf/)
+})
+
+test("付いた記録のどれか一つを読める人だけが読め、見えない付け先の種類は返さない", async () => {
+  const { organizationOf, recordOf, saved, list, answer, linkTo, remove, save, colleague } =
+    await setup(both)
+  const customer = await organizationOf()
+  const contact = await recordOf("person")
+  const file = await saved([customer, contact])
+  const hidden = await saved([contact])
+  const reader = await colleague(2, ["organization:read"])
+  expect(await list(`id=${file.id}&history=true`, { as: reader })).toMatchObject([
+    { id: file.id, links: [customer] },
+  ])
+  expect((await list(`link=organization:${customer.id}`, { as: reader }))[0]?.links).toHaveLength(1)
+  expect(
+    await answer(`${root}?link=person:${contact.id}`, undefined, { as: reader }),
+  ).toMatchObject(refused(403, "file_link_forbidden"))
+
+  // 見えないファイルは、読むときも直すときも、無いファイルと同じ答えにする。
+  const writer = await colleague(3, ["organization:read", "organization:write"])
+  for (const id of [hidden.id, crypto.randomUUID()]) {
+    const change = { ...hidden, id, expected_revision: 1, links: [] }
+    for (const refusal of [
+      await answer(`${root}?id=${id}`, undefined, { as: writer }),
+      await answer(`${root}?id=${id}&history=true`, undefined, { as: writer }),
+      await save(change, { as: writer }),
+      await linkTo("PUT", id, customer, { as: writer }),
+      await linkTo("DELETE", id, customer, { as: writer }),
+      await remove(id, 1, writer),
+    ]) {
+      expect(refusal).toEqual(refused(404, "file_not_found"))
+    }
+  }
+})
+
+test("差し替えと消去は、付いた記録の全てを直せる人だけができ、付けると外すは、その記録を直せる人ができる", async () => {
+  const { organizationOf, recordOf, saved, save, upload, linkTo, remove, colleague, list } =
+    await setup([...both, "lead:read", "lead:write"])
+  const customer = await organizationOf()
+  const contact = await recordOf("person")
+  const lead = await recordOf("lead")
+  const file = await saved([customer, contact])
+  const change = { ...file, expected_revision: 1, name: "Renamed", links: [] }
+  const reader = await colleague(2, ["organization:read", "person:read"])
+  const sales = await colleague(3, ["organization:read", "person:read", "person:write"])
+  for (const as of [reader, sales]) {
+    expect(await save(change, { as })).toMatchObject(refused(403, "file_link_forbidden"))
+    expect(await remove(file.id, 1, as)).toMatchObject(refused(403, "file_link_forbidden"))
+    expect(await linkTo("DELETE", file.id, customer, { as })).toMatchObject(
+      refused(403, "file_link_forbidden"),
+    )
+    expect(await linkTo("PUT", file.id, lead, { as })).toMatchObject(
+      refused(403, "file_link_forbidden"),
+    )
+  }
+  expect(await linkTo("DELETE", file.id, contact, { as: reader })).toMatchObject(
+    refused(403, "file_link_forbidden"),
+  )
+  expect(await linkTo("DELETE", file.id, contact, { as: sales })).toEqual({
+    status: 200,
+    id: file.id,
+    link: contact,
+  })
+  expect(await linkTo("PUT", file.id, contact, { as: sales })).toMatchObject({ status: 200 })
+  expect((await list(`id=${file.id}`))[0]).toMatchObject({ revision: 1, name: "Proposal" })
+
+  // 作るときも、付ける記録の全てを直せることを求める。
+  const mine = { ...(await upload("sales", sales)), name: "Sales", expected_revision: 0 }
+  expect(
+    await save({ ...mine, id: crypto.randomUUID(), links: [contact, customer] }, { as: sales }),
+  ).toMatchObject(refused(403, "file_link_forbidden"))
+  expect(
+    await save({ ...mine, id: crypto.randomUUID(), links: [contact] }, { as: sales }),
+  ).toMatchObject({ status: 200 })
+})
+
+test("見積は商談も読める人に限り、止めた業務の記録と、止めたファイルの機能からは何も返さない", async () => {
+  const { organizationOf, recordOf, saved, answer, list, colleague } = await setup(both)
+  const customer = await organizationOf()
+  const file = await saved([customer, await recordOf("person")])
+  const quoting = await colleague(2, ["quotation:read"])
+  const quotation = `${root}?link=quotation:${crypto.randomUUID()}`
+  expect(await answer(quotation, undefined, { as: quoting })).toMatchObject(
+    refused(403, "file_link_forbidden"),
+  )
+  await colleague(2, ["opportunity:read"])
+  expect(await answer(quotation, undefined, { as: quoting })).toMatchObject({
+    status: 200,
+    data: [],
+  })
+  expect((await list(`id=${file.id}`, { features: "file,organization" }))[0]?.links).toMatchObject([
+    customer,
+  ])
+  expect(await answer(`${root}?id=${file.id}`, undefined, { features: "file" })).toMatchObject(
+    refused(404, "file_not_found"),
+  )
+  expect((await answer(`${root}?id=${file.id}`, undefined, { features: "person" })).status).toBe(
+    404,
+  )
+})
+
+test("無い記録、知らない種類、付け先の無い版、鍵の無い要求、選ばない一覧を断る", async () => {
+  const { api, organizationOf, fileOf, save, answer, linkTo, saved } = await setup(both).then(
+    (tools) => ({ ...tools, api: tools.call }),
+  )
+  const customer = await organizationOf()
+  const missing: Link = { type: "person", id: crypto.randomUUID() }
+  expect(await save(await fileOf([customer, missing]))).toMatchObject(
+    refused(404, "file_linked_record_not_found"),
+  )
+  const file = await fileOf([customer])
+  for (const invalid of [
+    { ...file, links: [] },
+    { ...file, links: undefined },
+    { ...file, links: [customer, customer] },
+    { ...file, links: [{ type: "expense", id: customer.id }] },
+    { ...file, expected_revision: 1 },
+    { ...file, name: " " },
+  ]) {
+    expect((await save(invalid)).status).toBe(400)
+  }
+  expect((await api(root, file, "")).status).toBe(400)
+  for (const query of [
+    "",
+    "?history=true",
+    `?id=${file.id}&link=organization:${customer.id}`,
+    `?link=expense:${customer.id}`,
+    "?link=organization",
+  ]) {
+    expect((await answer(root + query)).status).toBe(400)
+  }
+  const first = await saved([customer])
+  expect(await linkTo("PUT", first.id, missing)).toMatchObject(
+    refused(404, "file_linked_record_not_found"),
+  )
+  expect(
+    (await answer(`${root}/${first.id}/links/expense/${customer.id}`, undefined, { method: "PUT" }))
+      .status,
+  ).toBe(400)
+})
+
+test("本人が預けた、まだ使っていない添付だけを受け付け、断った版は添付を使わない", async () => {
+  const { fixture, organizationOf, fileOf, saved, save, upload, list } = await setup(both)
+  const customer = await organizationOf()
+  const others = await upload("other", fixture.people[2]!)
+  const invalid = refused(409, "file_attachment_invalid")
+  expect(await save({ ...(await fileOf([customer])), ...others })).toMatchObject(invalid)
+  const file = await fileOf([customer])
+  expect(await save({ ...file, sha256: "a".repeat(64) })).toMatchObject(invalid)
+  expect(await save(file)).toMatchObject({ status: 200 })
+  const other = await saved([customer], "Other")
+  // ほかのファイルに使った添付も、前の版の添付も、もう一度は使えない。
+  const change = { ...file, expected_revision: 1, links: [] }
+  expect(await save({ ...change, attachment_id: other.attachment_id })).toMatchObject(invalid)
+  const second = await upload("second")
+  expect(await save({ ...change, ...second })).toMatchObject({ status: 200, revision: 2 })
+  expect(await save({ ...change, expected_revision: 2 })).toMatchObject(invalid)
+  // 同じ添付のまま、控えだけを書き換えることもできない。
+  expect(
+    await save({ ...change, ...second, expected_revision: 2, file_name: "other.pdf" }),
+  ).toMatchObject(invalid)
+  expect(await list(`id=${file.id}`)).toMatchObject([{ revision: 2, ...second }])
+})
+
+test("再送は同じ版を返し、違う内容の再利用、古い版、同時の差し替えの片方を断る", async () => {
+  const { organizationOf, recordOf, fileOf, save, upload, list } = await setup(both)
+  const customer = await organizationOf()
+  const contact = await recordOf("person")
+  const file = await fileOf([customer])
+  const key = crypto.randomUUID()
+  const first = { status: 200, id: file.id, revision: 1 }
+  expect(await Promise.all([save(file, { key }), save(file, { key })])).toEqual([first, first])
+  expect(await save(file, { key })).toEqual(first)
+  for (const reused of [
+    { ...file, name: "Other" },
+    { ...file, links: [customer, contact] },
+  ]) {
+    expect(await save(reused, { key })).toMatchObject(refused(409, "idempotency_key_reused"))
+  }
+  expect(await save(file)).toMatchObject(refused(409, "file_revision_conflict"))
+  const change = { ...file, expected_revision: 1, links: [] }
+  const replacements = [await upload("left"), await upload("right")]
+  const answers = await Promise.all(replacements.map((added) => save({ ...change, ...added })))
+  expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409])
+  expect(answers.find((answer) => answer.status === 409)).toMatchObject({
+    error: "file_revision_conflict",
+  })
+  const winner = replacements[answers.findIndex((answer) => answer.status === 200)]!
+  const latest = { ...change, ...winner, expected_revision: 2 }
+  // 負けた方の添付は使われていないので、読み直した版にそのまま使える。
+  const loser = replacements.find((added) => added !== winner)!
+  expect(await save({ ...latest, ...loser })).toMatchObject({ status: 200, revision: 3 })
+  expect(await list(`id=${file.id}&history=true`)).toHaveLength(3)
+})
+
+test("付けると外すは何度送っても同じ答えになり、変えたときだけ監査に残し、最後の一つは外せない", async () => {
+  const { organizationOf, recordOf, saved, linkTo, list, audits } = await setup(both)
+  const customer = await organizationOf()
+  const contact = await recordOf("person")
+  const file = await saved([customer])
+  const answer = (link: Link) => ({ status: 200, id: file.id, link })
+  expect(
+    await Promise.all([linkTo("PUT", file.id, contact), linkTo("PUT", file.id, contact)]),
+  ).toEqual([answer(contact), answer(contact)])
+  expect(await linkTo("PUT", file.id, contact)).toEqual(answer(contact))
+  const answers = await Promise.all([
+    linkTo("DELETE", file.id, contact),
+    linkTo("DELETE", file.id, customer),
+  ])
+  expect(answers).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ status: 200 }),
+      expect.objectContaining(refused(409, "file_last_link")),
+    ]),
+  )
+  const [left] = (await list(`id=${file.id}`))[0]!.links
+  const removed = left?.type === "person" ? customer : contact
+  expect(await linkTo("DELETE", file.id, removed)).toEqual(answer(removed))
+  expect(await linkTo("DELETE", file.id, { type: left!.type, id: left!.id })).toMatchObject(
+    refused(409, "file_last_link"),
+  )
+  const changes = [...(await audits("file.link.added")), ...(await audits("file.link.removed"))]
+  expect(changes).toMatchObject([
+    { target_type: "file", target_id: file.id },
+    { target_type: "file", target_id: file.id },
+  ])
+  expect(changes.map((change) => JSON.parse(change.metadata_json!) as unknown)).toMatchObject([
+    contact,
+    removed,
+  ])
+})
+
+test("消すと全ての版と付け先が無くなり、古い版では消さず、再送は無いファイルとして返す", async () => {
+  const { organizationOf, saved, save, remove, list, audits } = await setup(both)
+  const customer = await organizationOf()
+  const file = await saved([customer])
+  expect(await save({ ...file, expected_revision: 1, name: "Renamed", links: [] })).toMatchObject({
+    status: 200,
+  })
+  expect(await remove(file.id, 1)).toMatchObject(refused(409, "file_revision_conflict"))
+  expect(await remove(file.id, 2)).toEqual({ status: 200, id: file.id, deleted_revisions: 2 })
+  expect(await remove(file.id, 2)).toMatchObject(refused(404, "file_not_found"))
+  expect(await list(`link=organization:${customer.id}`)).toEqual([])
+  expect(await audits("file.record.deleted")).toMatchObject([{ target_id: file.id }])
+  // 消したファイルの添付は使い終わっているので、同じ依頼を送っても戻らない。
+  expect(await save(file)).toMatchObject(refused(409, "file_attachment_invalid"))
+})

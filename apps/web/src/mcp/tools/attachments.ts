@@ -21,6 +21,7 @@ const attachmentId = z
 const linkedRecords = {
   contract: { path: "/commerce/contracts", attachments: "documents" },
   expense: { path: "/accounting/expenses", attachments: "evidence" },
+  file: { path: "/knowledge/files", attachments: "attachments" },
   journal_entry: { path: "/accounting/journals/entries", attachments: "evidence" },
   payment_request: { path: "/accounting/payment-requests", attachments: "evidence" },
   regulation: { path: "/governance/regulations", attachments: "documents" },
@@ -45,11 +46,12 @@ export function registerAttachmentTools(server: McpServer) {
     "record_attachment_url",
     {
       description:
-        "Return the URL that saves an original, a receipt or an invoice attached to a contract, an expense, a journal entry, a payment request, a regulation or a signature record. The content is not returned in the conversation: a signed-in person who can read that record opens the URL in a browser, and the download is audited. Take the ID, revision and attachment_id from the record tools; an attachment is found only under a revision that lists it. A person deciding a request about an expense or a payment request can open its evidence with application_number: in the request payload, the ID is expense_record_id or payment_request_record_id, the revision is expense_record_revision or payment_request_record_revision, and the attachment is an ID in evidence of expense_terms or payment_request_terms. That needs expense:read or payment_request:request.",
+        "Return the URL that saves an original, a receipt or an invoice attached to a contract, an expense, a journal entry, a payment request, a regulation or a signature record, or a version of a file put on a business record (kind file). The content is not returned in the conversation: a signed-in person who can read that record opens the URL in a browser, and the download is audited. Take the ID, revision and attachment_id from the record tools; an attachment is found only under a revision that lists it. A person deciding a request about an expense or a payment request can open its evidence with application_number: in the request payload, the ID is expense_record_id or payment_request_record_id, the revision is expense_record_revision or payment_request_record_revision, and the attachment is an ID in evidence of expense_terms or payment_request_terms. That needs expense:read or payment_request:request.",
       inputSchema: {
         kind: z.enum([
           "contract",
           "expense",
+          "file",
           "journal_entry",
           "payment_request",
           "regulation",

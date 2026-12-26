@@ -57,6 +57,7 @@ import {
   announcementReminders,
   announcementRevisions,
 } from "@open-base/core/database/schema/knowledge/announcement"
+import { fileLinks, fileRevisions } from "@open-base/core/database/schema/knowledge/file"
 import { leaveCatalogRevisions } from "@open-base/core/database/schema/attendance/leave"
 import { scheduleCatalogRevisions } from "@open-base/core/database/schema/attendance/schedule"
 import { shiftCatalogRevisions } from "@open-base/core/database/schema/attendance/shift"
@@ -377,6 +378,8 @@ export const schema = {
   announcementRevisions,
   announcementAcknowledgments,
   announcementReminders,
+  fileRevisions,
+  fileLinks,
   leaveCatalogRevisions,
   scheduleCatalogRevisions,
   shiftCatalogRevisions,

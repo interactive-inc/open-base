@@ -180,6 +180,7 @@ const dependencies: Record<string, readonly string[]> = {
   "talent/meeting": [],
   "talent/development": [],
   "knowledge/document": [],
+  "knowledge/file": ["system/attachment"],
   "knowledge/announcement": [
     "company/kernel",
     "company/workforce",

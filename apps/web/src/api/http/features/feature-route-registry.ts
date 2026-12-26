@@ -48,6 +48,7 @@ export const featureRouteRegistry: Readonly<
     health: ["/safety/health"],
     objective: ["/goal/objectives"],
     document: ["/knowledge/documents"],
+    file: ["/knowledge/files"],
     announcement: ["/knowledge/announcements"],
     collection: ["/app/collections"],
     tax: ["/accounting/taxes"],

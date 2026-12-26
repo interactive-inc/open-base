@@ -1,0 +1,44 @@
+import { fileRevisions as files } from "@open-base/core/database/schema/knowledge/file"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ReadLinkedAttachment } from "@open-base/core/system/attachment/interface/queries/read-linked-attachment"
+import { z } from "zod"
+
+/** 版のうち、本体を開くのに使う項目。 */
+const revisionSchema = z.object({ attachment_id: z.string(), sha256: z.string() })
+
+type Props = Readonly<{
+  fileId: string
+  revision: number
+  attachmentId: string
+  /** 配備の保存先と鍵。 */
+  storage: Readonly<{ env: Readonly<{ ATTACHMENTS?: R2Bucket; ATTACHMENT_KEKS?: string }> }>
+  /** HTTP の `Range` の指定。 */
+  range: string | undefined
+}>
+
+/** ファイルの版の本体を、取り出しを監査に残してから開く。前の版も取り出せる。 */
+export class ReadFileAttachment {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const version = await this.c.var.revisions.snapshot(
+      files,
+      { id: props.fileId, revision: props.revision },
+      (value) => revisionSchema.parse(value),
+    )
+
+    return new ReadLinkedAttachment(this.c).execute({
+      reference: version?.attachment_id === props.attachmentId ? version : undefined,
+      audit: {
+        targetType: "file",
+        targetId: props.fileId,
+        revision: props.revision,
+        action: "file.attachment.read",
+      },
+      storage: props.storage,
+      range: props.range,
+    })
+  }
+}
