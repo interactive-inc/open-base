@@ -168,6 +168,48 @@ describe("ResourceRevisionValue", () => {
     ).toBeInstanceOf(ResourceRevisionValue)
   })
 
+  test.each([
+    { address: { region: null, city: null, lines: [] } },
+    { address: { region: "Example State", city: null, lines: [], country: "us" } },
+    { address: { region: "Example State", city: null, lines: [], floor: "2" } },
+    { phone: "" },
+    { phone: "0".repeat(51) },
+  ])("会社の住所と電話の誤りを断る: %j", (sender) => {
+    const address = sender.address
+    const create = (attributes: Record<string, unknown>) =>
+      ResourceRevisionValue.create({
+        ...employee,
+        type: "company-profile",
+        id: "company-profile:primary",
+        attributes: {
+          displayName: "Example",
+          locale: "en-US",
+          timeZone: "America/New_York",
+          fiscalYearStartMonth: 1,
+          ...attributes,
+        },
+      })
+    expect(
+      create({
+        address: {
+          country: "US",
+          postalCode: null,
+          region: "Example State",
+          city: null,
+          lines: [],
+        },
+        phone: "0".repeat(50),
+      }),
+    ).toBeInstanceOf(ResourceRevisionValue)
+    expect(
+      create(
+        address === undefined
+          ? sender
+          : { address: { country: null, postalCode: null, ...address } },
+      ),
+    ).toBeInstanceOf(Error)
+  })
+
   test("職務・組織役職・責務scope・合議体を型付きresourceとして検証する", () => {
     const resources = [
       {

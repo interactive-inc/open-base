@@ -22,6 +22,14 @@ const organizationProfile = {
   locale: "en-US",
   timeZone: "UTC",
   fiscalYearStartMonth: 4,
+  address: {
+    country: "US",
+    postalCode: null,
+    region: "Example State",
+    city: "Example City",
+    lines: ["1 Example Street"],
+  },
+  phone: null,
   version,
   reason: "Update",
 }

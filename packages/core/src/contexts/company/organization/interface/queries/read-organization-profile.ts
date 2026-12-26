@@ -14,6 +14,14 @@ type OrganizationProfile = Readonly<{
   locale: string | null
   timeZone: string | null
   fiscalYearStartMonth: number | null
+  address: Readonly<{
+    country: string | null
+    postalCode: string | null
+    region: string | null
+    city: string | null
+    lines: ReadonlyArray<string>
+  }> | null
+  phone: string | null
   version: OrganizationProfileVersionValue
 }>
 
@@ -39,6 +47,8 @@ export class ReadOrganizationProfile {
       locale: profile.locale,
       timeZone: profile.timeZone,
       fiscalYearStartMonth: profile.fiscalYearStartMonth,
+      address: profile.address,
+      phone: profile.phone,
       version: profile.version,
     }
   }

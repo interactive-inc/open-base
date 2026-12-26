@@ -185,7 +185,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     label: "the legal entity and company profile",
     types: ["legal-entity", "company-profile"],
     attributes:
-      "legal-entity: officialName, jurisdictionCountryCode, registrationNumber (nullable), defaultCurrencyCode; company-profile: displayName, representativeName (optional), locale, timeZone, fiscalYearStartMonth",
+      "legal-entity: officialName, jurisdictionCountryCode, registrationNumber (nullable), defaultCurrencyCode; company-profile: displayName, representativeName (optional), locale, timeZone, fiscalYearStartMonth, address (optional; country, postalCode, region, city, each nullable, and lines; at least one of region, city and lines), phone (optional). Send every attribute in each version: one left out is no longer recorded",
     body: {
       evidenceReferences: evidenceReferences.optional(),
       corrections: z

@@ -8,6 +8,16 @@ const schema = z
     locale: z.string().nullable(),
     timeZone: z.string().nullable(),
     fiscalYearStartMonth: z.number().int().min(1).max(12).nullable(),
+    address: z
+      .strictObject({
+        country: z.string().nullable(),
+        postalCode: z.string().nullable(),
+        region: z.string().nullable(),
+        city: z.string().nullable(),
+        lines: z.array(z.string()),
+      })
+      .nullable(),
+    phone: z.string().nullable(),
     sourceJson: z.string(),
   })
   .readonly()
@@ -20,6 +30,8 @@ export class OrganizationProfileValue {
   readonly locale
   readonly timeZone
   readonly fiscalYearStartMonth
+  readonly address
+  readonly phone
   readonly version: OrganizationProfileVersionValue
   readonly sourceJson
   private constructor(props: Props) {
@@ -28,6 +40,8 @@ export class OrganizationProfileValue {
     this.locale = props.locale
     this.timeZone = props.timeZone
     this.fiscalYearStartMonth = props.fiscalYearStartMonth
+    this.address = props.address
+    this.phone = props.phone
     this.version = props.version
     this.sourceJson = props.sourceJson
     Object.freeze(this)

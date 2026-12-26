@@ -40,6 +40,24 @@ const schemas = {
       locale: z.string().regex(/^[a-z]{2,3}(?:-[A-Z]{2})?$/),
       timeZone: z.string().regex(/^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)+)$/),
       fiscalYearStartMonth: z.number().int().min(1).max(12),
+      address: z
+        .strictObject({
+          country: z
+            .string()
+            .regex(/^[A-Z]{2}$/)
+            .nullable(),
+          /** 海外の郵便番号も入る20文字に限り、番号の欄に住所を入れる誤りを断る。 */
+          postalCode: z.string().trim().min(1).max(20).nullable(),
+          region: z.string().trim().min(1).nullable(),
+          city: z.string().trim().min(1).nullable(),
+          lines: z.array(z.string().trim().min(1)),
+        })
+        .refine(
+          (address) => address.region !== null || address.city !== null || address.lines.length > 0,
+        )
+        .optional(),
+      /** 内線の番号までは入る50文字に限り、番号の欄に文章を入れる誤りを断る。 */
+      phone: z.string().trim().min(1).max(50).optional(),
     })
     .strict()
     .refine(

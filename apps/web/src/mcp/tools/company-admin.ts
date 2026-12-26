@@ -11,14 +11,14 @@ export function registerCompanyAdminTools(server: McpServer) {
   registerApiTool(server, {
     name: "organization_profile_show",
     description:
-      "Read the company name, representative, locale, time zone and fiscal year start with the version organization_profile_update must send back. Requires company:read in exactly one organization.",
+      "Read the company name, representative, locale, time zone, fiscal year start, address and phone number with the version organization_profile_update must send back. The address and phone number are the ones to print as the sender of an invoice or quotation; null means not recorded. Requires company:read in exactly one organization.",
     annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/company/organization-profile" }),
   })
   registerApiTool(server, {
     name: "organization_profile_update",
-    description: `Update the company profile at the version read with organization_profile_show. Requires Company administration. ${intentNote} Reuse idempotency_key when retrying; after a conflict read again.`,
+    description: `Update the company profile at the version read with organization_profile_show. Leaving out address or phone keeps the recorded value; null removes it. An address needs at least one of region, city and lines. Requires Company administration. ${intentNote} Reuse idempotency_key when retrying; after a conflict read again.`,
     annotations: toolAnnotations.write,
     input: {
       idempotency_key: idempotencyKey,
@@ -27,6 +27,20 @@ export function registerCompanyAdminTools(server: McpServer) {
       locale: z.string(),
       timeZone: z.string(),
       fiscalYearStartMonth: z.number().int().min(1).max(12),
+      address: z
+        .strictObject({
+          country: z
+            .string()
+            .regex(/^[A-Z]{2}$/)
+            .nullable(),
+          postalCode: z.string().trim().min(1).max(20).nullable(),
+          region: z.string().trim().min(1).nullable(),
+          city: z.string().trim().min(1).nullable(),
+          lines: z.array(z.string().trim().min(1)),
+        })
+        .nullable()
+        .optional(),
+      phone: z.string().trim().min(1).max(50).nullable().optional(),
       version: organizationProfileVersionSchema,
       reason: z.string().trim().min(1).max(2000),
     },

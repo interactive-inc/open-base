@@ -23,6 +23,17 @@ type Props = Readonly<{
   locale: string
   timeZone: string
   fiscalYearStartMonth: number
+  address?:
+    | {
+        country: string | null
+        postalCode: string | null
+        region: string | null
+        city: string | null
+        lines: string[]
+      }
+    | null
+    | undefined
+  phone?: string | null | undefined
   actor: CompanyActorValue
   now: Date
   businessTimeZone: string | undefined

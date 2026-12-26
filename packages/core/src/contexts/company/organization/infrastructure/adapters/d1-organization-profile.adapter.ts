@@ -27,6 +27,16 @@ const attributesSchema = z
     locale: z.string(),
     timeZone: z.string(),
     fiscalYearStartMonth: z.number().int().min(1).max(12),
+    address: z
+      .strictObject({
+        country: z.string().nullable(),
+        postalCode: z.string().nullable(),
+        region: z.string().nullable(),
+        city: z.string().nullable(),
+        lines: z.array(z.string()),
+      })
+      .optional(),
+    phone: z.string().optional(),
   })
   .strict()
   .refine(
@@ -88,6 +98,8 @@ export class D1OrganizationProfileAdapter {
           locale: null,
           timeZone: null,
           fiscalYearStartMonth: null,
+          address: null,
+          phone: null,
           version,
           sourceJson,
         })
@@ -109,6 +121,8 @@ export class D1OrganizationProfileAdapter {
         locale: attributes.locale,
         timeZone: attributes.timeZone,
         fiscalYearStartMonth: attributes.fiscalYearStartMonth,
+        address: attributes.address ?? null,
+        phone: attributes.phone ?? null,
         version,
         sourceJson,
       })

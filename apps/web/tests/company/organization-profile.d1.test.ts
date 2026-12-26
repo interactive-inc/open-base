@@ -176,6 +176,89 @@ describe("会社プロフィールの正本と表示の接続", () => {
     expect(await f.state()).toEqual({ revision: 2, profiles: 2, receipts: 1 })
   })
 
+  test("差出人に使う住所と電話を記録し、省いた更新では残し、nullで外す", async () => {
+    const f = await createOrganizationProfileFixture()
+    const address = {
+      country: "JP",
+      postalCode: "100-0000",
+      region: "Example Prefecture",
+      city: "Example City",
+      lines: ["1-1 Example"],
+    }
+    expect(Number((await f.write(await f.input(), "profile:without-address")).status)).toBe(200)
+    expect(await f.read()).toMatchObject({ address: null, phone: null })
+    expect((await f.publicRead()).resources[0]?.attributes).not.toHaveProperty("address")
+    expect(
+      await f.database
+        .prepare(
+          "SELECT json_type(declaration_json, '$.address') AS address, json_type(declaration_json, '$.phone') AS phone FROM company_profile_change_receipts",
+        )
+        .first(),
+    ).toEqual({ address: null, phone: null })
+
+    const recorded = { ...(await f.input()), address, phone: "00-0000-0000" }
+    expect(Number((await f.write(recorded, "profile:address")).status)).toBe(200)
+    expect(await f.read()).toMatchObject({ address, phone: "00-0000-0000" })
+
+    expect(
+      Number(
+        (await f.write({ ...(await f.input()), name: "Renamed Company" }, "profile:rename")).status,
+      ),
+    ).toBe(200)
+    expect(await f.read()).toMatchObject({
+      name: "Renamed Company",
+      address,
+      phone: "00-0000-0000",
+    })
+    expect(await (await f.write(recorded, "profile:address")).json()).toMatchObject({
+      replayed: true,
+    })
+    expect(
+      Number((await f.write({ ...recorded, phone: "00-0000-0001" }, "profile:address")).status),
+    ).toBe(409)
+
+    expect(
+      Number(
+        (await f.write({ ...(await f.input()), address: null }, "profile:remove-address")).status,
+      ),
+    ).toBe(200)
+    expect(await f.read()).toMatchObject({ address: null, phone: "00-0000-0000" })
+  })
+
+  test("公開profileでも住所と電話を書き、どこか分からない住所は両方の入口で断る", async () => {
+    const f = await createOrganizationProfileFixture()
+    const nowhere = { country: "JP", postalCode: "100-0000", region: null, city: null, lines: [] }
+    expect(Number((await f.write({ ...(await f.input()), address: nowhere })).status)).toBe(422)
+    expect(Number((await f.write(await f.input())).status)).toBe(200)
+    const current = await f.publicRead()
+    const profile = current.resources[0]
+    if (profile === undefined) {
+      throw new Error("profile missing")
+    }
+    const publish = (
+      address: Omit<typeof nowhere, "city"> & { city: string | null },
+      key: string,
+    ) =>
+      f.publicWrite(
+        {
+          ...profile,
+          revision: 2,
+          attributes: { ...profile.attributes, address, phone: "00-0000-0000" },
+        },
+        current.organizationRevision,
+        key,
+      )
+    expect(Number((await publish(nowhere, "profile:nowhere")).status)).toBe(422)
+    expect(await f.read()).toMatchObject({ address: null, phone: null })
+    expect(
+      Number((await publish({ ...nowhere, city: "Example City" }, "profile:somewhere")).status),
+    ).toBe(201)
+    expect(await f.read()).toMatchObject({
+      address: { ...nowhere, city: "Example City" },
+      phone: "00-0000-0000",
+    })
+  })
+
   test("未知の代表者は旧情報で補わず、公開profileを読んだ内容をそのまま更新できる", async () => {
     const f = await createOrganizationProfileFixture()
     const resource = {

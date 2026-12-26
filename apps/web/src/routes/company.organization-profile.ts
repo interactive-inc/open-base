@@ -65,6 +65,8 @@ export const GET = companyFactory.createHandlers(async (context) => {
     locale: result.locale,
     timeZone: result.timeZone,
     fiscalYearStartMonth: result.fiscalYearStartMonth,
+    address: result.address,
+    phone: result.phone,
     version: result.version,
   })
 })
@@ -89,6 +91,20 @@ export const PUT = companyFactory.createHandlers(
         locale: z.string(),
         timeZone: z.string(),
         fiscalYearStartMonth: z.number().int().min(1).max(12),
+        address: z
+          .strictObject({
+            country: z
+              .string()
+              .regex(/^[A-Z]{2}$/)
+              .nullable(),
+            postalCode: z.string().trim().min(1).max(20).nullable(),
+            region: z.string().trim().min(1).nullable(),
+            city: z.string().trim().min(1).nullable(),
+            lines: z.array(z.string().trim().min(1)),
+          })
+          .nullable()
+          .optional(),
+        phone: z.string().trim().min(1).max(50).nullable().optional(),
         version: organizationProfileVersionSchema,
         reason: z.string().trim().min(1).max(2000),
       })

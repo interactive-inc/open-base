@@ -36,6 +36,8 @@ export class OrganizationProfileChangeRepository {
       locale: command.locale,
       timeZone: command.timeZone,
       fiscalYearStartMonth: command.fiscalYearStartMonth,
+      ...(command.address === undefined ? {} : { address: command.address }),
+      ...(command.phone === undefined ? {} : { phone: command.phone }),
       version: { ...command.version },
       reason: command.reason,
       observedOn: null,
@@ -114,7 +116,7 @@ export class OrganizationProfileChangeRepository {
       return this.conflict()
     }
 
-    const change = command.toResourceChange()
+    const change = command.toResourceChange(profile)
 
     if (change instanceof Error) {
       return new CompanyValidationError(

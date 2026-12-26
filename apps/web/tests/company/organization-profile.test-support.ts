@@ -12,6 +12,13 @@ import { GET as publicGET, POST as publicPOST } from "@/routes/company.profile"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
+const addressSchema = z.strictObject({
+  country: z.string().nullable(),
+  postalCode: z.string().nullable(),
+  region: z.string().nullable(),
+  city: z.string().nullable(),
+  lines: z.array(z.string()),
+})
 const viewSchema = z
   .object({
     name: z.string(),
@@ -19,6 +26,8 @@ const viewSchema = z
     locale: z.string().nullable(),
     timeZone: z.string().nullable(),
     fiscalYearStartMonth: z.number().nullable(),
+    address: addressSchema.nullable(),
+    phone: z.string().nullable(),
     version: organizationProfileVersionSchema,
   })
   .strict()
@@ -36,6 +45,8 @@ const resourceSchema = z.object({
     locale: z.string(),
     timeZone: z.string(),
     fiscalYearStartMonth: z.number(),
+    address: addressSchema.optional(),
+    phone: z.string().optional(),
   }),
 })
 const resourcesSchema = z.object({
@@ -105,7 +116,13 @@ export async function createOrganizationProfileFixture() {
     return viewSchema.parse(await response.json())
   }
   const input = async () => ({ ...defaults, version: (await read()).version })
-  const write = (body: Awaited<ReturnType<typeof input>>, key = "profile:edit") =>
+  const write = (
+    body: Awaited<ReturnType<typeof input>> & {
+      address?: z.infer<typeof addressSchema> | null
+      phone?: string | null
+    },
+    key = "profile:edit",
+  ) =>
     client.company["organization-profile"].$put({ header: { "idempotency-key": key }, json: body })
   const publicRead = async (effectiveOn?: string) => {
     const response = await client.company.profile.$get({
