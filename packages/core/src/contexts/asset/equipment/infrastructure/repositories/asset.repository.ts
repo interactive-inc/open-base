@@ -17,7 +17,7 @@ const rowSchema = z.strictObject({
   tag: z.string(),
   kind: z.enum(["equipment", "facility"]),
   name: z.string(),
-  location: z.string(),
+  location: z.string().nullable(),
   action: z.enum(["register", "amend", "inspect", "lend", "return", "repair", "restore", "retire"]),
   holder_id: z.string().nullable(),
   due_on: z.string().nullable(),

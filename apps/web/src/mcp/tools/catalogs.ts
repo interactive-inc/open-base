@@ -98,7 +98,7 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
     [
       "equipment",
       assetInputSchema,
-      "equipment and facilities. Register available units, record stock checks, loans, returns and retirement. For a stock check use action inspect and send inspection: on is the day the unit was checked (never after today), result is present, damaged, or missing when it was not there, and note is a note or null. Omit inspection for every other action. Records show the inspection that was recorded last, or null, and a check does not change the status. The reason is optional",
+      "equipment and facilities. Register available units, record stock checks, loans, returns and retirement. location is null when the place is not fixed or not known. A loan names the borrower in holder_id and the day to return it in due_on, today or later, or null when nobody set a day, as for a computer used for as long as the person works here. For a stock check use action inspect and send inspection: on is the day the unit was checked (never after today), result is present, damaged, or missing when it was not there, and note is a note or null. Omit inspection for every other action. Records show the inspection that was recorded last, or null, and a check does not change the status. The reason is optional",
     ],
     [
       "shift",

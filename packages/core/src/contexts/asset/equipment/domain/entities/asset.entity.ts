@@ -134,8 +134,7 @@ export class AssetEntity {
       this.version.kind === "equipment" &&
       this.status === "available" &&
       command.holder_id !== null &&
-      command.due_on !== null &&
-      command.due_on >= today
+      (command.due_on === null || command.due_on >= today)
     )
   }
 }

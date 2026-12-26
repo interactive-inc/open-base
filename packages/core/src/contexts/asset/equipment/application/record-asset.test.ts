@@ -94,6 +94,32 @@ test("返却期限は会社の今日から選べ、UTCではまだ前の日の�
   })
 })
 
+test("返す日を決めずに貸し出せ、置き場所の無い備品も登録でき、置き場所だけを後の変更で決められる", async () => {
+  const { deps } = fake()
+  const record = new RecordAsset(unitContext, deps)
+  const unplaced = { ...command, ...facts, location: null }
+  const lent = { ...unplaced, action: "lend", holder_id: crypto.randomUUID() } as const
+  const refused = { constructor: ConflictError, code: "asset_unavailable" }
+  await record.execute({ ...unplaced, key: "register" })
+  // 相手の決まらない貸与は断る。
+  expect(
+    await record.execute({ ...lent, expected_revision: 1, holder_id: null, key: "nobody" }),
+  ).toMatchObject(refused)
+  expect(await record.execute({ ...lent, expected_revision: 1, key: "lend" })).toEqual({
+    id: command.id,
+    revision: 2,
+  })
+  const amend = { ...lent, expected_revision: 2, action: "amend", key: "amend" } as const
+  expect(await record.execute({ ...amend, due_on: "2027-02-01" })).toMatchObject(refused)
+  expect(
+    await record.execute({ ...amend, action: "return", holder_id: null, location: "Office" }),
+  ).toMatchObject(refused)
+  expect(await record.execute({ ...amend, location: "Office" })).toEqual({
+    id: command.id,
+    revision: 3,
+  })
+})
+
 test("終わっていない予約がある施設は修理にせず、修理の再送は予約の有無を問わない", async () => {
   const { deps, saved } = fake()
   const record = new RecordAsset(unitContext, deps)

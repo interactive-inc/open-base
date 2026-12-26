@@ -15,7 +15,7 @@ type Props = Readonly<{
   tag: string
   kind: "equipment" | "facility"
   name: string
-  location: string
+  location: string | null
   action: "repair" | "register" | "return" | "amend" | "inspect" | "lend" | "restore" | "retire"
   holder_id: string | null
   due_on: string | null

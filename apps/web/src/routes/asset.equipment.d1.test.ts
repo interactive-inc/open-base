@@ -68,6 +68,43 @@ test("備品の貸与、棚卸し、返却、修理、廃棄と履歴", async ()
   ).toBe(409)
 })
 
+test("置き場所の分からない備品を、返す日を決めずに貸し出し、どちらも null で返し、名前と番号で探せる", async () => {
+  const { fixture, call } = await employedApiFixture("/", "equipment", [
+    "equipment:read",
+    "equipment:write",
+  ])
+  const path = "asset/equipment"
+  const item = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    tag: "UNIT-1",
+    kind: "equipment",
+    action: "register",
+    name: "Laptop",
+    location: null,
+    holder_id: null,
+    due_on: null,
+  }
+  const loan = {
+    ...item,
+    expected_revision: 1,
+    action: "lend",
+    holder_id: fixture.people[2]!.employeeId,
+  }
+  expect((await call(path, { ...item, location: "" })).status).toBe(400)
+  expect((await call(path, { ...item, location: undefined })).status).toBe(400)
+  expect((await call(path, item)).status).toBe(200)
+  expect((await call(path, loan)).status).toBe(200)
+  const search = async (text: string) =>
+    (await (await call(`${path}?search=${text}`)).json()) as { data: unknown[] }
+  for (const text of ["laptop", "unit"]) {
+    expect(await search(text)).toMatchObject({
+      data: [{ id: item.id, status: "lent", location: null, due_on: null }],
+    })
+  }
+  expect((await search("office")).data).toEqual([])
+})
+
 test("施設予約の重複を防ぎ、予約のある施設の停止と停止した施設の予約を断り、隣接時間帯を許可する", async () => {
   const { call } = await employedApiFixture("/", "equipment,booking", [
     "equipment:read",

@@ -56,6 +56,22 @@ equipmentCases.push(
   },
 )
 
+const lent = {
+  ...record,
+  expected_revision: 1,
+  location: null,
+  action: "lend",
+  holder_id: crypto.randomUUID(),
+}
+equipmentCases.push({
+  tool: "equipment_save",
+  args: { idempotency_key: key, record: lent },
+  method: "POST",
+  path,
+  body: lent,
+  headers: { "idempotency-key": key },
+})
+
 const slot = {
   id: crypto.randomUUID(),
   expected_revision: 0,

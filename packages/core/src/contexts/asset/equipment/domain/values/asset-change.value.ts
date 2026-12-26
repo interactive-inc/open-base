@@ -6,7 +6,7 @@ type Props = Readonly<{
   tag: string
   kind: "equipment" | "facility"
   name: string
-  location: string
+  location: string | null
   action: "repair" | "register" | "return" | "amend" | "inspect" | "lend" | "restore" | "retire"
   holder_id: string | null
   due_on: string | null
@@ -24,7 +24,8 @@ export class AssetChangeValue {
     tag: z.string().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/),
     kind: z.enum(["equipment", "facility"]),
     name: z.string().trim().min(1).max(200),
-    location: z.string().trim().min(1).max(200),
+    /** 置き場所。決まっていないか、分からなければ null。 */
+    location: z.string().trim().min(1).max(200).nullable(),
     action: z.enum([
       "register",
       "amend",
@@ -36,6 +37,7 @@ export class AssetChangeValue {
       "retire",
     ]),
     holder_id: z.uuid().lowercase().nullable(),
+    /** 返す日。貸し出していないか、返す日を決めずに貸し出すなら null。 */
     due_on: z.iso.date().nullable(),
     /** 点検で確かめた日と結果。`present` は現物があった、`damaged` は壊れていた、`missing` は無かった。 */
     inspection: z
