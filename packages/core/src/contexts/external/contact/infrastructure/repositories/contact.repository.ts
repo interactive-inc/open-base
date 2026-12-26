@@ -159,7 +159,7 @@ export class ContactRepository {
             OR max(${this.at("$.marketing_email.refusal.on")}) >= coalesce(
               max(CASE WHEN ${this.at("$.status")} = 'active' THEN ${this.at("$.marketing_email.consent.on")} END), '')
         ), judged AS (
-          SELECT person_id, type, is_usable, (type, value) IN (SELECT type, value FROM refused) AS is_refused FROM reached
+          SELECT person_id, type, is_usable, refused.value IS NOT NULL AS is_refused FROM reached LEFT JOIN refused USING (type, value)
         )
         SELECT person_id AS id,
           max(type = 'phone' AND is_refused) AND NOT max(type = 'phone' AND NOT is_refused AND is_usable) AS refuses_calls,

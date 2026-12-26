@@ -227,4 +227,7 @@ test("続いている所属の番号だけを使える番号とみなし、連�
   for (const index of ["contact_owner_person", "contact_owner_affiliation", "contact_value"]) {
     expect(plans[1]).toContain(`SEARCH current USING INDEX ${index}`)
   }
+
+  // 断られた番号を連絡先ごとに全て読むと、大きな名簿で時間が二乗に伸びる。
+  expect(plans[1]).toMatch(/SEARCH refused USING AUTOMATIC \w+ INDEX \(type=\? AND value=\?\)/)
 })
