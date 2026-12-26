@@ -10,7 +10,9 @@ type Props = Readonly<{
   recipient_person_id?: string | undefined
   currency: string
   price_list_id?: string | undefined
+  issued_on?: string | undefined
   valid_through: string
+  term_months?: number | undefined
   lines: {
     offering_id: string
     offering_revision: number
@@ -62,7 +64,9 @@ const schema = z
     recipient_person_id: z.uuid().optional(),
     currency: z.string().regex(/^[A-Z]{3}$/),
     price_list_id: z.uuid().optional(),
+    issued_on: z.iso.date().optional(),
     valid_through: z.iso.date(),
+    term_months: z.number().int().min(1).optional(),
     lines: z.array(line).min(1),
     total_minor: money,
     discount_reason: z.string().trim().min(1).optional(),
@@ -91,7 +95,9 @@ export class OrderAgreementValue {
   readonly recipient_person_id
   readonly currency
   readonly price_list_id
+  readonly issued_on
   readonly valid_through
+  readonly term_months
   readonly lines
   readonly total_minor
   readonly discount_reason
@@ -109,7 +115,9 @@ export class OrderAgreementValue {
     this.recipient_person_id = value.recipient_person_id
     this.currency = value.currency
     this.price_list_id = value.price_list_id
+    this.issued_on = value.issued_on
     this.valid_through = value.valid_through
+    this.term_months = value.term_months
     this.lines = value.lines
     this.total_minor = value.total_minor
     this.discount_reason = value.discount_reason

@@ -405,7 +405,7 @@ test("価格や取引先の情報を後で直しても、出した見積から�
   })
 })
 
-test("番号、価格表の単価、値引きの理由、宛先は合意した条件に残り、価格表をやめた後も受注して取り消せる", async () => {
+test("番号、見積日、契約の期間、価格表の単価、値引きの理由、宛先は合意した条件に残り、価格表をやめた後も受注して取り消せる", async () => {
   const sale = await prepareSale()
   const priceList = {
     id: crypto.randomUUID(),
@@ -435,6 +435,8 @@ test("番号、価格表の単価、値引きの理由、宛先は合意した�
     number: "Q-001",
     recipient_person_id: person.id,
     price_list_id: priceList.id,
+    issued_on: "2020-01-01",
+    term_months: 12,
     discount_reason: "Annual contract",
     lines: [
       {

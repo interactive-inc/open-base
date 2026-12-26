@@ -41,7 +41,11 @@ export const quotationInputSchema = z
     currency: z.string().regex(/^[A-Z]{3}$/),
     /** 使った価格表。標準価格を使ったなら省く。 */
     price_list_id: z.uuid().lowercase().optional(),
+    /** 見積書に書く日付。渡す日を先に書けるように、会社の今日より後も受ける。 */
+    issued_on: z.iso.date().optional(),
     valid_through: z.iso.date(),
+    /** 見積もった内容の契約の期間。月の数。 */
+    term_months: z.number().int().min(1).optional(),
     lines: z.array(line).min(1),
     total_minor: money,
     /** 値引きの理由。承認する人が読む。 */
@@ -57,4 +61,8 @@ export const quotationInputSchema = z
         0,
       ) === quote.total_minor,
     "quotation total mismatch",
+  )
+  .refine(
+    (quote) => quote.issued_on === undefined || quote.issued_on <= quote.valid_through,
+    "issued after the end of validity",
   )

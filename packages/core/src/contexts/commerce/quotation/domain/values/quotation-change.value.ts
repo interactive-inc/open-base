@@ -16,7 +16,11 @@ type Props = Readonly<{
   currency: string
   /** 使った価格表。標準価格を使ったなら省く。 */
   price_list_id?: string | undefined
+  /** 見積書に書く日付。 */
+  issued_on?: string | undefined
   valid_through: string
+  /** 見積もった内容の契約の期間。月の数。 */
+  term_months?: number | undefined
   lines: {
     offering_id: string
     offering_revision: number
@@ -82,7 +86,9 @@ const schema = z
     recipient_person_id: z.uuid().optional(),
     currency: z.string().regex(/^[A-Z]{3}$/),
     price_list_id: z.uuid().optional(),
+    issued_on: z.iso.date().optional(),
     valid_through: z.iso.date(),
+    term_months: z.number().int().min(1).optional(),
     lines: z.array(line).min(1),
     total_minor: money,
     discount_reason: z.string().trim().min(1).optional(),
@@ -99,8 +105,12 @@ const schema = z
       ) === quote.total_minor,
     "quotation total mismatch",
   )
+  .refine(
+    (quote) => quote.issued_on === undefined || quote.issued_on <= quote.valid_through,
+    "issued after the end of validity",
+  )
 
-/** 利用者が送る見積の一つの版。総額は明細の合計と一致する。 */
+/** 利用者が送る見積の一つの版。総額は明細の合計と一致し、見積日は有効期限より後にならない。 */
 export class QuotationChangeValue {
   readonly id
   readonly expected_revision
@@ -113,7 +123,9 @@ export class QuotationChangeValue {
   readonly recipient_person_id
   readonly currency
   readonly price_list_id
+  readonly issued_on
   readonly valid_through
+  readonly term_months
   readonly lines
   readonly total_minor
   readonly discount_reason
@@ -135,7 +147,9 @@ export class QuotationChangeValue {
     this.recipient_person_id = value.recipient_person_id
     this.currency = value.currency
     this.price_list_id = value.price_list_id
+    this.issued_on = value.issued_on
     this.valid_through = value.valid_through
+    this.term_months = value.term_months
     this.lines = value.lines
     this.total_minor = value.total_minor
     this.discount_reason = value.discount_reason

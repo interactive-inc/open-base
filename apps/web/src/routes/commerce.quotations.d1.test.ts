@@ -266,12 +266,22 @@ async function prepareOffer() {
   return { ...api, features, answer, quote, priceList, line, draft }
 }
 
-test("価格表、プラン、価格表の単価、値引きの理由は承認に回す条件に入り、提出では変えられない", async () => {
-  const { call, answer, quote, priceList, draft } = await prepareOffer()
+test("価格表、プラン、価格表の単価、値引きの理由、見積日、契約の期間は承認に回す条件に入り、提出では変えられない", async () => {
+  const { call, answer, quote, priceList, draft: offer } = await prepareOffer()
   const refused = (error: string) => ({ status: 409, error })
+  // 見積日は、有効期限までなら先の日でもよい。
+  const draft = { ...offer, issued_on: offer.valid_through, term_months: 12 }
+  for (const change of [{ issued_on: "2099-01-02" }, { term_months: 0 }, { term_months: 1.5 }]) {
+    expect(await quote({ ...draft, ...change })).toMatchObject({ status: 400 })
+  }
   expect(await quote(draft)).toMatchObject({ status: 200, revision: 1 })
   const submitted = { ...draft, expected_revision: 1, status: "submitted" }
-  for (const change of [{ discount_reason: "Other" }, { discount_reason: undefined }]) {
+  for (const change of [
+    { discount_reason: "Other" },
+    { discount_reason: undefined },
+    { issued_on: "2098-12-01" },
+    { term_months: undefined },
+  ]) {
     expect(await quote({ ...submitted, ...change })).toMatchObject(
       refused("invalid_quotation_transition"),
     )

@@ -21,7 +21,9 @@ const rowSchema = z.strictObject({
   recipient_person_id: z.string().optional(),
   currency: z.string(),
   price_list_id: z.string().optional(),
+  issued_on: z.string().optional(),
   valid_through: z.string(),
+  term_months: z.number().optional(),
   lines: z.array(
     z.strictObject({
       offering_id: z.string(),
@@ -120,7 +122,9 @@ export class QuotationRepository {
       recipient_person_id: quotation.version.recipient_person_id,
       currency: quotation.version.currency,
       price_list_id: quotation.version.price_list_id,
+      issued_on: quotation.version.issued_on,
       valid_through: quotation.version.valid_through,
+      term_months: quotation.version.term_months,
       lines: quotation.version.lines,
       total_minor: quotation.version.total_minor,
       discount_reason: quotation.version.discount_reason,

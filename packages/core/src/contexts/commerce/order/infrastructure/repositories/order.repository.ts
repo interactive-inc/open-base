@@ -26,7 +26,9 @@ const rowSchema = z.strictObject({
     recipient_person_id: z.string().optional(),
     currency: z.string(),
     price_list_id: z.string().optional(),
+    issued_on: z.string().optional(),
     valid_through: z.string(),
+    term_months: z.number().optional(),
     lines: z.array(
       z.strictObject({
         offering_id: z.string(),

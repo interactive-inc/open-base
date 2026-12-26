@@ -23,7 +23,11 @@ type Props = Readonly<{
   currency: string
   /** 使った価格表。標準価格を使ったなら省く。 */
   price_list_id?: string | undefined
+  /** 見積書に書く日付。 */
+  issued_on?: string | undefined
   valid_through: string
+  /** 見積もった内容の契約の期間。月の数。 */
+  term_months?: number | undefined
   lines: {
     offering_id: string
     offering_revision: number
@@ -80,7 +84,9 @@ export class RecordQuotation {
       recipient_person_id: props.recipient_person_id,
       currency: props.currency,
       price_list_id: props.price_list_id,
+      issued_on: props.issued_on,
       valid_through: props.valid_through,
+      term_months: props.term_months,
       lines: props.lines,
       total_minor: props.total_minor,
       discount_reason: props.discount_reason,
