@@ -6,6 +6,7 @@ import type { leadConversionSchema } from "@/api/http/marketing/lead-conversion-
 import { LeadConversionPlan } from "@/api/http/marketing/lead-conversion-plan"
 import { toHttpException } from "@/lib/to-http-exception"
 import { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
+import { ReadCancelledOpportunityIds } from "@open-base/core/commerce/opportunity/interface/queries/read-cancelled-opportunity-ids"
 import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 import { ReadCounterpartyOfSubject } from "@open-base/core/external/counterparty/interface/queries/read-counterparty-of-subject"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
@@ -246,5 +247,11 @@ async function readOpportunity(
     lead_id: props.leadId,
   })
 
-  return { requested, recorded: await new OpportunityRepository(context).first(requested.id) }
+  const cancelled = await new ReadCancelledOpportunityIds(context).execute({ ids: [requested.id] })
+
+  return {
+    requested,
+    recorded: await new OpportunityRepository(context).first(requested.id),
+    isCancelled: cancelled.length > 0,
+  }
 }

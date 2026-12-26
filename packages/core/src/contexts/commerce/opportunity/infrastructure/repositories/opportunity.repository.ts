@@ -7,7 +7,7 @@ import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { z } from "zod"
 
-/** 保存した版のJSONの形。指すリードとキャンペーンは、それらを持つ前の版には無い。 */
+/** 保存した版のJSONの形。指すリードとキャンペーン、始まった日、説明、状態は、それらを持つ前の版には無い。 */
 const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
@@ -21,6 +21,9 @@ const rowSchema = z.strictObject({
   stakeholders: z.array(z.strictObject({ person_id: z.string(), role: z.string().nullable() })),
   lead_id: z.string().nullable().default(null),
   campaign_id: z.string().nullable().default(null),
+  opened_on: z.string().nullable().default(null),
+  description: z.string().nullable().default(null),
+  status: z.enum(["active", "cancelled"]).default("active"),
   loss_reason: z.string().optional(),
   reason: z.string().optional(),
 })
@@ -35,6 +38,7 @@ type OpportunityQuery = CatalogQuery &
     lead_id?: string
     /** 絞るキャンペーンの識別子を `id` の列で選ぶ副問い合わせ。下に置いたキャンペーンを含めて、入口が渡す。 */
     campaigns?: SQL | undefined
+    status?: "active" | "cancelled" | undefined
   }>
 
 export class OpportunityRepository {
@@ -42,10 +46,10 @@ export class OpportunityRepository {
 
   /**
    * 商談の最新の版か、一つの商談のすべての版を返す。段階、担当、リード、キャンペーンで絞るときは、返す版の値を比べる。検索語は
-   * 名前のほか、取引先と関係者の識別子に一致させる。
+   * 名前のほか、取引先と関係者の識別子に一致させる。取り消した商談は、状態で絞るか、識別子で一つを読むときだけ返す。
    */
-  list(query: OpportunityQuery) {
-    return this.c.var.revisions.read<z.input<typeof rowSchema>>(
+  async list(query: OpportunityQuery) {
+    const rows = await this.c.var.revisions.read<z.input<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -57,10 +61,20 @@ export class OpportunityRepository {
           this.same("$.lead_id", query.lead_id),
           query.campaigns &&
             sql`json_extract(current.snapshot_json, '$.campaign_id') IN (SELECT id FROM (${query.campaigns}))`,
+          this.inStatus(query),
         ),
       },
       query,
     )
+
+    return rows.map((row) => ({
+      ...row,
+      lead_id: row.lead_id ?? null,
+      campaign_id: row.campaign_id ?? null,
+      opened_on: row.opened_on ?? null,
+      description: row.description ?? null,
+      status: row.status ?? "active",
+    }))
   }
 
   /** 同じ冪等キーで記録した版と、最新の版を読む。 */
@@ -112,6 +126,17 @@ export class OpportunityRepository {
       : sql`json_extract(current.snapshot_json, ${sql.raw(`'${path}'`)}) = ${value}`
   }
 
+  /** 状態で絞る条件。値を束縛すると取り消した商談の索引が使われないので、文に直に書く。 */
+  private inStatus(query: OpportunityQuery) {
+    if (query.status === "cancelled") {
+      return sql`json_extract(current.snapshot_json, '$.status') = 'cancelled'`
+    }
+
+    return query.status === "active" || query.id === undefined
+      ? sql`json_extract(current.snapshot_json, '$.status') IS NOT 'cancelled'`
+      : undefined
+  }
+
   private toRow(opportunity: OpportunityEntity): z.infer<typeof rowSchema> {
     return {
       id: opportunity.id,
@@ -126,6 +151,9 @@ export class OpportunityRepository {
       stakeholders: opportunity.version.stakeholders,
       lead_id: opportunity.version.lead_id ?? null,
       campaign_id: opportunity.version.campaign_id ?? null,
+      opened_on: opportunity.version.opened_on ?? null,
+      description: opportunity.version.description ?? null,
+      status: opportunity.version.status ?? "active",
       loss_reason: opportunity.version.loss_reason,
       reason: opportunity.version.reason,
     }

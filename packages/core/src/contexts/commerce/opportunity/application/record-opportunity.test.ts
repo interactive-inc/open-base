@@ -44,6 +44,7 @@ const command = {
 
 /** 入口が読んだ答え。取引先、担当、関係者、リード、キャンペーンのどれも使える。 */
 const available = {
+  today: "2027-04-10",
   isCustomerActive: true,
   isOwnerActive: true,
   isOrganizationUnitActive: true,
@@ -241,10 +242,65 @@ test("リードとキャンペーンを省いた版の再送は、引き継い�
   }
 })
 
+test("始まった日と説明は、省いた版が引き継ぎ、null で外し、始まった日は会社の今日より後にできない", async () => {
+  const { record, saved, move } = fake()
+  expect(await move({ opened_on: "2027-04-11" })).toMatchObject({
+    constructor: ConflictError,
+    code: "opportunity_opened_in_future",
+  })
+  expect(saved.size).toBe(0)
+  const written = { opened_on: "2027-04-10", description: "説明".repeat(5000) }
+  // 受注した後で記録する商談もあるので、期日より後に始まっていてもよい。
+  expect(await move({ ...written, close_on: "2027-04-01" })).toMatchObject({ revision: 1 })
+  const renamed = { ...command, ...available, name: "Renamed", expected_revision: 1, key: "second" }
+  const answer = { id: command.id, revision: 2 }
+  expect(await record.execute(renamed)).toEqual(answer)
+  expect(await record.execute({ ...renamed, ...written })).toEqual(answer)
+  expect(await record.execute({ ...renamed, description: null })).toMatchObject({
+    constructor: ConflictError,
+    code: "idempotency_key_reused",
+  })
+  expect(await move({ opened_on: null, description: null })).toMatchObject({ revision: 3 })
+  expect(
+    [...saved.values()].map((item) => [item.version.opened_on, item.version.description]),
+  ).toEqual([
+    [written.opened_on, written.description],
+    [written.opened_on, written.description],
+    [null, null],
+  ])
+})
+
+test("取り消した商談は、省いた版が取り消したまま直し、戻すときに取引先が利用中かを確かめる", async () => {
+  const { saved, move } = fake()
+  const stopped = { isCustomerActive: false }
+  expect(await move({})).toMatchObject({ revision: 1 })
+  expect(await move({ ...stopped, status: "cancelled" })).toMatchObject({ revision: 2 })
+  expect(await move({ ...stopped, name: "Renamed" })).toMatchObject({ revision: 3 })
+  expect(await move({ ...stopped, status: "active" })).toMatchObject({
+    constructor: ConflictError,
+    code: "opportunity_customer_unavailable",
+  })
+  expect(await move({ status: "active" })).toMatchObject({ revision: 4 })
+  expect([...saved.values()].map((item) => item.version.status)).toEqual([
+    "active",
+    "cancelled",
+    "cancelled",
+    "active",
+  ])
+
+  // 失注の商談は、取引先が止まった後でも失注のまま戻せる。
+  const lostDeal = fake()
+  await lostDeal.move({ stage_id: lost.id, status: "cancelled" })
+  expect(await lostDeal.move({ ...stopped, stage_id: lost.id, status: "active" })).toMatchObject({
+    revision: 2,
+  })
+})
+
 test("同じ冪等キーの再送は、取引先や担当が使えなくなった後も保存済みの版を返し、内容が違えば拒否する", async () => {
   const { record, saved } = fake()
   const owned = { ...command, owner_employee_id: "employee:1", lead_id: crypto.randomUUID() }
   const unavailable = {
+    today: "2027-04-11",
     isCustomerActive: false,
     isOwnerActive: false,
     isOrganizationUnitActive: false,

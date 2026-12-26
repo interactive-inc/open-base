@@ -1,6 +1,8 @@
 import { expect, test } from "vitest"
 import { campaignOf } from "@open-base/core/marketing/campaign/test/campaign.test-support"
 import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
+import { signatureOf } from "@open-base/core/commerce/signature/test/signature.test-support"
+import { inquiryOf } from "@open-base/core/support/inquiry/test/inquiry.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
@@ -127,6 +129,187 @@ test("顧客の役割は、会社の時間帯で終わりの日が過ぎるま�
   }
   expect(await openAt("2099-03-31T14:59:59.999Z")).toBe(200)
   expect(await openAt("2099-03-31T15:00:00.000Z")).toBe(409)
+})
+
+test("商談が始まった日は会社の今日まで受け、日本では朝9時を待たずに、日付が変われば受ける", async () => {
+  const { call } = await employedApiFixture("/", features, [
+    "opportunity:read",
+    "opportunity:write",
+    "opportunity:stage",
+  ])
+  const deal = {
+    id: crypto.randomUUID(),
+    name: "Example",
+    customer_id: null,
+    stage_id: (await registerOpportunityStage(call)).id,
+    close_on: null,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders: [],
+    opened_on: "2099-04-01",
+    description: "Found at a fair",
+    expected_revision: 0,
+  }
+  const openAt = async (now: string) => {
+    const response = await call(path, deal, undefined, undefined, undefined, undefined, now)
+    return { status: response.status, ...((await response.json()) as Record<string, unknown>) }
+  }
+  expect(await openAt("2099-03-31T14:59:59.999Z")).toMatchObject({
+    status: 409,
+    error: "opportunity_opened_in_future",
+  })
+  expect(await openAt("2099-03-31T15:00:00.000Z")).toMatchObject({ status: 200, revision: 1 })
+  expect((await call(path, { ...deal, description: " " })).status).toBe(400)
+  expect(await (await call(path)).json()).toMatchObject({
+    data: [{ opened_on: "2099-04-01", description: "Found at a fair", status: "active" }],
+  })
+})
+
+test("取り消した商談は既定の一覧から外れ、新しく指せず、版と前から指す記録を残したまま戻せる", async () => {
+  const { call, subjectOf } = await employedApiFixture(
+    "/",
+    `${features},activity,offering,inquiry,signature`,
+    [
+      "opportunity:read",
+      "opportunity:write",
+      "opportunity:stage",
+      "counterparty:read",
+      "counterparty:write",
+      "organization:read",
+      "activity:read",
+      "activity:write",
+      "offering:read",
+      "offering:write",
+      "quotation:read",
+      "quotation:write",
+      "inquiry:read",
+      "inquiry:write",
+      "signature:read",
+      "signature:write",
+    ],
+  )
+  const answer = async (path: string, body: unknown, key?: string) => {
+    const response = await call(path, body, key)
+    return { status: response.status, ...((await response.json()) as Record<string, unknown>) }
+  }
+  const idsOf = async (query: string) =>
+    ((await (await call(`${path}?${query}`)).json()) as { data: { id: string }[] }).data.map(
+      (item) => item.id,
+    )
+  const party = { id: crypto.randomUUID(), name: "Buyer", status: "active", expected_revision: 0 }
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
+  const product = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    type: "service",
+    name: "Example service",
+    code: "SVC",
+    status: "active",
+  }
+  expect((await call("catalog/offerings", product)).status).toBe(200)
+  const deal = {
+    id: crypto.randomUUID(),
+    name: "Example",
+    customer_id: party.id,
+    stage_id: (await registerOpportunityStage(call)).id,
+    close_on: null,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders: [],
+    expected_revision: 0,
+  }
+  expect(await answer(path, deal)).toMatchObject({ status: 200 })
+
+  const activityOf = () => ({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Call",
+    channel: "call",
+    status: "done",
+    outcome: null,
+    owner_employee_id: null,
+    activity_on: "2026-01-01",
+    starts_at: null,
+    ends_at: null,
+    location: null,
+    references: [{ type: "opportunity", id: deal.id }],
+    notes: "",
+  })
+  const quotationOf = () => ({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Offer",
+    opportunity_id: deal.id,
+    customer_id: party.id,
+    customer_name: party.name,
+    customer_revision: 1,
+    lines: [
+      {
+        offering_id: product.id,
+        offering_revision: 1,
+        offering_name: product.name,
+        quantity: 1,
+        unit_minor: 100,
+        discount_minor: 0,
+      },
+    ],
+    total_minor: 100,
+    currency: "JPY",
+    terms: "One delivery",
+    valid_through: "2099-01-01",
+    status: "draft",
+    reason: "Prepare",
+  })
+  const pointed = [
+    ["commerce/activities", activityOf, "activity_opportunity_cancelled"],
+    ["commerce/quotations", quotationOf, "quotation_opportunity_not_qualified"],
+    [
+      "commerce/signatures",
+      () => signatureOf({ subject: { type: "opportunity", id: deal.id, revision: 1 } }),
+      "signature_opportunity_cancelled",
+    ],
+    [
+      "support/inquiries",
+      () => inquiryOf({ opportunity_id: deal.id, received_at: "2026-01-01T00:00:00.000Z" }),
+      "inquiry_opportunity_cancelled",
+    ],
+  ] as const
+  const before = pointed.map(([target, make]) => [target, make()] as const)
+  for (const [target, record] of before) {
+    expect(await answer(target, record), target).toMatchObject({ status: 200 })
+  }
+
+  const cancelled = { ...deal, status: "cancelled", expected_revision: 1 }
+  const attempts = await Promise.all([answer(path, cancelled), answer(path, cancelled)])
+  expect(attempts.map((result) => result.status).sort((a, b) => a - b)).toEqual([200, 409])
+  expect(await idsOf("search=Example")).toEqual([])
+  expect(await idsOf(`stage_id=${deal.stage_id}`)).toEqual([])
+  expect(await idsOf("status=active")).toEqual([])
+  expect(await idsOf("status=cancelled")).toEqual([deal.id])
+  expect(await idsOf(`id=${deal.id}`)).toEqual([deal.id])
+  expect(await idsOf(`id=${deal.id}&history=true`)).toEqual([deal.id, deal.id])
+  expect((await call(`${path}?status=lost`)).status).toBe(400)
+
+  for (const [target, make, error] of pointed) {
+    expect(await answer(target, make()), target).toMatchObject({ status: 409, error })
+  }
+  // 前から指す記録は残り、直すのを妨げない。
+  const [[activities, activity], [quotations, quotation]] = [before[0]!, before[1]!]
+  expect(
+    await answer(activities, { ...activity, name: "Renamed", expected_revision: 1 }),
+  ).toMatchObject({ status: 200 })
+  const submitted = { ...quotation, status: "submitted", expected_revision: 1 }
+  expect(await answer(quotations, submitted)).toMatchObject({ status: 409 })
+
+  // 状態を省いた版は取り消したままで、戻すと、また一覧に出て指せる。
+  const renamed = { ...deal, name: "Renamed", expected_revision: 2 }
+  expect(await answer(path, renamed)).toMatchObject({ status: 200 })
+  expect(await idsOf("status=cancelled")).toEqual([deal.id])
+  expect(await answer(path, { ...renamed, status: "active", expected_revision: 3 })).toMatchObject({
+    status: 200,
+  })
+  expect(await idsOf("search=Renamed")).toEqual([deal.id])
+  expect(await answer(quotations, submitted)).toMatchObject({ status: 200 })
 })
 
 test("担当の従業員と部署で商談を絞り、どちらも変えるときだけ今日あるものかを確かめる", async () => {

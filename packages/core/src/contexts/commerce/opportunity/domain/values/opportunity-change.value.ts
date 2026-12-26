@@ -15,6 +15,9 @@ type Props = Readonly<{
   stakeholders: ReadonlyArray<Readonly<{ person_id: string; role: string | null }>>
   lead_id?: string | null | undefined
   campaign_id?: string | null | undefined
+  opened_on?: string | null | undefined
+  description?: string | null | undefined
+  status?: "active" | "cancelled" | undefined
   loss_reason?: string | undefined
   reason?: string | undefined
 }>
@@ -50,6 +53,12 @@ const schema = z.strictObject({
   lead_id: z.uuid().lowercase().nullable().optional(),
   /** きっかけになったキャンペーン。省いた版は前の版のものを引き継ぎ、null で外す。 */
   campaign_id: z.uuid().lowercase().nullable().optional(),
+  /** 商談が始まった日。省いた版は前の版のものを引き継ぎ、null で外す。 */
+  opened_on: z.iso.date().nullable().optional(),
+  /** 商談の説明。省いた版は前の版のものを引き継ぎ、null で外す。 */
+  description: z.string().trim().min(1).nullable().optional(),
+  /** `cancelled` は、間違えて作ったなどの理由で取り消した商談。省いた版は前の版の状態のままにする。 */
+  status: z.enum(["active", "cancelled"]).optional(),
   /** 失注の理由。失注の段階のときだけ書ける。 */
   loss_reason: z.string().trim().min(1).optional(),
   /** 理由。省ける。書いたときは版に残す。 */
@@ -70,6 +79,9 @@ export class OpportunityChangeValue {
   readonly stakeholders
   readonly lead_id
   readonly campaign_id
+  readonly opened_on
+  readonly description
+  readonly status
   readonly loss_reason
   readonly reason
 
@@ -88,6 +100,9 @@ export class OpportunityChangeValue {
     this.stakeholders = value.stakeholders
     this.lead_id = value.lead_id
     this.campaign_id = value.campaign_id
+    this.opened_on = value.opened_on
+    this.description = value.description
+    this.status = value.status
     this.loss_reason = value.loss_reason
     this.reason = value.reason
     Object.freeze(this)
@@ -98,7 +113,10 @@ export class OpportunityChangeValue {
     return this.expected_revision + 1
   }
 
-  /** 取引先が利用中かを確かめる版か。取引先を決めるときと、失注でない段階へ移すときに確かめる。 */
+  /**
+   * 取引先が利用中かを確かめる版か。取引先を決めるときと、失注でない段階へ移すときと、失注でない商談を取り消しから戻すときに
+   * 確かめる。
+   */
   needsActiveCustomer(previous: OpportunityChangeValue | null, stage: OpportunityStageChangeValue) {
     if (this.customer_id === null) {
       return false
@@ -106,7 +124,9 @@ export class OpportunityChangeValue {
 
     return (
       this.customer_id !== previous?.customer_id ||
-      (this.stage_id !== previous.stage_id && stage.outcome !== "lost")
+      (stage.outcome !== "lost" &&
+        (this.stage_id !== previous.stage_id ||
+          (this.status === "active" && previous.status === "cancelled")))
     )
   }
 
@@ -123,7 +143,7 @@ export class OpportunityChangeValue {
     )
   }
 
-  /** 省いたリードとキャンペーンに、前の版のものを引き継ぐ。前の版が無ければ、どれも指さない。 */
+  /** 省いた項目に、前の版のものを引き継ぐ。前の版が無ければ、どれも持たない、取り消していない商談にする。 */
   carriedFrom(previous: OpportunityChangeValue | null) {
     return new OpportunityChangeValue({
       id: this.id,
@@ -139,6 +159,10 @@ export class OpportunityChangeValue {
       lead_id: this.lead_id === undefined ? (previous?.lead_id ?? null) : this.lead_id,
       campaign_id:
         this.campaign_id === undefined ? (previous?.campaign_id ?? null) : this.campaign_id,
+      opened_on: this.opened_on === undefined ? (previous?.opened_on ?? null) : this.opened_on,
+      description:
+        this.description === undefined ? (previous?.description ?? null) : this.description,
+      status: this.status ?? previous?.status ?? "active",
       loss_reason: this.loss_reason,
       reason: this.reason,
     })

@@ -46,9 +46,11 @@ reviewed: 2026-12-26
 - 商談に関わる社外の人物を、この商談での役割と一緒に残す。人物の識別子で、その人が関わる商談を探す。
 - 元になった[[leads|リード]]と、きっかけになった[[campaigns|キャンペーン]]を指し、それぞれで商談を絞る。キャンペーンごとの商談の数と額は、キャンペーンの集計で見る。
 - 失注の理由（`loss_reason`）を残す。理由ごとに数えたい会社は、失注の段階を理由の数だけ登録する。
+- 商談が始まった日と、商談の説明を残す。引き合いの経緯や頼まれた内容を、名前を長くせずに書くときに使う。
+- 間違えて作った商談を取り消し、一覧と見込みから外す。戻すこともできる。
 - 誤って記録した商談と、一度も使っていない段階を、全ての版ごと消す。版の理由は省け、書いたときは版に残す。
 
-APIは `/api/commerce/opportunities`（`stage_id`、`owner_employee_id`、`organization_unit_id`、`lead_id`、`campaign_id` で絞れる。`search` は、名前の一部か、取引先か関係者の識別子に一致する商談を探す）と `/api/commerce/opportunities/stages`、消すときは `DELETE /api/commerce/opportunities/:opportunity` と `DELETE /api/commerce/opportunities/stages/:stage`（`expected_revision` に読んだ最新の版）を使う。MCPは `opportunity_records`、`opportunity_save`、`opportunity_delete`、`opportunity_stage_records`、`opportunity_stage_save`、`opportunity_stage_delete` を使う。
+APIは `/api/commerce/opportunities`（`stage_id`、`owner_employee_id`、`organization_unit_id`、`lead_id`、`campaign_id`、`status` で絞れる。`search` は、名前の一部か、取引先か関係者の識別子に一致する商談を探す）と `/api/commerce/opportunities/stages`、消すときは `DELETE /api/commerce/opportunities/:opportunity` と `DELETE /api/commerce/opportunities/stages/:stage`（`expected_revision` に読んだ最新の版）を使う。MCPは `opportunity_records`、`opportunity_save`、`opportunity_delete`、`opportunity_stage_records`、`opportunity_stage_save`、`opportunity_stage_delete` を使う。
 
 ## 業務の規則
 
@@ -70,6 +72,11 @@ APIは `/api/commerce/opportunities`（`stage_id`、`owner_employee_id`、`organ
 - 最新の版が指すリードとキャンペーンは、それぞれの側で消さない。誤って入れたリードを消せなくならないように、指し直すか外せば消せるようにし、前の版には識別子だけが残る。
 - キャンペーンで絞った一覧は、下に置いたキャンペーンの商談も返し、キャンペーンの集計と同じ商談になる。下のキャンペーンを読むので、キャンペーンの機能と参照の権限が要る（`campaign_reference_forbidden`）。
 - 商談を直すときも、担当の従業員、担当の部署、関係者を必ず送る。無ければ `null`、`null`、空の並びにする。書き忘れて前の担当と関係者を消すことを防ぐ。
+- 始まった日（`opened_on`）と説明（`description`）は、どちらも省ける。省いた版は前の版のものを引き継ぎ、`null` で外す。始まった日は会社の今日までに限る（`opportunity_opened_in_future`）。受注した後に記録する商談もあるので、期日より後でも断らない。説明の長さでは断らない。
+- 状態（`status`）は、使っている（`active`）か取り消した（`cancelled`）かを表し、段階とは別に持つ。取り消しは、間違えて作った商談や、二重に作った商談に使う。売り込みが終わった商談は、失注の段階に移す。省いた版は前の版の状態のままにする。
+- 取り消した商談は、一覧、見込み、[[sales-targets|営業目標]]の実績、キャンペーンの集計に出ない。`status=cancelled` で絞るか、識別子で一つを読むときだけ返す。版、指すもの、前から指している記録は残る。
+- 取り消した商談を新しく指せない。[[quotations|見積]]は作るのも提出するのも、[[orders|受注]]は確定するのも断り、[[activities|活動]]、[[inquiries|問い合わせ]]、[[signatures|署名の記録]]は、前から指しているものだけを直せる。
+- 取り消した商談も直せる。`status` に `active` を送ると戻せて、段階と期日は取り消す前のまま残る。失注でない商談を戻すときは、段階を移すときと同じく、今日有効な顧客の役割が要る。
 - 見込みの金額（`amount_yen`）は円の整数で、版ごとに直せる。[[sales-targets|営業目標と予測]]は、進行中の商談ではこの額に段階の確度を掛けて見込みに、受注の段階の商談ではこの額をそのまま実績に数える。[[orders|受注]]の合計と違えば、この額を受注に合わせて直す。
 - 商談の閲覧では、取引先、担当、関係者、リード、キャンペーンは識別子だけが見え、名前や連絡先はそれぞれの台帳で別に認可する。関係者の役割は商談が持つので、商談を閲覧できる人に見える。
 - 段階を登録し、直し、消すのは、段階を決める権限（`opportunity:stage`）を持つ人とする。名前と確度は会社の全ての商談の表示と見込みを変えるので、商談を変更する権限（`opportunity:write`）だけでは変えられない。
@@ -80,7 +87,7 @@ APIは `/api/commerce/opportunities`（`stage_id`、`owner_employee_id`、`organ
 
 - [[GDPR]]は、EU の居住者に商品やサービスを提供する導入先に適用され得る。適用されるかの判断と処理の法的根拠は導入先が担う。
 - [[不正競争防止法]]で商談の情報を営業秘密として守るには、秘密として管理していることが要る（2条6項）。基盤は閲覧を権限で限るが、閲覧のログは残さない。
-- [[個人情報保護法]]では、商談の名前や失注の理由に相手の担当者の個人情報が入り得る。関係者の識別子と役割も、社外の人物の台帳と合わせれば本人が分かるので、個人情報として扱う。氏名と連絡先の写しは持たない。安全管理措置（23条）の範囲で、閲覧を営業全体を見られる人に限る。見積、受注、署名の記録のどれかが指す商談は消せないので、その関係者になった人物も消せない。本人が消去を求めたときは、消せない理由を[[privacy-requests|個人情報の請求と提供記録]]に残す。
+- [[個人情報保護法]]では、商談の名前、説明、失注の理由に相手の担当者の個人情報が入り得る。関係者の識別子と役割も、社外の人物の台帳と合わせれば本人が分かるので、個人情報として扱う。氏名と連絡先の写しは持たない。安全管理措置（23条）の範囲で、閲覧を営業全体を見られる人に限る。見積、受注、署名の記録のどれかが指す商談は消せないので、その関係者になった人物も消せない。本人が消去を求めたときは、消せない理由を[[privacy-requests|個人情報の請求と提供記録]]に残す。
 - [[景品表示法]]は、優良誤認や有利誤認などの不当な表示を禁じる（5条）。表示の内容と根拠の版は[[offerings|商品・サービス]]で持つ。
 - [[特定商取引法]]は、消費者との訪問販売や電話勧誘販売などを規律する。商談の相手が消費者なら当たり得るため、消費者との取引にあたるかは導入先が判断する。
 - 2027年1月17日に個人情報保護法の罰則の改正が施行され、2028年7月16日までに改正法の原則部分が施行される。特定商取引法の検討会の法案の提出は確かめていない。

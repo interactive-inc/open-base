@@ -43,11 +43,13 @@ type Props = Readonly<{
   isOwnerActive: boolean
   /** 指す記録が全てあるか。 */
   areReferencesKnown: boolean
+  /** 指す商談のうち、取り消したものの識別子。 */
+  cancelledOpportunityIds: ReadonlyArray<string>
 }>
 
 /**
  * 活動を作るか、全ての項目を入れ替えて直す。最後に直した依頼の再送は今の番号を返し、内容が違えば拒否する。担当の
- * 在籍は担当を変えるときだけ確かめるので、退職した人の活動も直せる。
+ * 在籍は担当を変えるときだけ確かめるので、退職した人の活動も直せる。取り消した商談は新しく指せず、前から指す活動は直せる。
  */
 export class RecordActivity {
   constructor(
@@ -100,6 +102,14 @@ export class RecordActivity {
 
     if (!props.areReferencesKnown) {
       return new ConflictError("activity_reference_unavailable")
+    }
+
+    const isAddingCancelled = command
+      .opportunitiesAddedTo(loaded.latest?.version ?? null)
+      .some((id) => props.cancelledOpportunityIds.includes(id))
+
+    if (isAddingCancelled) {
+      return new ConflictError("activity_opportunity_cancelled")
     }
 
     return this.deps.activityRepository.save(activity, props.key)

@@ -67,6 +67,8 @@ type Props = Readonly<{
   opportunity: Readonly<{
     requested: OpportunityChangeValue
     recorded: OpportunityEntity | null
+    /** もう記録された商談を、その後に取り消しているか。 */
+    isCancelled: boolean
   }> | null
   /** 会社の今日。 */
   today: CalendarDate
@@ -346,12 +348,17 @@ export class LeadConversionPlan {
       return null
     }
 
-    const { requested, recorded } = this.props.opportunity
+    const { requested, recorded, isCancelled } = this.props.opportunity
 
     if (recorded !== null) {
       // 途中で止まった依頼が作った商談と違う内容を、黙って捨てない。
       if (!recorded.isRecordOf(requested)) {
         throw toHttpException(new ConflictError("lead_opportunity_recorded"))
+      }
+
+      // 取り消した商談を、新しく始めた商談として返さない。戻すか消してから、もう一度始める。
+      if (isCancelled) {
+        throw toHttpException(new ConflictError("lead_opportunity_cancelled"))
       }
 
       return null
@@ -389,6 +396,7 @@ export class LeadConversionPlan {
           ...requested,
           ...(await this.usable(requested)),
           key: this.c.var.uuid(),
+          today: this.props.today,
           areStakeholdersKnown:
             this.props.person === null || (await this.isKnown(this.props.person)),
           isLeadKnown: await new AreKnownLeads(this.props.context).execute({

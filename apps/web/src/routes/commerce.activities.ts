@@ -10,6 +10,7 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { activityInputSchema } from "@/api/http/commerce/activity-input"
 import { activityQuerySchema } from "@/api/http/commerce/activity-query"
 import { areActivityReferencesKnown } from "@/api/http/commerce/are-activity-references-known"
+import { ReadCancelledOpportunityIds } from "@open-base/core/commerce/opportunity/interface/queries/read-cancelled-opportunity-ids"
 import { ActivityRepository } from "@open-base/core/commerce/activity/infrastructure/repositories/activity.repository"
 
 // @authorization permission - 在籍と活動の参照権限を検査する。指す記録は種類と識別子だけを返し、名前は返さない
@@ -57,6 +58,11 @@ export const POST = factory.createHandlers(
         command.owner_employee_id !== null &&
         (await c.var.employees.allActiveOn([command.owner_employee_id], today)),
       areReferencesKnown: await areActivityReferencesKnown(c, actor, command.references),
+      cancelledOpportunityIds: await new ReadCancelledOpportunityIds(context).execute({
+        ids: command.references
+          .filter((reference) => reference.type === "opportunity")
+          .map((reference) => reference.id),
+      }),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -29,7 +29,7 @@ type Props = Readonly<{
 
 /**
  * 営業目標の見込みと実績に使う商談。最新の版の期日が `from` から `to` の日に入り、進行中か受注の段階にいるものを、段階の
- * 最新の名前と確度とともに全て返す。順は決めない。失注の段階の商談は返さない。
+ * 最新の名前と確度とともに全て返す。順は決めない。失注の段階の商談と、取り消した商談は返さない。
  */
 export class ReadForecastOpportunities {
   constructor(private readonly c: Context) {
@@ -55,6 +55,7 @@ export class ReadForecastOpportunities {
         AND json_extract(current.snapshot_json, '$.close_on') >= ${props.range.from}
         AND json_extract(current.snapshot_json, '$.close_on') <= ${props.range.to}
         AND json_extract(stage.snapshot_json, '$.outcome') != 'lost'
+        AND json_extract(current.snapshot_json, '$.status') IS NOT 'cancelled'
         ${this.assignedTo(props.assignee)}`,
     ).all()
 

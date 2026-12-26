@@ -715,6 +715,17 @@ test("途中で止まった後か、終わった後に内容を変えて送る�
   }
   expect(await counts()).toEqual(made)
 
+  // 途中で取り消した商談は、新しく始めた商談として返さない。戻せば続きから始められる。
+  const [opened] = await versions("opportunity")
+  const cancelled = { ...opened, expected_revision: 1, status: "cancelled" }
+  expect(await send("commerce/opportunities", cancelled)).toMatchObject({ status: 200 })
+  expect(await convert(id, conversion, { key })).toMatchObject({
+    status: 409,
+    body: { error: "lead_opportunity_cancelled" },
+  })
+  const restored = { ...opened, expected_revision: 2, status: "active" }
+  expect(await send("commerce/opportunities", restored)).toMatchObject({ status: 200 })
+
   const started = await convert(id, conversion, { key })
   expect(started).toMatchObject({ status: 200 })
   for (const [another] of changed) {
@@ -725,11 +736,10 @@ test("途中で止まった後か、終わった後に内容を変えて送る�
   }
 
   // 後で商談を直しても、始めたときの内容と比べて、同じ要求の再送だと分かる。
-  const [opened] = await versions("opportunity")
-  const corrected = { ...opened, expected_revision: 1, amount_yen: 1 }
+  const corrected = { ...opened, expected_revision: 3, amount_yen: 1 }
   expect(await send("commerce/opportunities", corrected)).toMatchObject({ status: 200 })
   expect(await convert(id, conversion, { key })).toEqual(started)
-  expect(await counts()).toEqual({ ...made, opportunity: 2, lead: 2 })
+  expect(await counts()).toEqual({ ...made, opportunity: 4, lead: 2 })
 })
 
 test("選んだ組織か人物が始める途中で消えたら、無い相手を指す記録を作らずに断る", async () => {

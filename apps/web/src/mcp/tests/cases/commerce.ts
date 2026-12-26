@@ -21,6 +21,9 @@ const opportunity = {
   stakeholders: [{ person_id: crypto.randomUUID(), role: "Buyer" }],
   lead_id: crypto.randomUUID(),
   campaign_id: crypto.randomUUID(),
+  opened_on: "2026-01-01",
+  description: "Renewal of the whole site",
+  status: "active",
   expected_revision: 0,
   reason: "Register",
 }
@@ -175,7 +178,9 @@ export const commerceCases: ToolCase[] = [
       organization_unit_id: "unit-1",
       lead_id: opportunity.lead_id,
       campaign_id: opportunity.campaign_id,
+      status: "cancelled",
     },
+    rejectedArgs: [{ status: "lost" }],
     method: "GET",
     path: "/commerce/opportunities",
     query: {
@@ -184,6 +189,7 @@ export const commerceCases: ToolCase[] = [
       organization_unit_id: "unit-1",
       lead_id: opportunity.lead_id,
       campaign_id: opportunity.campaign_id,
+      status: "cancelled",
     },
   },
   {

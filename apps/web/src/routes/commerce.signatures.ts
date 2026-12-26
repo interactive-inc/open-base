@@ -12,6 +12,7 @@ import { signatureInputSchema } from "@/api/http/commerce/signature-input"
 import { AreKnownContacts } from "@open-base/core/external/contact/interface/queries/are-known-contacts"
 import { HasContractRevision } from "@open-base/core/commerce/contract/interface/queries/has-contract-revision"
 import { HasOpportunityRevision } from "@open-base/core/commerce/opportunity/interface/queries/has-opportunity-revision"
+import { ReadCancelledOpportunityIds } from "@open-base/core/commerce/opportunity/interface/queries/read-cancelled-opportunity-ids"
 import { HasPurchaseRevision } from "@open-base/core/commerce/purchase/interface/queries/has-purchase-revision"
 import { HasQuotationRevision } from "@open-base/core/commerce/quotation/interface/queries/has-quotation-revision"
 import { RecordSignature } from "@open-base/core/commerce/signature/application/record-signature"
@@ -81,6 +82,10 @@ export const POST = factory.createHandlers(
       isSubjectKnown:
         command.subject === null ||
         (await new HasSubjectRevision[command.subject.type](context).execute(command.subject)),
+      isSubjectCancelled:
+        command.subject?.type === "opportunity" &&
+        (await new ReadCancelledOpportunityIds(context).execute({ ids: [command.subject.id] }))
+          .length > 0,
       areContactsKnown: await new AreKnownContacts(context).execute({ contacts }),
     })
     if (result instanceof ApplicationError) {

@@ -372,7 +372,7 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ## 商談 - Opportunity
 
-引き合いから受注または失注までの一件の営業。任意の担当の従業員と部署、関わる社外の人物（関係者、`stakeholders`）を持ち、元になったリードときっかけのキャンペーンを指せる。[[features/commerce/sales-pipeline|商談]]
+引き合いから受注または失注までの一件の営業。任意の担当の従業員と部署、関わる社外の人物（関係者、`stakeholders`）を持ち、元になったリードときっかけのキャンペーンを指せる。間違えて作ったものは取り消し、戻せる。[[features/commerce/sales-pipeline|商談]]
 
 ## 商談の段階 - OpportunityStage
 

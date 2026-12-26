@@ -53,7 +53,7 @@ reviewed: 2026-12-26
 - 締結の後は、返ってきた書類を足すだけにする。日付の誤りは直せないので、書類を足すときの理由に書く。
 - 同じ結果が二度届いても、順番が入れ替わって届いても、記録は変わらない。送付を記録する前の締結は `signature_not_sent`、二度目の送付は `signature_already_sent`、締結した後の結果は `signature_completed`、取り消した後の結果は `signature_cancelled`、古い版を前提にした書き込みは `signature_revision_conflict` で断る。同じ中身の書類は、預け直しても二つ目を足さない（`signature_document_repeated`）。
 - 外の書類の ID は、一つの記録だけが持つ（`signature_external_document_taken`）。製品の名前の書き方が違っても、前の記録を取り消していても、ほかの記録では使えない。二つの記録が同じ書類を指すと、二重に送ったのか、書き間違えたのかを後から見分けられない。ID は目に見える英数字と記号だけを受ける。別の製品がたまたま同じ ID を付けたときは、後の記録の ID の頭に、製品を表す英数字を付けて分ける。
-- 指す先は、[[sales-pipeline|商談]]、[[quotations|見積]]、[[contracts|契約]]、[[purchasing|購買]]のどれか一つの版で、無くてもよい。その版が記録されていることは確かめるが（`signature_subject_not_found`）、進み具合は確かめない。
+- 指す先は、[[sales-pipeline|商談]]、[[quotations|見積]]、[[contracts|契約]]、[[purchasing|購買]]のどれか一つの版で、無くてもよい。その版が記録されていることは確かめるが（`signature_subject_not_found`）、進み具合は確かめない。取り消した商談だけは新しく指せず（`signature_opportunity_cancelled`）、前から指している記録には結果を足せる。
 - 受注は署名の後に作るので、指す先に入れない。[[orders|受注]]の `confirmation_reference` に署名の記録の ID を書くと、受注からたどれる。
 - 宛先は、署名する人の名前と、あれば[[contacts|社外の連絡先]]の版で、送る順に並べる。連絡先の台帳に無い人も、名前だけで入れられる。記録の無い連絡先の版は断る（`signature_contact_not_found`）。メールアドレスは写さない。
 - 控えを受け取るだけの人は、宛先に入れない。入れると、締結した後に、署名した日の分からない人と見分けられない。一人が二つの会社を代表して署名するときは、二度並べてよい。

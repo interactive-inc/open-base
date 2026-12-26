@@ -49,6 +49,7 @@ function fake(
     assignee: { kind: "human", isActive: true },
     isKnownLead: !state.missing,
     isKnownOpportunity: !state.missing,
+    isOpportunityCancelled: false,
   }
   return { context, values, saved }
 }
@@ -214,4 +215,27 @@ test("リードか商談を書いた版だけが、その記録があること�
     [leadId, opportunityId],
     [null, opportunityId],
   ])
+})
+
+test("取り消した商談は新しく指せず、前から指す問い合わせは進められる", async () => {
+  const pointing = inquiryOf({ opportunity_id: opportunityId })
+  const added = fake()
+  expect(
+    await new RecordInquiry(unitContext, added.context).execute({
+      ...added.values,
+      ...pointing,
+      isOpportunityCancelled: true,
+      key: "key",
+    }),
+  ).toMatchObject({ constructor: ConflictError, code: "inquiry_opportunity_cancelled" })
+  expect(added.saved).toEqual([])
+  const kept = fake({ latest: pointing })
+  expect(
+    await new RecordInquiry(unitContext, kept.context).execute({
+      ...kept.values,
+      ...nextOf(pointing, { status: "in_progress" }),
+      isOpportunityCancelled: true,
+      key: "key",
+    }),
+  ).toEqual({ id: pointing.id, revision: 2 })
 })

@@ -6,7 +6,7 @@ type Props = Readonly<{ version: OpportunityChangeValue }>
 
 /**
  * 商談の版。使っている段階ならどれからでも始められ、進める、戻す、受注か失注にする、終わった商談を進行中に戻すのも、
- * 段階を替えるだけで表す。一度決めた取引先は差し替えない。
+ * 段階を替えるだけで表す。一度決めた取引先は差し替えない。間違えて作った商談は状態で取り消し、段階を変えずに戻せる。
  */
 export class OpportunityEntity {
   readonly version
@@ -52,7 +52,7 @@ export class OpportunityEntity {
     )
   }
 
-  /** この版を足した依頼の再送か。省いたリードとキャンペーンは、この版が引き継いだものと比べる。 */
+  /** この版を足した依頼の再送か。省いた項目は、この版が引き継いだものと比べる。 */
   isRecordOf(command: OpportunityChangeValue) {
     return this.version.equals(command.carriedFrom(this.version))
   }

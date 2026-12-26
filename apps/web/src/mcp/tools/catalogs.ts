@@ -46,7 +46,7 @@ const deletable: Partial<Record<string, string>> = {
   document:
     "Delete a document you own with all its versions, including a withdrawn one. Decision records are never deleted, and a document that another document cites as a source is refused until the citing document drops it or is deleted. The deletion is kept in the audit log.",
   opportunity:
-    "Delete an opportunity with all its versions, including a won or lost one. One that any activity, quotation, order or sales target snapshot still refers to, in any version, that the latest version of an inquiry points at, or that has a file on it, is refused.",
+    "Delete an opportunity with all its versions, including a won, lost or cancelled one. One that any activity, quotation, order or sales target snapshot still refers to, in any version, that the latest version of an inquiry points at, or that has a file on it, is refused; set its status to cancelled instead.",
   counterparty:
     "Delete a counterparty with all its versions. One that any opportunity, quotation, order, contract, purchase, invoice, payment, billing plan, revenue schedule, payment request, expense, journal entry, tax profile, client project, license, inquiry, bank account, credit limit or extension field still refers to, in any version, is refused; set it inactive instead. Its subject can then be used by another counterparty. The deletion is kept in the audit log.",
 }
@@ -63,7 +63,7 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
     [
       "opportunity",
       opportunityInputSchema,
-      "sales opportunities (search by name, or by the ID of the customer or of a stakeholder), from the first sign of interest to a won or lost deal. Someone you have not confirmed yet belongs in lead_save. stage_id is one of the company's own stages from opportunity_stage_records; a deal may start in any active stage and move forward, skip, move back, be won, be lost or be reopened by changing it. close_on is the expected closing date while open and the actual date once won or lost. A won stage needs a customer and close_on. loss_reason is optional and only for a lost stage. A customer cannot be replaced once set. amount_yen is the amount in whole yen, or null while unknown: sales targets weight it by the stage probability while the deal is open and count all of it once won, so correct it when the won amount differs. owner_employee_id and organization_unit_id are the employee and department of your company in charge; a new one must be active today. stakeholders are the external people involved in the deal, the main contact first, each registered beforehand and listed once with an optional role. Always send all three: null, null and an empty list when there are none. lead_id and campaign_id say which lead the deal came from and which campaign brought it: leave them out to keep the current ones, or send null to clear them",
+      "sales opportunities (search by name, or by the ID of the customer or of a stakeholder), from the first sign of interest to a won or lost deal. Someone you have not confirmed yet belongs in lead_save. stage_id is one of the company's own stages from opportunity_stage_records; a deal may start in any active stage and move forward, skip, move back, be won, be lost or be reopened by changing it. close_on is the expected closing date while open and the actual date once won or lost. A won stage needs a customer and close_on. loss_reason is optional and only for a lost stage. A customer cannot be replaced once set. amount_yen is the amount in whole yen, or null while unknown: sales targets weight it by the stage probability while the deal is open and count all of it once won, so correct it when the won amount differs. owner_employee_id and organization_unit_id are the employee and department of your company in charge; a new one must be active today. stakeholders are the external people involved in the deal, the main contact first, each registered beforehand and listed once with an optional role. Always send all three: null, null and an empty list when there are none. lead_id and campaign_id say which lead the deal came from and which campaign brought it: leave them out to keep the current ones, or send null to clear them. opened_on is the day the deal started, never after today, and description is free text about it: omit either to keep it, or send null to clear it. status cancelled takes out a deal recorded by mistake without losing its versions: it leaves the default list, the forecast, the target results and the campaign counts, and no new quotation, activity, inquiry or signature may point at it. Omit status to keep it, and send active to bring the deal back. A deal that was really lost belongs in a lost stage instead",
     ],
     [
       "quotation",
@@ -284,6 +284,12 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
                 .optional()
                 .describe(
                   "Only opportunities that this campaign, or a campaign under it at any depth, brought",
+                ),
+              status: z
+                .enum(["active", "cancelled"])
+                .optional()
+                .describe(
+                  "Send cancelled for only the cancelled ones. Left out, they are listed only when you ask for one by ID",
                 ),
             }
           : {}),

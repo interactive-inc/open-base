@@ -105,6 +105,19 @@ export class ActivityChangeValue {
     return this.expected_revision + 1
   }
 
+  /** 前の形が指しておらず、新しく指す商談の識別子。 */
+  opportunitiesAddedTo(previous: ActivityChangeValue | null) {
+    const isOpportunity = (reference: Props["references"][number]) =>
+      reference.type === "opportunity"
+
+    const before = previous?.references.filter(isOpportunity).map((reference) => reference.id) ?? []
+
+    return this.references
+      .filter(isOpportunity)
+      .map((reference) => reference.id)
+      .filter((id) => !before.includes(id))
+  }
+
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
   equals(other: ActivityChangeValue) {
     return sameJson(this, other)

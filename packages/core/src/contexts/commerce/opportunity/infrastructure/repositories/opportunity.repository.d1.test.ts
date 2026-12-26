@@ -97,6 +97,19 @@ test("段階と担当で絞る一覧、期間の見込み、段階を消す前�
   ).toEqual(["SEARCH opportunity USING INDEX opportunity_stage (<expr>=?)"])
 })
 
+test("取り消した商談だけの一覧は、取り消した版だけの索引で引く", async () => {
+  const { issued, context, planOf } = await setup()
+  await new OpportunityRepository(context).list({
+    status: "cancelled",
+    history: false,
+    offset: 0,
+    limit: 50,
+  })
+  expect((await planOf(issued.at(-1)!)).join("\n")).toMatch(
+    /(SCAN|SEARCH) current USING INDEX opportunity_cancelled/,
+  )
+})
+
 test("リードとキャンペーンで絞る一覧、それらを消す前の確かめ、キャンペーンの集計は、商談の全件を読まずに索引で引く", async () => {
   const { issued, context, planOf } = await setup()
   const page = { history: false, offset: 0, limit: 50 }
@@ -134,7 +147,7 @@ test("キャンペーンごとに、最新の版がそこを指す商談の数�
   const save = async (
     extra: Pick<
       ConstructorParameters<typeof OpportunityChangeValue>[0],
-      "stage_id" | "campaign_id" | "amount_yen"
+      "stage_id" | "campaign_id" | "amount_yen" | "status"
     > &
       Readonly<{ id?: string; expected_revision?: number }>,
   ) => {
@@ -159,6 +172,7 @@ test("キャンペーンごとに、最新の版がそこを指す商談の数�
   await save({ stage_id: won.id, campaign_id: null, amount_yen: 7 })
   const moved = await save({ stage_id: won.id, campaign_id: spring, amount_yen: 1000 })
   await save({ ...moved, expected_revision: 1, campaign_id: summer })
+  await save({ stage_id: stage.id, campaign_id: spring, amount_yen: 9, status: "cancelled" })
 
   const read = () =>
     new ReadCampaignOpportunities(context).execute({

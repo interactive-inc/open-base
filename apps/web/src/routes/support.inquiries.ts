@@ -10,6 +10,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { AreKnownOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/are-known-opportunities"
+import { ReadCancelledOpportunityIds } from "@open-base/core/commerce/opportunity/interface/queries/read-cancelled-opportunity-ids"
 import { IsPersonContact } from "@open-base/core/external/contact/interface/queries/is-person-contact"
 import { IsKnownCounterparty } from "@open-base/core/external/counterparty/interface/queries/read-known-counterparty"
 import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
@@ -131,6 +132,10 @@ export const POST = factory.createHandlers(
       isKnownOpportunity:
         typeof command.opportunity_id === "string" &&
         (await new AreKnownOpportunities(context).execute({ ids: [command.opportunity_id] })),
+      isOpportunityCancelled:
+        typeof command.opportunity_id === "string" &&
+        (await new ReadCancelledOpportunityIds(context).execute({ ids: [command.opportunity_id] }))
+          .length > 0,
       isKnownEmployee:
         command.requester.type === "employee" &&
         (await c.var.employees.exists(

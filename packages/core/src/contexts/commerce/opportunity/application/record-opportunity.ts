@@ -26,9 +26,17 @@ type Props = Readonly<{
   lead_id?: string | null | undefined
   /** きっかけになったキャンペーン。省いた版は前の版のものを引き継ぎ、null で外す。 */
   campaign_id?: string | null | undefined
+  /** 商談が始まった日。省いた版は前の版のものを引き継ぎ、null で外す。 */
+  opened_on?: string | null | undefined
+  /** 商談の説明。省いた版は前の版のものを引き継ぎ、null で外す。 */
+  description?: string | null | undefined
+  /** 取り消した商談か。省いた版は前の版の状態のままにする。 */
+  status?: "active" | "cancelled" | undefined
   loss_reason?: string | undefined
   reason?: string | undefined
   key: string
+  /** 会社の暦日。 */
+  today: string
   /** 取引先が利用中で、今日、顧客の役割が有効か。取引先が無ければ使わない。 */
   isCustomerActive: boolean
   /** 担当の従業員が今日在籍しているか。担当を変えるときだけ使う。 */
@@ -45,9 +53,9 @@ type Props = Readonly<{
 
 /**
  * 商談の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。段階は最新の版を読んで確かめる。
- * 取引先が利用中かは、取引先を決めるときと、失注でない段階へ移すときに確かめる。担当の従業員と部署は変えるときだけ
- * 確かめるので、退職した人や無くなった部署が担当の商談も、ほかの項目を直せる。リードとキャンペーンは、書いた版でだけ
- * 記録があることを確かめる。
+ * 取引先が利用中かは、取引先を決めるときと、失注でない段階へ移すときと、失注でない商談を取り消しから戻すときに確かめる。
+ * 担当の従業員と部署は変えるときだけ確かめるので、退職した人や無くなった部署が担当の商談も、ほかの項目を直せる。リードと
+ * キャンペーンは、書いた版でだけ記録があることを確かめる。
  */
 export class RecordOpportunity {
   constructor(
@@ -71,6 +79,9 @@ export class RecordOpportunity {
       stakeholders: props.stakeholders,
       lead_id: props.lead_id,
       campaign_id: props.campaign_id,
+      opened_on: props.opened_on,
+      description: props.description,
+      status: props.status,
       loss_reason: props.loss_reason,
       reason: props.reason,
     })
@@ -117,6 +128,10 @@ export class RecordOpportunity {
 
     if (!props.areStakeholdersKnown) {
       return new ConflictError("opportunity_stakeholder_unavailable")
+    }
+
+    if (typeof props.opened_on === "string" && props.opened_on > props.today) {
+      return new ConflictError("opportunity_opened_in_future")
     }
 
     if (typeof props.lead_id === "string" && !props.isLeadKnown) {

@@ -31,6 +31,8 @@ const querySchema = catalogQuerySchema.safeExtend({
   lead_id: z.uuid().lowercase().optional(),
   /** 下に置いたキャンペーンの商談も返す。キャンペーンの集計の数と一致する。 */
   campaign_id: z.uuid().lowercase().optional(),
+  /** 省くと、識別子で一つを読むときのほかは、取り消した商談を返さない。 */
+  status: z.enum(["active", "cancelled"]).optional(),
 })
 
 // @authorization permission - 在籍と商談台帳の参照権限を検査し、キャンペーンで絞るときは、下のキャンペーンを読むのでその機能と参照権限も検査する
@@ -95,6 +97,7 @@ export const POST = factory.createHandlers(
       })
     }
     const context = withRevisionAccess(c, actor)
+    const today = c.var.businessDateOf(actor.now.toISOString())
     const repository = new OpportunityRepository(context)
     const opportunityStageRepository = new OpportunityStageRepository(context)
     const recordOpportunity = new RecordOpportunity(context, {
@@ -104,25 +107,20 @@ export const POST = factory.createHandlers(
     const result = await recordOpportunity.execute({
       ...command,
       key: key.data,
+      today,
       isCustomerActive:
         command.customer_id !== null &&
         (await new IsPartyActive(context).execute({
           id: command.customer_id,
           role: "customer",
-          date: c.var.businessDateOf(actor.now.toISOString()),
+          date: today,
         })),
       isOwnerActive:
         command.owner_employee_id !== null &&
-        (await c.var.employees.allActiveOn(
-          [command.owner_employee_id],
-          c.var.businessDateOf(actor.now.toISOString()),
-        )),
+        (await c.var.employees.allActiveOn([command.owner_employee_id], today)),
       isOrganizationUnitActive:
         command.organization_unit_id !== null &&
-        (await new ReadOrganizationUnits(c).isActiveOn(
-          command.organization_unit_id,
-          c.var.businessDateOf(actor.now.toISOString()),
-        )),
+        (await new ReadOrganizationUnits(c).isActiveOn(command.organization_unit_id, today)),
       areStakeholdersKnown:
         people.length === 0 || (await new AreKnownPeople(context).execute({ ids: people })),
       isLeadKnown:

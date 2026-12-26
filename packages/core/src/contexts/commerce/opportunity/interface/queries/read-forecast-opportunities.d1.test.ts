@@ -10,6 +10,7 @@ type Deal = Readonly<{
   close_on?: string
   owner_employee_id?: string
   organization_unit_id?: string
+  status?: "active" | "cancelled"
 }>
 
 /** 進行中、受注、失注の段階を一つずつ置いたローカルD1。`issued` には準備した文が順に並ぶ。 */
@@ -93,6 +94,7 @@ test("期日が期間に入る進行中と受注の商談を、段階の終わ�
   await deal({ stage_id: stages.won, close_on: "2027-05-01" })
   // 前の版の期日が期間に入っていても、最新の版だけを見る。
   await deal({ stage_id: stages.open }, { stage_id: stages.open, close_on: "2027-03-31" })
+  await deal({ stage_id: stages.won }, { stage_id: stages.won, status: "cancelled" })
 
   const rows = await read(null)
   expect(rows).toHaveLength(2)

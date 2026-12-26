@@ -61,13 +61,15 @@ type Props = Readonly<{
   isKnownLead: boolean
   /** 商談を書いた版で、その商談が記録されているか。 */
   isKnownOpportunity: boolean
+  /** 商談を書いた版で、その商談を取り消しているか。 */
+  isOpportunityCancelled: boolean
 }>
 
 /**
  * 問い合わせの版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。最初の版では台帳の相手を
  * 確かめ、台帳にいない相手はそのまま受け付ける。担当者が変わる版では使える主体であることを、リードか商談を書いた版では
- * その記録があることを確かめる。引き上げた事案を読めない人には、引き上げた事案の問い合わせを無いものとして扱う。消去した
- * 問い合わせには版を足さない。
+ * その記録があることを確かめる。取り消した商談は新しく指せず、前から指す問い合わせは進められる。引き上げた事案を読めない
+ * 人には、引き上げた事案の問い合わせを無いものとして扱う。消去した問い合わせには版を足さない。
  */
 export class RecordInquiry {
   constructor(
@@ -89,6 +91,7 @@ export class RecordInquiry {
         "assignee",
         "isKnownLead",
         "isKnownOpportunity",
+        "isOpportunityCancelled",
       ]),
     )
 
@@ -132,6 +135,14 @@ export class RecordInquiry {
 
     if (typeof props.opportunity_id === "string" && !props.isKnownOpportunity) {
       return new NotFoundError("opportunity_not_found")
+    }
+
+    if (
+      typeof props.opportunity_id === "string" &&
+      props.opportunity_id !== loaded.latest?.opportunityId &&
+      props.isOpportunityCancelled
+    ) {
+      return new ConflictError("inquiry_opportunity_cancelled")
     }
 
     if (props.assignee_id !== null && inquiry.assignsAfter(loaded.latest)) {

@@ -33,6 +33,12 @@ export const opportunityInputSchema = z.strictObject({
   lead_id: z.uuid().lowercase().nullable().optional(),
   /** きっかけになったキャンペーン。省いた版は前の版のものを引き継ぎ、null で外す。 */
   campaign_id: z.uuid().lowercase().nullable().optional(),
+  /** 商談が始まった日。省いた版は前の版のものを引き継ぎ、null で外す。 */
+  opened_on: z.iso.date().nullable().optional(),
+  /** 商談の説明。省いた版は前の版のものを引き継ぎ、null で外す。 */
+  description: z.string().trim().min(1).nullable().optional(),
+  /** `cancelled` は、間違えて作ったなどの理由で取り消した商談。省いた版は前の版の状態のままにする。 */
+  status: z.enum(["active", "cancelled"]).optional(),
   /** 失注の理由。失注の段階のときだけ書ける。 */
   loss_reason: z.string().trim().min(1).optional(),
   /** 理由。省ける。書いたときは版に残す。 */

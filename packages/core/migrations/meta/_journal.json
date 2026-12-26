@@ -932,6 +932,13 @@
       "when": 1700000132000,
       "tag": "0133_counterparty_code",
       "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "6",
+      "when": 1700000133000,
+      "tag": "0134_opportunity_cancelled",
+      "breakpoints": true
     }
   ]
 }

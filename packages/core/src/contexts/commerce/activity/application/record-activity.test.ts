@@ -23,6 +23,7 @@ const props = {
   today: "2027-01-08",
   isOwnerActive: true,
   areReferencesKnown: true,
+  cancelledOpportunityIds: [],
 } as const
 
 /** 今の行だけを持つ。最後の依頼の冪等キーだけを覚えている。 */
@@ -115,4 +116,22 @@ test("指す記録が一つでも無ければ保存しない", async () => {
     code: "activity_reference_unavailable",
   })
   expect(saved).toEqual([])
+})
+
+test("取り消した商談は新しく指せず、前から指す活動は直せる", async () => {
+  const { record, saved } = useCase()
+  const opportunity = { type: "opportunity", id: crypto.randomUUID() } as const
+  const pointing = { ...props, references: [opportunity] }
+  const cancelledOpportunityIds = [opportunity.id]
+  expect(await record.execute({ ...pointing, cancelledOpportunityIds })).toMatchObject({
+    constructor: ConflictError,
+    code: "activity_opportunity_cancelled",
+  })
+  expect(saved).toEqual([])
+  await record.execute(pointing)
+  const change = { ...pointing, cancelledOpportunityIds, expected_revision: 1, key: "second" }
+  expect(await record.execute({ ...change, name: "Renamed" })).toEqual({
+    id: props.id,
+    revision: 2,
+  })
 })

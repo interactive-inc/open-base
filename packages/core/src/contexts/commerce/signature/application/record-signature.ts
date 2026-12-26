@@ -40,13 +40,16 @@ type Props = Readonly<{
   today: string
   /** 指す先のその版が記録されているか。指す先が無ければ true。 */
   isSubjectKnown: boolean
+  /** 指す先が、取り消した商談か。 */
+  isSubjectCancelled: boolean
   /** 宛先が指す連絡先のその版が、全て記録されているか。 */
   areContactsKnown: boolean
 }>
 
 /**
  * 署名の記録の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば断る。外の書類は一つの記録だけが持つ。二つの
- * 記録が同じ書類を指すと、二重に送ったのか、書き間違えたのかを、後から見分けられないため。
+ * 記録が同じ書類を指すと、二重に送ったのか、書き間違えたのかを、後から見分けられないため。取り消した商談は新しく指せず、前から
+ * 指す記録には結果を足せる。
  */
 export class RecordSignature {
   constructor(
@@ -58,7 +61,7 @@ export class RecordSignature {
 
   async execute(props: Props) {
     const command = new SignatureChangeValue(
-      omitKeys(props, ["key", "today", "isSubjectKnown", "areContactsKnown"]),
+      omitKeys(props, ["key", "today", "isSubjectKnown", "isSubjectCancelled", "areContactsKnown"]),
     )
 
     const loaded = await this.deps.signatureRepository.load(props.id, props.key)
@@ -79,6 +82,10 @@ export class RecordSignature {
 
     if (!props.isSubjectKnown) {
       return new NotFoundError("signature_subject_not_found")
+    }
+
+    if (props.subject?.id !== loaded.latest?.version.subject?.id && props.isSubjectCancelled) {
+      return new ConflictError("signature_opportunity_cancelled")
     }
 
     if (!props.areContactsKnown) {

@@ -13,7 +13,7 @@ import {
 
 type Fields = ReturnType<typeof signatureOf>
 
-const known = { isSubjectKnown: true, areContactsKnown: true }
+const known = { isSubjectKnown: true, isSubjectCancelled: false, areContactsKnown: true }
 
 function record(state: { latest?: Fields; replay?: Fields; isTaken?: boolean } = {}) {
   const saved: SignatureEntity[] = []
@@ -50,6 +50,20 @@ test("指す先と連絡先のその版が記録されているときだけ保�
   })
   expect(saved).toEqual([])
   expect(await execute(prepared)).toEqual({ id: prepared.id, revision: 1 })
+})
+
+test("取り消した商談は新しく指せず、前から指す記録は進められる", async () => {
+  const subject = { type: "opportunity", id: crypto.randomUUID(), revision: 1 } as const
+  const prepared = signatureOf({ subject })
+  const { saved, execute } = record()
+  expect(await execute(prepared, { isSubjectCancelled: true })).toMatchObject({
+    constructor: ConflictError,
+    code: "signature_opportunity_cancelled",
+  })
+  expect(saved).toEqual([])
+  expect(
+    await record({ latest: prepared }).execute(sentAfter(prepared), { isSubjectCancelled: true }),
+  ).toEqual({ id: prepared.id, revision: 2 })
 })
 
 test("外の書類を別の記録が持てば断り、進めない版は、その前に状態の理由で断る", async () => {

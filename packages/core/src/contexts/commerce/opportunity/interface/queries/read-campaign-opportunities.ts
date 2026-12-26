@@ -25,7 +25,8 @@ type Props = Readonly<{
 
 /**
  * 最新の版がキャンペーンを指す商談の数と、見込みの金額の合計。進行中、受注、失注に分け、キャンペーンの識別子ごとに返す。
- * 一件も無ければ0にし、金額が未定の商談は数だけに入れる。終わりの種類は変わらないので、段階の最初の版で読む。
+ * 一件も無ければ0にし、金額が未定の商談は数だけに入れ、取り消した商談は数えない。終わりの種類は変わらないので、段階の最初の
+ * 版で読む。
  */
 export class ReadCampaignOpportunities {
   constructor(private readonly c: Context) {
@@ -51,6 +52,7 @@ export class ReadCampaignOpportunities {
             FROM (${props.campaigns}) branch
             LEFT JOIN ${opportunities} current ON json_extract(current.snapshot_json, '$.campaign_id') = branch.id
               AND current.revision = (SELECT max(latest.revision) FROM ${opportunities} latest WHERE latest.record_id = current.record_id)
+              AND json_extract(current.snapshot_json, '$.status') IS NOT 'cancelled'
             LEFT JOIN ${stages} stage ON stage.record_id = json_extract(current.snapshot_json, '$.stage_id')
               AND stage.revision = 1
             GROUP BY branch.root`,

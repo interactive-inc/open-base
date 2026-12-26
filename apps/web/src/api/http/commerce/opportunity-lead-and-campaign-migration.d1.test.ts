@@ -16,7 +16,7 @@ const names = readdirSync(CORE_MIGRATIONS_DIRECTORY)
 const target = names.findIndex((name) => name.endsWith("_opportunity_lead_and_campaign.sql"))
 const read = (name: string) => readFileSync(join(CORE_MIGRATIONS_DIRECTORY, name), "utf8")
 
-test("前からある商談の行を変えず、どれも指さない商談として読め、再送が通り、リードを指す版を足せる", async () => {
+test("前からある商談の行を変えず、後から足した項目の無い、取り消していない商談として読め、再送が通り、リードを指す版を足せる", async () => {
   const db = await createLocalD1Database({ schema: names.slice(0, target).map(read).join("\n") })
   const account = crypto.randomUUID()
   const stage = {
@@ -89,6 +89,7 @@ test("前からある商談の行を変えず、どれも指さない商談と�
     opportunityStageRepository,
   })
   const answers = {
+    today: "2027-07-01",
     isCustomerActive: false,
     isOwnerActive: false,
     isOrganizationUnitActive: false,
@@ -100,6 +101,9 @@ test("前からある商談の行を変えず、どれも指さない商談と�
     name: "Renamed",
     lead_id: null,
     campaign_id: null,
+    opened_on: null,
+    description: null,
+    status: "active",
   })
   expect(await record.execute({ ...renamed, ...answers, key })).toEqual({
     id: deal.id,
@@ -118,5 +122,7 @@ test("前からある商談の行を変えず、どれも指さない商談と�
   expect((await rows()).slice(0, 2)).toEqual(before)
   expect(
     await opportunityRepository.list({ history: false, offset: 0, limit: 50, lead_id }),
-  ).toMatchObject([{ id: deal.id, revision: 3, lead_id, campaign_id: null }])
+  ).toMatchObject([
+    { id: deal.id, revision: 3, lead_id, campaign_id: null, opened_on: null, status: "active" },
+  ])
 })
