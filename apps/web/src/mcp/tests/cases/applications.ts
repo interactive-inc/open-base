@@ -18,10 +18,15 @@ export const applicationCases: ReadonlyArray<ToolCase> = [
   },
   {
     tool: "application_requests_submit",
-    args: { template_code: "expense", payload: { amount: 1 } },
+    args: {
+      template_code: "expense",
+      payload: { amount: 1 },
+      idempotency_key: "0b7e2c1a-1111-4111-8111-aaaaaaaaaaaa",
+    },
     method: "POST",
     path: "/company/application-requests",
     body: { template_code: "expense", payload: { amount: 1 } },
+    headers: { "idempotency-key": "0b7e2c1a-1111-4111-8111-aaaaaaaaaaaa" },
   },
   {
     tool: "application_requests_mine",

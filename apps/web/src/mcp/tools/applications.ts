@@ -39,11 +39,20 @@ export function registerApplicationTools(server: McpServer) {
     name: "application_requests_submit",
     description: `Submit an application request using the template's input schema. ${intentNote}`,
     annotations: toolAnnotations.write,
-    input: { template_code: z.string().describe("Template code to submit against"), payload },
-    request: ({ template_code, payload }) => ({
+    input: {
+      template_code: z.string().describe("Template code to submit against"),
+      payload,
+      idempotency_key: z
+        .uuid()
+        .lowercase()
+        .optional()
+        .describe("New UUID; reuse it when retrying to get the same application back"),
+    },
+    request: ({ template_code, payload, idempotency_key }) => ({
       path: "/company/application-requests",
       method: "POST",
       json: { template_code, payload },
+      idempotencyKey: idempotency_key,
     }),
   })
   registerApiTool(server, {

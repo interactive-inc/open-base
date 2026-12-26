@@ -9,6 +9,7 @@
   - 人事変更と個人データの消去の申請も、判断を待つ間は、申請した人が取り下げられる。これまでは409の `system_template_requires_dedicated_route` で断っていた。取り下げた人事変更の申請は、一覧に `status` が `withdrawn`、`withdrawn_at` が取り下げた日時で載る。
   - 出す、出し直す、取り下げる操作を、監査に残す（`application.submitted`、`application.resubmitted`、`application.withdrawn`）。
   - 申請を受け付ける途中で手続きが公開し直されたら、新しい版で受け付け直す。受け付け直せなければ、500でなく409の `workflow_procedure_changed` で断る。
+  - 申請を出す要求の `Idempotency-Key` を見るようにした。同じ人が同じキーで送り直すと、先の申請を返す。これまではキーを見ず、保存の応答が途切れると、申請が二つ出ることがあった。キーは小文字のUUIDにし、違えば400で断る。MCPの `application_requests_submit` は `idempotency_key` で受け取る。
   - 本文がデータベースの一行に入らない申請を、413の `record_too_large` で断る。
   - Coreの `SaveWorkflowCase` は、案件を始めるときに手続きの版が替わっていると `workflow_procedure_changed` を返す。
 - 互換性のない変更。申請への判断をCoreの `RecordApplicationDecision` に移し、送り直しと監査をどの申請でもそろえた。migrationは無い。

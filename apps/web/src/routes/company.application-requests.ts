@@ -8,6 +8,7 @@ import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-c
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
 import { parseSystemProcedurePolicy } from "@/api/http/application-templates/parse-system-procedure-policy"
 import {
+  BadRequestError,
   ForbiddenError,
   InternalError,
   UnauthorizedError,
@@ -131,7 +132,7 @@ export const GET = factory.createHandlers(
 )
 
 // @authorization owner - 本人のリソースに限定する
-/** POST /application-requests — 本人として申請を作成 */
+/** POST /application-requests — 本人として申請を作成。Idempotency-Keyは申請の系列になり、送り直しには先の申請を返す */
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator(
@@ -150,6 +151,12 @@ export const POST = factory.createHandlers(
       throw new UnauthorizedError()
     }
 
+    const key = z.uuid().lowercase().optional().safeParse(c.req.header("Idempotency-Key"))
+
+    if (!key.success) {
+      throw new BadRequestError("Idempotency-Key must be a UUID")
+    }
+
     const participants = await resolveCompanyAccountParticipants(c, [session.accountId])
 
     if (participants instanceof Error) {
@@ -164,7 +171,7 @@ export const POST = factory.createHandlers(
       completionOperationKey: null,
       payload: body.payload,
       applicant: { accountId: session.accountId, employeeId: session.employeeId },
-      seriesId: null,
+      seriesId: key.data ?? null,
       submittedAt: new Date(c.env.NOW ?? Date.now()),
     })
 

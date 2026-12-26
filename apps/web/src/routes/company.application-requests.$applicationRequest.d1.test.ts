@@ -73,6 +73,33 @@ async function setup() {
   return { decide, withdraw, status, attestations }
 }
 
+test("同じキーで送り直した申請は増えず、ほかの人が使ったキーは断る", async () => {
+  const { call, db, fixture } = await employedApiFixture("/", "health", [], 0)
+  await prepareReview(fixture, call, "health_review")
+  const submit = async (key: string, person = 0) => {
+    const response = await call(
+      "company/application-requests",
+      { template_code: "health_review", payload: terms },
+      key,
+      undefined,
+      undefined,
+      fixture.people[person]!,
+    )
+    return { status: response.status, body: await response.json().catch(() => null) }
+  }
+  const key = crypto.randomUUID()
+  const submitted = await submit(key)
+
+  expect(submitted.status).toBe(201)
+  expect(await submit(key)).toEqual(submitted)
+  expect(await submit(key, 3)).toMatchObject({
+    status: 409,
+    body: { code: "application_conflict" },
+  })
+  expect((await submit("not-a-uuid")).status).toBe(400)
+  expect(await db.prepare("SELECT id FROM system_proposal_series").raw()).toEqual([[key]])
+})
+
 test("廃止した記録の保全の申請は、承認を記録せずに断り、却下できる", async () => {
   const f = await setup()
 
