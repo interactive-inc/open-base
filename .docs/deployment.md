@@ -1,0 +1,112 @@
+# 業務の設定と配備
+
+## 業務を有効にする
+
+ローカルでは `apps/web/.env`、配備先では Worker の環境変数に設定します。設定を変更したら、ローカルではサーバーを再起動します。
+
+- タスク管理は常に使えます。目標管理と評価は既定で有効で、`DISABLED_DEFAULT_APPS=review` で無効にできます。
+- 任意の業務は `ENABLED_OPT_IN_APPS` に機能キーをカンマ区切りで指定します。前提となる機能のキーも含めます。たとえば、受注には見積が、見積には商談が必要です。
+- 機能を有効にしても操作権限は付きません。利用者には操作する業務と参照先の両方で必要な権限を付けます。
+
+[[features/index|各機能の仕様]]の冒頭に、機能キー（`feature_key`）、権限（`permissions`）、設定項目（`settings`）があります。キーの登録先は `apps/web/src/api/http/features/feature-route-registry.ts`、前提の組み合わせは同じディレクトリの `feature-prerequisites.ts` です。
+
+### 社内図書の貸出台帳を作る
+
+```dotenv
+ENABLED_OPT_IN_APPS=collection
+```
+
+在籍中の従業員に結び付いたアカウントで、[[features/app/connected-apps#図書貸出の操作例|蔵書の登録、貸出、返却]]を行えます。
+
+### 取引先と商品を案件に結び付ける
+
+```dotenv
+ENABLED_OPT_IN_APPS=organization,counterparty,offering,project
+```
+
+この例では社外の組織を取引先として登録します。個人を取引先にする場合は `person` と、その人物を参照する権限が必要です。[[features/work/client-project|案件]]は既定でローカルの台帳を参照します。工程や作業報告も扱う場合は `plan` を追加します。
+
+### 見積から受注を経て案件に引き渡す
+
+```dotenv
+ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,order,project
+```
+
+[[features/commerce/orders|受注の確定]]に使う承認手続きを `SALES_QUOTATION_PROCEDURE` に指定します。活動履歴には `activity`、営業目標と予測には `target` を追加します。
+
+### 会計業務を組み合わせる
+
+- `tax` と `journal` はそれぞれ単独で有効にできます。仕訳に税区分を付けるには `tax`、仕訳に取引先を付ける場合や取引先の登録情報を保存する場合には `counterparty` も必要です。
+- 請求と入金には `invoice,counterparty,tax`、経費精算には `expense,tax` を指定します。
+- 予算管理の `budget` と固定資産の `fixed-asset` には、どちらも `journal` が必要です。
+
+## 承認と運用の設定
+
+### 人事と勤怠
+
+- 採用時の内定には `RECRUITMENT_OFFER_PROCEDURE` で承認手続きを指定します。
+- 勤務日の基準は `COMPANY_TIME_ZONE` です。勤務の締めと訂正には `SHIFT_APPROVAL_PROCEDURE`、残業申請には `SCHEDULE_APPROVAL_PROCEDURE` を使います。
+- 健康情報の担当者の指定には `HEALTH_DESIGNATION_APPROVAL_PROCEDURE` を使います。
+
+### 取引と会計
+
+- 与信限度額の承認には `CREDIT_LIMIT_APPROVAL_PROCEDURE`、購買と外注の発注には `PURCHASE_REQUEST_PROCEDURE` を使います。
+- 仕訳の計上と締めには `JOURNAL_APPROVAL_PROCEDURE`、予算の確定には `BUDGET_APPROVAL_PROCEDURE` を使います。
+- 固定資産の登録・訂正・除却・売却には `FIXED_ASSET_APPROVAL_PROCEDURE` を使います。承認が必要な取得価額の基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN`、償却・除却の仕訳案に使う科目は `FIXED_ASSET_JOURNAL_ACCOUNTS` で指定します。
+- 請求書の交付と取消には `INVOICE_APPROVAL_PROCEDURE`、仕訳案の科目には `INVOICE_JOURNAL_ACCOUNTS` を使います。
+- 経費の承認と取消には `EXPENSE_APPROVAL_PROCEDURE`、仕訳案の科目には `EXPENSE_JOURNAL_ACCOUNTS` を使います。未登録の相手からの仕入れの上限を集計する課税期間の初日は `EXPENSE_TAX_PERIOD_START` で指定します。
+
+### 問い合わせと社内手続き
+
+- 問い合わせの保存日数は `INQUIRY_RETENTION_DAYS` で指定します。カスタマーハラスメントの事案を引き継ぐロールは `INQUIRY_HARASSMENT_ROLE` に指定し、`inquiry:escalated:read` を付けます。
+- 個人情報の請求を拒否する場合や、一部だけに応じる場合の承認には `PRIVACY_REQUEST_APPROVAL_PROCEDURE` を使います。
+- 事故の通知期限に GDPR の 72 時間も表示する配備では `INCIDENT_GDPR_APPLIES=true` にします。
+- [[features/compliance/whistleblowing|通報と相談]]の担当者の指定と解除には `WHISTLEBLOWING_DESIGNATION_APPROVAL_PROCEDURE` を使います。集計で件数を伏せる下限は `WHISTLEBLOWING_SUMMARY_MINIMUM_COUNT` で、既定は 5 件です。匿名の受け付けを始める前に、配備先のログと Cloudflare Access の扱いを決めてください。
+- 規程と労使協定の版の確定には `REGULATION_APPROVAL_PROCEDURE` を使います。株券発行会社で株券番号を記録する場合は `SHAREHOLDER_CERTIFICATES_ISSUED=true` を設定します。
+
+## Cloudflare に配備する
+
+### Worker とデータベース
+
+1. Git 管理外の `apps/web/wrangler.jsonc` に配備先を定義します。`apps/web/wrangler.local.json` の `main`、互換設定、定期起動の設定を参照し、開発用の設定は配備しません。
+2. 配備先専用の D1、添付用の R2 バケット、`API_RATE_LIMITER`、保護対象ホストを設定します。D1 の `migrations_dir` は `../../packages/core/migrations` です。既定の公開ホストとプレビュー URL は無効にします。
+3. `API_ORIGIN`、`CORS_ORIGIN`、`COMPANY_TIME_ZONE`、`ACCESS_ISSUER`、`ACCESS_AUDIENCE` と[[setup|サインイン方式]]を設定します。配備先では `ACCESS_MODE=local` を使いません。
+4. `BETTER_AUTH_SECRET` には 32 文字以上のランダムな値を使います。`JWT_SECRET`、`AUDIT_HMAC_SECRET`、認証方式や添付、利用する業務に応じた鍵とともに、配備先の秘密値に保存します。
+
+### リモート MCP
+
+[[features/system/connection-profiles|接続方式]]は `CONNECTION_PROFILE` で選びます。どの方式でも POST ごとに利用者の Bearer トークンが必要です。
+
+- `access`（既定）は `/api` と `/mcp` を Cloudflare Access で保護します。
+- `both` は通常の入口に加え、`/connector` に完全一致する要求だけを専用の認証で受け付けます。
+- `connector` は専用の MCP だけを公開します。CLI、初期設定、承認画面も使えなくなるため、初期設定を先に済ませてください。人が承認する運用には通常の入口も必要です。
+
+### マイグレーションと配備
+
+新規環境では、利用する機能にかかわらず番号順にすべてのマイグレーションを適用します。他の製品の稼働中の DB には適用しないでください。従業員などの実データは自動登録されません。
+
+`vp run build` はローカルで型と Worker を生成します。リモート DB の変更と Worker の配備は別の操作です。承認された環境で、DB の適用履歴を照合してから順に実行します。
+
+```sh
+pnpm --dir apps/web run db:migrate
+pnpm --dir apps/web run deploy
+```
+
+## リリース
+
+`main` に変更を入れるたびに `CHANGELOG.md` の「未リリース」に追記します。`release` ブランチは配備先の自動ビルド用です。直接コミットせず、タグへの早送りだけで進めます。
+
+- タグはリリース日の `vYYYY.MM.DD` です。同日中の 2 回目から末尾に `.2`、`.3` と連番を付けます。
+- `packages/core/package.json` の `version` は日付順に並ぶ SemVer の `YYYY.MMDD.N` です。月日の先頭のゼロを除き、初回は `N` を 0 にします。たとえば `v2026.11.05` は `2026.1105.0`、`v2026.11.05.2` は `2026.1105.2` です。
+
+1. 「未リリース」の内容を新しい版と日付の見出しに移し、Core の `version` を更新します。
+2. `chore(release): vYYYY.MM.DD` としてコミットし、注釈付きタグを付けます。
+3. `main` とタグを push し、`release` をタグまで早送りします。
+4. 該当する版の変更履歴をファイルに保存し、GitHub Release の本文に使います。
+
+```sh
+git tag -a vYYYY.MM.DD -m vYYYY.MM.DD
+git push origin main vYYYY.MM.DD
+git push origin 'vYYYY.MM.DD^{commit}:refs/heads/release'
+gh release create vYYYY.MM.DD --title vYYYY.MM.DD --notes-file notes.md
+```

@@ -1,0 +1,13 @@
+{
+  "name": "Example User",
+  "code": "E001",
+  "organization_name": "Example Organization",
+  "representative_name": "Example Representative",
+  "initial_responsibilities": [],
+  "hire_date": "2026-01-01",
+  "employment_type": "FULL_TIME",
+  "locale": "ja-JP",
+  "time_zone": "Asia/Tokyo",
+  "fiscal_year_start_month": 4,
+  "reason": "Confirmed initial organization facts"
+}
