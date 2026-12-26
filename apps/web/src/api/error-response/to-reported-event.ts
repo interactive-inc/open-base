@@ -22,7 +22,8 @@ export function toReportedEvent(event: ErrorEvent, hint: EventHint): ErrorEvent 
     level: event.level,
     release: event.release,
     environment: event.environment,
-    sdk: event.sdk,
+    // 指定が無いと、収集先が送信元のIPアドレスを利用者として補う。
+    sdk: { ...event.sdk, settings: { infer_ip: "never" } },
     debug_meta: event.debug_meta,
     tags: Object.fromEntries(
       TAGS.flatMap((tag) => (event.tags?.[tag] === undefined ? [] : [[tag, event.tags[tag]]])),

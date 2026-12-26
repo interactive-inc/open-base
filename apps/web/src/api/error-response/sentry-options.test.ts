@@ -75,6 +75,7 @@ test("5xxの場所と識別子と原因を送り、本文、入力値、要求�
     { value: "order_unavailable" },
   ])
   expect(event.exception.values[1].stacktrace.frames.at(-1).filename).toContain("sentry-options")
+  expect(event.sdk.settings).toEqual({ infer_ip: "never" })
   expect(event).not.toHaveProperty("request")
   expect(event).not.toHaveProperty("user")
   expect(sent[0]).not.toMatch(/private-|you@example\.com|192\.0\.2|alex/)
