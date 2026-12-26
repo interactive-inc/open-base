@@ -1,9 +1,11 @@
 # Changelog
 
-このプロジェクトの変更履歴です。バージョンはリリース日の暦日（`vYYYY.MM.DD`）で表します。手順はREADMEの「リリース」を参照してください。
+このプロジェクトの変更履歴です。バージョンはリリース日の暦日（`vYYYY.MM.DD`）で表します。手順は `.docs/deployment.md` の「リリース」を参照してください。
 
 ## 未リリース
 
+- ライセンスをMITと決め、`LICENSE` を置いた。
+- 経費、請求、入金、仕訳が指す取引先と、商品のプラン、ロールの割り当て、申請の識別子も、Coreの中で小文字に限った。大文字を含むUUIDは入力の誤りとして断る。HTTPとMCPの入力は前から断っているので、変わるのはCoreを直接呼ぶ利用側だけ。
 - 商談、見積、購買、契約、署名の記録、備品、案件、会社のプロフィールに項目を足した。どれも省け、送らない利用側の書き込みはこれまで通り動く。これまでの版は書き換えない。更新の前に、名前が `opportunity_cancelled`、`signature_expiry`、`project_opportunity` で終わるmigrationを、番号の順に当てる。索引を一つずつ足すだけで、行は変わらず、前の版もそのまま動く。当てずに更新しても保存はできるが、取り消した商談、期限で絞った署名の記録、商談で絞った案件の一覧が遅くなる。更新した後に保存した版は、前の版に戻すと扱えない。
   - 商談（`/api/commerce/opportunities`、`opportunity_save`）。始まった日（`opened_on`。会社の今日より後は409の `opportunity_opened_in_future`）、説明（`description`）、使っているか取り消したかの状態（`status`）。これまでの版は、日と説明が `null`、状態が `active` で返る。`status` を `cancelled` にすると、間違えて作った商談を、版と指しているものを残したまま取り消せ、`active` で戻せる。取り消した商談は、`status=cancelled` で絞るか識別子で読むときだけ一覧に出て、見込み、営業目標、キャンペーンの集計から外れる。
   - 取り消した商談は、新しく指せない。見積と受注はこれまでの失注した商談と同じ符号で断り、活動は `activity_opportunity_cancelled`、問い合わせは `inquiry_opportunity_cancelled`、署名の記録は `signature_opportunity_cancelled`、案件は `project_opportunity_cancelled`、リードの取引開始は `lead_opportunity_cancelled` で、409を返す。

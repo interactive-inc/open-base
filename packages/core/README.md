@@ -14,7 +14,7 @@ webとscriptsの `@/` はwebのsrcだけを指す。webの型定義を作る `ap
 
 ## 配布物
 
-npmに配布するのは `dist`、`migrations`、`README.md` だけで、srcとテストは含めない。`vp pack` が `vite.config.ts` の `pack` の設定でsrcの構造のまま `dist` へJSと型定義を出す。`*.test.ts` と `*.test-support.ts` は出力しない。自己参照のimportはpackage名のまま残り、配布物の exports がdistの同じ経路へ解決する。
+npmに配布するのは `dist`、`migrations`、`LICENSE`、`README.md` だけで、srcとテストは含めない。`vp pack` が `vite.config.ts` の `pack` の設定でsrcの構造のまま `dist` へJSと型定義を出す。`*.test.ts` と `*.test-support.ts` は出力しない。自己参照のimportはpackage名のまま残り、配布物の exports がdistの同じ経路へ解決する。
 
 workspaceの中では `exports` がsrcを直接指すため、開発とテストでビルドは要らない。`pnpm pack` と `pnpm publish` は `prepack` で `vp pack` を実行し、`publishConfig.exports` に置き換えた package.json を配布物に入れる。`dist` はgitに入れない。
 

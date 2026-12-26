@@ -1,6 +1,7 @@
 {
   "name": "open-base",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "pnpm --dir apps/web run dev",

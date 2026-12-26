@@ -2,9 +2,11 @@
   "name": "@open-base/core",
   "version": "2026.1115.0",
   "description": "Business logic, Drizzle schema and D1 migrations for Open Base",
+  "license": "MIT",
   "files": [
     "dist",
     "migrations",
+    "LICENSE",
     "README.md"
   ],
   "type": "module",
