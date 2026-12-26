@@ -211,23 +211,20 @@ test("ファイルの多い記録でも、並べ直さずに索引で一頁だ�
     .bind(deal.id, accountId)
     .run()
 
-  /** 最初に出した文を流し直し、読み方と読んだ行の数を返す。 */
+  /** 出した文を全て流し直し、読み方と、読んだ行の数と、最初の文が返した行の数を返す。 */
   const measure = async (run: () => Promise<unknown>) => {
     issued.length = 0
     await run()
-    const { query, values } = issued[0]!
-    const plan = await db
-      .prepare(`EXPLAIN QUERY PLAN ${query}`)
-      .bind(...values)
-      .all<{ detail: string }>()
-    const result = await db
-      .prepare(query)
-      .bind(...values)
-      .all()
+    const statements = issued.map(({ query, values }) => ({
+      result: db.prepare(query).bind(...values),
+      plan: db.prepare(`EXPLAIN QUERY PLAN ${query}`).bind(...values),
+    }))
+    const plans = await Promise.all(statements.map(({ plan }) => plan.all<{ detail: string }>()))
+    const results = await Promise.all(statements.map(({ result }) => result.all()))
     return {
-      plan: plan.results.map((row) => row.detail).join("\n"),
-      read: result.meta.rows_read,
-      rows: result.results.length,
+      plan: plans.flatMap((plan) => plan.results.map((row) => row.detail)).join("\n"),
+      read: results.reduce((total, result) => total + result.meta.rows_read, 0),
+      rows: results[0]?.results.length,
     }
   }
 
@@ -235,8 +232,8 @@ test("ファイルの多い記録でも、並べ直さずに索引で一頁だ�
   expect(list.rows).toBe(20)
   expect(list.plan).toContain("file_links_recent")
   expect(list.plan).not.toMatch(/SCAN (current|file_heads|file_revisions|file_links)/)
-  // 頁の前を読み飛ばす1000行と、一頁分の版、最新の版の番号、付けた時刻だけを読む。
-  expect(list.read).toBeLessThan(1200)
+  // 頁の前を読み飛ばす1000行と、一頁分の版、最新の版の番号、付けた時刻、付け先だけを読む。
+  expect(list.read).toBeLessThan(1500)
 
   const types = await measure(() =>
     new ReadFileLinkTypes(context).execute({ fileId: crypto.randomUUID() }),

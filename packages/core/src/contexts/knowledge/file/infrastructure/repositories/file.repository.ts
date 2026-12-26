@@ -220,13 +220,14 @@ export class FileRepository {
     )
   }
 
-  /** ファイルの今の付け先を、付けた順に読む。 */
+  /** ファイルの今の付け先を、付けた順に読む。種類で絞っても、同じ種類の全ての付け先を読まないように、ファイルの索引を指定する。 */
   private async currentLinks(ids: ReadonlyArray<string>, condition: SQL = sql``) {
     const result = (
       await this.c.env.DB.batch([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT file_id, type, record_id AS id, linked_by_account_id, linked_at FROM ${links}
+          sql`SELECT file_id, type, record_id AS id, linked_by_account_id, linked_at
+            FROM ${links} INDEXED BY file_links_file
             WHERE file_id IN (SELECT value FROM json_each(${JSON.stringify(ids)})) ${condition}
             ORDER BY linked_at, type, record_id`,
         ),
