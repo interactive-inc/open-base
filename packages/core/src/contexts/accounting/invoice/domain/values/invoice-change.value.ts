@@ -68,7 +68,7 @@ export class InvoiceChangeValue {
   private static readonly applicationNumber = z.number().int().positive().max(2147483647)
   /** 取引先の識別子、版、名称を版に固定する。 */
   private static readonly counterpartyRef = z.strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     revision: InvoiceChangeValue.revision,
     name: InvoiceChangeValue.text,
   })

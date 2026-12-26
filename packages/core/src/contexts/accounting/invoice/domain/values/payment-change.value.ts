@@ -32,7 +32,7 @@ export class PaymentChangeValue {
   private static readonly revision = z.number().int().min(1).max(2147483647)
   /** 取引先の識別子、版、名称を版に固定する。 */
   private static readonly counterpartyRef = z.strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     revision: PaymentChangeValue.revision,
     name: PaymentChangeValue.text,
   })

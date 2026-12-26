@@ -7,7 +7,7 @@ import { z } from "zod"
 const revisionSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 
 const submissionSchema = z.object({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   seriesId: z.uuid(),
   version: revisionSchema,
   procedureKey: z.custom<ProcedureKeyValue["value"]>((value) => ProcedureKeyValue.isValid(value)),

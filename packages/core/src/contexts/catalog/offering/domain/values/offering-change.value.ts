@@ -51,7 +51,7 @@ export class OfferingChangeValue {
       plans: z
         .array(
           z.strictObject({
-            id: z.uuid(),
+            id: z.uuid().lowercase(),
             name: OfferingChangeValue.nameSchema,
             prices: z
               .array(

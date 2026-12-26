@@ -129,7 +129,7 @@ export class EntryChangeValue {
       description: EntryChangeValue.text,
       counterparty: z
         .strictObject({
-          id: z.uuid(),
+          id: z.uuid().lowercase(),
           revision: z.number().int().min(1).max(2147483647),
           name: EntryChangeValue.text,
         })

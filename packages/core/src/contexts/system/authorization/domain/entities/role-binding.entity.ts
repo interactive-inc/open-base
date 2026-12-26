@@ -6,7 +6,7 @@ import { z } from "zod"
 
 const propsSchema = z
   .object({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     accountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
     roleId: z.custom<IamRoleIdValue["value"]>((value) => IamRoleIdValue.isValid(value)),
     resource: z.record(z.string(), z.unknown()).nullable(),
