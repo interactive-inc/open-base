@@ -11,6 +11,7 @@ import { requireReadableFeature } from "@/api/http/features/require-readable-fea
 import { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
 import { IsWithinSupplierContract } from "@open-base/core/commerce/contract/interface/queries/is-within-supplier-contract"
 import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { parsePurchaseApprovalWaiver } from "@/api/http/commerce/parse-purchase-approval-waiver"
@@ -40,7 +41,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と購買台帳の変更権限を検査し、発注はSystemの承認か、承認を省くという導入先の決まりに合う契約、依頼と発注は取引先と契約の参照権限と今の状態を確かめる
+// @authorization permission - 在籍と購買台帳の変更権限を検査し、発注はSystemの承認か、承認を省くという導入先の決まりに合う契約、依頼と発注は取引先と契約の参照権限と今の状態を確かめ、宛先のある依頼、発注、訂正は社外の人物の参照権限も求める
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", purchaseInputSchema),
@@ -63,6 +64,13 @@ export const POST = factory.createHandlers(
           message: "contract_reference_forbidden",
         })
       }
+    }
+    // 受領や支払いは、人物を読めない人も宛先を変えずに記録する。
+    if (
+      command.recipient_person_id !== undefined &&
+      (checksReferences || command.change.type === "corrected")
+    ) {
+      requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
     }
     const context = withRevisionAccess(c, actor)
     const repository = new PurchaseRepository(context)
@@ -109,6 +117,9 @@ export const POST = factory.createHandlers(
           counterpartyId: command.counterparty_id,
           date: today,
         })),
+      isRecipientKnown:
+        command.recipient_person_id !== undefined &&
+        (await new IsKnownPerson(context).execute({ id: command.recipient_person_id })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -149,6 +149,57 @@ test("発注には直前の依頼の版を本文にした承認が要り、承�
   expect(order.version.approvalPayload).toBeNull()
 })
 
+test("宛先は書いたときだけ申請の本文に入り、発注では変えられず、依頼の修正と記録の訂正で変えられる", () => {
+  const [first, second] = [crypto.randomUUID(), crypto.randomUUID()]
+  const termsOf = (entity: PurchaseEntity) =>
+    JSON.parse(entity.version.approvalPayload!.purchase_terms) as Record<string, unknown>
+  const plain = apply(null, requested)
+  expect(Object.keys(termsOf(plain))).toEqual([
+    "name",
+    "purpose",
+    "counterparty_id",
+    "counterparty_revision",
+    "counterparty_name",
+    "contract",
+    "kind",
+    "lines",
+  ])
+  const request = apply(
+    plain,
+    next(plain, { change: { type: "revised" }, recipient_person_id: first }),
+  )
+  expect(termsOf(request)).toEqual({ ...termsOf(plain), recipient_person_id: first })
+  const approval = approvalFor(request.version.approvalPayload!, {
+    author: approver,
+    decider: requester,
+  })
+  const place = (recipient_person_id: string | undefined) =>
+    change(request, { ...ordered(), expected_revision: 2, recipient_person_id }, approval)
+  for (const recipient of [second, undefined]) {
+    expectFailure(place(recipient), ConflictError, "invalid_purchase_transition")
+  }
+  const order = place(first)
+  if (order instanceof ApplicationError) {
+    throw order
+  }
+  expectFailure(
+    change(
+      order,
+      next(order, {
+        change: { type: "amended", agreed_on: "2026-06-02" },
+        recipient_person_id: second,
+      }),
+    ),
+    ConflictError,
+    "invalid_purchase_transition",
+  )
+  const corrected = apply(
+    order,
+    next(order, { change: { type: "corrected" }, recipient_person_id: second }),
+  )
+  expect(corrected.version.recipient_person_id).toBe(second)
+})
+
 test("契約を指す依頼だけを、導入先が決めたときに申請番号なしで発注にし、変更は依頼の総額を超えられない", () => {
   const contract = { id: crypto.randomUUID(), revision: 1 }
   const place = (isApprovalWaivedUnderContract: boolean, reference: Fields["contract"]) =>

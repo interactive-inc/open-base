@@ -10,7 +10,10 @@ type Fields = ConstructorParameters<typeof ContractChangeValue>[0]
 
 /** 保存済みの版。 */
 const storedOf = (fields: Fields) =>
-  new ContractEntity({ version: new ContractChangeValue(fields), addedDocuments: [] })
+  new ContractEntity({
+    version: new ContractChangeValue({ counterparty_person_id: null, ...fields }),
+    addedDocuments: [],
+  })
 
 function expectFailure(
   result: unknown,
@@ -51,7 +54,12 @@ const command: Fields = {
 }
 
 /** 入口が読んだ取引先の状態。 */
-const facts = { isCounterpartyActive: true, isCounterpartyCurrent: true, isOwnerActive: false }
+const facts = {
+  isCounterpartyActive: true,
+  isCounterpartyCurrent: true,
+  isOwnerActive: false,
+  isCounterpartyPersonKnown: false,
+}
 
 function fake(
   state: {
@@ -106,6 +114,7 @@ test("同じ冪等キーの再送は、取引先が使えなくなった後も�
     isCounterpartyActive: false,
     isCounterpartyCurrent: false,
     isOwnerActive: false,
+    isCounterpartyPersonKnown: false,
   }
   expect(
     await new RecordContract(unitContext, deps).execute({ ...command, key: "key", ...unavailable }),
@@ -140,6 +149,7 @@ test("古い版を前提にした変更は取引先の状態より先に競合�
     isCounterpartyActive: false,
     isCounterpartyCurrent: false,
     isOwnerActive: false,
+    isCounterpartyPersonKnown: false,
   })
   expectFailure(result, ConflictError, "contract_revision_conflict")
 })
@@ -170,6 +180,7 @@ test("訂正は取引先の版だけを、解約はどちらも確かめない",
       isCounterpartyActive: false,
       isCounterpartyCurrent,
       isOwnerActive: false,
+      isCounterpartyPersonKnown: false,
     })
   expect(await execute(corrected, true)).toEqual({ id: command.id, revision: 2 })
   expectFailure(await execute(corrected, false), ConflictError, "contract_counterparty_outdated")
@@ -233,4 +244,36 @@ test("担当の従業員は、変えるときだけ在籍を求め、退職し�
     id: command.id,
     revision: 2,
   })
+})
+
+test("相手の担当は、書いた版でだけ記録があることを求め、省いた版は引き継ぐ", async () => {
+  const counterparty_person_id = crypto.randomUUID()
+  const pointed = { ...command, counterparty_person_id }
+  expectFailure(
+    await new RecordContract(unitContext, fake().deps).execute({
+      ...pointed,
+      key: "key",
+      ...facts,
+    }),
+    ConflictError,
+    "contract_counterparty_person_unavailable",
+  )
+  const corrected = {
+    ...command,
+    expected_revision: 1,
+    reference: "C-002",
+    change: { type: "corrected" as const },
+  }
+  const { deps, saved } = fake({ latest: storedOf(pointed) })
+  await new RecordContract(unitContext, deps).execute({ ...corrected, key: "key", ...facts })
+  await new RecordContract(unitContext, deps).execute({
+    ...corrected,
+    counterparty_person_id: null,
+    key: "key",
+    ...facts,
+  })
+  expect(saved.map((item) => item.contract.version.counterparty_person_id)).toEqual([
+    counterparty_person_id,
+    null,
+  ])
 })

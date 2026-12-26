@@ -120,7 +120,7 @@ test("一つの版の中の矛盾を拒否する", () => {
     { status: "terminated" },
     { documents: [document, document] },
     { concluded_on: null },
-    { terms: null },
+    { terms: null, documents: [] },
     { status: "draft" },
     { change: { type: "drafted" } },
     {
@@ -250,6 +250,59 @@ test("担当の従業員はどの版でも替えられ、担当だけを替え�
     ConflictError,
     "invalid_contract_transition",
   )
+})
+
+test("条件の文は、原本があれば、締結した後も外せる", () => {
+  const signed = apply(null, { ...concluded, terms: null })
+  expect(signed.version.terms).toBeNull()
+  const first = apply(null, concluded)
+  const cleared = { ...concluded, terms: null, expected_revision: 1 }
+  expect(apply(first, { ...cleared, change: { type: "corrected" } }).version.terms).toBeNull()
+  // 条件の文を持つ版と原本だけの版は、違う内容として扱う。
+  expectFailure(
+    change(first, {
+      ...cleared,
+      status: "terminated",
+      termination: { notified_on: "2026-08-01", terminated_on: "2026-09-30", initiated_by: "self" },
+      change: { type: "terminated" },
+    }),
+    ConflictError,
+    "invalid_contract_transition",
+  )
+})
+
+test("相手の担当はどの版でも替えられ、省いた版は引き継ぎ、担当だけを替えるときは訂正にする", () => {
+  const person = crypto.randomUUID()
+  const first = apply(null, { ...concluded, counterparty_person_id: person })
+  const correction: Fields = {
+    ...concluded,
+    expected_revision: 1,
+    change: { type: "corrected" },
+    reason: "Contact changed",
+  }
+  for (const same of [undefined, person]) {
+    expectFailure(
+      change(first, { ...correction, counterparty_person_id: same }),
+      ConflictError,
+      "invalid_contract_transition",
+    )
+  }
+  const cleared = apply(first, { ...correction, counterparty_person_id: null })
+  expect(cleared.version.counterparty_person_id).toBeNull()
+  const renewed: Fields = {
+    ...concluded,
+    expected_revision: 1,
+    starts_on: "2027-04-01",
+    ends_on: "2028-03-31",
+    change: { type: "renewed", decided_on: "2027-03-02" },
+    reason: "Not objected",
+  }
+  const kept = apply(first, renewed)
+  expect(kept.version.counterparty_person_id).toBe(person)
+  expect(kept.isRecordOf(new ContractChangeValue(renewed))).toBe(true)
+  expect(
+    kept.isRecordOf(new ContractChangeValue({ ...renewed, counterparty_person_id: null })),
+  ).toBe(false)
 })
 
 test("変更は効力の日と内容の差を求め、開始日と相手を変えない", () => {

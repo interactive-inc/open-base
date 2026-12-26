@@ -376,12 +376,13 @@ test("締結前の版は原本だけでも足せ、直してから締結する�
   expect(await idsOf("due_by=2099-12-31")).toEqual([])
 
   const signed = { ...contract, expected_revision: 2, documents: revised.documents }
-  for (const missing of [{ concluded_on: null }, { terms: null }]) {
+  for (const missing of [{ concluded_on: null }, { terms: null, documents: [] }]) {
     expect((await call(path, { ...signed, ...missing })).status).toBe(400)
   }
   const attempts = await Promise.all([
-    call(path, signed),
-    call(path, { ...signed, concluded_on: "2026-03-21" }),
+    // 条件が原本に書いてあれば、条件の文を書かずに締結できる。
+    call(path, { ...signed, terms: null }),
+    call(path, { ...signed, terms: null, concluded_on: "2026-03-21" }),
   ])
   expect(attempts.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
   expect((await call(path, { ...revised, expected_revision: 3 })).status).toBe(409)
@@ -399,7 +400,7 @@ test("締結前の版は原本だけでも足せ、直してから締結する�
   expect(await idsOf("status=voided")).toEqual([abandoned.id])
   expect(await (await call(`${path}?id=${contract.id}&history=true`)).json()).toMatchObject({
     data: [
-      { revision: 3, status: "active", deadline_on: "2027-03-01" },
+      { revision: 3, status: "active", terms: null, deadline_on: "2027-03-01" },
       { revision: 2, status: "draft", concluded_on: null, terms: null, deadline_on: null },
       { revision: 1, change: { type: "drafted" } },
     ],
@@ -505,4 +506,62 @@ test("担当の従業員で契約を絞り、担当を変えるときだけ在�
   ])
   expect(attempts.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
   expect(await ownedBy(owner)).toEqual([])
+})
+
+test("相手の担当は書いた版でだけ権限と記録を確かめ、担当になった人物は、外した後も消せない", async () => {
+  const everything = "counterparty,organization,contract,person"
+  const { subjectOf, call, grant } = await employedApiFixture("/", everything, [
+    "counterparty:read",
+    "counterparty:write",
+    "organization:read",
+    "contract:read",
+    "contract:write",
+    "person:write",
+  ])
+  const answer = async (target: string, body: unknown, enabled?: string) => {
+    const response = await call(target, body, undefined, enabled)
+    return { status: response.status, ...((await response.json()) as Record<string, unknown>) }
+  }
+  expect(await answer("external/counterparties", await subjectOf(party))).toMatchObject({
+    status: 200,
+  })
+  const person = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Alex Example",
+    kana: null,
+    status: "active",
+  }
+  const pointed = { ...contract, counterparty_person_id: person.id }
+  const forbidden = { status: 403, error: "person_reference_forbidden" }
+  const withoutPeople = "counterparty,organization,contract"
+  expect(await answer(path, pointed)).toMatchObject(forbidden)
+  await grant("person:read").run()
+  expect(await answer(path, pointed, withoutPeople)).toMatchObject(forbidden)
+  expect(await answer(path, pointed)).toMatchObject({
+    status: 409,
+    error: "contract_counterparty_person_unavailable",
+  })
+  expect(await answer("external/people", person)).toMatchObject({ status: 200 })
+  expect(await answer(path, pointed)).toMatchObject({ status: 200, revision: 1 })
+
+  // 省いた版は、人物を読めない人でも足せて、同じ担当を引き継ぐ。
+  const corrected = { ...contract, name: "Renamed", change: { type: "corrected" } }
+  expect(await answer(path, { ...corrected, expected_revision: 1 }, withoutPeople)).toMatchObject({
+    status: 200,
+    revision: 2,
+  })
+  const cleared = { ...corrected, expected_revision: 2, counterparty_person_id: null }
+  expect(await answer(path, cleared)).toMatchObject({ status: 200, revision: 3 })
+  expect(await (await call(`${path}?id=${contract.id}&history=true`)).json()).toMatchObject({
+    data: [
+      { counterparty_person_id: null },
+      { counterparty_person_id: person.id },
+      { counterparty_person_id: person.id },
+    ],
+  })
+  expect(await deleteRecord(call, `external/people/${person.id}`, 1)).toMatchObject({
+    status: 409,
+    error: "person_referenced",
+  })
 })

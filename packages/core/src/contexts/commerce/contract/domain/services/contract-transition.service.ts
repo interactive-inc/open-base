@@ -3,12 +3,13 @@ import type { ContractChangeValue } from "@open-base/core/commerce/contract/doma
 type Field = keyof ContractChangeValue
 
 export class ContractTransitionService {
-  /** 契約の内容ではない項目。担当の従業員も含め、どの版でも替えられるようにする。 */
+  /** 契約の内容ではない項目。双方の担当も含め、どの版でも替えられるようにする。 */
   private static readonly RECORD_FIELDS = new Set<string>([
     "expected_revision",
     "change",
     "reason",
     "owner_employee_id",
+    "counterparty_person_id",
     "documents",
     "status",
     "termination",
@@ -94,6 +95,7 @@ export class ContractTransitionService {
           (!this.sameTerms(previous, next) ||
             !termination ||
             previous.owner_employee_id !== next.owner_employee_id ||
+            previous.counterparty_person_id !== next.counterparty_person_id ||
             previous.documents.length !== next.documents.length)
         )
       case "terminated":

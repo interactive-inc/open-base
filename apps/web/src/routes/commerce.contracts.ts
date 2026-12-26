@@ -8,6 +8,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { contractInputSchema } from "@/api/http/commerce/contract-input"
@@ -43,7 +44,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と契約台帳の変更権限を検査し、取引先の参照権限と利用中の版を確かめ、原本の添付を版の追記と同じバッチで紐付ける。担当の従業員は、変えるときに在籍を確かめる
+// @authorization permission - 在籍と契約台帳の変更権限を検査し、取引先の参照権限と利用中の版を確かめ、原本の添付を版の追記と同じバッチで紐付ける。担当の従業員は、変えるときに在籍を確かめる。相手の担当を書いた版だけ、社外の人物の参照権限と記録を確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", contractInputSchema),
@@ -62,6 +63,9 @@ export const POST = factory.createHandlers(
         key: "counterparty",
         message: "counterparty_reference_forbidden",
       })
+    }
+    if (typeof command.counterparty_person_id === "string") {
+      requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
     }
     const context = withRevisionAccess(c, actor)
     const repository = new ContractRepository(context)
@@ -88,6 +92,9 @@ export const POST = factory.createHandlers(
       isOwnerActive:
         command.owner_employee_id !== null &&
         (await c.var.employees.allActiveOn([command.owner_employee_id], today)),
+      isCounterpartyPersonKnown:
+        typeof command.counterparty_person_id === "string" &&
+        (await new IsKnownPerson(context).execute({ id: command.counterparty_person_id })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -180,6 +180,8 @@ export const purchaseInputSchema = z
     counterparty_id: z.uuid().lowercase(),
     counterparty_revision: z.number().int().min(1).max(2147483647),
     counterparty_name: text,
+    /** 発注書の宛先の、社外の人物。 */
+    recipient_person_id: z.uuid().lowercase().optional(),
     contract: z
       .strictObject({ id: z.uuid().lowercase(), revision: z.number().int().min(1).max(2147483647) })
       .nullable(),

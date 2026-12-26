@@ -9,7 +9,7 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { z } from "zod"
 
-/** 保存した版のJSONの形。 */
+/** 保存した版のJSONの形。相手の担当は、それを持つ前の版には無い。 */
 const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
@@ -20,6 +20,7 @@ const rowSchema = z.strictObject({
   counterparty_name: z.string(),
   counterparty_role: z.enum(["customer", "supplier", "partner"]),
   owner_employee_id: z.string().nullable(),
+  counterparty_person_id: z.string().nullable().default(null),
   kind: z.enum([
     "sale",
     "contracting",
@@ -124,8 +125,8 @@ export class ContractRepository {
    * 契約の最新の版か、一つの契約のすべての版を返す。絞り込みは返す版の値を比べる。判断が要る日は有効な契約だけが持つので、
    * `due_from` か `due_by` で絞ると有効な契約だけになる。項目の場所は、束縛した値で渡すと索引が使われないので、文に直に書く。
    */
-  list(query: ContractQuery) {
-    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+  async list(query: ContractQuery) {
+    const rows = await this.c.var.revisions.read<z.input<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -147,6 +148,11 @@ export class ContractRepository {
       },
       query,
     )
+
+    return rows.map((row) => ({
+      ...row,
+      counterparty_person_id: row.counterparty_person_id ?? null,
+    }))
   }
 
   async load(id: string, key: string) {
@@ -188,6 +194,7 @@ export class ContractRepository {
       counterparty_name: contract.version.counterparty_name,
       counterparty_role: contract.version.counterparty_role,
       owner_employee_id: contract.version.owner_employee_id,
+      counterparty_person_id: contract.version.counterparty_person_id ?? null,
       kind: contract.version.kind,
       consumer: contract.version.consumer,
       formation: contract.version.formation,

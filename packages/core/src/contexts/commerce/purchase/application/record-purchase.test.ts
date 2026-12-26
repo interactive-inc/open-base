@@ -42,7 +42,12 @@ function fake(state: { replay?: PurchaseEntity; latest?: PurchaseEntity; recorde
 }
 
 /** 入口が読んだ取引先と契約の状態。 */
-const facts = { isSupplierActive: true, isSupplierCurrent: true, isContractActive: true }
+const facts = {
+  isSupplierActive: true,
+  isSupplierCurrent: true,
+  isContractActive: true,
+  isRecipientKnown: true,
+}
 
 function requestOf(accountId: string = requester) {
   return {
@@ -167,19 +172,21 @@ test("古い版を前提にした書込みは承認を確かめる前に競合�
   )
 })
 
-test("利用中でない取引先、古い取引先の版、有効でない契約を理由ごとに断って保存しない", async () => {
+test("利用中でない取引先、古い取引先の版、有効でない契約、記録の無い宛先を理由ごとに断って保存しない", async () => {
   const contract = { id: crypto.randomUUID(), revision: 1 }
+  const command = { ...requested, contract, recipient_person_id: crypto.randomUUID() }
   for (const [change, code] of [
     [{ isSupplierActive: false }, "purchase_supplier_inactive"],
     [{ isSupplierCurrent: false }, "purchase_supplier_outdated"],
     [{ isContractActive: false }, "purchase_contract_unavailable"],
+    [{ isRecipientKnown: false }, "purchase_recipient_unavailable"],
   ] as const) {
     const { repository, saved } = fake({})
     const request = requestOf()
     expectFailure(
       await new RecordPurchase(unitContext, {
         purchaseRepository: repositoryFake(PurchaseRepository, repository),
-      }).execute({ ...requested, contract, ...request, ...change, key: crypto.randomUUID() }),
+      }).execute({ ...command, ...request, ...change, key: crypto.randomUUID() }),
       ConflictError,
       code,
     )

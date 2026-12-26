@@ -33,6 +33,7 @@ const rowSchema = z.strictObject({
   counterparty_id: z.string(),
   counterparty_revision: z.number(),
   counterparty_name: z.string(),
+  recipient_person_id: z.string().optional(),
   contract: z.strictObject({ id: z.string(), revision: z.number() }).nullable(),
   kind: z.enum([
     "goods",
@@ -217,6 +218,7 @@ export class PurchaseRepository {
       counterparty_id: purchase.version.counterparty_id,
       counterparty_revision: purchase.version.counterparty_revision,
       counterparty_name: purchase.version.counterparty_name,
+      recipient_person_id: purchase.version.recipient_person_id,
       contract: purchase.version.contract,
       kind: purchase.version.kind,
       currency: purchase.version.currency,

@@ -19,6 +19,8 @@ type Props = Readonly<{
   counterparty_name: string
   counterparty_role: "customer" | "supplier" | "partner"
   owner_employee_id: string | null
+  /** 相手の担当の、社外の人物。省いた版は前の版のものを引き継ぎ、null で外す。 */
+  counterparty_person_id?: string | null | undefined
   kind:
     | "other"
     | "sale"
@@ -81,12 +83,14 @@ type Props = Readonly<{
   isCounterpartyCurrent: boolean
   /** 担当の従業員が今日在籍しているか。担当を変えるときだけ使う。 */
   isOwnerActive: boolean
+  /** 相手の担当を書いた版で、その人物が記録されているか。 */
+  isCounterpartyPersonKnown: boolean
 }>
 
 /**
  * 契約の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。
  * 取引先は保存の前に確かめ、原本の添付は版の追記と同時に紐付ける。担当の従業員の在籍は、担当を変えるときだけ
- * 確かめるので、担当が退職した契約も、更新と解約を記録できる。
+ * 確かめるので、担当が退職した契約も、更新と解約を記録できる。相手の担当は、書いた版でだけ記録があることを確かめる。
  */
 export class RecordContract {
   constructor(
@@ -107,6 +111,7 @@ export class RecordContract {
       counterparty_name: props.counterparty_name,
       counterparty_role: props.counterparty_role,
       owner_employee_id: props.owner_employee_id,
+      counterparty_person_id: props.counterparty_person_id,
       kind: props.kind,
       consumer: props.consumer,
       formation: props.formation,
@@ -129,7 +134,7 @@ export class RecordContract {
     const loaded = await this.deps.contractRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return loaded.replay.version.equals(command)
+      return loaded.replay.isRecordOf(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -153,6 +158,10 @@ export class RecordContract {
 
     if (command.changesOwner(previous) && !props.isOwnerActive) {
       return new ConflictError("contract_owner_unavailable")
+    }
+
+    if (typeof props.counterparty_person_id === "string" && !props.isCounterpartyPersonKnown) {
+      return new ConflictError("contract_counterparty_person_unavailable")
     }
 
     return this.deps.contractRepository.save(contract, props.key)

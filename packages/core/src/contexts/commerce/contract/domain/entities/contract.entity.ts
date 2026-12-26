@@ -29,7 +29,10 @@ export class ContractEntity {
       return new ConflictError("invalid_contract_transition")
     }
 
-    return new ContractEntity({ version: command, addedDocuments: command.documents })
+    return new ContractEntity({
+      version: command.carriedFrom(null),
+      addedDocuments: command.documents,
+    })
   }
 
   get id() {
@@ -55,14 +58,20 @@ export class ContractEntity {
     }
 
     const kept = this.version.documents.length
+    const version = command.carriedFrom(this.version)
 
     if (
-      !new ContractTransitionService().allowsTransition(this.version, command) ||
+      !new ContractTransitionService().allowsTransition(this.version, version) ||
       JSON.stringify(command.documents.slice(0, kept)) !== JSON.stringify(this.version.documents)
     ) {
       return new ConflictError("invalid_contract_transition")
     }
 
-    return new ContractEntity({ version: command, addedDocuments: command.documents.slice(kept) })
+    return new ContractEntity({ version, addedDocuments: command.documents.slice(kept) })
+  }
+
+  /** この版を足した依頼の再送か。省いた相手の担当は、この版が引き継いだものと比べる。 */
+  isRecordOf(command: ContractChangeValue) {
+    return this.version.equals(command.carriedFrom(this.version))
   }
 }

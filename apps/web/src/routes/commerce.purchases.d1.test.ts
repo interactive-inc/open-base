@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 
@@ -596,4 +597,83 @@ test("承認を省く設定があるときだけ、契約で決めた額の中�
   const ended = { ...terminated, id: reference.id, pricing }
   expect((await call("commerce/contracts", ended)).status).toBe(200)
   await expectRefusal(await call(path, late), 409, "purchase_contract_unavailable")
+})
+
+test("宛先は人物の台帳を読める人だけが入れ、読めない人も受領を記録でき、宛先になった人物は消せない", async () => {
+  const { subjectOf, call, grant, fixture } = await employedApiFixture(
+    "/",
+    "counterparty,organization,person,purchase",
+    [
+      "counterparty:read",
+      "counterparty:write",
+      "organization:read",
+      "person:write",
+      "purchase:read",
+      "purchase:write",
+    ],
+    0,
+  )
+  const answer = async (target: string, body: unknown, enabled?: string) => {
+    const response = await call(target, body, undefined, enabled, procedure)
+    return { status: response.status, ...((await response.json()) as Record<string, unknown>) }
+  }
+  expect(await answer("external/counterparties", await subjectOf(supplier))).toMatchObject({
+    status: 200,
+  })
+  const person = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Alex Example",
+    kana: null,
+    status: "active",
+  }
+  const addressed = { ...request, id: crypto.randomUUID(), recipient_person_id: person.id }
+  const forbidden = { status: 403, error: "person_reference_forbidden" }
+  const withoutPeople = "counterparty,organization,purchase"
+  expect(await answer(path, addressed)).toMatchObject(forbidden)
+  await grant("person:read").run()
+  expect(await answer(path, addressed, withoutPeople)).toMatchObject(forbidden)
+  expect(await answer(path, addressed)).toMatchObject({
+    status: 409,
+    error: "purchase_recipient_unavailable",
+  })
+  expect(await answer("external/people", person)).toMatchObject({ status: 200 })
+  expect(await answer(path, addressed)).toMatchObject({ status: 200, revision: 1 })
+
+  const { submit, approve } = await prepareReview(fixture, call, "purchase_review")
+  const [current] = await listed(call, "?id=" + addressed.id)
+  const application = await submit(current!.approval_payload!)
+  await approve(application, 1)
+  await approve(application, 2)
+  const order = {
+    ...addressed,
+    expected_revision: 1,
+    notice,
+    status: "ordered",
+    change: { type: "ordered", application_number: application.id },
+  }
+  expect(await answer(path, order)).toMatchObject({ status: 200, revision: 2 })
+  const received = {
+    ...order,
+    expected_revision: 2,
+    status: "received",
+    receipts: [{ received_on: "2026-06-10", note: null }],
+    change: { type: "received" },
+  }
+  expect(await answer(path, { ...received, recipient_person_id: undefined })).toMatchObject({
+    status: 409,
+    error: "invalid_purchase_transition",
+  })
+  expect(await answer(path, received, withoutPeople)).toMatchObject({ status: 200, revision: 3 })
+  const corrected = { ...received, expected_revision: 3, change: { type: "corrected" } }
+  expect(await answer(path, corrected, withoutPeople)).toMatchObject(forbidden)
+  expect(await answer(path, { ...corrected, recipient_person_id: undefined })).toMatchObject({
+    status: 200,
+    revision: 4,
+  })
+  // 宛先から外しても、前の版が指している。
+  expect(await deleteRecord(call, `external/people/${person.id}`, 1)).toMatchObject({
+    status: 409,
+    error: "person_referenced",
+  })
 })

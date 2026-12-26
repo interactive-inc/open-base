@@ -11,6 +11,7 @@ type Props = Readonly<{
   counterparty_name: string
   counterparty_role: "customer" | "supplier" | "partner"
   owner_employee_id: string | null
+  counterparty_person_id?: string | null | undefined
   kind:
     | "other"
     | "sale"
@@ -157,6 +158,8 @@ const schema = z
       .string()
       .regex(/^\S{1,128}$/)
       .nullable(),
+    /** 相手の担当の、社外の人物。省いた版は前の版のものを引き継ぎ、null で外す。 */
+    counterparty_person_id: z.uuid().lowercase().nullable().optional(),
     kind: z.enum([
       "sale",
       "contracting",
@@ -179,7 +182,7 @@ const schema = z
     pricing,
     pricing_note: note.nullable(),
     obligations: z.array(obligation),
-    /** 条件の文。締結前で、原本に書いてあるなら null。 */
+    /** 条件の文。原本に書いてあるなら null。 */
     terms: z.string().trim().min(1).nullable(),
     documents: z.array(original),
     status: z.enum(["draft", "active", "terminated", "voided"]),
@@ -203,6 +206,7 @@ export class ContractChangeValue {
   readonly counterparty_name
   readonly counterparty_role
   readonly owner_employee_id
+  readonly counterparty_person_id
   readonly kind
   readonly consumer
   readonly formation
@@ -233,6 +237,7 @@ export class ContractChangeValue {
     this.counterparty_name = value.counterparty_name
     this.counterparty_role = value.counterparty_role
     this.owner_employee_id = value.owner_employee_id
+    this.counterparty_person_id = value.counterparty_person_id
     this.kind = value.kind
     this.consumer = value.consumer
     this.formation = value.formation
@@ -282,14 +287,50 @@ export class ContractChangeValue {
     return this.owner_employee_id !== null && this.owner_employee_id !== previous?.owner_employee_id
   }
 
+  /** 省いた相手の担当に、前の版のものを引き継ぐ。前の版が無ければ、担当を指さない。 */
+  carriedFrom(previous: ContractChangeValue | null) {
+    return new ContractChangeValue({
+      id: this.id,
+      expected_revision: this.expected_revision,
+      name: this.name,
+      reference: this.reference,
+      counterparty_id: this.counterparty_id,
+      counterparty_revision: this.counterparty_revision,
+      counterparty_name: this.counterparty_name,
+      counterparty_role: this.counterparty_role,
+      owner_employee_id: this.owner_employee_id,
+      counterparty_person_id:
+        this.counterparty_person_id === undefined
+          ? (previous?.counterparty_person_id ?? null)
+          : this.counterparty_person_id,
+      kind: this.kind,
+      consumer: this.consumer,
+      formation: this.formation,
+      concluded_on: this.concluded_on,
+      starts_on: this.starts_on,
+      ends_on: this.ends_on,
+      renewal: this.renewal,
+      termination_notice_days: this.termination_notice_days,
+      pricing: this.pricing,
+      pricing_note: this.pricing_note,
+      obligations: this.obligations,
+      terms: this.terms,
+      documents: this.documents,
+      status: this.status,
+      termination: this.termination,
+      change: this.change,
+      reason: this.reason,
+    })
+  }
+
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
   equals(other: ContractChangeValue) {
     return sameJson(this, other)
   }
 
   /**
-   * 一つの版の中で成り立つ規則。締結した版は締結日と条件の文を必ず持つ。締結前の版は締結日を持たず、条件の文も省ける。ただし
-   * 条件の文も原本も無い版は、何を合意しようとしているかを誰も確かめられないので断る。
+   * 一つの版の中で成り立つ規則。締結した版は締結日を必ず持ち、締結前の版は持たない。条件の文は、原本に書いてあれば省ける。
+   * 条件の文も原本も無い版は、何を合意したかを誰も確かめられないので断る。
    */
   static isConsistent(this: void, contract: Props) {
     const ids = contract.documents.map((document) => document.attachment_id)
@@ -310,7 +351,7 @@ export class ContractChangeValue {
       (contract.renewal.type === "none" || contract.ends_on !== null) &&
       new Set(ids).size === ids.length &&
       status.includes(contract.status) &&
-      (contract.terms !== null || (!concluded && ids.length > 0)) &&
+      (contract.terms !== null || ids.length > 0) &&
       (contract.status === "voided" ||
         (concluded === (contract.status !== "draft") &&
           (contract.termination !== null) === (contract.status === "terminated")))

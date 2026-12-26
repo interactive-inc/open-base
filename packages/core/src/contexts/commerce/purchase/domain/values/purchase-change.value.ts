@@ -9,6 +9,8 @@ type Props = Readonly<{
   counterparty_id: string
   counterparty_revision: number
   counterparty_name: string
+  /** 発注書の宛先の、社外の人物。 */
+  recipient_person_id?: string | undefined
   contract: { id: string; revision: number } | null
   kind:
     | "goods"
@@ -287,6 +289,8 @@ const schema = z
     counterparty_id: z.uuid(),
     counterparty_revision: z.number().int().min(1).max(2147483647),
     counterparty_name: text,
+    /** 空の値で補わずに省いたままにする。補うと、出してある申請の本文と合わなくなる。 */
+    recipient_person_id: z.uuid().optional(),
     contract: z
       .strictObject({ id: z.uuid(), revision: z.number().int().min(1).max(2147483647) })
       .nullable(),
@@ -316,6 +320,7 @@ export class PurchaseChangeValue {
   readonly counterparty_id
   readonly counterparty_revision
   readonly counterparty_name
+  readonly recipient_person_id
   readonly contract
   readonly kind
   readonly currency
@@ -342,6 +347,7 @@ export class PurchaseChangeValue {
     this.counterparty_id = value.counterparty_id
     this.counterparty_revision = value.counterparty_revision
     this.counterparty_name = value.counterparty_name
+    this.recipient_person_id = value.recipient_person_id
     this.contract = value.contract
     this.kind = value.kind
     this.currency = value.currency
@@ -399,6 +405,7 @@ export class PurchaseChangeValue {
         counterparty_id: this.counterparty_id,
         counterparty_revision: this.counterparty_revision,
         counterparty_name: this.counterparty_name,
+        recipient_person_id: this.recipient_person_id,
         contract: this.contract,
         kind: this.kind,
         lines: this.lines,

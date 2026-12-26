@@ -71,8 +71,8 @@ const operation = z.discriminatedUnion("type", [
 ])
 
 /**
- * 契約の一つの版。締結前の版、締結、変更、更新、訂正、解約、取消を `change` で区別する。直すときも、担当を必ず送る。書き忘れて
- * 前の担当を消すことを防ぐ。
+ * 契約の一つの版。締結前の版、締結、変更、更新、訂正、解約、取消を `change` で区別する。直すときも、自社の担当を必ず送る。
+ * 書き忘れて前の担当を消すことを防ぐ。
  */
 export const contractInputSchema = z
   .strictObject({
@@ -89,6 +89,8 @@ export const contractInputSchema = z
       .string()
       .regex(/^\S{1,128}$/)
       .nullable(),
+    /** 相手の担当の、社外の人物。省いた版は前の版のものを引き継ぎ、null で外す。 */
+    counterparty_person_id: z.uuid().lowercase().nullable().optional(),
     kind: z.enum([
       "sale",
       "contracting",
@@ -111,7 +113,7 @@ export const contractInputSchema = z
     pricing,
     pricing_note: note.nullable(),
     obligations: z.array(obligation),
-    /** 条件の文。締結前で、原本に書いてあるなら null。 */
+    /** 条件の文。原本に書いてあるなら null。 */
     terms: z.string().trim().min(1).nullable(),
     documents: z.array(original),
     status: z.enum(["draft", "active", "terminated", "voided"]),

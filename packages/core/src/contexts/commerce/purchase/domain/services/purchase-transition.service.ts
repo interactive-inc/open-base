@@ -18,6 +18,7 @@ export class PurchaseTransitionService {
     "purpose",
     "counterparty_revision",
     "counterparty_name",
+    "recipient_person_id",
     "contract",
     "kind",
     "currency",
@@ -198,6 +199,7 @@ export class PurchaseTransitionService {
           this.sameTerms(previous, next, [
             "name",
             "purpose",
+            "recipient_person_id",
             "scale",
             "notice",
             "receipts",

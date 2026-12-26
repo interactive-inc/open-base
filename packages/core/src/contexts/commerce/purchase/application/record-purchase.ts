@@ -19,6 +19,8 @@ type Props = Readonly<{
   counterparty_id: string
   counterparty_revision: number
   counterparty_name: string
+  /** 発注書の宛先の、社外の人物。 */
+  recipient_person_id?: string | undefined
   contract: { id: string; revision: number } | null
   kind:
     | "goods"
@@ -127,6 +129,8 @@ type Props = Readonly<{
   isSupplierCurrent: boolean
   /** 契約の版が取引先とのもので、今日有効か。契約を指す依頼と発注の版で使う。 */
   isContractActive: boolean
+  /** 宛先の人物が記録されているか。宛先が無ければ使わない。 */
+  isRecipientKnown: boolean
 }>
 
 /**
@@ -150,6 +154,7 @@ export class RecordPurchase {
       counterparty_id: props.counterparty_id,
       counterparty_revision: props.counterparty_revision,
       counterparty_name: props.counterparty_name,
+      recipient_person_id: props.recipient_person_id,
       contract: props.contract,
       kind: props.kind,
       currency: props.currency,
@@ -219,6 +224,10 @@ export class RecordPurchase {
 
     if (purchase instanceof ApplicationError) {
       return purchase
+    }
+
+    if (props.recipient_person_id !== undefined && !props.isRecipientKnown) {
+      return new ConflictError("purchase_recipient_unavailable")
     }
 
     if (!purchase.checksReferences) {
