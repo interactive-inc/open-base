@@ -50,6 +50,8 @@ export const signatureInputSchema = z
       .nullable(),
     status: z.enum(["prepared", "sent", "completed", "cancelled"]),
     sent_on: z.iso.date().nullable(),
+    /** 署名を待つ期限の日。準備と送付の版で決める。省くと前の版のまま、null で期限なしにする。 */
+    expires_on: z.iso.date().nullable().optional(),
     /** 全員の署名がそろった日。 */
     completed_on: z.iso.date().nullable(),
     /** この版を足した理由。 */

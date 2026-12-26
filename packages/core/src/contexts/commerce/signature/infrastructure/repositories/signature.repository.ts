@@ -9,7 +9,7 @@ import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import { z } from "zod"
 
-/** 保存した版のJSONの形。 */
+/** 保存した版のJSONの形。期限は、それを持つ前の版には無い。 */
 const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
@@ -41,6 +41,7 @@ const rowSchema = z.strictObject({
   external_document: z.strictObject({ service: z.string(), id: z.string() }).nullable(),
   status: z.enum(["prepared", "sent", "completed", "cancelled"]),
   sent_on: z.string().nullable(),
+  expires_on: z.string().nullable().default(null),
   completed_on: z.string().nullable(),
   reason: z.string(),
 })
@@ -52,17 +53,19 @@ type SignatureQuery = CatalogQuery &
     status?: z.infer<typeof rowSchema>["status"]
     subject_id?: string
     external_document_id?: string
+    /** 署名を待つ期限の、いちばん遅い日。渡すと、まだ締結も取り消しもしていない記録を、期限の順に並べる。 */
+    expires_by?: string
   }>
 
 export class SignatureRepository {
   constructor(private readonly c: Context) {}
 
   /**
-   * 署名の記録の最新の版か、一つの記録のすべての版を返す。検索は、書類の題と宛先の名前を探す。項目の場所は、束縛した値で渡すと
-   * 索引が使われないので、文に直に書く。
+   * 署名の記録の最新の版か、一つの記録のすべての版を返す。検索は、書類の題と宛先の名前を探す。項目の場所と、期限の索引が持つ
+   * 状態は、束縛した値で渡すと索引が使われないので、文に直に書く。
    */
-  list(query: SignatureQuery) {
-    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+  async list(query: SignatureQuery) {
+    const rows = await this.c.var.revisions.read<z.input<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -77,10 +80,19 @@ export class SignatureRepository {
           query.external_document_id === undefined
             ? undefined
             : sql`json_extract(current.snapshot_json, '$.external_document.id') = ${query.external_document_id}`,
+          query.expires_by === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json, '$.status') IN ('prepared', 'sent') AND json_extract(current.snapshot_json, '$.expires_on') <= ${query.expires_by}`,
         ),
+        order:
+          query.expires_by === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json, '$.expires_on')`,
       },
       query,
     )
+
+    return rows.map((row) => ({ ...row, expires_on: row.expires_on ?? null }))
   }
 
   /** 同じ冪等キーで記録した版と、最新の版を読む。 */
@@ -131,6 +143,7 @@ export class SignatureRepository {
       external_document: signature.version.external_document,
       status: signature.version.status,
       sent_on: signature.version.sent_on,
+      expires_on: signature.version.expires_on ?? null,
       completed_on: signature.version.completed_on,
       reason: signature.version.reason,
     }

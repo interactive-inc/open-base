@@ -30,6 +30,7 @@ const querySchema = catalogQuerySchema.safeExtend({
   status: z.enum(["prepared", "sent", "completed", "cancelled"]).optional(),
   subject_id: z.uuid().lowercase().optional(),
   external_document_id: z.string().trim().min(1).max(200).optional(),
+  expires_by: z.iso.date().optional(),
 })
 
 // @authorization permission - 在籍と署名の記録の参照権限を検査し、読んだ識別子と版だけを監査に残す

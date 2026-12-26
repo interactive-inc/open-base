@@ -9,7 +9,8 @@
 - 進み方、送った後に変えない項目、同じ中身の書類の重なりは `SignatureEntity` が確かめる。結果は順番が入れ替わって届き、二度届くので、進めない版は、いまの状態ごとの符号で断る。
 - 準備の後の版は、その版で決める項目（送付なら外の書類と送った日、締結なら締結の日と署名した日と返ってきた書類）だけを前の版と違えられる。
 - 外の書類の ID を一つの記録だけが持つことは、`SignatureRepository.isExternalDocumentTaken` で保存の前に読んで断り、同時に届いたものはtriggerが断る。ずれると、同じ書類の結果をどちらの記録に付けるかが決まらなくなる。
-- 指す先の版と、宛先が指す連絡先の版が記録されていることは、入口が `has-opportunity-revision`、`has-quotation-revision`、`has-contract-revision`、`has-purchase-revision` と `external/contact` の `are-known-contacts` で読んで真偽を渡す。
+- 指す先の版と、宛先が指す連絡先の版が記録されていることは、入口が `has-opportunity-revision`、`has-quotation-revision`、`has-contract-revision`、`has-purchase-revision` と `external/contact` の `are-known-contacts` で読んで真偽を渡す。指す先が取り消した商談かは `read-cancelled-opportunity-ids` で読む。
+- 期限は、省いた版に前の版のものを `SignatureChangeValue.carriedFrom` で引き継いでから保存する。期限の項目が無い古い版は、読むときに `null` で補う。
 - 送った日と締結の日は、記録する日より後にしない。会社の今日は、入口が値で渡す。
 
 ## 書類
@@ -22,7 +23,7 @@
 
 ## データベースの保護
 
-版の連番、更新と削除の拒否、外の書類の ID の重なりの拒否は、名前が `_signatures.sql` で終わるmigrationのtriggerで確かめる。索引 `signature_external_document` は外の書類の ID、`signature_subject` は指す先から記録を引く。状態と名前だけで探す一覧は全ての版を読むが、2万件の版で0.1秒に収まるので、索引を持たない。
+版の連番、更新と削除の拒否、外の書類の ID の重なりの拒否は、名前が `_signatures.sql` で終わるmigrationのtriggerで確かめる。索引 `signature_external_document` は外の書類の ID、`signature_subject` は指す先から記録を引く。`signature_expiry` は、準備と送付の版だけを期限の順に持ち、期限で絞る一覧を頁の大きさだけ読んで止める。状態と名前だけで探す一覧は全ての版を読むが、2万件の版で0.1秒に収まるので、索引を持たない。
 
 ## 他のcontextへの公開
 
@@ -31,4 +32,4 @@
 
 ## 検証
 
-版の形と状態の移り変わりは `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物、絞り込みと索引の使い方、署名が済んだかの答えは `infrastructure/repositories` の隣のローカルD1の試験で確かめる。権限、二重と逆順の結果、同時の書き込み、添付、監査は `apps/web/src/routes/commerce.signatures.d1.test.ts`、書類の取り出しは隣の `documents.$attachmentId` の試験、行のあるDBへの移行は `apps/web/src/api/http/commerce/signature-migration.d1.test.ts` で確かめる。
+版の形と状態の移り変わりは `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物、絞り込みと索引の使い方、署名が済んだかの答えは `infrastructure/repositories` の隣のローカルD1の試験で確かめる。権限、二重と逆順の結果、同時の書き込み、添付、監査は `apps/web/src/routes/commerce.signatures.d1.test.ts`、書類の取り出しは隣の `documents.$attachmentId` の試験、行のあるDBへの移行は `apps/web/src/api/http/commerce` の `signature-migration` と `signature-expiry-migration` の試験で確かめる。

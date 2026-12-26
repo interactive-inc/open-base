@@ -361,6 +361,34 @@ test("会社の今日より後の日を断り、日本では朝9時を待たず�
   expect(await save(sent, { now: "2027-04-10T15:00:00Z" })).toMatchObject({ status: 200 })
 })
 
+test("期限は先の日を受け、省いた送付に引き継ぎ、期限の順の一覧は締結すると外れる", async () => {
+  const { save, list, call } = await setup()
+  const first = signatureOf({ expires_on: "2027-05-10" })
+  const second = signatureOf({ expires_on: "2027-04-20" })
+  const plain = signatureOf()
+  for (const signature of [first, second, plain]) {
+    expect(await save(signature)).toMatchObject({ status: 200 })
+  }
+  const idsBy = async (day: string) => (await list(`expires_by=${day}`)).map((row) => row.id)
+  expect(await idsBy("2027-05-10")).toEqual([second.id, first.id])
+  expect(await idsBy("2027-05-09")).toEqual([second.id])
+  expect(await list(`id=${plain.id}`)).toMatchObject([{ expires_on: null }])
+  const sent = { ...sentAfter(second), expires_on: undefined }
+  expect(await save(sent)).toMatchObject({ status: 200 })
+  expect(await save({ ...completedAfter(sent), expires_on: "2027-04-21" })).toMatchObject(
+    refused(409, "signature_content_fixed"),
+  )
+  expect(await list(`id=${second.id}`)).toMatchObject([
+    { status: "sent", expires_on: "2027-04-20" },
+  ])
+  expect(await save(completedAfter(sent))).toMatchObject({ status: 200 })
+  expect(await idsBy("2027-05-10")).toEqual([first.id])
+  expect(await save({ ...sentAfter(first), expires_on: "2027-03-31" })).toMatchObject(
+    refused(409, "signature_sent_after_expiry"),
+  )
+  expect((await call(`${root}?expires_by=soon`)).status).toBe(400)
+})
+
 test("指す先と宛先の連絡先は、記録のある版だけを受ける", async () => {
   const { save, list, append, registerOpportunity } = await setup([
     "contact:read",

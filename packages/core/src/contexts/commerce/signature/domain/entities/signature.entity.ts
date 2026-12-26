@@ -33,7 +33,10 @@ export class SignatureEntity {
       return new ConflictError("signature_not_prepared")
     }
 
-    return SignatureEntity.accept({ version: command, addedDocuments: command.documents }, today)
+    return SignatureEntity.accept(
+      { version: command.carriedFrom(null), addedDocuments: command.documents },
+      today,
+    )
   }
 
   get id() {
@@ -50,6 +53,7 @@ export class SignatureEntity {
       return new ConflictError("signature_revision_conflict")
     }
 
+    const version = command.carriedFrom(this.version)
     const kept = new Set(this.version.documents.map((document) => JSON.stringify(document)))
     const added = command.documents.filter((document) => !kept.has(JSON.stringify(document)))
 
@@ -75,11 +79,16 @@ export class SignatureEntity {
       return new ConflictError("signature_not_sent")
     }
 
-    if (command.status !== "prepared" && !this.isContinuedBy(command)) {
+    if (command.status !== "prepared" && !this.isContinuedBy(version)) {
       return new ConflictError("signature_content_fixed")
     }
 
-    return SignatureEntity.accept({ version: command, addedDocuments: added }, today)
+    return SignatureEntity.accept({ version, addedDocuments: added }, today)
+  }
+
+  /** この版を足した依頼の再送か。省いた期限は、この版が引き継いだものと比べる。 */
+  isRecordOf(command: SignatureChangeValue) {
+    return this.version.equals(command.carriedFrom(this.version))
   }
 
   /** 準備の後の版が、その版で決める項目のほかを変えていないか。足せる書類は、返ってきた原本だけにする。 */
@@ -94,6 +103,7 @@ export class SignatureEntity {
       next.documents.slice(kept).every((document) => document.role === "signed") &&
       (next.status === "sent" ||
         (next.sent_on === this.version.sent_on &&
+          next.expires_on === this.version.expires_on &&
           sameJson(next.external_document, this.version.external_document))) &&
       (this.version.status !== "completed" ||
         (next.completed_on === this.version.completed_on &&
@@ -101,10 +111,17 @@ export class SignatureEntity {
     )
   }
 
-  /** 前の版によらない規則。起きていない日と、同じ中身の書類を断る。 */
+  /**
+   * 前の版によらない規則。起きていない日、期限を過ぎてからの送付、同じ中身の書類を断る。送った後は期限を直せないので、
+   * 前に決めた期限のまま送ったことを、送るときに分かるようにする。
+   */
   private static accept(props: Props, today: string) {
     if (props.version.isDatedAfter(today)) {
       return new ConflictError("signature_dated_in_future")
+    }
+
+    if (props.version.isSentAfterExpiry) {
+      return new ConflictError("signature_sent_after_expiry")
     }
 
     if (props.version.repeatsDocument) {

@@ -23,6 +23,7 @@ const signature = {
   external_document: { service: "Signing service", id: "doc-001" },
   status: "sent",
   sent_on: "2027-04-01",
+  expires_on: "2027-04-30",
   completed_on: null,
   reason: "Sent for signature",
 }
@@ -31,6 +32,7 @@ const filters = {
   status: "sent",
   subject_id: signature.subject.id,
   external_document_id: signature.external_document.id,
+  expires_by: "2027-04-30",
 }
 
 export const signatureCases: ToolCase[] = [

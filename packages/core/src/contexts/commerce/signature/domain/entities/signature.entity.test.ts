@@ -26,7 +26,7 @@ const filed = { ...completed, expected_revision: 3, documents: [original, signed
 const open = (fields: Fields) => SignatureEntity.open(new SignatureChangeValue(fields), today)
 const change = (previous: Fields, next: Fields) =>
   new SignatureEntity({
-    version: new SignatureChangeValue(previous),
+    version: new SignatureChangeValue({ expires_on: null, ...previous }),
     addedDocuments: [],
   }).change(new SignatureChangeValue(next), today)
 const refused = (code: string) => ({ constructor: ConflictError, code })
@@ -148,6 +148,36 @@ test("送った先と日は送った版だけで、締結の日と署名した�
   ] as const) {
     expect(change(previous, next)).toMatchObject(refused("signature_content_fixed"))
   }
+})
+
+test("期限は、省くと前の版から引き継ぎ、送るまで替えられ、送った後は変えられず、過ぎてからは送れない", () => {
+  const dated = { ...prepared, expires_on: "2027-04-30" }
+  expect(open(prepared)).toMatchObject({ version: { expires_on: null } })
+  expect(open(dated)).toMatchObject({ version: { expires_on: "2027-04-30" } })
+  for (const [expires_on, kept] of [
+    [undefined, "2027-04-30"],
+    [null, null],
+    // 送った日のうちに署名してもらう。
+    ["2027-04-01", "2027-04-01"],
+  ] as const) {
+    expect(change(dated, { ...sent, expires_on })).toMatchObject({ version: { expires_on: kept } })
+  }
+  for (const [previous, next] of [
+    [sent, completed],
+    [sent, cancelledAfter(sent)],
+    [completed, filed],
+  ] as const) {
+    const held = { ...previous, expires_on: "2027-04-30" }
+    expect(change(held, next)).toMatchObject({ version: { expires_on: "2027-04-30" } })
+    for (const expires_on of ["2027-05-01", null]) {
+      expect(change(held, { ...next, expires_on })).toMatchObject(
+        refused("signature_content_fixed"),
+      )
+    }
+  }
+  expect(change({ ...prepared, expires_on: "2027-03-31" }, sent)).toMatchObject(
+    refused("signature_sent_after_expiry"),
+  )
 })
 
 test("締結の時と後に、返ってきた原本を足せるが、同じ中身の原本は二度足さない", () => {

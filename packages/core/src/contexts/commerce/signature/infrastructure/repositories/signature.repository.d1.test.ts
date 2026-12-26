@@ -105,6 +105,30 @@ test("状態、指す先、外の書類の ID で絞り、題と宛先の名前�
   ])
 })
 
+test("期限で絞ると、署名を待つ記録だけが、期限の順に並ぶ", async () => {
+  const { signatures, save } = await setup()
+  const on = (expires_on: string | null) => signatureOf({ expires_on })
+  const [late, early, boundary, after, undated] = [
+    on("2027-04-20"),
+    on("2027-04-05"),
+    on("2027-04-30"),
+    on("2027-05-01"),
+    on(null),
+  ]
+  const [finished, stopped, extended] = [on("2027-04-10"), on("2027-04-10"), on("2027-04-10")]
+  await save(late, sentAfter(late), early, boundary, after, undated)
+  await save(finished, sentAfter(finished), completedAfter(sentAfter(finished)))
+  await save(stopped, cancelledAfter(stopped))
+  await save(extended, { ...extended, expected_revision: 1, expires_on: "2027-06-30" })
+  const idsOf = async (query: Partial<Parameters<typeof signatures.list>[0]>) =>
+    (await signatures.list({ ...page, ...query })).map((signature) => signature.id)
+  expect(await idsOf({ expires_by: "2027-04-30" })).toEqual([early.id, late.id, boundary.id])
+  expect(await idsOf({ expires_by: "2027-04-30", status: "sent" })).toEqual([late.id])
+  expect(await idsOf({ expires_by: "2027-04-30", status: "completed" })).toEqual([])
+  expect(await idsOf({ expires_by: "2027-04-30", offset: 1, limit: 1 })).toEqual([late.id])
+  expect(await signatures.list({ ...page, id: undated.id })).toMatchObject([{ expires_on: null }])
+})
+
 test("外の書類は一つの記録だけが持ち、取り消した後も、ほかの記録に渡さない", async () => {
   const { db, signatures, attempt, save } = await setup()
   const first = signatureOf()
@@ -195,7 +219,7 @@ test("商談と連絡先は、差し替える前の版が指していただけ�
   expect(await isContactReferenced(crypto.randomUUID())).toBe(false)
 })
 
-test("外の書類の ID と指す先は、全件を読まずに索引で引く", async () => {
+test("外の書類の ID、指す先、期限は、全件を読まずに索引で引く", async () => {
   const { db, issued, context, signatures } = await setup()
   const id = crypto.randomUUID()
   const plansOf = async (run: () => Promise<unknown>) => {
@@ -219,6 +243,7 @@ test("外の書類の ID と指す先は、全件を読まずに索引で引く"
       () => signatures.isExternalDocumentTaken(new SignatureChangeValue(sentAfter(signatureOf()))),
     ],
     ["signature_subject", () => signatures.list({ ...page, subject_id: id, status: "sent" })],
+    ["signature_expiry", () => signatures.list({ ...page, expires_by: "2027-04-30" })],
     [
       "signature_subject",
       () => new IsSignatureCompleted(context).execute({ type: "contract", id, revision: 1 }),

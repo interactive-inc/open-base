@@ -4,7 +4,7 @@ import { systemAccounts } from "@open-base/core/database/schema/system/identity/
 
 /**
  * 署名の記録の版。外の書類の索引は、ID で引く一覧と、別の記録が同じ書類を持たないことの確かめに使う。指す先の索引は、商談や
- * 契約から引く一覧と、署名が済んだかの確かめ、商談を消す前の確かめに使う。
+ * 契約から引く一覧と、署名が済んだかの確かめ、商談を消す前の確かめに使う。期限の索引は、署名を待つ記録を期限の順に読む一覧に使う。
  */
 export const signatureRevisions = sqliteTable(
   "signature_revisions",
@@ -27,5 +27,8 @@ export const signatureRevisions = sqliteTable(
       t.recordId,
     ),
     index("signature_subject").on(sql`json_extract(${t.snapshotJson}, '$.subject.id')`),
+    index("signature_expiry")
+      .on(sql`json_extract(${t.snapshotJson}, '$.expires_on')`, t.recordId)
+      .where(sql`json_extract(${t.snapshotJson}, '$.status') IN ('prepared', 'sent')`),
   ],
 )

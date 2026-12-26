@@ -26,6 +26,7 @@ type Props = Readonly<{
   external_document: { service: string; id: string } | null
   status: "prepared" | "sent" | "completed" | "cancelled"
   sent_on: string | null
+  expires_on?: string | null | undefined
   completed_on: string | null
   reason: string
 }>
@@ -73,6 +74,8 @@ const schema = z
       .nullable(),
     status: z.enum(["prepared", "sent", "completed", "cancelled"]),
     sent_on: z.iso.date().nullable(),
+    /** 署名を待つ期限の日。省いた版は前の版のものを引き継ぎ、null で期限なしにする。 */
+    expires_on: z.iso.date().nullable().optional(),
     completed_on: z.iso.date().nullable(),
     /** この版を足した理由。履歴に並べて読むので、1000字まで。 */
     reason: z.string().trim().min(1).max(1000),
@@ -93,6 +96,7 @@ export class SignatureChangeValue {
   readonly external_document
   readonly status
   readonly sent_on
+  readonly expires_on
   readonly completed_on
   readonly reason
 
@@ -108,6 +112,7 @@ export class SignatureChangeValue {
     this.external_document = value.external_document
     this.status = value.status
     this.sent_on = value.sent_on
+    this.expires_on = value.expires_on
     this.completed_on = value.completed_on
     this.reason = value.reason
     Object.freeze(this)
@@ -131,6 +136,29 @@ export class SignatureChangeValue {
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
   equals(other: SignatureChangeValue) {
     return sameJson(this, other)
+  }
+
+  /** 省いた期限に、前の版のものを引き継ぐ。前の版が無ければ、期限を持たない。 */
+  carriedFrom(previous: SignatureChangeValue | null) {
+    return new SignatureChangeValue({
+      id: this.id,
+      expected_revision: this.expected_revision,
+      name: this.name,
+      subject: this.subject,
+      signers: this.signers,
+      documents: this.documents,
+      external_document: this.external_document,
+      status: this.status,
+      sent_on: this.sent_on,
+      expires_on: this.expires_on === undefined ? (previous?.expires_on ?? null) : this.expires_on,
+      completed_on: this.completed_on,
+      reason: this.reason,
+    })
+  }
+
+  /** 期限の過ぎた後に送ったことになるか。 */
+  get isSentAfterExpiry() {
+    return Boolean(this.sent_on && this.expires_on && this.sent_on > this.expires_on)
   }
 
   /** 送った日か締結の日が、渡した日より後か。 */

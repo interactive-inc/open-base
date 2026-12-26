@@ -34,6 +34,7 @@ type Props = Readonly<{
   external_document: { service: string; id: string } | null
   status: "prepared" | "sent" | "completed" | "cancelled"
   sent_on: string | null
+  expires_on?: string | null | undefined
   completed_on: string | null
   reason: string
   key: string
@@ -67,7 +68,7 @@ export class RecordSignature {
     const loaded = await this.deps.signatureRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return loaded.replay.version.equals(command)
+      return loaded.replay.isRecordOf(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
