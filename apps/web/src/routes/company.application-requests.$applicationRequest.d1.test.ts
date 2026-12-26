@@ -3,6 +3,7 @@ import { z } from "zod"
 import { decideSystemApplication } from "@/api/http/application-requests/decide-system-application"
 import { submitSystemAttachmentErasure } from "@/api/http/application-requests/submit-system-attachment-erasure"
 import { ResubmitApplication } from "@open-base/core/company/procedure/application/resubmit-application"
+import { SubmitApplication } from "@open-base/core/company/procedure/application/submit-application"
 import { WithdrawApplication } from "@open-base/core/company/procedure/application/withdraw-application"
 import { ApplicationWorkflowAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/application-workflow.adapter"
 import { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
@@ -307,15 +308,30 @@ test("保存の直前に別の人が同じ段階を承認しても、入口が�
 test("同じ判断の送り直しは、判断も監査も足さずに今の状態を返し、ほかの人の判断は断る", async () => {
   const f = await setupReassigned()
   const { decision_target } = z
-    .object({ decision_target: z.unknown() })
+    .object({ decision_target: z.record(z.string(), z.unknown()) })
     .parse(await (await f.as(1, f.path)).json())
-  const decide = async (index: number, action: "approve" | "reject", comment = "Reviewed") => {
-    const response = await f.as(index, `${f.path}/${action}`, { decision_target, comment })
+  const decide = async (
+    index: number,
+    action: "approve" | "reject",
+    comment = "Reviewed",
+    target = decision_target,
+  ) => {
+    const response = await f.as(index, `${f.path}/${action}`, { decision_target: target, comment })
     return { status: response.status, body: await response.json() }
   }
 
   expect(await decide(1, "approve")).toEqual({ status: 200, body: { status: "pending" } })
   expect(await decide(1, "approve", "Again")).toEqual({ status: 200, body: { status: "pending" } })
+  for (const other of [
+    { task_round: 2 },
+    { proposal_version: 2 },
+    { proposal_digest: "0".repeat(64) },
+  ]) {
+    expect(await decide(1, "approve", "Again", { ...decision_target, ...other })).toMatchObject({
+      status: 409,
+      body: { code: "decision_target_changed" },
+    })
+  }
   expect(await decide(1, "reject")).toMatchObject({
     status: 409,
     body: { code: "already_decided" },
@@ -345,6 +361,31 @@ test("同じ判断の送り直しは、判断も監査も足さずに今の状�
   expect(
     await f.env.DB.prepare("SELECT comment FROM system_human_attestations ORDER BY rowid").raw(),
   ).toEqual([["Reviewed"], ["Reviewed"]])
+})
+
+test.each([
+  { name: "判断", index: 1, statement: /insert into "system_human_attestations"/i },
+  { name: "取り下げ", index: 0, statement: /update "system_cases"/i },
+])("保存の直前にサインインが無効になった人の操作は残らない: $name", async (props) => {
+  const f = await setupReassigned()
+  const { decision_target } = z
+    .object({ decision_target: z.unknown() })
+    .parse(await (await f.as(1, f.path)).json())
+  Object.assign(f.env, {
+    DB: interruptLocalD1(f.env.DB, props.statement, () =>
+      f.env.DB.prepare("UPDATE system_accounts SET token_version = token_version + 1 WHERE id = ?")
+        .bind(f.people[props.index]!.accountId)
+        .run(),
+    ),
+  })
+
+  const refused =
+    props.index === 0
+      ? await f.as(0, f.path, undefined, "DELETE")
+      : await f.as(1, `${f.path}/approve`, { decision_target, comment: null })
+  expect(refused.status).toBe(403)
+  expect(await f.status()).toEqual([["pending"]])
+  expect(await f.env.DB.prepare("SELECT 1 FROM system_human_attestations").raw()).toEqual([])
 })
 
 /** 三人が揃うと過半数で決まる合議の後に、名指しの一人が判断する申請を出す。 */
@@ -711,6 +752,34 @@ test("判断の途中で会社の版が進んだら、権限の不足ではな�
     name: "ConflictError",
     code: "authority_changed",
   })
+})
+
+test("申請を出す途中で会社の版が進んだら、申請を残さずに競合を返す", async () => {
+  const f = await setupOverlap()
+  const database = interruptLocalD1(
+    f.fixture.database,
+    /insert into "system_proposal_series"/i,
+    () => f.fixture.write([{ ...f.fixture.resources[0]!, revision: 2 }]),
+  )
+  const context = contextOf(f.fixture, 0, database)
+
+  expect(
+    await new SubmitApplication(context, {
+      applications: new ApplicationWorkflowAdapter(context),
+    }).execute({
+      procedureKey: "health_review",
+      completionOperationKey: null,
+      payload: terms,
+      applicant: f.fixture.people[0]!,
+      seriesId: null,
+      submittedAt: f.fixture.at,
+    }),
+  ).toMatchObject({ name: "ConflictError", code: "authority_changed" })
+  expect(
+    await f.fixture.database
+      .prepare("SELECT count(*) AS total FROM system_proposals")
+      .first("total"),
+  ).toBe(1)
 })
 
 test("出し直しと取り下げが重なったら、後の要求は競合を返す", async () => {
