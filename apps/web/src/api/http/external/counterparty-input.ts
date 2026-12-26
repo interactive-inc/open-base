@@ -21,7 +21,7 @@ export const counterpartyInputSchema = z
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
     name,
-    code: z.string().normalize("NFKC").trim().min(1).nullable().optional(),
+    code: z.string().overwrite(CustomerChangeValue.plainCode).min(1).nullable().optional(),
     aliases: z.array(name).max(20).default([]),
     party_type: z.enum(["organization", "individual"]).optional(),
     subject: z.strictObject({

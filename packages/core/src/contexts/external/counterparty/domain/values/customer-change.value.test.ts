@@ -38,7 +38,17 @@ test("会社の番号は書き方をそろえ、省けば前の版から引き�
     version: new CustomerChangeValue({ ...customer, code: " Ｃ－０００１ " }),
   })
   expect(first.version.code).toBe("C-0001")
-  expect(valid({ ...customer, code: " " })).toBe(false)
+  expect(valid({ ...customer, code: " \u200b" })).toBe(false)
+  // 日本語の入力と書類からの写しで、ハイフンの代わりに入る記号と、見えない文字。仮名に続く長音は残す。
+  for (const [code, plain] of [
+    ["Ｃー０００１", "C-0001"],
+    ["C\u22120001", "C-0001"],
+    ["C\u20100001", "C-0001"],
+    ["\u200eC-0001\u200b", "C-0001"],
+    ["カード－１", "カード-1"],
+  ] as const) {
+    expect(new CustomerChangeValue({ ...customer, code }).code).toBe(plain)
+  }
 
   for (const [extra, code] of [
     [{}, "C-0001"],

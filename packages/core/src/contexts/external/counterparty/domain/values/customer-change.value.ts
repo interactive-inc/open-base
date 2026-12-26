@@ -44,8 +44,7 @@ export class CustomerChangeValue {
       id: z.uuid().lowercase(),
       expected_revision: z.number().int().min(0).max(2147483646),
       name: CustomerChangeValue.nameSchema,
-      /** 会社が付ける番号。全角の英数字と記号を半角にそろえ、書き方の違う同じ番号を二つの取引先に付けることを防ぐ。 */
-      code: z.string().normalize("NFKC").trim().min(1).nullable().optional(),
+      code: z.string().overwrite(CustomerChangeValue.plainCode).min(1).nullable().optional(),
       aliases: z.array(CustomerChangeValue.nameSchema).max(20).default([]),
       party_type: z.enum(["organization", "individual"]).optional(),
       subject: z.strictObject({
@@ -126,6 +125,18 @@ export class CustomerChangeValue {
         this.owner_employee_id === undefined ? previous.owner_employee_id : this.owner_employee_id,
       reason: this.reason,
     })
+  }
+
+  /**
+   * 会社が付ける番号の書き方をそろえる。全角の英数字と記号を半角に、ハイフンの代わりに打たれる横線、マイナス、仮名に続かない
+   * 長音をハイフンにし、写したときに紛れる見えない文字を除く。見た目の同じ番号を、二つの取引先に付けることを防ぐ。
+   */
+  static plainCode(this: void, value: string) {
+    return value
+      .normalize("NFKC")
+      .replaceAll(/[\u2010-\u2015\u2212\u2500]|(?<![\p{scx=Hira}\p{scx=Kana}])\u30fc/gu, "-")
+      .replaceAll(/\p{Cf}/gu, "")
+      .trim()
   }
 
   /** 役割の期間の前後がそろっているか。端が null なら確かめない。 */

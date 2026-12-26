@@ -155,7 +155,7 @@ test("会社の番号で探せ、別の取引先と重ねず、利用を止め�
 
   expect(await save({ ...other, code: null })).toEqual([200, undefined])
   expect(await save({ ...other, expected_revision: 1, code: "C-0001" })).toEqual(taken)
-  for (const code of ["C-0001", "Ｃ－０００１"]) {
+  for (const code of ["C-0001", "Ｃ－０００１", "Ｃー０００１"]) {
     expect(await list(`code=${encodeURIComponent(code)}`)).toMatchObject([
       { id: holder.id, code: "C-0001" },
     ])

@@ -147,6 +147,14 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
   await approve(mismatch, 1)
   await approve(mismatch, 2)
   expect((await save({ ...order, application_number: mismatch.id })).status).toBe(409)
+  // 見積の承認の後に商談を取り消したら受注にできず、戻せば同じ見積と承認で受注にできる。
+  const withdrawn = { ...lead, status: "cancelled", expected_revision: 1 }
+  expect((await call("commerce/opportunities", withdrawn)).status).toBe(200)
+  const unqualified = await save(order)
+  expect(unqualified.status).toBe(409)
+  expect(await unqualified.text()).toContain("order_quotation_outdated")
+  const restored = { ...lead, status: "active", expected_revision: 2 }
+  expect((await call("commerce/opportunities", restored)).status).toBe(200)
   const key = crypto.randomUUID()
   for (let i = 0; i < 2; i++) {
     expect(await (await save(order, key)).json()).toMatchObject({ id: order.id, revision: 1 })

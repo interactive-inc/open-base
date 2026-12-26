@@ -11,6 +11,7 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
 import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
 import { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
@@ -24,8 +25,8 @@ export const GET = factory.createHandlers(
         .string()
         .regex(/^\S{1,128}$/)
         .optional(),
-      /** 会社が付けた番号。保存するときと同じく、全角の英数字と記号を半角にそろえる。 */
-      code: z.string().normalize("NFKC").trim().min(1).optional(),
+      /** 会社が付けた番号。保存するときと同じく、書き方をそろえる。 */
+      code: z.string().overwrite(CustomerChangeValue.plainCode).min(1).optional(),
     }),
   ),
   async (c) => {
