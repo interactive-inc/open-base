@@ -91,6 +91,7 @@
 - [[decisions/040-same-tools-for-everyone|道具の一覧は誰にも同じにし、機能の設定で消す]]
 - [[decisions/041-convert-a-lead-in-resumable-steps|取引開始は記録ごとに確定し、識別子を元の記録から決めて、続きから終わらせる]]
 - [[decisions/042-count-target-actuals-from-won-opportunities|営業目標の実績は、受注の台帳でなく、受注の段階にいる商談から数える]]
+- [[decisions/043-open-files-through-the-records-they-are-on|記録に付けるファイルは自分の権限を持たず、付いた記録の権限で開く]]
 
 ## 機能の候補
 

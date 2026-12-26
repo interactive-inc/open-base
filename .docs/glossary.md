@@ -694,6 +694,14 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 社内の知識の記事。[[features/knowledge/knowledge|知識管理]]
 
+## 記録に付けるファイル - FileEntity
+
+題名と、本体になる添付を版で持つファイル。商談、組織、契約など、いくつもの記録に付ける。差し替えても前の版が残る。見られる人は、付いた記録で決まる。`knowledge/file`。[[features/knowledge/files|記録に付けるファイル]]
+
+## 付け先 - FileLink
+
+ファイルが付いている記録の一つ。記録の種類と識別子、付けた人と時刻を持つ。いつも一つ以上ある。[[features/knowledge/files|記録に付けるファイル]]
+
 ## 社内告知 - Announcement
 
 会社から従業員へのお知らせ。掲載した日に対象者を固定し、掲載の終了日まで対象者に見せる。[[features/knowledge/announcements|社内告知]]

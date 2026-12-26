@@ -4,6 +4,12 @@
 
 ## 未リリース
 
+- 互換性のない変更。商談や取引先などの記録に、提案書のようなファイルを付けられるようにした（`.docs/features/knowledge/files.md`、`.docs/decisions/043-open-files-through-the-records-they-are-on.md`。危険度は中、`ENABLED_OPT_IN_APPS` に `file` を足して使う）。一つのファイルを版で持ち、差し替えても前の版を取り出せる。更新の前に、名前が `record_files` で終わるmigrationを当てる。表を足すだけで、これまでの行は変わらず、前の版もそのまま動く。当てないと、ファイルを使わない配備でも、下に挙げる記録を消す操作が失敗する。
+  - 付けられるのは、活動、組織、人物、リード、商談、見積、契約、購買、案件、キャンペーン、備品と施設、取引前の確認。一つのファイルをいくつもの記録に付けられ、最後の一つは外せない（409の `file_last_link`）。
+  - APIは `GET`・`POST /api/knowledge/files`、`DELETE /api/knowledge/files/:file`、`PUT`・`DELETE /api/knowledge/files/:file/links/:type/:record`、`GET /api/knowledge/files/:file/revisions/:revision/attachments/:attachmentId`。MCPは `file_records`、`file_save`、`file_link`、`file_unlink`、`file_delete`。本体のURLは `record_attachment_url` に `file` を渡して得る。
+  - 新しい権限は無い。付いた記録のどれか一つを読める人が、前の版も含めて読め、全てを直せる人が差し替えて消せる。読めない人には404を返す。保存、付け外し、消去、閲覧を監査に残す。
+  - ファイルが付いた活動、組織、人物、リード、商談、案件、キャンペーン、備品と施設、取引前の確認は消せない。活動は409の `activity_referenced`、取引前の確認は409の `screening_referenced` を新しく返し、ほかは今ある理由で断る。
+  - Coreを直接呼ぶ利用側は、`DeleteActivity` と `DeleteScreening` に `isReferenced` を渡し、ほかの記録を消すユースケースの `isReferenced` にも `IsReferencedByFiles` の答えを含める。
 - 互換性のない変更。営業目標の見通しを、会社全体のほか、組織と担当者の目標でも出せるようにし、実績を、受注の台帳でなく、受注の段階にいる商談から数えるようにした（`.docs/decisions/042-count-target-actuals-from-won-opportunities.md`）。APIは `GET /api/commerce/targets/:target/outlook` と `/api/commerce/targets/snapshots`、MCPは `target_outlook`、`target_snapshot_records`、`target_snapshot_save`。
   - 更新の前に、名前が `target_actuals_from_opportunities` で終わるmigrationを当て、続けて配備する。見込みの写しの表を作り直し、前の写しは全て残る。当ててから新しい版を配備するまで、前の版では写しを取れない。
   - 実績は、期日（`close_on`）が期間に入る、受注の段階の商談の金額をそのまま、見込みは、進行中の商談の金額に段階の確度を掛けて数える。これまで見込みに入っていた受注の段階の商談は、実績に移る。受注の合計と商談の金額が違えば、商談の金額を直す。

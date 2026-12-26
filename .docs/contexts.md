@@ -87,7 +87,7 @@
 
 - goal。objective。会社と組織の期間ごとの目標、指標の定義と目標値の版、実績値と根拠、閲覧の範囲。Companyの人と組織の正本とは分け、業務の分類として持つ。
 - asset。equipment、booking、license、vehicle。個体の状態と貸与先と点検の結果、施設ごとの時間枠と予約者、ソフトウェアの契約の席数と従業員への割当と回収、社用車の登録番号と検査と保険の満了の日。
-- knowledge。document。文書の版と閲覧者、引用した原資料、照合の結果。announcement。会社から従業員への告知の版、掲載した日に固定した対象者、確認と未確認の人に知らせた記録。
+- knowledge。document。文書の版と閲覧者、引用した原資料、照合の結果。file。記録に付けるファイルの版と、付いている記録。見られる人と直せる人は付いた記録の権限で決め、記録の持ち主には、ファイルが付いているかの真偽だけを渡す。announcement。会社から従業員への告知の版、掲載した日に固定した対象者、確認と未確認の人に知らせた記録。
 - app。collection。現場で定義するアプリ、項目と参照、レコード、公開版、アクセスの範囲。
 
 記録の公開範囲は知識管理が持つ。人事発令や承認の効力は各業務の正本で判定する。業界固有のモデルは外部で開発する。
@@ -98,7 +98,7 @@
 
 利用者から見える名前もcontextの名前にそろえた。旧名は受け付けない。
 
-- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`organization`、`person`、`affiliation`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`target`、`project`、`plan`、`routine`、`journal`、`budget`、`fixed-asset`、`tax`、`invoice`、`expense`、`regulation`、`equipment`、`booking`、`license`、`objective`、`document`、`announcement`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-prerequisites.ts` が持つ。止めた機能は、APIが404で断り、リモートMCPの道具の一覧からも消える。
+- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`organization`、`person`、`affiliation`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`target`、`project`、`plan`、`routine`、`journal`、`budget`、`fixed-asset`、`tax`、`invoice`、`expense`、`regulation`、`equipment`、`booking`、`license`、`objective`、`document`、`file`、`announcement`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-prerequisites.ts` が持つ。止めた機能は、APIが404で断り、リモートMCPの道具の一覧からも消える。
 - 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`plan:`、`routine:`、`collection:`、`document:`、`announcement:`、`organization:`、`person:`、`counterparty:`、`equipment:`、`license:`、`objective:`、`target:`、`budget:`、`regulation:`。固定資産は `fixed_asset:` で、権限のキーに `-` を使えないため `_` で区切る。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
 - MCPの道具の名前もcontextの名前。`collection_search`、`project_records`、`plan_phase_records`、`budget_records`、`fixed_asset_records`、`regulation_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
 

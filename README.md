@@ -61,6 +61,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [備品と施設](.docs/features/asset/assets.md)                              | `equipment`、`booking`                             | 貸与、棚卸し、修理、廃棄、施設予約                                               |
 | [ソフトウェアの契約と割当](.docs/features/asset/licenses.md)              | `license`                                          | 席数、更新日、従業員への割当と回収、在籍しない人の割当                           |
 | [知識管理](.docs/features/knowledge/knowledge.md)                         | `document`                                         | 文書、議事録、出典付き要約と照合                                                 |
+| [記録に付けるファイル](.docs/features/knowledge/files.md)                 | `file`                                             | 商談や取引先などに付けるファイルの版、差し替え、付け先                           |
 | [社内告知](.docs/features/knowledge/announcements.md)                     | `announcement`                                     | 対象者を固定した告知、確認の記録、未確認の人への通知                             |
 | [現場アプリ](.docs/features/app/connected-apps.md)                        | `collection`                                       | 項目定義、従業員参照、レコード検索と訂正                                         |
 
