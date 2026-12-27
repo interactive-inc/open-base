@@ -108,7 +108,7 @@ async function setup(steps: ReadonlyArray<unknown>) {
       excluded: await people("system_decision_task_exclusions", "excluded_account_id"),
     }
   }
-  return { as, path, decide, reassign, delegate, current }
+  return { as, path, id, at: fixture.at, decide, reassign, delegate, current }
 }
 
 const pending = { status: 200, body: { status: "pending" } }
@@ -201,5 +201,69 @@ test("出し直した申請は、前の版で判断した人を外さない", as
 
   expect(await f.decide(2)).toMatchObject(pending)
   expect(await f.current()).toEqual({ key: "second", candidates: [1], excluded: [0, 2] })
+  expect(await f.decide(1)).toMatchObject(approved)
+})
+
+test("一件の版だけを任せ、ほかの申請や出し直した版の閲覧と判断は任せない", async () => {
+  const f = await setup([stepOf("first", [1])])
+  const delegation = "company/approval-delegations"
+  const application = { number: f.id, version: 1 }
+  const body = {
+    application,
+    delegate_employee_code: "REVIEWER_2",
+    starts_at: f.at.toISOString(),
+    ends_at: new Date(f.at.getTime() + 600_000).toISOString(),
+  }
+  expect((await f.as(2, f.path)).status).toBe(403)
+  expect((await f.as(1, delegation, { ...body, application: { number: f.id } })).status).toBe(400)
+  expect(
+    (await f.as(1, delegation, { ...body, application: { number: f.id, version: 2 } })).status,
+  ).toBe(404)
+  expect((await f.as(1, delegation, { ...body, template_code: "wrong" })).status).toBe(404)
+  expect(
+    (await f.as(1, delegation, { ...body, delegate_employee_code: "REVIEWER_0" })).status,
+  ).toBe(404)
+  expect((await f.as(0, delegation, body)).status).toBe(404)
+
+  const created = await f.as(1, delegation, body)
+  expect(created.status).toBe(201)
+  expect(await created.json()).toMatchObject({ ...body, template_code: "two.steps" })
+  for (const index of [1, 2]) {
+    expect(await (await f.as(index, delegation)).json()).toMatchObject({
+      data: [{ application, template_code: "two.steps", can_delete: index === 1 }],
+    })
+  }
+  expect((await f.as(1, delegation, body)).status).toBe(409)
+  expect(await (await f.as(2, f.path)).json()).toMatchObject({ can_decide: true })
+  // 委任された人が同じ判断を別の人に回すことはできない。
+  expect(
+    (await f.as(2, delegation, { ...body, delegate_employee_code: "REVIEWER_3" })).status,
+  ).toBe(404)
+  const another = await f.as(0, applications, {
+    template_code: "two.steps",
+    payload: { amount: 500 },
+  })
+  const { id } = z.object({ id: z.number() }).parse(await another.json())
+  expect((await f.as(2, `${applications}/${id}`)).status).toBe(403)
+  expect(await f.decide(2, "reject")).toMatchObject(pending)
+  expect((await f.as(0, `${f.path}/resubmit`, { payload: { amount: 500 } })).status).toBe(200)
+  expect((await f.as(2, f.path)).status).toBe(403)
+  expect(await f.decide(2)).toMatchObject(forbidden)
+  expect((await f.as(1, delegation, body)).status).toBe(404)
+  expect(await f.decide(1)).toMatchObject(approved)
+})
+
+test("代理を認めない段階は申請を指定した委任を断り、手続き全体を任せても代理には見せない", async () => {
+  const f = await setup([stepOf("first", [1], { allow_delegation: false })])
+  const result = await f.as(1, "company/approval-delegations", {
+    application: { number: f.id, version: 1 },
+    delegate_employee_code: "REVIEWER_2",
+    starts_at: f.at.toISOString(),
+    ends_at: new Date(f.at.getTime() + 600_000).toISOString(),
+  })
+  expect(result.status).toBe(404)
+  expect((await f.delegate(1, 2)).status).toBe(201)
+  expect((await f.as(2, f.path)).status).toBe(403)
+  expect(await f.decide(2)).toMatchObject(forbidden)
   expect(await f.decide(1)).toMatchObject(approved)
 })

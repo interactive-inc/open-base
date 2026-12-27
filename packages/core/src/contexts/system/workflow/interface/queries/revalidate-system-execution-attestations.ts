@@ -59,6 +59,7 @@ export class RevalidateSystemExecutionAttestations {
               WHERE delegation.id = attestation.delegation_id
                 AND delegation.delegator_account_id = attestation.represented_account_id
                 AND delegation.delegate_account_id = attestation.actor_account_id
+                AND delegation.revoked_at IS NULL
                 AND ${new EffectiveDelegationSql().execute({ at: input.executedAt })}
             )
           )`,

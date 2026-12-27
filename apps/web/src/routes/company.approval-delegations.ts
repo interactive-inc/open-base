@@ -1,6 +1,9 @@
 import { BadRequestError, InternalError, NotFoundError, UnauthorizedError } from "@/lib/errors"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
+import { ApplicationSubjectValue } from "@open-base/core/company/procedure/domain/values/application-subject.value"
+import { ReadDelegableProposal } from "@open-base/core/system/workflow/interface/queries/read-delegable-proposal"
+import { ReadProposalNumbers } from "@open-base/core/system/workflow/interface/queries/read-proposal-numbers"
 import { ListDelegations } from "@open-base/core/system/workflow/interface/queries/list-delegations"
 import { createApprovalDelegation } from "@/api/http/application-requests/create-approval-delegation"
 import { requireActiveActor } from "@/api/http/application-requests/require-active-actor"
@@ -14,7 +17,10 @@ import { toHttpException } from "@/lib/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const delegationSchema = z.object({
+const delegationSchema = z.strictObject({
+  application: z
+    .strictObject({ number: z.number().int().positive(), version: z.number().int().positive() })
+    .optional(),
   delegate_employee_code: z.string().min(1).max(64),
   template_code: z.string().min(1).max(64).nullable().default(null),
   starts_at: z.string().datetime({ offset: true }),
@@ -41,6 +47,18 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
     throw new InternalError("failed to resolve delegation actors", { cause: participants })
   }
   const byAccount = new Map(participants.map((participant) => [participant.accountId, participant]))
+  const applicationNumbers = await new ReadProposalNumbers(c).execute({
+    seriesIds: rows.flatMap((row) =>
+      row.subject?.context === ApplicationSubjectValue.TYPE.context &&
+      row.subject.kind === ApplicationSubjectValue.TYPE.kind
+        ? [row.subject.id]
+        : [],
+    ),
+  })
+  if (applicationNumbers instanceof ApplicationError) {
+    throw toHttpException(applicationNumbers)
+  }
+  const at = new Date(c.env.NOW ?? Date.now())
 
   return c.json(
     {
@@ -66,11 +84,19 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
                   name: delegate.employeeName,
                 },
           template_code: row.procedureKey,
+          ...(row.subject === null
+            ? {}
+            : {
+                application: {
+                  number: applicationNumbers.get(row.subject.id) ?? null,
+                  version: Number(row.subject.version),
+                },
+              }),
           starts_at: row.startsAt.toISOString(),
           ends_at: row.endsAt.toISOString(),
           cancelled_at: row.revokedAt?.toISOString() ?? null,
           created_at: row.createdAt.toISOString(),
-          can_delete: row.delegatorAccountId === accountId && row.revokedAt === null,
+          can_delete: row.canRevoke({ delegatorAccountId: accountId, at }),
         }
       }),
     },
@@ -124,8 +150,30 @@ export const POST = factory.createHandlers(
       throw new NotFoundError("active delegate employee not found")
     }
     const delegatorAccountId = await requireActiveActor(c, session.accountId)
-    let procedureKey = null
-    if (body.template_code !== null) {
+    const target =
+      body.application === undefined
+        ? undefined
+        : await new ReadDelegableProposal(c).execute({
+            number: body.application.number,
+            version: body.application.version,
+            type: ApplicationSubjectValue.TYPE,
+            delegatorAccountId,
+            delegateAccountId,
+            at: createdAt,
+          })
+    if (target instanceof ApplicationError) {
+      throw toHttpException(target)
+    }
+    if (
+      target === null ||
+      (target !== undefined &&
+        body.template_code !== null &&
+        body.template_code !== target.procedureKey)
+    ) {
+      throw new NotFoundError("delegable application not found")
+    }
+    let procedureKey = target?.procedureKey ?? null
+    if (body.template_code !== null && target === undefined) {
       const readSystemProcedure = new ReadSystemProcedure(c)
       const procedure = await readSystemProcedure.execute({ key: body.template_code })
       if (procedure instanceof Error) {
@@ -140,6 +188,8 @@ export const POST = factory.createHandlers(
       delegatorAccountId,
       delegateAccountId,
       procedureKey,
+      subject: target?.subject,
+      pendingTask: target?.pendingTask,
       startsAt,
       endsAt,
       createdAt,
@@ -150,6 +200,7 @@ export const POST = factory.createHandlers(
         id: created.number,
         delegate_employee_code: body.delegate_employee_code,
         template_code: created.procedureKey,
+        ...(target === undefined ? {} : { application: body.application }),
         starts_at: created.startsAt.toISOString(),
         ends_at: created.endsAt.toISOString(),
         created_at: created.createdAt.toISOString(),

@@ -1,6 +1,6 @@
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import { EffectiveDelegationSql } from "@open-base/core/system/workflow/interface/queries/effective-delegation-sql"
+import { PendingDecisionSql } from "@open-base/core/system/workflow/interface/queries/pending-decision-sql"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -70,11 +70,6 @@ export class ReadSystemWorkflowReferences {
           ? sql`1 = 1`
           : sql`(proposal.created_by_account_id = ${actor}
           OR EXISTS (
-            SELECT 1 FROM system_decision_task_candidates AS candidate
-            WHERE candidate.case_id = workflow_case.id
-              AND candidate.candidate_account_id = ${actor}
-          )
-          OR EXISTS (
             SELECT 1 FROM system_human_attestations AS attestation
             WHERE attestation.case_id = workflow_case.id
               AND (
@@ -82,17 +77,7 @@ export class ReadSystemWorkflowReferences {
                 OR attestation.represented_account_id = ${actor}
               )
           )
-          OR EXISTS (
-            SELECT 1
-            FROM system_delegations AS delegation
-            WHERE delegation.delegate_account_id = ${actor}
-              AND ${new EffectiveDelegationSql().execute({ at: input.at })}
-              AND EXISTS (
-                SELECT 1 FROM system_decision_task_candidates AS delegated_candidate
-                WHERE delegated_candidate.case_id = workflow_case.id
-                  AND delegated_candidate.candidate_account_id = delegation.delegator_account_id
-              )
-          ))`
+          OR ${new PendingDecisionSql().execute({ actorAccountId: actor, at: input.at, expectedTask: null })})`
 
         const rows = await toD1Statement(
           this.c.env.DB,

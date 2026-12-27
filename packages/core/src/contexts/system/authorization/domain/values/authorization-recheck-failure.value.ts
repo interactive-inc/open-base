@@ -2,6 +2,8 @@ type Props = Readonly<{ cause: unknown }>
 
 /** 保存と同じバッチの再照合が拒否したときに、DBの失敗へ残る目印。`read` は `AuthorizeSystemRead` の確かめ。 */
 const markers = {
+  delegated:
+    /(?:bad JSON path:|JSON path error near)\s*['"]system_delegated_authorization_changed['"]/i,
   machine:
     /(?:bad JSON path:|JSON path error near)\s*['"]system_machine_authorization_changed['"]/i,
   read: /(?:bad JSON path:|JSON path error near)\s*['"]system_read_authorization_changed['"]/i,

@@ -155,6 +155,32 @@ export const applicationCases: ReadonlyArray<ToolCase> = [
     },
   },
   {
+    tool: "approval_delegations_create",
+    args: {
+      application: { number: 5, version: 2 },
+      delegate_employee_code: "E002",
+      starts_at: "2026-11-01T00:00:00+09:00",
+      ends_at: "2026-11-08T00:00:00+09:00",
+    },
+    rejectedArgs: [
+      {
+        application: { number: 5 },
+        delegate_employee_code: "E002",
+        starts_at: "2026-11-01T00:00:00+09:00",
+        ends_at: "2026-11-08T00:00:00+09:00",
+      },
+    ],
+    method: "POST",
+    path: "/company/approval-delegations",
+    body: {
+      application: { number: 5, version: 2 },
+      delegate_employee_code: "E002",
+      template_code: null,
+      starts_at: "2026-11-01T00:00:00+09:00",
+      ends_at: "2026-11-08T00:00:00+09:00",
+    },
+  },
+  {
     tool: "approval_delegations_revoke",
     args: { delegation_id: "5" },
     rejectedArgs: [{ delegation_id: "1/approve" }, { delegation_id: "0" }],

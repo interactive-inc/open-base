@@ -4,6 +4,10 @@
  */
 export const publishedOperations: ReadonlyMap<string, string> = new Map([
   [
+    "packages/core/src/contexts/system/authorization/interface/queries/authorize-delegated-role-change.ts",
+    "ロール管理の委任を持つ導入先が、変更の前と保存のバッチで本人、所属、委任範囲を確かめる",
+  ],
+  [
     "packages/core/src/contexts/compliance/whistleblowing/interface/operations/whistleblowing-content-reseal.ts",
     "通報の中身の鍵を替えるとき、配備を運用する人が呼ぶ",
   ],

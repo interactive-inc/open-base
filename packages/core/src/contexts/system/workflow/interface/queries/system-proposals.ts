@@ -1,5 +1,7 @@
 import { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
 import { EffectiveDelegationSql } from "@open-base/core/system/workflow/interface/queries/effective-delegation-sql"
+import { PendingDecisionSql } from "@open-base/core/system/workflow/interface/queries/pending-decision-sql"
+import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import type { SystemDecisionTaskView } from "@open-base/core/system/workflow/domain/values/system-decision-task-view.value"
@@ -171,6 +173,7 @@ export class SystemProposals {
       listAttestations: this.listAttestations.bind(this),
       listTasks: this.listTasks.bind(this),
       findDelegation: this.findDelegation.bind(this),
+      isPendingDecider: this.isPendingDecider.bind(this),
       listTaskCandidateAccountIds: this.listTaskCandidateAccountIds.bind(this),
     })
   }
@@ -294,29 +297,13 @@ export class SystemProposals {
       }
 
       if (input.actorAccountId !== null) {
-        const actor = input.actorAccountId
-        const at = input.at.getTime()
-
-        conditions.push(sql`EXISTS (
-          SELECT 1
-          FROM system_decision_tasks AS inbox_task
-          JOIN system_decision_task_candidates AS candidate
-            ON candidate.case_id = inbox_task.case_id
-           AND candidate.task_key = inbox_task.task_key
-           AND candidate.round = inbox_task.round
-          WHERE inbox_task.case_id = workflow_case.id
-            AND inbox_task.outcome IS NULL
-            AND (candidate.eligible_from IS NULL OR candidate.eligible_from <= ${at})
-            AND (
-              candidate.candidate_account_id = ${actor}
-              OR EXISTS (
-                SELECT 1 FROM system_delegations AS delegation
-                WHERE delegation.delegator_account_id = candidate.candidate_account_id
-                  AND delegation.delegate_account_id = ${actor}
-                  AND ${new EffectiveDelegationSql().execute({ at: input.at })}
-              )
-            )
-        )`)
+        conditions.push(
+          new PendingDecisionSql().execute({
+            actorAccountId: input.actorAccountId,
+            at: input.at,
+            expectedTask: null,
+          }),
+        )
       }
 
       if (input.statuses !== null) {
@@ -453,6 +440,34 @@ export class SystemProposals {
       return cause instanceof Error
         ? cause
         : new Error("failed to list System decision tasks", { cause })
+    }
+  }
+
+  /** 申請を開いた時と同じ段階で、本人の判断か代理の判断をまだ受け付けるか。 */
+  async isPendingDecider(
+    input: Readonly<{
+      caseId: string
+      taskKey: string
+      round: number
+      actorAccountId: string
+      at: Date
+    }>,
+  ): Promise<boolean | Error> {
+    try {
+      return await checkCondition(
+        this.c.env.DB,
+        sql`EXISTS (
+        SELECT 1 FROM system_cases AS workflow_case
+        WHERE workflow_case.id = ${input.caseId}
+          AND ${new PendingDecisionSql().execute({
+            actorAccountId: input.actorAccountId,
+            at: input.at,
+            expectedTask: { key: input.taskKey, round: input.round },
+          })}
+      )`,
+      )
+    } catch (cause) {
+      return new Error("failed to read pending decision", { cause })
     }
   }
 

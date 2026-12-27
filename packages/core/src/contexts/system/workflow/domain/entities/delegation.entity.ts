@@ -15,6 +15,8 @@ type Props = Readonly<{
    * 効く案件の対象と、その版。null なら案件で限らない。手続きと両方を渡すと、どちらにも合う判断だけに効く。
    */
   subject: WorkflowCaseEntity["subject"] | null
+  /** 申請を指定して委任するとき、保存まで変わってはいけない判断段階。委任の範囲そのものは対象の版で決める。 */
+  pendingTask?: Readonly<{ caseId: string; key: string; round: number }>
   startsAt: Date
   /** この時刻からは効かない。 */
   endsAt: Date
@@ -30,6 +32,7 @@ export class DelegationEntity {
   readonly delegateAccountId: Props["delegateAccountId"]
   readonly procedureKey: Props["procedureKey"]
   readonly subject: Props["subject"]
+  readonly pendingTask: Props["pendingTask"]
   readonly startsAt: Props["startsAt"]
   readonly endsAt: Props["endsAt"]
   readonly createdAt: Props["createdAt"]
@@ -42,6 +45,7 @@ export class DelegationEntity {
     this.delegateAccountId = props.delegateAccountId
     this.procedureKey = props.procedureKey
     this.subject = props.subject
+    this.pendingTask = props.pendingTask
     this.startsAt = props.startsAt
     this.endsAt = props.endsAt
     this.createdAt = props.createdAt
@@ -52,7 +56,10 @@ export class DelegationEntity {
   static create(
     props: Omit<Props, "number" | "revokedAt">,
   ): DelegationEntity | InvalidSystemWorkflowError {
-    if (props.delegatorAccountId === props.delegateAccountId) {
+    if (
+      props.delegatorAccountId === props.delegateAccountId ||
+      (props.pendingTask !== undefined && (props.subject === null || props.procedureKey === null))
+    ) {
       return new InvalidSystemWorkflowError("invalid_shape")
     }
 
@@ -62,13 +69,19 @@ export class DelegationEntity {
   }
 
   /** 任せた本人が、終わりまでの間に一度だけ取り消せる。 */
-  revoke(
-    props: Readonly<{ delegatorAccountId: string; at: Date }>,
-  ): DelegationEntity | InvalidSystemWorkflowError {
-    return props.delegatorAccountId === this.delegatorAccountId &&
+  canRevoke(props: Readonly<{ delegatorAccountId: string; at: Date }>): boolean {
+    return (
+      props.delegatorAccountId === this.delegatorAccountId &&
       this.revokedAt === null &&
       props.at >= this.createdAt &&
       props.at <= this.endsAt
+    )
+  }
+
+  revoke(
+    props: Readonly<{ delegatorAccountId: string; at: Date }>,
+  ): DelegationEntity | InvalidSystemWorkflowError {
+    return this.canRevoke(props)
       ? new DelegationEntity({ ...this, revokedAt: props.at })
       : new InvalidSystemWorkflowError("invalid_transition")
   }

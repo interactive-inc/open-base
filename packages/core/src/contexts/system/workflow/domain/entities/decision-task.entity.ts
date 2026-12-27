@@ -124,12 +124,11 @@ export class DecisionTaskEntity {
       return new InvalidSystemWorkflowError("attestation_mismatch")
     }
 
+    const decided = this.deciderAccountIds
+
     if (
-      this.attestations.some(
-        (previous) =>
-          previous.actorAccountId === attestation.actorAccountId ||
-          previous.representedAccountId === attestation.representedAccountId,
-      )
+      decided.includes(attestation.actorAccountId) ||
+      decided.includes(attestation.representedAccountId)
     ) {
       return new InvalidSystemWorkflowError("duplicate_attestation")
     }

@@ -6,6 +6,7 @@ import { CreateDelegation } from "@open-base/core/system/workflow/application/cr
 import { RevokeDelegation } from "@open-base/core/system/workflow/application/revoke-delegation"
 import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import { DelegationRepository } from "@open-base/core/system/workflow/infrastructure/repositories/delegation.repository"
+import { ReadDelegableProposal } from "@open-base/core/system/workflow/interface/queries/read-delegable-proposal"
 import { ListDelegations } from "@open-base/core/system/workflow/interface/queries/list-delegations"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
@@ -250,4 +251,67 @@ test("手続きと案件を両方限った委任は、どちらにも合う案�
     expect(await decide(caseId)).toBeInstanceOf(Error)
   }
   expect(await decide(cases[0]!)).toEqual({ caseStatus: "approved", taskOutcome: "approved" })
+})
+
+test("申請の委任を保存する前に取り下げや段階の変更があれば、委任を残さない", async () => {
+  const f = await createFixture()
+  const at = new Date(120)
+  const driver = createWorkflowDriver(f.context)
+  const started = await driver.start({
+    procedureKey: change,
+    procedureRevision: 1,
+    body: {},
+    createdByAccountId: creator,
+    createdAt: at,
+    firstTask: {
+      key: "review",
+      requiredApprovals: 1,
+      openedAt: at,
+      dueAt: null,
+      excludedAccountIds: [],
+      candidates: [
+        {
+          accountId: delegator,
+          source: "primary",
+          evidenceContext: "authority",
+          evidenceKind: "qualification",
+          evidenceId: "evidence",
+          evidenceVersion: "1",
+          eligibilityDigest: null,
+          eligibleFrom: null,
+          resolvedAt: at,
+        },
+      ],
+    },
+  })
+  if (started instanceof Error) {
+    throw started
+  }
+  const scope = await new ReadDelegableProposal(f.context).execute({
+    number: started.number,
+    version: 1,
+    type: { context: "company", kind: "application" },
+    delegatorAccountId: delegator,
+    delegateAccountId: delegate,
+    at,
+  })
+  if (scope === null || scope instanceof Error) {
+    throw scope ?? new Error("missing delegation target")
+  }
+  const request = { ...scope, createdAt: at, startsAt: at }
+  expect(
+    await f.create({ ...request, pendingTask: { ...scope.pendingTask, round: 2 } }),
+  ).toMatchObject({ code: "delegation_target_changed" })
+  expect(await f.create({ ...request, subject: { ...scope.subject, version: "2" } })).toMatchObject(
+    { code: "delegation_target_changed" },
+  )
+  expect(await f.create({ ...request, procedureKey: transfer })).toMatchObject({
+    code: "delegation_target_changed",
+  })
+  expect(await f.create({ ...request, subject: undefined })).toMatchObject({
+    reason: "invalid_shape",
+  })
+  await driver.cancel(started.workflowCase.id, new Date(130))
+  expect(await f.create(request)).toMatchObject({ code: "delegation_target_changed" })
+  expect(await new ListDelegations(f.context).execute({ accountId: delegate })).toEqual([])
 })
