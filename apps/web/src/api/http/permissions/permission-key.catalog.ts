@@ -47,6 +47,7 @@ import { FIXED_ASSET_PERMISSION_KEYS } from "@open-base/core/accounting/fixed-as
 import { REGULATION_PERMISSION_KEYS } from "@open-base/core/governance/regulation/permissions"
 import { SHAREHOLDER_PERMISSION_KEYS } from "@open-base/core/governance/shareholder/permissions"
 import { RESOLUTION_PERMISSION_KEYS } from "@open-base/core/governance/resolution/permissions"
+import { FEEDBACK_PERMISSION_KEYS } from "@open-base/core/support/feedback/permissions"
 import { INQUIRY_PERMISSION_KEYS } from "@open-base/core/support/inquiry/permissions"
 import { PRIVACY_PERMISSION_KEYS } from "@open-base/core/compliance/privacy/permissions"
 import { INCIDENT_PERMISSION_KEYS } from "@open-base/core/compliance/incident/permissions"
@@ -117,6 +118,7 @@ const PERMISSION_KEYS = [
   ...REGULATION_PERMISSION_KEYS,
   ...SHAREHOLDER_PERMISSION_KEYS,
   ...RESOLUTION_PERMISSION_KEYS,
+  ...FEEDBACK_PERMISSION_KEYS,
   ...INQUIRY_PERMISSION_KEYS,
   ...PRIVACY_PERMISSION_KEYS,
   ...INCIDENT_PERMISSION_KEYS,

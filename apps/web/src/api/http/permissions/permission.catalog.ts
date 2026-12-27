@@ -46,6 +46,7 @@ import { FIXED_ASSET_PERMISSION_ENTRIES } from "@open-base/core/accounting/fixed
 import { REGULATION_PERMISSION_ENTRIES } from "@open-base/core/governance/regulation/permissions"
 import { SHAREHOLDER_PERMISSION_ENTRIES } from "@open-base/core/governance/shareholder/permissions"
 import { RESOLUTION_PERMISSION_ENTRIES } from "@open-base/core/governance/resolution/permissions"
+import { FEEDBACK_PERMISSION_ENTRIES } from "@open-base/core/support/feedback/permissions"
 import { INQUIRY_PERMISSION_ENTRIES } from "@open-base/core/support/inquiry/permissions"
 import { PRIVACY_PERMISSION_ENTRIES } from "@open-base/core/compliance/privacy/permissions"
 import { INCIDENT_PERMISSION_ENTRIES } from "@open-base/core/compliance/incident/permissions"
@@ -132,6 +133,7 @@ export const PERMISSION_CATALOG = [
   ...REGULATION_PERMISSION_ENTRIES,
   ...SHAREHOLDER_PERMISSION_ENTRIES,
   ...RESOLUTION_PERMISSION_ENTRIES,
+  ...FEEDBACK_PERMISSION_ENTRIES,
   ...INQUIRY_PERMISSION_ENTRIES,
   ...PRIVACY_PERMISSION_ENTRIES,
   ...INCIDENT_PERMISSION_ENTRIES,
