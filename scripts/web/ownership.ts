@@ -165,6 +165,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
     "resolution-articles",
     "resolution-inspections",
   ],
+  "support/feedback": ["feedback"],
   "support/inquiry": ["inquiries"],
   "compliance/privacy": ["privacy-requests", "privacy-provisions", "privacy-notices"],
   "compliance/incident": ["incidents", "incident-deadlines"],

@@ -28,6 +28,7 @@ export const featureSlugs = [
   "external-organizations",
   "external-people",
   "facility-bookings",
+  "feedback",
   "files",
   "fixed-assets",
   "identity",

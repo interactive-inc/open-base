@@ -39,6 +39,7 @@ import { registerObjectiveTools } from "@/mcp/tools/objective"
 import { registerOpportunityStageTools } from "@/mcp/tools/opportunity-stage"
 import { registerTargetTools } from "@/mcp/tools/target"
 import { registerBudgetTools } from "@/mcp/tools/budget"
+import { registerFeedbackTools } from "@/mcp/tools/feedback"
 import { registerFileTools } from "@/mcp/tools/file"
 import { registerFixedAssetTools } from "@/mcp/tools/fixed-asset"
 import { registerRegulationTools } from "@/mcp/tools/regulation"
@@ -107,6 +108,7 @@ const featureTools = [
   ["signature", registerSignatureTools],
   ["lead", registerLeadTools],
   ["campaign", registerCampaignTools],
+  ["feedback", registerFeedbackTools],
   ["inquiry", registerInquiryTools],
   ["privacy", registerPrivacyTools],
   ["incident", registerIncidentTools],

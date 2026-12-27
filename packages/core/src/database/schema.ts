@@ -132,6 +132,11 @@ import {
   resolutionWrittenRevisions,
 } from "@open-base/core/database/schema/governance/resolution"
 import {
+  feedbackLabelRevisions,
+  feedbackReplies,
+  feedbackRevisions,
+} from "@open-base/core/database/schema/support/feedback"
+import {
   inquiryEntries,
   inquiryErasures,
   inquiryHarassmentRevisions,
@@ -433,6 +438,9 @@ export const schema = {
   resolutionWrittenConsents,
   resolutionInspectionRevisions,
   resolutionLegacyRevisions,
+  feedbackRevisions,
+  feedbackReplies,
+  feedbackLabelRevisions,
   inquiryRevisions,
   inquiryEntries,
   inquiryLinkRevisions,

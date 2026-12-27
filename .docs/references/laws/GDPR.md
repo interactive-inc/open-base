@@ -28,6 +28,7 @@ features:
   - payment-requests
   - activities
   - inquiries
+  - feedback
   - surveys
   - notifications-and-integrations
   - observability

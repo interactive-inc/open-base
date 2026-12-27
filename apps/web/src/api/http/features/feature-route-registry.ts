@@ -69,6 +69,7 @@ export const featureRouteRegistry: Readonly<
       "/governance/resolution-articles",
       "/governance/resolution-inspections",
     ],
+    feedback: ["/support/feedback"],
     inquiry: ["/support/inquiries"],
     privacy: [
       "/compliance/privacy-requests",

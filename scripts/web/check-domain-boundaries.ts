@@ -163,6 +163,7 @@ const dependencies: Record<string, readonly string[]> = {
     "company/profile",
     "system/identity",
   ],
+  "support/feedback": [],
   "support/inquiry": [
     "system/identity",
     "system/authorization",
