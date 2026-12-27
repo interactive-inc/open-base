@@ -59,6 +59,58 @@ reviewed: 2026-12-19
 - アカウントの一覧と詳細が返すロール（`role_keys`）は、本人に付けたものだけとする。グループから来たものは、アカウントのロールの一覧で `group_id` と一緒に返す。本人が見る自分のプロフィールの `role_keys` には、グループから来たものも入る。
 - 権限の付与は[[ai-authority|AIの代理実行と例外権限]]の規則に従う。AIが自分の権限を追加、延長、承認することはできない。
 
+## グループ内のロール管理を任せる
+
+支店の全員が必要とするロールは支店に付ける。異動しても同じ人に残すロールは本人に付ける。支店内の一部の人だけに閲覧ロールが必要なら、支店の責任者にそのロールの付け外しを任せられる。
+
+一件の委任にはグループ、管理者、ロール、許可時点の権限一覧、有効期間を記録する。二つの支店を兼務するなら、ロールごとに支店別の委任を作る。A支店の委任でB支店だけに所属する担当者を変更できない。[[approvals|代理承認]]を任されても、ロールを付け外しする権限は増えない。
+
+Core の公開照会 `AuthorizeDelegatedRoleChange` は変更を認可し、保存と同時に資格を確かめ直す文を返す。標準の全社向けロール管理APIの利用条件は変わらない。導入先が委任の登録と取消、管理資格の確認、委任に基づく個人別の割り当てと監査の保存を担当する。
+
+- 管理者本人に専用の技術権限を直接付ける。下の例では導入先が定めた `access:assign` を使う。管理者は配布先のロールの全権限も持つ必要がある。グループ経由だけの管理権限、機械用資格情報、本人への付け外しは使えない。
+- 対象は現在有効な人のアカウントで、`system_group_members` が委任先グループの一員と認める人に限る。部署は配下を含み、チームはそのチームだけが該当する。休職中の人などをさらに絞る場合、導入先でも在籍と資格を確かめる。
+- 許可期間は開始時刻を含み、終了時刻と取消時刻を含まない。承認後に権限が一つでも増減したロール、機微・管理の区分、専用の管理権限を含むロール、対象を限ったロールは渡せない。IAM の権限、`system:admin`、`account:manage`、`personal_data:erase` も断る。
+- 解除には `change: { kind: "revoke", binding }` を渡す。`binding` は外す割り当ての保存済みの `delegationId`、`groupId`、`accountId`、`roleId` で、四つ全てが一致する必要がある。本人への直接付与、ほかの委任やグループ由来の付与は残す。
+
+呼出元は直前に人の再認証を行う。認証結果、管理資格、委任、ロールの区分、解除元はサーバーで確かめた値だけを使う。`authorityAssertions` には、これら導入先が持つ記録の版や取消を検査し、変更があればバッチを止める文を必ず渡す。
+
+```ts
+import { AuthorizeDelegatedRoleChange } from "@open-base/core/system/authorization/interface/queries/authorize-delegated-role-change"
+
+const proof = await new AuthorizeDelegatedRoleChange(context).execute({
+  authentication,
+  stepUpToken,
+  managementPermission: "access:assign",
+  managedGroupIds: appointment.currentGroupIds,
+  targetAccountId: member.accountId,
+  role: { id: role.id, sensitive: role.sensitive, privileged: role.privileged },
+  delegation: {
+    id: grant.id,
+    managerAccountId: grant.managerAccountId,
+    groupId: grant.groupId,
+    roleId: grant.roleId,
+    permissionKeys: grant.approvedPermissionKeys,
+    startsAt: grant.startsAt,
+    endsAt: grant.endsAt,
+    revokedAt: grant.revokedAt,
+  },
+  change: { kind: "grant" },
+  authorityAssertions,
+})
+
+if (proof instanceof Error) {
+  return proof
+}
+
+await context.env.DB.batch([...proof.assertions, saveAssignment, saveAudit])
+```
+
+導入先は `saveAssignment` で同じ要求の再送と競合を判別し、`saveAudit` に本人、委任、対象、ロール、変更前後と理由を残す。書き込み直前に資格が変わったらバッチ全体を取り消し、次の要求で読み直す。資格の再照合での拒否は `AuthorizationRecheckFailureValue` の `rejects("read")`、`rejects("delegated")` と導入先の検査の失敗で見分けられる。
+
+委任で付けたロールには、元の委任と所属の参照を残す。実際に使うたびに、異動、資格の終了、取消、期限、ロールの変更を確認する。無期限の本人割り当てに写すと、この制限が失われる。管理できる人の範囲と、配ったロールが閲覧できる業務記録の範囲は別々に検査する。
+
+別の台帳から現在の資格を解決する導入先は、`@open-base/core/system/authorization/domain/services/delegated-role-management.service` の `new DelegatedRoleManagementService().allows(...)` を呼び、同じ委任範囲を判定できる。この場合、呼出元が本人確認、管理者の資格と対象の所属、権限の保有、保存時の再照合も受け持つ。
+
 ## 法令と保守
 
 - [[AI推進法]]に罰則は無いが、AI事業者ガイドライン第1.2版は外部ツールの制限と意図しない操作を防ぐ権限の設定を求める。この機能はエージェントごとに用途と環境を限った機械用資格情報を発行し、AIが自分の権限を追加、延長、承認できないようにする。

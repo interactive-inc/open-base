@@ -56,44 +56,26 @@ export const GET = factory.createHandlers(
     if (attestations instanceof Error) {
       throw new InternalError("failed to load decisions", { cause: attestations })
     }
-    let participant = attestations.some(
+    const participant = attestations.some(
       (attestation) =>
         attestation.actorAccountId === actorAccountId ||
         attestation.representedAccountId === actorAccountId,
     )
-    let currentCandidate = false
-    let representedAccountId = actorAccountId
-    if (!owner && proposal.status === "pending" && proposal.currentTaskKey !== null) {
-      const candidates = await query.listTaskCandidateAccountIds({
+    const canDecide =
+      !owner &&
+      proposal.status === "pending" &&
+      proposal.currentTaskKey !== null &&
+      (await query.isPendingDecider({
         caseId: proposal.caseId,
         taskKey: proposal.currentTaskKey,
         round: proposal.currentTaskRound ?? 1,
+        actorAccountId,
         at: new Date(c.env.NOW ?? Date.now()),
-      })
-      if (candidates instanceof Error) {
-        throw new InternalError("failed to load decision candidates", { cause: candidates })
-      }
-      currentCandidate = candidates.includes(actorAccountId)
-      if (!currentCandidate) {
-        const delegation = await query.findDelegation({
-          caseId: proposal.caseId,
-          taskKey: proposal.currentTaskKey,
-          round: proposal.currentTaskRound ?? 1,
-          actorAccountId,
-          candidateAccountIds: candidates,
-          at: new Date(c.env.NOW ?? Date.now()),
-        })
-        if (delegation instanceof Error) {
-          throw new InternalError("failed to resolve delegation", { cause: delegation })
-        }
-        currentCandidate = delegation !== null
-        if (delegation !== null) {
-          representedAccountId = delegation.representedAccountId
-        }
-      }
-      participant = participant || currentCandidate
+      }))
+    if (canDecide instanceof Error) {
+      throw new InternalError("failed to load decision candidates", { cause: canDecide })
     }
-    if (!owner && !participant && !session.hasPermission("application:read:all")) {
+    if (!owner && !participant && !canDecide && !session.hasPermission("application:read:all")) {
       throw new ForbiddenError()
     }
     const participants = await resolveCompanyAccountParticipants(c, [
@@ -161,15 +143,7 @@ export const GET = factory.createHandlers(
       zAppApplication.parse({
         id: proposal.number,
         decision_target: toApplicationDecisionTarget(state),
-        can_decide:
-          currentCandidate &&
-          !attestations.some(
-            (attestation) =>
-              attestation.taskKey === proposal.currentTaskKey &&
-              attestation.round === proposal.currentTaskRound &&
-              (attestation.actorAccountId === actorAccountId ||
-                attestation.representedAccountId === representedAccountId),
-          ),
+        can_decide: canDecide,
         template_code: proposal.procedureKey,
         template_name: proposal.title,
         applicant_name: participantNames.get(proposal.createdByAccountId) ?? "",

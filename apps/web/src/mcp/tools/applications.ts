@@ -230,10 +230,13 @@ export function registerApplicationTools(server: McpServer) {
   })
   registerApiTool(server, {
     name: "approval_delegations_create",
-    description: `Delegate my approval qualification to an active employee for a period, optionally for one template. ${intentNote}`,
+    description: `Delegate my own decisions to an active employee for a period. Optionally limit to one template or to one application and version. Use application.number and application.version from id and decision_target.proposal_version. ${intentNote}`,
     annotations: toolAnnotations.write,
     input: {
       delegate_employee_code: z.string().min(1).max(64),
+      application: z
+        .strictObject({ number: z.number().int().positive(), version: z.number().int().positive() })
+        .optional(),
       template_code: z.string().min(1).max(64).nullable().default(null),
       starts_at: z.iso.datetime({ offset: true }),
       ends_at: z.iso.datetime({ offset: true }),

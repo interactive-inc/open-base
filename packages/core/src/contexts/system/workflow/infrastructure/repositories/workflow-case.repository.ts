@@ -322,6 +322,7 @@ export class WorkflowCaseRepository {
         WHERE delegation.id = ${attestation.delegationId}
           AND delegation.delegator_account_id = ${attestation.representedAccountId}
           AND delegation.delegate_account_id = ${attestation.actorAccountId}
+          AND delegation.revoked_at IS NULL
           AND ${new EffectiveDelegationSql().execute({ at: attestation.decidedAt })}
       )`,
       reason: "workflow_delegation_ended",

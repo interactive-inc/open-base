@@ -10,6 +10,7 @@ import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-gua
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import { ActiveAccountIdsSql } from "@open-base/core/system/identity/interface/queries/active-account-ids-sql"
 import { DelegationEntity } from "@open-base/core/system/workflow/domain/entities/delegation.entity"
+import { PendingDecisionSql } from "@open-base/core/system/workflow/interface/queries/pending-decision-sql"
 import { and, asc, eq, gt, isNull, lt, notExists, or, sql, type SQL } from "drizzle-orm"
 
 /** 判断の委任を、番号と範囲と一緒に読み書きする。 */
@@ -17,6 +18,7 @@ export class DelegationRepository {
   private static readonly refusals = {
     delegation_account_unavailable: "delegation account is not an active human",
     delegation_overlap: "delegation period overlaps",
+    delegation_target_changed: "delegation target changed",
     delegation_changed: "delegation was already changed",
   }
 
@@ -63,6 +65,7 @@ export class DelegationRepository {
 
       return new DelegationEntity({
         ...delegation,
+        pendingTask: undefined,
         number: delegation.number ?? results.at(-1)?.results[0]?.number ?? null,
       })
     } catch (cause) {
@@ -121,6 +124,31 @@ export class DelegationRepository {
         condition: sql`(SELECT count(*) FROM ${active}) = 2`,
         reason: "delegation_account_unavailable",
       }),
+      ...(delegation.pendingTask === undefined
+        ? []
+        : [
+            abortUnless({
+              database,
+              condition: sql`EXISTS (
+            SELECT 1 FROM system_cases AS workflow_case
+            JOIN system_proposal_cases AS link ON link.case_id = workflow_case.id
+            JOIN system_proposals AS proposal ON proposal.id = link.proposal_id
+            WHERE workflow_case.id = ${delegation.pendingTask.caseId}
+              AND workflow_case.subject_context = ${delegation.subject?.context ?? null}
+              AND workflow_case.subject_kind = ${delegation.subject?.kind ?? null}
+              AND workflow_case.subject_id = ${delegation.subject?.id ?? null}
+              AND workflow_case.subject_version = ${delegation.subject?.version ?? null}
+              AND proposal.procedure_key = ${delegation.procedureKey}
+              AND ${new PendingDecisionSql().forNewDelegation({
+                delegatorAccountId: delegation.delegatorAccountId,
+                delegateAccountId: delegation.delegateAccountId,
+                at: delegation.createdAt,
+                expectedTask: delegation.pendingTask,
+              })}
+          )`,
+              reason: "delegation_target_changed",
+            }),
+          ]),
       abortUnless({
         database,
         condition: notExists(overlapping),

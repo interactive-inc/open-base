@@ -11,6 +11,7 @@ type Props = Readonly<{
   procedureKey: ProcedureKeyValue["value"] | null
   /** 効く案件の対象と版。省くと案件で限らない。 */
   subject?: NonNullable<DelegationEntity["subject"]>
+  pendingTask?: DelegationEntity["pendingTask"]
   startsAt: Date
   endsAt: Date
   createdAt: Date
@@ -36,6 +37,7 @@ export class CreateDelegation {
       delegateAccountId: props.delegateAccountId,
       procedureKey: props.procedureKey,
       subject: props.subject ?? null,
+      pendingTask: props.pendingTask,
       startsAt: props.startsAt,
       endsAt: props.endsAt,
       createdAt: props.createdAt,

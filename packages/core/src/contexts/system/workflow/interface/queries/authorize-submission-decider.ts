@@ -3,7 +3,7 @@ import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { UnavailableError } from "@open-base/core/lib/errors"
 import { sameJson } from "@open-base/core/lib/utils"
-import { EffectiveDelegationSql } from "@open-base/core/system/workflow/interface/queries/effective-delegation-sql"
+import { PendingDecisionSql } from "@open-base/core/system/workflow/interface/queries/pending-decision-sql"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { sql, type SQL } from "drizzle-orm"
 
@@ -69,32 +69,7 @@ export class AuthorizeSubmissionDecider {
             WHERE attestation.case_id = workflow_case.id
               AND ${accountId} IN (attestation.actor_account_id, attestation.represented_account_id)
           )
-          OR EXISTS (
-            SELECT 1 FROM system_decision_tasks AS task
-            JOIN system_decision_task_candidates AS candidate
-              ON candidate.case_id = task.case_id
-             AND candidate.task_key = task.task_key
-             AND candidate.round = task.round
-            WHERE task.case_id = workflow_case.id
-              AND task.outcome IS NULL
-              AND (candidate.eligible_from IS NULL OR candidate.eligible_from <= ${at.getTime()})
-              AND (
-                candidate.candidate_account_id = ${accountId}
-                OR (task.delegation_policy = 'allowed' AND EXISTS (
-                  SELECT 1 FROM system_delegations AS delegation
-                  WHERE delegation.delegator_account_id = candidate.candidate_account_id
-                    AND delegation.delegate_account_id = ${accountId}
-                    AND ${new EffectiveDelegationSql().execute({ at })}
-                    AND NOT EXISTS (
-                      SELECT 1 FROM system_decision_task_exclusions AS exclusion
-                      WHERE exclusion.case_id = task.case_id
-                        AND exclusion.task_key = task.task_key
-                        AND exclusion.round = task.round
-                        AND exclusion.excluded_account_id = ${accountId}
-                    )
-                ))
-              )
-          )
+          OR ${new PendingDecisionSql().execute({ actorAccountId: accountId, at, expectedTask: null })}
         )
     )`
   }

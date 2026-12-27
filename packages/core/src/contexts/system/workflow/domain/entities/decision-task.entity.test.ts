@@ -152,6 +152,19 @@ describe("判断を足す", () => {
     })
   })
 
+  test("代理での判断後に委ねた人と判断した人の立場を入れ替えても一票に限る", () => {
+    for (const vote of [
+      { by: "a", for: "b" },
+      { by: "a", for: "c" },
+      { by: "d", for: "b" },
+    ]) {
+      const task = open({ candidates: [candidate("a"), candidate("b"), candidate("c")] })
+      expect(attest(task, [{ by: "b", for: "a" }, vote])).toMatchObject({
+        reason: "duplicate_attestation",
+      })
+    }
+  })
+
   test("候補でない人、外した人、まだ代わりに判断できない人を断る", () => {
     const later = new Date(at.getTime() + 1000)
     const task = open({

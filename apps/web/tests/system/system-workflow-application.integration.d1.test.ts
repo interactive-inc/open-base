@@ -10,6 +10,7 @@ import { PrepareWorkflowReassignment } from "@open-base/core/system/workflow/int
 import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
 import { AuthorizeSubmissionDecider } from "@open-base/core/system/workflow/interface/queries/authorize-submission-decider"
 import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
+import { ReadSystemWorkflowReferences } from "@open-base/core/system/workflow/interface/queries/read-system-workflow-references"
 import { RevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/queries/revalidate-system-execution-attestations"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
@@ -308,6 +309,8 @@ test.each([
   expect((await prepare(new Date(500))).attestations).toHaveLength(0)
   if (change === "delegation") {
     await execSql(f.database, "UPDATE system_delegations SET revoked_at = 250")
+    // 実行の要求を受けた時刻が取り消しより前でも、先に確定した取り消しを優先する。
+    expect((await prepare(new Date(240))).attestations).toHaveLength(0)
     await insertDelegation(f.database, "c888a1ba-ed0d-4b34-8db1-200238b076a0", second, 260)
   } else if (change === "account") {
     await execSql(
@@ -798,6 +801,124 @@ describe("申請の本文に載せない残りを見せてよい、判断する�
       await insertDelegation(f.database, "5f0d8b9e-2a64-4c1b-9d7e-8a3c6f1e2b40", second)
       expect((await authorize(f, second)) !== null).toBe(allowed)
     }
+  })
+
+  test("代理で見られる範囲は受信箱、申請の詳細、参照、証憑でそろう", async () => {
+    for (const [task, allowed] of [
+      [{}, true],
+      [{ delegationPolicy: "forbidden" }, false],
+      [{ excludedAccountIds: [second] }, false],
+      [{ candidates: candidatesOf(third) }, false],
+    ] as const) {
+      const f = await submitted(task)
+      await insertDelegation(f.database, crypto.randomUUID(), second)
+      await checkVisibility(f, allowed)
+    }
+  })
+
+  const checkVisibility = async (f: Awaited<ReturnType<typeof submitted>>, allowed: boolean) => {
+    const at = new Date(210)
+    const proposals = new SystemProposals(f.context).withVisibility({})
+    const inbox = await proposals.list({
+      creatorAccountIds: null,
+      actorAccountId: second,
+      statuses: ["pending"],
+      procedureKey: null,
+      createdFrom: null,
+      createdTo: null,
+      includeCancelled: false,
+      sort: "created_at_desc",
+      limit: 1,
+      offset: 0,
+      at,
+    })
+    expect(inbox).toMatchObject({ total: allowed ? 1 : 0 })
+    const references = await new ReadSystemWorkflowReferences(
+      f.context,
+    ).readSystemWorkflowReferences({
+      numbers: [f.number],
+      actorAccountId: second,
+      includeAll: false,
+      at,
+    })
+    expect(references).toHaveLength(allowed ? 1 : 0)
+    const documentAccess = await authorize(f, second)
+    if (documentAccess instanceof Error) {
+      throw documentAccess
+    }
+    expect(documentAccess !== null).toBe(allowed)
+    const canDecide = (round: number) =>
+      proposals.isPendingDecider({
+        caseId: f.workflowCase.id,
+        actorAccountId: second,
+        taskKey: "review",
+        round,
+        at,
+      })
+    expect(await canDecide(1)).toBe(allowed)
+    expect(await canDecide(2)).toBe(false)
+  }
+
+  test("本人が判断すると、合議の途中でも委任先の判断待ちと証憑の閲覧を終える", async () => {
+    const f = await submitted({ candidates: candidatesOf(reviewer, third), requiredApprovals: 2 })
+    await insertDelegation(f.database, crypto.randomUUID(), second)
+    const access = await authorize(f, second)
+    if (access === null || access instanceof Error) {
+      throw access ?? new Error("delegate was refused")
+    }
+    expect(await f.decide(f.workflowCase.id)).toMatchObject({ caseStatus: "pending" })
+    await checkVisibility(f, false)
+    await expect(f.database.batch([access])).rejects.toThrow()
+  })
+
+  test("委任者の利用停止、委任の開始前と終了時刻以降、再委任では判断待ちも証憑も見えない", async () => {
+    for (const start of [100, 211, 210]) {
+      const f = await submitted()
+      await insertDelegation(f.database, crypto.randomUUID(), second, start)
+      if (start === 100) {
+        await execSql(
+          f.database,
+          `UPDATE system_accounts SET status = 'suspended', token_version = 1 WHERE id = '${reviewer}'`,
+        )
+      }
+      await checkVisibility(f, start === 210)
+      expect(await authorize(f, second, { at: new Date(500) })).toBeNull()
+    }
+    const f = await submitted()
+    await insertDelegation(f.database, crypto.randomUUID(), third)
+    await execSql(
+      f.database,
+      `INSERT INTO system_delegations (id, delegator_account_id, delegate_account_id, starts_at, ends_at, created_at)
+       VALUES ('${crypto.randomUUID()}', '${third}', '${second}', 100, 500, 100)`,
+    )
+    await checkVisibility(f, false)
+  })
+
+  test("代理の判断時刻より後の取り消しも保存前に確定すれば判断を止める", async () => {
+    const f = await submitted()
+    const id = crypto.randomUUID()
+    await insertDelegation(f.database, id, second)
+    const decision = new PrepareWorkflowDecision(f.context).execute({
+      workflowCase: await f.find(f.workflowCase.id),
+      taskKey: "review",
+      round: 1,
+      actorAccountId: second,
+      representedAccountId: reviewer,
+      delegationId: id,
+      action: "approve",
+      comment: null,
+      decidedAt: new Date(210),
+      nextTask: null,
+    })
+    if (decision instanceof Error) {
+      throw decision
+    }
+    await execSql(f.database, "UPDATE system_delegations SET revoked_at = 211")
+    expect(
+      await new SaveWorkflowCase(f.context).execute({ statements: decision.statements }),
+    ).toMatchObject({ code: "workflow_delegation_ended" })
+    expect(await f.total("system_human_attestations")).toBe(0)
+    await checkVisibility(f, false)
   })
 
   test("手続き、本文、申請した人の違う申請では、候補も断る", async () => {
