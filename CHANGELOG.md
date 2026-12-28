@@ -4,6 +4,8 @@
 
 ## 未リリース
 
+## v2026.12.28 - 2026-12-28
+
 - 別に配備したアプリの権限の名前を、コードを変えずに登録し、ロールに付けられるようにした。更新の前に、名前が `applications` で終わるmigrationを当てる。新しい表を足すだけで、ほかの表は変わらない。
   - APIは `/api/system/applications`、MCPは `applications_list`、`applications_register`、`applications_update`。登録と変更には `system:admin` と直前の再認証が要る。
   - 権限の名前は `app:<アプリのkey>:<操作>` の形に限る。この製品は意味を解釈しない。
