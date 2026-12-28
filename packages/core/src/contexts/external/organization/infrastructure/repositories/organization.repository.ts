@@ -224,13 +224,16 @@ export class OrganizationRepository {
    * 索引 `organization_search` を一度だけ通して選ぶ。何も絞らなければ undefined。
    */
   private matching(query: OrganizationQuery): SQL | undefined {
+    // 名称だけ空白を無視する。法人番号は入力どおりの完全一致で探す。
+    const name = query.search?.replace(/[ 　]/gu, "") || query.search
+
     const conditions = and(
       query.search === undefined
         ? undefined
         : or(
-            sql`instr(lower(${this.at("$.name")}), lower(${query.search})) > 0`,
-            sql`instr(lower(${this.at("$.name_kana")}), lower(${query.search})) > 0`,
-            sql`EXISTS (SELECT 1 FROM json_each(${this.at("$.aliases")}) alias WHERE instr(lower(alias.value), lower(${query.search})) > 0)`,
+            sql`instr(lower(replace(replace(${this.at("$.name")}, ' ', ''), '　', '')), lower(${name})) > 0`,
+            sql`instr(lower(replace(replace(${this.at("$.name_kana")}, ' ', ''), '　', '')), lower(${name})) > 0`,
+            sql`EXISTS (SELECT 1 FROM json_each(${this.at("$.aliases")}) alias WHERE instr(lower(replace(replace(alias.value, ' ', ''), '　', '')), lower(${name})) > 0)`,
             sql`${this.at("$.corporate_number")} = ${query.search}`,
           ),
       query.region === undefined ? undefined : sql`${this.at("$.region")} = ${query.region}`,
