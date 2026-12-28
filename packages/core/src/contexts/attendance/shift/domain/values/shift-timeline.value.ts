@@ -1,3 +1,4 @@
+import { ShiftDurationValue } from "@open-base/core/attendance/shift/domain/values/shift-duration.value"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -47,17 +48,20 @@ export class ShiftTimelineValue {
     }
 
     let cursor = this.starts_at
-    let total = Date.parse(this.ends_at) - Date.parse(this.starts_at)
+    let breakMs = 0
 
     for (const pause of this.breaks) {
       if (pause.start < cursor || pause.end <= pause.start || pause.end > this.ends_at) {
         return null
       }
 
-      total -= Date.parse(pause.end) - Date.parse(pause.start)
+      breakMs += Date.parse(pause.end) - Date.parse(pause.start)
       cursor = pause.end
     }
 
-    return total > 0 ? total : null
+    return new ShiftDurationValue({
+      elapsedMs: Date.parse(this.ends_at) - Date.parse(this.starts_at),
+      breakMs,
+    }).workedMs
   }
 }
