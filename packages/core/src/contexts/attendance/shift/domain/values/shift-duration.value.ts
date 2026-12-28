@@ -2,12 +2,19 @@ type Props = Readonly<{ elapsedMs: number; breakMs: number }>
 
 /** 勤務の長さから休憩の合計を引く。休憩の時刻が記録されていない勤務にも使える。 */
 export class ShiftDurationValue {
-  constructor(private readonly props: Props) {
+  readonly elapsedMs: number
+  readonly breakMs: number
+
+  constructor(props: Props) {
+    this.elapsedMs = props.elapsedMs
+    this.breakMs = props.breakMs
     Object.freeze(this)
   }
 
   get workedMs() {
-    const { elapsedMs, breakMs } = this.props
+    const elapsedMs = this.elapsedMs
+
+    const breakMs = this.breakMs
 
     if (
       !Number.isSafeInteger(elapsedMs) ||
