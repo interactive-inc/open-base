@@ -1,3 +1,4 @@
+import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import type { $brand } from "zod"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
@@ -24,14 +25,7 @@ export class ProposalDigestValue {
   }
 
   static async create(canonicalJson: CanonicalSystemJsonValue): Promise<ProposalDigestValue> {
-    const bytes = new TextEncoder().encode(canonicalJson.toString())
-    const digest = await crypto.subtle.digest("SHA-256", bytes)
-
-    const hexadecimal = [...new Uint8Array(digest)]
-      .map((byte) => byte.toString(16).padStart(2, "0"))
-      .join("")
-
-    return new ProposalDigestValue({ value: hexadecimal })
+    return new ProposalDigestValue({ value: await toSha256Hex(canonicalJson.toString()) })
   }
 
   /**
