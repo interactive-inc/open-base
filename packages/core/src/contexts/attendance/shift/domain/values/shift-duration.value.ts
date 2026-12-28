@@ -12,20 +12,16 @@ export class ShiftDurationValue {
   }
 
   get workedMs() {
-    const elapsedMs = this.elapsedMs
-
-    const breakMs = this.breakMs
-
     if (
-      !Number.isSafeInteger(elapsedMs) ||
-      !Number.isSafeInteger(breakMs) ||
-      breakMs < 0 ||
-      breakMs >= elapsedMs
+      !Number.isSafeInteger(this.elapsedMs) ||
+      !Number.isSafeInteger(this.breakMs) ||
+      this.breakMs < 0 ||
+      this.breakMs >= this.elapsedMs
     ) {
       return null
     }
 
-    return elapsedMs - breakMs
+    return this.elapsedMs - this.breakMs
   }
 
   /** 分単位の台帳で、端数を丸めて受け付けない。 */
