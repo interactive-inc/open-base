@@ -43,3 +43,23 @@ export class InvalidRoleBindingError extends DomainError {
     Object.freeze(this)
   }
 }
+
+type InvalidApplicationReason =
+  | "duplicate_permissions"
+  | "foreign_permission"
+  | "invalid_shape"
+  | "update_before_creation"
+  | "update_before_last_update"
+
+export class InvalidApplicationError extends DomainError {
+  readonly code = "invalid_application" as const
+
+  constructor(
+    readonly reason: InvalidApplicationReason,
+    cause?: unknown,
+  ) {
+    super("invalid_application", { cause })
+    this.name = "InvalidApplicationError"
+    Object.freeze(this)
+  }
+}

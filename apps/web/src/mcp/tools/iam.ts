@@ -24,6 +24,20 @@ const roleBody = {
   description: z.string().min(1).max(1000).nullable(),
   permission_keys: permissionKeys,
 }
+const applicationBody = {
+  name: z.string().trim().min(1).max(100),
+  permissions: z
+    .array(
+      z.strictObject({
+        key: z
+          .string()
+          .max(100)
+          .regex(/^app(?::[a-z][a-z0-9_]*){2,}$/),
+        description: z.string().trim().min(1).max(200),
+      }),
+    )
+    .max(200),
+}
 const principalName = z.string().trim().min(1).max(200)
 const auditReason = z.string().trim().min(1).max(200)
 const scope = z.discriminatedUnion("scope_type", [
@@ -103,8 +117,52 @@ export function registerIamTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
+    name: "applications_list",
+    description:
+      "List separately deployed applications and the permission keys they registered. Requires iam:read.",
+    annotations: toolAnnotations.readOnly,
+    input: {},
+    request: () => ({ path: "/system/applications" }),
+  })
+  registerApiTool(server, {
+    name: "applications_register",
+    description: `Register a separately deployed application and its permission keys, so that Roles can hold them. Keys start with app:<application key>:. This system never interprets them. Requires system:admin. ${intentNote} ${stepUpNote}`,
+    annotations: toolAnnotations.write,
+    input: {
+      id: z.uuid().lowercase(),
+      key: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/),
+      ...applicationBody,
+      step_up_token: stepUpToken,
+    },
+    request: ({ step_up_token, ...body }) => ({
+      path: "/system/applications",
+      method: "POST",
+      json: body,
+      stepUpToken: step_up_token,
+    }),
+  })
+  registerApiTool(server, {
+    name: "applications_update",
+    description: `Replace the name and permission keys of a registered application. Keys left out are retired: Roles keep them, but they cannot be added to a Role again. Requires system:admin. ${intentNote} ${stepUpNote}`,
+    annotations: toolAnnotations.write,
+    input: {
+      application_id: z.uuid().lowercase(),
+      ...applicationBody,
+      expected_revision: z.number().int().min(1),
+      reason: auditReason,
+      step_up_token: stepUpToken,
+    },
+    request: ({ application_id, step_up_token, ...body }) => ({
+      path: `/system/applications/${segment(application_id)}`,
+      method: "PATCH",
+      json: body,
+      stepUpToken: step_up_token,
+    }),
+  })
+  registerApiTool(server, {
     name: "permission_definitions_list",
-    description: "List the technical permission keys this deployment defines.",
+    description:
+      "List the technical permission keys this deployment defines and the ones registered applications use.",
     annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/system/permission-definitions" }),

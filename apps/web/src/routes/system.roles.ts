@@ -12,6 +12,7 @@ import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entit
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-catalog.repository"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { requireRegisteredPermissions } from "@/api/http/system/require-registered-permissions"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
@@ -98,6 +99,7 @@ export const POST = systemFactory.createHandlers(
     if (role instanceof Error) {
       throw new SystemRoleInvalidError()
     }
+    await requireRegisteredPermissions(context, role.permissionKeys)
     const afterJson = StableSystemAuditJsonValue.create({
       description: role.description,
       key: role.key,

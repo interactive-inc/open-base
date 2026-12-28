@@ -790,6 +790,12 @@ export const operationRiskCatalog = {
     level: "critical",
     selfAuthenticating: true,
   },
+  "GET /system/applications": { feature: "roles-and-permissions", level: "medium" },
+  "POST /system/applications": { feature: "roles-and-permissions", level: "critical" },
+  "PATCH /system/applications/:application": {
+    feature: "roles-and-permissions",
+    level: "critical",
+  },
   "GET /system/batch-jobs": { feature: "notifications-and-integrations", level: "medium" },
   "POST /system/bootstrap": { feature: "identity", level: "critical", selfAuthenticating: true },
   "GET /system/connectors": { feature: "notifications-and-integrations", level: "medium" },
