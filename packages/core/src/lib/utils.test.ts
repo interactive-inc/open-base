@@ -99,3 +99,10 @@ test("URLで意味を持つ文字と埋め草を含まない文字列にする",
   expect(bytesToBase64Url(new Uint8Array([251, 255, 254, 0]))).toBe("-__-AA")
   expect(bytesToBase64Url(new Uint8Array())).toBe("")
 })
+
+test("固定の UTC 差で日付の境界を判定する", () => {
+  expect(calendarDate("2026-01-31T14:59:59.999Z", { offsetMinutes: 540 })).toBe("2026-01-31")
+  expect(calendarDate("2026-01-31T15:00:00Z", { offsetMinutes: 540 })).toBe("2026-02-01")
+  expect(calendarDate("2026-01-01T00:00:00Z", { offsetMinutes: -30 })).toBe("2025-12-31")
+  expect(() => calendarDate("2026-01-01T00:00:00Z", { offsetMinutes: 1440 })).toThrow(RangeError)
+})

@@ -1,3 +1,5 @@
+import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
+
 /** 読み違えやすい I、L、O、U を除いた32文字。 */
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 type Props = Readonly<{ normalized: string }>
@@ -136,11 +138,5 @@ export class FollowUpCodeValue {
   }
 
   /** 文字列のSHA-256の16進数。冪等キーと本文の照合にも使う。 */
-  static async sha256Hex(value: string) {
-    const bytes = new Uint8Array(
-      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
-    )
-
-    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
-  }
+  static readonly sha256Hex = toSha256Hex
 }

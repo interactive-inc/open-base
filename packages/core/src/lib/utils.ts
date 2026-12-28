@@ -65,7 +65,14 @@ export function parentMapHasCycle<TNode>(parents: ReadonlyMap<TNode, TNode>): bo
 }
 
 /** 時刻を、指定した時間帯の暦日（YYYY-MM-DD）に変換する。 */
-export function calendarDate(timestamp: string, zone: string) {
+export function calendarDate(timestamp: string, zone: string | { offsetMinutes: number }) {
+  if (typeof zone !== "string") {
+    if (!Number.isInteger(zone.offsetMinutes) || Math.abs(zone.offsetMinutes) >= 1440) {
+      throw new RangeError("Invalid UTC offset")
+    }
+    return new Date(Date.parse(timestamp) + zone.offsetMinutes * 60000).toISOString().slice(0, 10)
+  }
+
   const parts = new Intl.DateTimeFormat("en-US", {
     year: "numeric",
     month: "2-digit",
