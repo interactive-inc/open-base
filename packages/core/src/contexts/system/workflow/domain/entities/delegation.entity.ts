@@ -1,3 +1,4 @@
+import { DelegationWindowValue } from "@open-base/core/system/workflow/domain/values/delegation-window.value"
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { WorkflowCaseEntity } from "@open-base/core/system/workflow/domain/entities/workflow-case.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
@@ -63,7 +64,11 @@ export class DelegationEntity {
       return new InvalidSystemWorkflowError("invalid_shape")
     }
 
-    return props.createdAt <= props.startsAt && props.startsAt < props.endsAt
+    return new DelegationWindowValue({
+      createdAt: props.createdAt.getTime(),
+      startsAt: props.startsAt.getTime(),
+      endsAt: props.endsAt.getTime(),
+    }).valid
       ? new DelegationEntity({ ...props, number: null, revokedAt: null })
       : new InvalidSystemWorkflowError("invalid_chronology")
   }

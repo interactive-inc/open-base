@@ -91,3 +91,19 @@ export function bytesToBase64Url(bytes: Uint8Array): string {
 
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "")
 }
+
+/** ミリ秒の半開区間で判定する。終了または取消の早い方で効力を失う。 */
+export function isEffectiveAt(
+  at: number,
+  start: number,
+  end: number | null,
+  revoked: number | null,
+) {
+  return (
+    Number.isFinite(at) &&
+    Number.isFinite(start) &&
+    at >= start &&
+    (end === null || at < end) &&
+    (revoked === null || at < revoked)
+  )
+}
