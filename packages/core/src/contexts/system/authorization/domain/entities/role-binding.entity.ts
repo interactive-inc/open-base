@@ -1,3 +1,4 @@
+import { isEffectiveAt } from "@open-base/core/lib/utils"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { InvalidRoleBindingError } from "@open-base/core/system/authorization/domain/errors"
@@ -72,13 +73,11 @@ export class RoleBindingEntity {
   }
 
   isActiveAt(at: Date): boolean {
-    const atEpochMilliseconds = at.getTime()
-
-    return (
-      Number.isFinite(atEpochMilliseconds) &&
-      atEpochMilliseconds >= this.#createdAtEpochMilliseconds &&
-      (this.#revokedAtEpochMilliseconds === null ||
-        atEpochMilliseconds < this.#revokedAtEpochMilliseconds)
+    return isEffectiveAt(
+      at.getTime(),
+      this.#createdAtEpochMilliseconds,
+      null,
+      this.#revokedAtEpochMilliseconds,
     )
   }
 

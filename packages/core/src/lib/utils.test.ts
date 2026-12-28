@@ -3,6 +3,7 @@ import {
   bytesToBase64Url,
   calendarDate,
   groupBy,
+  isEffectiveAt,
   omitKeys,
   parentMapHasCycle,
   sameJson,
@@ -105,4 +106,11 @@ test("固定の UTC 差で日付の境界を判定する", () => {
   expect(calendarDate("2026-01-31T15:00:00Z", { offsetMinutes: 540 })).toBe("2026-02-01")
   expect(calendarDate("2026-01-01T00:00:00Z", { offsetMinutes: -30 })).toBe("2025-12-31")
   expect(() => calendarDate("2026-01-01T00:00:00Z", { offsetMinutes: 1440 })).toThrow(RangeError)
+})
+
+test("開始は含み、終了・取消は含まない", () => {
+  expect(isEffectiveAt(5, 5, 15, null)).toBe(true)
+  expect(isEffectiveAt(15, 5, 15, null)).toBe(false)
+  expect(isEffectiveAt(7, 5, 15, 7)).toBe(false)
+  expect(isEffectiveAt(NaN, 5, null, null)).toBe(false)
 })
