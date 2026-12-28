@@ -23,7 +23,8 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:read")) {
     throw new SystemForbiddenError()
   }
-  const applications = await new ApplicationRepository(context).findMany()
+  const repository = new ApplicationRepository(context)
+  const applications = await repository.findMany()
   if (applications instanceof Error) {
     throw new SystemIAMUnavailableError()
   }
@@ -95,7 +96,8 @@ export const POST = systemFactory.createHandlers(
     if (event instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const saved = await new ApplicationRepository(context).create(
+    const repository = new ApplicationRepository(context)
+    const saved = await repository.create(
       context.var.userId,
       application,
       new SystemAuditWriter(context).prepareAppend(event),

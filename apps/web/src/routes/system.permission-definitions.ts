@@ -47,7 +47,8 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
     disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
   })
 
-  const applicationPermissions = await new ListUsableApplicationPermissions(c).execute()
+  const listApplicationPermissions = new ListUsableApplicationPermissions(c)
+  const applicationPermissions = await listApplicationPermissions.execute()
 
   if (applicationPermissions instanceof Error) {
     throw new SystemIAMUnavailableError()
