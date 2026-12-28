@@ -2,6 +2,10 @@ import { ids } from "@/mcp/tests/cases/ids"
 import { stepUp, type ToolCase } from "@/mcp/tests/support/tool-cases"
 
 const role = { name: "Example reader", description: null, permission_keys: ["iam:read"] }
+const application = {
+  name: "Reports",
+  permissions: [{ key: "app:reports:read", description: "Read reports" }],
+}
 const principal = "/system/principals/principal-1"
 const criteria = [
   { responsibility_code: "APPROVER", scope: { scope_type: "region", region_code: "R1" } },
@@ -32,6 +36,29 @@ export const iamCases: ReadonlyArray<ToolCase> = [
     method: "DELETE",
     path: `/system/roles/${ids.a}`,
     headers: { "x-system-step-up": stepUp },
+  },
+  { tool: "applications_list", args: {}, method: "GET", path: "/system/applications" },
+  {
+    tool: "applications_register",
+    args: { id: ids.a, key: "reports", ...application, step_up_token: stepUp },
+    method: "POST",
+    path: "/system/applications",
+    headers: { "x-system-step-up": stepUp },
+    body: { id: ids.a, key: "reports", ...application },
+  },
+  {
+    tool: "applications_update",
+    args: {
+      application_id: ids.a,
+      ...application,
+      expected_revision: 1,
+      reason: "Add",
+      step_up_token: stepUp,
+    },
+    method: "PATCH",
+    path: `/system/applications/${ids.a}`,
+    headers: { "x-system-step-up": stepUp },
+    body: { ...application, expected_revision: 1, reason: "Add" },
   },
   {
     tool: "permission_definitions_list",

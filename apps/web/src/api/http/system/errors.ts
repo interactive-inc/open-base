@@ -256,6 +256,35 @@ export class SystemIdentityUnavailableError extends SystemHTTPException {
   }
 }
 
+export class SystemApplicationInvalidError extends SystemHTTPException {
+  constructor(cause?: unknown) {
+    super({ status: 400, code: "invalid_application", detail: "invalid application", cause })
+  }
+}
+
+export class SystemApplicationConflictError extends SystemHTTPException {
+  constructor() {
+    super({ status: 409, code: "application_conflict", detail: "application conflict" })
+  }
+}
+
+export class SystemApplicationNotFoundError extends SystemHTTPException {
+  constructor() {
+    super({ status: 404, code: "application_not_found", detail: "application not found" })
+  }
+}
+
+export class SystemPermissionUnregisteredError extends SystemHTTPException {
+  constructor(permissionKeys: ReadonlyArray<string>) {
+    super({
+      status: 422,
+      code: "permission_unregistered",
+      detail: "application permission is not registered",
+      metadata: { permission_keys: permissionKeys },
+    })
+  }
+}
+
 export class SystemIntegrationInvalidError extends SystemHTTPException {
   constructor(cause?: unknown) {
     super({

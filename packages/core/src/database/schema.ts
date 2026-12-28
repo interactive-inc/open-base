@@ -303,6 +303,7 @@ import {
   systemAccountInvitations,
   systemBootstrapState,
 } from "@open-base/core/database/schema/system/authorization/access-setup"
+import { systemApplications } from "@open-base/core/database/schema/system/authorization/application"
 import {
   systemPrincipals,
   systemMachineCredentials,
@@ -565,6 +566,7 @@ export const schema = {
   systemMachineCredentials,
   systemStepUpGrants,
   systemConnectors,
+  systemApplications,
   systemNotificationMessages,
   systemNotificationResourceScopes,
   systemNotificationDeliveries,

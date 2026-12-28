@@ -4,6 +4,11 @@
 
 ## 未リリース
 
+- 別に配備したアプリの権限の名前を、コードを変えずに登録し、ロールに付けられるようにした。更新の前に、名前が `applications` で終わるmigrationを当てる。新しい表を足すだけで、ほかの表は変わらない。
+  - APIは `/api/system/applications`、MCPは `applications_list`、`applications_register`、`applications_update`。登録と変更には `system:admin` と直前の再認証が要る。
+  - 権限の名前は `app:<アプリのkey>:<操作>` の形に限る。この製品は意味を解釈しない。
+  - 互換性のない変更。`app:` で始まる権限は、登録していなければロールに新しく入れられない（422の `permission_unregistered`）。すでに入っているものは残る。ほかの名前の扱いは変わらない。
+  - `/api/system/permission-definitions` の各行に、登録元のアプリ（`application`。この製品の権限は `null`）を足した。
 - この基盤を使う人が、不具合、要望、調べごとを報告する機能（`feedback`）を足した。既定では無効で、`ENABLED_OPT_IN_APPS` に `feedback` を足すと使える。更新の前に、名前が `feedback` で終わるmigrationを当てる。新しい表を足すだけで、ほかの表は変わらない。
   - 権限は三つ。`feedback:read` は自分の報告と返信を読み、`feedback:write` は報告して自分の報告に返信する。`feedback:manage` は、全員の報告の閲覧と返信、終了と再開、種類とラベルの変更、消去、ラベルの管理を許す。前の二つと一緒に付ける。
   - APIは `/api/support/feedback` の下、MCPは `feedback_` で始まる9つの道具。URL、メールアドレス、電話、4桁ずつに区切った番号、10桁以上の数字を含む報告と返信は、422の `feedback_private_text_detected` で断る。

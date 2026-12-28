@@ -112,7 +112,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
     "profile",
   ],
   "system/attachment": ["attachments"],
-  "system/authorization": ["permission-definitions", "roles", "principals"],
+  "system/authorization": ["applications", "permission-definitions", "roles", "principals"],
   "system/audit": ["audit-disclosure-policies", "audit-events"],
   "system/identity": [
     "accounts",

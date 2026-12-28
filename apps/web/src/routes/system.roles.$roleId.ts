@@ -16,6 +16,7 @@ import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-catalog.repository"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { requireRegisteredPermissions } from "@/api/http/system/require-registered-permissions"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
@@ -110,6 +111,10 @@ export const PATCH = systemFactory.createHandlers(
     if (revised instanceof Error) {
       throw new SystemRoleInvalidError()
     }
+    await requireRegisteredPermissions(
+      context,
+      revised.permissionKeys.filter((key) => !current.permissionKeys.includes(key)),
+    )
     if (revised === current) {
       return context.json(
         {
