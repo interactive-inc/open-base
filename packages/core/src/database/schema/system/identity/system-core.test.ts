@@ -65,6 +65,7 @@ describe("canonical System core schema", () => {
       "system_identity_login_tokens",
       "system_identity_profiles",
       "system_notification_deliveries",
+      "system_notification_emails",
       "system_notification_messages",
       "system_notification_resource_scopes",
       "system_oidc_access_tokens",

@@ -815,6 +815,14 @@ export const operationRiskCatalog = {
     level: "critical",
     selfAuthenticating: true,
   },
+  "GET /system/notifications/messages": {
+    feature: "notifications-and-integrations",
+    level: "medium",
+  },
+  "POST /system/notifications/messages": {
+    feature: "notifications-and-integrations",
+    level: "medium",
+  },
   "GET /system/notifications": { feature: "notifications-and-integrations", level: "medium" },
   "POST /system/notifications": { feature: "notifications-and-integrations", level: "medium" },
   "PATCH /system/notifications": { feature: "notifications-and-integrations", level: "low" },

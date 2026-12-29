@@ -3,6 +3,34 @@ import type { ToolCase } from "@/mcp/tests/support/tool-cases"
 
 export const notificationCases: ReadonlyArray<ToolCase> = [
   {
+    tool: "messages_list",
+    args: { unread: true },
+    method: "GET",
+    path: "/system/notifications/messages",
+    query: { unread: "true" },
+  },
+  {
+    tool: "messages_send",
+    args: {
+      recipient_account_id: ids.a,
+      title: "Question",
+      body: "Details",
+      idempotency_key: ids.b,
+    },
+    method: "POST",
+    path: "/system/notifications/messages",
+    body: { recipient_account_id: ids.a, title: "Question", body: "Details" },
+    headers: { "idempotency-key": ids.b },
+  },
+  {
+    tool: "messages_reply",
+    args: { thread_id: ids.c, body: "Answer", idempotency_key: ids.d },
+    method: "POST",
+    path: "/system/notifications/messages",
+    body: { thread_id: ids.c, body: "Answer" },
+    headers: { "idempotency-key": ids.d },
+  },
+  {
     tool: "notifications_list",
     args: { read: false, limit: 10 },
     method: "GET",
