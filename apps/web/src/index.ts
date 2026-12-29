@@ -98,11 +98,13 @@ async function scheduled(controller: ScheduledController, env: Environment) {
     return
   }
   if (controller.cron === "*/5 * * * *") {
+    const { sendNotificationEmails } = await import("./api/scheduled/send-notification-emails")
     const { remindReviews } = await import("./api/http/app/remind-reviews")
     const { monitorArchive } = await import("./api/http/app/monitor-archive")
     const results = await Promise.all([
       runScheduledCompanyTodayRefresh({ env, clock: () => new Date() }),
       remindReviews(env),
+      sendNotificationEmails(env, new Date()),
       monitorArchive(env, "deliver"),
     ])
     if (results[0] instanceof Error) {

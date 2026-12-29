@@ -314,6 +314,7 @@ import {
   systemNotificationMessages,
   systemNotificationResourceScopes,
   systemNotificationDeliveries,
+  systemNotificationEmails,
 } from "@open-base/core/database/schema/system/notification"
 import {
   systemDelegationProcedureScopes,
@@ -570,6 +571,7 @@ export const schema = {
   systemNotificationMessages,
   systemNotificationResourceScopes,
   systemNotificationDeliveries,
+  systemNotificationEmails,
   systemDelegationProcedureScopes,
   systemDelegationNumbers,
   systemProcedureDefinitions,

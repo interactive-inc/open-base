@@ -37,6 +37,8 @@ export type Bindings = {
       }>,
     ): Promise<unknown>
   }>
+  NOTIFICATION_EMAIL_FROM?: string
+  NOTIFICATION_EMAIL_SINCE?: string
   EMAIL_SENDER_NAME?: string
   INVITE_EMAIL_FROM?: string
   INVITE_EMAIL_SEND_ENABLED?: string

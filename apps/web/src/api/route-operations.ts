@@ -453,6 +453,8 @@ export const routeOperations = {
   "GET /system/notifications": "authenticated",
   "POST /system/notifications": "permission",
   "PATCH /system/notifications": "authenticated",
+  "GET /system/notifications/messages": "owner",
+  "POST /system/notifications/messages": "permission",
   "GET /system/notifications/unread-count": "authenticated",
   "GET /system/notifications/:notification": "owner",
   "PATCH /system/notifications/:notification": "owner",

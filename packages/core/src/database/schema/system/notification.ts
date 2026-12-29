@@ -117,6 +117,9 @@ export const systemNotificationDeliveries = sqliteTable(
       table.deliveredAt,
       table.id,
     ),
+    index("system_notification_deliveries_email_idx")
+      .on(table.deliveredAt, table.id)
+      .where(sql`${table.readAt} IS NULL AND ${table.dismissedAt} IS NULL`),
     index("system_notification_deliveries_unread_idx")
       .on(table.recipientAccountId, table.deliveredAt)
       .where(sql`${table.readAt} IS NULL AND ${table.dismissedAt} IS NULL`),
@@ -128,6 +131,23 @@ export const systemNotificationDeliveries = sqliteTable(
     check(
       "system_notification_deliveries_dismiss_chronology",
       sql`${table.dismissedAt} IS NULL OR ${table.dismissedAt} >= ${table.deliveredAt}`,
+    ),
+  ],
+)
+
+export const systemNotificationEmails = sqliteTable(
+  "system_notification_emails",
+  {
+    deliveryId: text("delivery_id")
+      .primaryKey()
+      .references(() => systemNotificationDeliveries.id, { onDelete: "restrict" }),
+    claimedAt: integer("claimed_at", { mode: "timestamp_ms" }).notNull(),
+    state: text("state", { enum: ["sending", "accepted", "unknown"] }).notNull(),
+  },
+  (table) => [
+    check(
+      "system_notification_email_state",
+      sql`${table.state} IN ('sending','accepted','unknown')`,
     ),
   ],
 )

@@ -967,6 +967,13 @@
       "when": 1700000137000,
       "tag": "0138_applications",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "6",
+      "when": 1700000138000,
+      "tag": "0139_notification_email",
+      "breakpoints": true
     }
   ]
 }
