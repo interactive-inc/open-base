@@ -1,3 +1,4 @@
+import { chunksOf } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   systemNotificationDeliveries as deliveries,
@@ -93,8 +94,8 @@ export class NotificationMessageRepository {
 
     const statements: BatchStatement[] = [required]
 
-    for (let start = 0; start < pending.length; start += messagesPerInsert) {
-      const rows = pending.slice(start, start + messagesPerInsert).map((message) => ({
+    for (const group of chunksOf(pending, messagesPerInsert)) {
+      const rows = group.map((message) => ({
         id: message.id,
         kind: message.kind,
         title: message.title,

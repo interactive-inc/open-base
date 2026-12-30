@@ -1,3 +1,4 @@
+import { chunksOf } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, sql } from "drizzle-orm"
 import { z } from "zod"
@@ -81,11 +82,8 @@ export class ReadRevenueTotals {
       return new UnprocessableError("revenue_amount_out_of_range")
     }
 
-    for (let offset = 0; offset < counted.length; offset += DISCLOSED) {
-      await this.c.var.revisions.access.disclose(
-        "revenue_schedule",
-        counted.slice(offset, offset + DISCLOSED),
-      )
+    for (const group of chunksOf(counted, DISCLOSED)) {
+      await this.c.var.revisions.access.disclose("revenue_schedule", group)
     }
 
     return totals
