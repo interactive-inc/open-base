@@ -32,6 +32,25 @@ export function registerInvoiceTools(server: McpServer) {
     async (query) => jsonResult(await apiRequest("/accounting/invoices", { query })),
   )
   server.tool(
+    "invoice_approval_lines",
+    "Read only the lines for an exact invoice issue or void application you can decide or have decided. Use invoice_record_id and invoice_record_revision from its payload. The read is audited.",
+    {
+      invoice_record_id: z.uuid().lowercase(),
+      invoice_record_revision: z.number().int().positive().max(2147483647),
+      application_number: z.number().int().positive().max(2147483647),
+    },
+    toolAnnotations.readOnly,
+    async ({ invoice_record_id, invoice_record_revision, application_number }) =>
+      jsonResult(
+        await apiRequest(
+          `/accounting/invoices/${invoice_record_id}/revisions/${invoice_record_revision}/approval-lines`,
+          {
+            query: { application_number },
+          },
+        ),
+      ),
+  )
+  server.tool(
     "invoice_save",
     "Draft, revise, issue, void or discard a qualified invoice or a return invoice only with explicit user intent. Amounts are integer yen; each line has a tax category and the transaction date that picks its rate, and tax is rounded once per rate per invoice by the consumption tax rules with the company's registration number. Lines from an order copy its agreed lines; lines from a contract name its revision and billing period. number is the number your company gives the invoice; leave it out if there is none. No two invoices share one, a revised draft may add it, and it never changes once set. Optionally name the contact channel to send it to by ID and current revision; it must belong to the counterparty's organization (or one of its departments) or person, be active and valid on the issue date (needs the contact feature and contact:read), and it is fixed once issued, while the recipient name stays the counterparty name snapshot. Issue or void only with the application number another person approved; this tool cannot approve. Fix an issued invoice by voiding it and issuing a corrected one that names it as original, or issue a return invoice against it for returns and discounts. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: invoiceInputSchema },

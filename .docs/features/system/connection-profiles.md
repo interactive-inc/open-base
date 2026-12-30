@@ -132,6 +132,12 @@ flowchart TD
 3. 外部製品の操作も[[features/system/ai-authority|同じ主体・認可・監査の契約]]を満たす。別サービスに分けた場合は宛先ごとに権限を限定し、相関IDで双方の記録を照合する。分散した更新の途中失敗は未完了として再開できるようにする。
 4. 専門業務を外しても共通基盤は独立して動く。公開契約の互換性、必要な権限、無効化後の再試行と旧記録の扱いを製品側でも検証する。
 
+### 登録したアプリ専用の本人照会
+
+移行 `0143_application_access.sql` を適用し、[[features/system/roles-and-permissions|アプリの登録]]で信頼する発行者 `issuer`（HTTPS）、専用の宛先 `audience`、公開鍵 `public_key`（Ed25519 の公開 JWK、`kid` 必須）、許可する操作 `operations`、対象の `identity_binding_ids` を設定する。秘密鍵や鍵の取得 URL は受け取らない。既存の認証の発行者・宛先やサービス間接続の宛先と重ねない。既存の接続方式と認証設定は変わらない。
+
+`GET /api/system/applications/:application/access` のパスに登録したアプリの UUID を入れる。`Authorization: Bearer` で署名済みのアクセストークンを渡す。ヘッダーは `typ=at+jwt`、`alg=EdDSA`、登録した `kid`。本文は登録済みの `iss`・単一の `aud`、アプリのキーを指す `client_id`、対象者の OIDC の `sub`、`jti`、発行から最長 300 秒の `iat` と `exp`、空白区切りの `scope` を含める。許可した `whoami`・`permissions:read` の範囲だけを指定できる。代理の `act` は受け付けない。設定を解除すると発行済みのトークンも使えなくなる。
+
 ## 配備ごとの受入条件
 
 - Access方式では、許可されたAPIとMCPの両方で操作でき、保護を経由しない要求は拒否される。

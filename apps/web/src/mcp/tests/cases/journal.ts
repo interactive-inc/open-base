@@ -72,6 +72,13 @@ export const journalCases: ToolCase[] = [
     query: { from: "2027-04-01", to: "2027-04-30", min_amount: "1000", status: "posted" },
   },
   {
+    tool: "journal_approval_lines",
+    args: { journal_record_id: entry.id, journal_record_revision: 2, application_number: 9 },
+    method: "GET",
+    path: `/accounting/journals/entries/${entry.id}/revisions/2/approval-lines`,
+    query: { application_number: "9" },
+  },
+  {
     tool: "journal_entry_save",
     args: { idempotency_key: keys[1], record: entry, step_up_token: stepUp },
     method: "POST",

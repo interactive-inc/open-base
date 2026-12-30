@@ -57,6 +57,13 @@ export const invoiceCases: ToolCase[] = [
     query: { from: "2027-04-01", status: "issued", kind: "invoice", number: invoice.number },
   },
   {
+    tool: "invoice_approval_lines",
+    args: { invoice_record_id: invoice.id, invoice_record_revision: 2, application_number: 9 },
+    method: "GET",
+    path: `/accounting/invoices/${invoice.id}/revisions/2/approval-lines`,
+    query: { application_number: "9" },
+  },
+  {
     tool: "invoice_save",
     args: { idempotency_key: keys[0], record: invoice },
     method: "POST",

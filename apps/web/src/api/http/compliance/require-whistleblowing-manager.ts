@@ -1,6 +1,6 @@
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
-import { requireActiveWhistleblowingEmployee } from "@/api/http/compliance/require-active-whistleblowing-employee"
+import { requireActiveEmployee } from "@/api/http/auth/require-active-employee"
 
 type WhistleblowingPermission =
   | "whistleblowing:designation:read"
@@ -17,7 +17,7 @@ export async function requireWhistleblowingManager(
 ) {
   const actor =
     permission === "acknowledge"
-      ? await requireActiveWhistleblowingEmployee(c)
+      ? await requireActiveEmployee(c, "designee_acknowledgment")
       : await c.var.requireEmployedActor(permission)
   const today = c.var.businessDateOf(actor.now.toISOString())
   const human = c.var.resolveOperationPrincipal() === "human"

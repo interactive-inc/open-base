@@ -1,8 +1,10 @@
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { UnavailableError } from "@open-base/core/lib/errors"
 import { sameJson } from "@open-base/core/lib/utils"
+import { ListSystemPermissionHolderAccounts } from "@open-base/core/system/authorization/interface/queries/list-system-permission-holder-accounts"
 import { PendingDecisionSql } from "@open-base/core/system/workflow/interface/queries/pending-decision-sql"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { sql, type SQL } from "drizzle-orm"
@@ -16,6 +18,8 @@ type Props = Readonly<{
   payload: Readonly<Record<string, string | number>>
   /** 本文を申請してよい人が版から決まるなら、その人。決まらなければ null。 */
   author: string | null
+  /** 版の作成者以外にも申請を認めるとき、申請した人に求める権限。 */
+  authorPermissions?: readonly string[]
 }>
 
 /**
@@ -48,20 +52,31 @@ export class AuthorizeSubmissionDecider {
       return null
     }
 
-    const condition = this.decides(proposal.caseId)
+    const holders = new ListSystemPermissionHolderAccounts(this.c)
+
+    const authorized = (props.authorPermissions ?? []).map(
+      (permissionKey) =>
+        sql` AND ${proposal.createdByAccountId} IN (${holders.select({ permissionKey, resource: null }, this.c.var.revisions.access.now)})`,
+    )
+
+    const condition = sql`${this.decides(proposal)}${sql.join(authorized)}`
 
     return (await checkCondition(this.c.env.DB, condition))
       ? batchGuard(this.c.env.DB, condition)
       : null
   }
 
-  private decides(caseId: string): SQL {
+  private decides(proposal: SystemProposalView): SQL {
     const accountId = this.c.var.revisions.access.accountId
     const at = this.c.var.revisions.access.now
 
     return sql`EXISTS (
       SELECT 1 FROM system_cases AS workflow_case
-      WHERE workflow_case.id = ${caseId}
+      WHERE workflow_case.id = ${proposal.caseId}
+        AND NOT EXISTS (
+          SELECT 1 FROM system_proposals AS newer
+          WHERE newer.series_id = ${proposal.seriesId} AND newer.version > ${proposal.version}
+        )
         AND workflow_case.status <> 'cancelled'
         AND (
           EXISTS (

@@ -153,6 +153,11 @@ export function inspectRouteFile(
     // 出現で通してしまわないよう、handler 本体の中だけを見る。
     const hasUserAuthentication =
       globallyAuthenticated ||
+      (kind === "owner" &&
+        file === "system.applications.$application.access.ts" &&
+        entry.method === "GET" &&
+        /const verifyApplication = new ResolveApplicationAccess\(c\)/.test(entry.body) &&
+        /await verifyApplication\.execute\(/.test(entry.body)) ||
       /\bverifyBearer\b/.test(entry.body) ||
       /\bauthenticateSystemAccessToken\b/.test(entry.body) ||
       /\brequireSystemAuthentication\b/.test(entry.body)

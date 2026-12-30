@@ -56,6 +56,25 @@ export function registerJournalTools(server: McpServer) {
     async (query) => jsonResult(await apiRequest("/accounting/journals/entries", { query })),
   )
   server.tool(
+    "journal_approval_lines",
+    "Read only the lines for an exact journal posting application you can decide or have decided. Use journal_record_id and journal_record_revision from its payload. The read is audited.",
+    {
+      journal_record_id: z.uuid().lowercase(),
+      journal_record_revision: z.number().int().positive().max(2147483647),
+      application_number: z.number().int().positive().max(2147483647),
+    },
+    toolAnnotations.readOnly,
+    async ({ journal_record_id, journal_record_revision, application_number }) =>
+      jsonResult(
+        await apiRequest(
+          `/accounting/journals/entries/${journal_record_id}/revisions/${journal_record_revision}/approval-lines`,
+          {
+            query: { application_number },
+          },
+        ),
+      ),
+  )
+  server.tool(
     "journal_entry_save",
     "Draft, revise, post or discard a journal entry only with explicit user intent. Debits must equal credits in integer yen. Lines with a tax category get their tax calculated by the consumption tax rules, and tax lines must match it. Post only a draft revision another person approved, with its application number; this tool cannot approve. Entries in a closed period cannot be posted. Correct a posted entry with a reversal (same lines with sides swapped) and a replacement. Posting a reversal needs a step-up token from `base step-up`. Retry with the same body and key.",
     {

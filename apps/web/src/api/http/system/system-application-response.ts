@@ -1,9 +1,10 @@
 import type { ApplicationEntity } from "@open-base/core/system/authorization/domain/entities/application.entity"
 
 /** アプリの登録の応答。監査にも同じ形で残す。 */
-export function systemApplicationResponse(application: ApplicationEntity) {
+export function systemApplicationResponse(application: ApplicationEntity, includeAccess = true) {
   return {
     id: application.id,
+    ...(includeAccess && application.access ? { access: application.access } : {}),
     key: application.key,
     name: application.name,
     permissions: application.permissions.map((permission) => ({

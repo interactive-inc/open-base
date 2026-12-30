@@ -50,6 +50,10 @@ export const operationRiskCatalog = {
     level: "medium",
     variants: [{ match: { "change.type": ["issued", "voided"] }, level: "high", approval: true }],
   },
+  "GET /accounting/invoices/:invoice/revisions/:revision/approval-lines": {
+    feature: "invoicing",
+    level: "medium",
+  },
   "GET /accounting/invoices/payments": { feature: "invoicing", level: "medium" },
   "POST /accounting/invoices/payments": { feature: "invoicing", level: "high" },
   "GET /accounting/invoices/receivables": { feature: "invoicing", level: "medium" },
@@ -67,6 +71,10 @@ export const operationRiskCatalog = {
         approval: true,
       },
     ],
+  },
+  "GET /accounting/journals/entries/:entry/revisions/:revision/approval-lines": {
+    feature: "journals",
+    level: "medium",
   },
   "GET /accounting/journals/entries/:entry/revisions/:revision/evidence/:attachmentId": {
     feature: "journals",
@@ -791,6 +799,10 @@ export const operationRiskCatalog = {
     selfAuthenticating: true,
   },
   "GET /system/applications": { feature: "roles-and-permissions", level: "medium" },
+  "GET /system/applications/:application/access": {
+    feature: "roles-and-permissions",
+    level: "medium",
+  },
   "POST /system/applications": { feature: "roles-and-permissions", level: "critical" },
   "PATCH /system/applications/:application": {
     feature: "roles-and-permissions",

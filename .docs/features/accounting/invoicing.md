@@ -67,6 +67,8 @@ APIは `/api/accounting/invoices`（請求書と返還の請求書）、`/api/ac
 
 権限は、参照が `invoice:read`、請求書の記録、交付、取消が `invoice:write`、入金の記録と消し込みが `invoice:payment`。どの書き込みも `invoice:read` と在籍を求める。請求書の下書きと訂正には `tax` の機能と `tax:read`、受け手と支払い手の確認には `counterparty` の機能と `counterparty:read`、受注から作る請求書には `order` の機能と `order:read`、契約から作る請求書には `contract` の機能と `contract:read` も要る。
 
+交付か取消を判断する人は、判断画面の「請求書の明細を確認」、`invoice_approval_lines`、または `GET /api/accounting/invoices/:invoice/revisions/:revision/approval-lines?application_number=申請番号` で、申請した版の内容、数量、単価、値引き、金額、税区分を読める。今の段階の候補、有効な委任を受けた人、判断済みの人に限り、`invoice:read` は不要。申請の管理権限だけでは読めない。交付は下書きを記録した人、取消は `invoice:read` と `invoice:write` を持つ人が申請した場合に限る。申請の本文は要約のままなので、以前に出した申請もそのまま使える。閲覧は申請番号、記録と版、見た人を監査に残す（[[decisions/039-return-linked-files-through-their-record|039]]）。
+
 ## 業務の規則
 
 - 金額は円の整数で持ち、浮動小数点を使わない。各行の金額は数量と単価の積から値引きを引いた額で、合計はBigIntで足す。合計が0円以下の請求書は作らない。ドメインとデータベースのtriggerの両方で確かめる。
