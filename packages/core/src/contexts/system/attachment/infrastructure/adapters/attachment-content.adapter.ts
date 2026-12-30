@@ -1,3 +1,4 @@
+import { toHex } from "@open-base/core/lib/crypto/to-hex"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { AttachmentEntity } from "@open-base/core/system/attachment/domain/entities/attachment.entity"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
@@ -186,7 +187,7 @@ export class AttachmentContentAdapter {
       await writer.close()
       await hasher.close()
 
-      return this.toHex(await digest.digest)
+      return toHex(await digest.digest)
     } catch (cause) {
       const failure =
         cause instanceof SystemAttachmentError
@@ -249,7 +250,7 @@ export class AttachmentContentAdapter {
         if (index === props.last) {
           await hasher.close()
 
-          if (this.toHex(await digest.digest) !== props.plaintextSha256) {
+          if (toHex(await digest.digest) !== props.plaintextSha256) {
             throw this.mismatch()
           }
         }
@@ -331,10 +332,6 @@ export class AttachmentContentAdapter {
       },
       { highWaterMark: 0 },
     )
-  }
-
-  private toHex(digest: ArrayBuffer): string {
-    return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")
   }
 
   private toError(cause: unknown): SystemAttachmentError {

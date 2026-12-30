@@ -1,3 +1,5 @@
+import { toHex } from "@open-base/core/lib/crypto/to-hex"
+
 type Props = Readonly<{ kind: string; parts: ReadonlyArray<string | number> }>
 
 /**
@@ -22,10 +24,7 @@ export class CompanyIdValue {
   private constructor(props: Props) {
     const source = [props.kind, ...props.parts].join("\u0000")
 
-    const hex = [...CompanyIdValue.sha256(new TextEncoder().encode(source))]
-      .slice(0, 16)
-      .map((byte) => byte.toString(16).padStart(2, "0"))
-      .join("")
+    const hex = toHex(CompanyIdValue.sha256(new TextEncoder().encode(source)).subarray(0, 16))
 
     const variant = ((Number.parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16)
 

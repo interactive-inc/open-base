@@ -48,14 +48,7 @@ export class SystemIdentityVerificationKeyAdapter {
     try {
       const issuer = new URL(options.issuer)
 
-      if (
-        !new SystemIdentityIssuerValue({ issuer }).isSecure ||
-        issuer.username !== "" ||
-        issuer.password !== "" ||
-        issuer.pathname !== "/" ||
-        issuer.search !== "" ||
-        issuer.hash !== ""
-      ) {
+      if (!new SystemIdentityIssuerValue({ issuer }).isSecureOrigin) {
         return new Error("identity issuer must be an origin")
       }
 

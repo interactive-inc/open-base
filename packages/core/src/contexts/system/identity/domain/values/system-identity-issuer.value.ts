@@ -21,4 +21,16 @@ export class SystemIdentityIssuerValue {
         this.#issuer.hostname === "[::1]")
     )
   }
+
+  /** 発行元をオリジンだけで指定するときは、認証情報や追加のパスを許さない。 */
+  get isSecureOrigin(): boolean {
+    return (
+      this.isSecure &&
+      this.#issuer.username === "" &&
+      this.#issuer.password === "" &&
+      this.#issuer.pathname === "/" &&
+      this.#issuer.search === "" &&
+      this.#issuer.hash === ""
+    )
+  }
 }
