@@ -52,7 +52,7 @@ reviewed: 2026-12-20
 
 APIは `/api/talent/recruitments/postings`、`/api/talent/recruitments/applications`、`/api/talent/recruitments/erasures`、MCPは `recruitment_posting_records`、`recruitment_posting_save`、`recruitment_application_records`、`recruitment_application_save`、`recruitment_erasure_records`、`recruitment_erasure_execute` を使う。
 
-内定に使う承認の手続きを `RECRUITMENT_OFFER_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `application_id`、`offer_terms` と、数の `application_revision` を必須の項目として置く。設定が無ければ内定を受け付けない。
+内定に使う承認の手続きを `RECRUITMENT_OFFER_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `application_id`、`offer_terms` と、数の `application_revision` を必須の項目として置く。設定が無ければ内定を受け付けない。
 
 ## 業務の規則
 

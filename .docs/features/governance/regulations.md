@@ -46,7 +46,7 @@ reviewed: 2026-12-20
 
 APIは `/api/governance/regulations`（版の一覧と保存）、`/api/governance/regulations/:regulation/revisions/:revision/documents/:attachmentId`（原本）、`/api/governance/regulations/effective`（ある日に有効な版）、`/api/governance/regulations/:regulation/events`（手続きの記録）、`/api/governance/regulations/:regulation/acknowledgments`（確認）。MCPは `regulation_records`、`regulation_save`、`regulation_effective`、`regulation_events`、`regulation_event_record`、`regulation_acknowledgments`、`regulation_acknowledge` と、原本を開くURLを示す `record_attachment_url`。一覧は状態、種類、題名、`expires_by`（最後に確定した版の終了日）で絞れる。有効な版は `on` に日付を指定し、省略すると会社の暦日の今日を使う。
 
-確定に使う承認の手続きを `REGULATION_APPROVAL_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `regulation_action`、`regulation_record_id`、`regulation_terms` と、数の `regulation_record_revision` を必須の項目として置く。`regulation_action` はいまは `establish` だけ。設定が無ければ確定を受け付けない。
+確定に使う承認の手続きを `REGULATION_APPROVAL_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `regulation_action`、`regulation_record_id`、`regulation_terms` と、数の `regulation_record_revision` を必須の項目として置く。`regulation_action` はいまは `establish` だけ。設定が無ければ確定を受け付けない。
 
 権限は、有効な版と自分の確認を読み、確認を記録するのが `regulation:acknowledge`、すべての版と原本、手続きの記録、全員の確認を読むのが `regulation:read`、下書き、確定、取消、手続きの記録が `regulation:write`。書き込みは `regulation:read` と在籍も求める。機能のキーは `regulation` で、前提の機能は無い。
 

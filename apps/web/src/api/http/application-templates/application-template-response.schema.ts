@@ -4,6 +4,8 @@ import { z } from "zod"
 export const zAppApplicationTemplateDetail = z.object({
   id: z.number().nullable(),
   code: z.string(),
+  revision: z.number().int().positive(),
+  completion_operation_key: z.string().nullable(),
   name: z.string(),
   category: z.string(),
   description: z.string().nullable(),

@@ -37,7 +37,7 @@ reviewed: 2026-12-20
 
 APIは `/api/accounting/budgets`（予算の一覧と版の保存）、`DELETE /api/accounting/budgets/:budget`（下書きの削除）と `/api/accounting/budgets/:budget/variance`（予実）、MCPは `budget_records`、`budget_save`、`budget_delete`、`budget_variance` を使う。予実は既定で最後に確定した版を使い、`revision` で前に確定した版も指定できる。一覧は年度に含む月、状態、組織の単位、題名で絞れる。
 
-確定に使う承認の手続きを `BUDGET_APPROVAL_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `budget_action`、`budget_record_id`、`budget_terms` と、数の `budget_record_revision` を必須の項目として置く。`budget_action` はいまは `confirm` だけ。設定が無ければ確定を受け付けない。
+確定に使う承認の手続きを `BUDGET_APPROVAL_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `budget_action`、`budget_record_id`、`budget_terms` と、数の `budget_record_revision` を必須の項目として置く。`budget_action` はいまは `confirm` だけ。設定が無ければ確定を受け付けない。
 
 権限は、参照と予実が `budget:read`、下書き、確定、取消、削除が `budget:write`。どの書き込みも `budget:read` と在籍を求める。明細の科目の確認と予実には `journal:read` も要る。機能のキーは `budget` で、前提の `journal` が無効なら無効になる。
 

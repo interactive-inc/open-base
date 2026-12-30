@@ -59,7 +59,7 @@ reviewed: 2026-12-19
 
 APIは `/api/accounting/journals/accounts`（勘定科目）、`/api/accounting/journals/entries`（仕訳）、`/api/accounting/journals/entries/:entry/revisions/:revision/evidence/:attachmentId`（証憑）、`/api/accounting/journals/periods`（締め）、`/api/accounting/journals/ledgers`（元帳と補助簿）、`/api/accounting/journals/trial-balances`（試算表）、MCPは `journal_account_records`、`journal_account_save`、`journal_entry_records`、`journal_entry_save`、`journal_ledger`、`journal_trial_balance`、`journal_period_records`、`journal_period_save` と、証憑を開くURLを示す `record_attachment_url` を使う。他のcontextからの下書きは `accounting/journal/interface/operations/journal-drafts` で受け、合成側が元の記録の版の追記と同じバッチに並べる。[[budgets|予算と実績]]には、勘定科目の最新の版と、読んだ後に科目が変われば保存のバッチを取り消す文を `interface/queries/read-journal-accounts` で、計上した明細の科目と月ごとの借方と貸方の合計、締めてある月、最後に計上した番号を `interface/queries/read-posted-account-totals` で一度に渡す。どちらも科目と月の一覧を一つのJSONの値で束縛し、下書きを含めない。
 
-計上、締め、締めの解除に使う承認の手続きを `JOURNAL_APPROVAL_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `journal_action`、`journal_record_id`、`journal_terms` と、数の `journal_record_revision` を必須の項目として置く。`journal_action` は `post`、`close`、`reopen` のどれか。設定が無ければ計上と締めの確定を受け付けない。下書きと申請中の締めの一覧は、申請に回す本文を `approval_payload` として返す。
+計上、締め、締めの解除に使う承認の手続きを `JOURNAL_APPROVAL_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `journal_action`、`journal_record_id`、`journal_terms` と、数の `journal_record_revision` を必須の項目として置く。`journal_action` は `post`、`close`、`reopen` のどれか。設定が無ければ計上と締めの確定を受け付けない。下書きと申請中の締めの一覧は、申請に回す本文を `approval_payload` として返す。
 
 権限は、参照が `journal:read`、仕訳の記録と計上が `journal:write`、勘定科目の定義が `journal:chart`、締めと解除が `journal:close`。どの書き込みも `journal:read` と在籍を求める。消費税の区分を付けた仕訳には `tax` の機能と `tax:read`、取引先を付けた仕訳には `counterparty` の機能と `counterparty:read` も要る。
 

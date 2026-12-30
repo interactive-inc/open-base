@@ -1,3 +1,4 @@
+import { applicationTemplateSummary } from "@/api/http/application-templates/application-template-summary"
 import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
 import { publishSystemProcedure } from "@/api/http/application-templates/publish-system-procedure"
 import { ReadSystemProcedureNumber } from "@open-base/core/system/workflow/interface/queries/read-system-procedure-number"
@@ -20,11 +21,10 @@ import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
 /** 申請テンプレート一覧（GET /templates）の 1 件。schema_json と approver_roles は含まない。 */
-const zAppApplicationTemplateListItem = z.object({
-  code: z.string(),
-  name: z.string(),
-  category: z.string(),
-  description: z.string().nullable(),
+const zAppApplicationTemplateListItem = zAppApplicationTemplateDetail.omit({
+  id: true,
+  schema_json: true,
+  approver_roles: true,
 })
 
 /** 申請テンプレート一覧（GET /templates）のレスポンス。 */
@@ -118,10 +118,7 @@ export const POST = factory.createHandlers(
 
     const responseBody = zAppApplicationTemplateDetail.parse({
       id: number,
-      code: created.key,
-      name: created.title,
-      category: created.category,
-      description: created.description,
+      ...applicationTemplateSummary(created),
       schema_json: schema.value,
       approver_roles: policy.approverRoles,
     })
@@ -164,12 +161,7 @@ export const GET = factory.createHandlers(
     }
 
     const responseBody = zAppApplicationTemplateList.parse({
-      data: result.definitions.map((definition) => ({
-        code: definition.key,
-        name: definition.title,
-        category: definition.category,
-        description: definition.description,
-      })),
+      data: result.definitions.map(applicationTemplateSummary),
       total: result.total,
     })
 

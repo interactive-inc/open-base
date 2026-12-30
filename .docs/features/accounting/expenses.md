@@ -55,7 +55,7 @@ reviewed: 2026-12-19
 
 APIは `/api/accounting/expenses` と `/api/accounting/expenses/:expense/revisions/:revision/evidence/:attachmentId`（証憑）、MCPは `expense_records`、`expense_save` と、証憑を開くURLを示す `record_attachment_url` を使う。判断する人は、`application_number` に申請の番号を付けて証憑を開く。
 
-承認と取消に使う承認の手続きを `EXPENSE_APPROVAL_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `expense_action`、`expense_record_id`、`expense_terms` と、数の `expense_record_revision` を必須の項目として置く。`expense_action` は `approve` か `void`。`expense_terms` は判断する人に見せる要約で、証憑は添付の識別子（`evidence`）で載せる。承認する人の会社上の資格は手続きの判断の規則で決める。設定が無ければ承認と取消を受け付けない。下書きと承認した経費の一覧は、申請に回す本文を `approval_payload` として返す。
+承認と取消に使う承認の手続きを `EXPENSE_APPROVAL_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `expense_action`、`expense_record_id`、`expense_terms` と、数の `expense_record_revision` を必須の項目として置く。`expense_action` は `approve` か `void`。`expense_terms` は判断する人に見せる要約で、証憑は添付の識別子（`evidence`）で載せる。承認する人の会社上の資格は手続きの判断の規則で決める。設定が無ければ承認と取消を受け付けない。下書きと承認した経費の一覧は、申請に回す本文を `approval_payload` として返す。
 
 仕訳の下書きに使う科目を `EXPENSE_JOURNAL_ACCOUNTS` に `expense=600,payable=210,cash=100` の形で指定する。既定の費用、未払金、払い戻しに使う科目の番号で、経費ごとに科目の番号を指定すれば費用の科目を置き換える。形が違えば承認と払い戻しの記録を受け付けない。設定が無ければ下書きを作らない。
 
