@@ -1,4 +1,4 @@
-import { CompanyResourceEffectivePeriodsValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-periods.value"
+import { CompanyRevisionSeriesValue } from "@open-base/core/company/revision/domain/values/company-revision-series.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceHistoryIndexValue } from "@open-base/core/company/revision/domain/values/company-resource-history-index.value"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
@@ -26,32 +26,26 @@ export class CompanyResourceEffectiveHistoryValue {
       return new CompanyResourceValidationError("invalid_revision")
     }
 
-    const effective = CompanyResourceEffectivePeriodsValue.create({
-      versions: index.ordered,
-      corrections: index.ordered.flatMap((resource) =>
-        resource.correctsRevision === undefined || resource.correctsRevision === null
-          ? []
-          : [
-              {
-                type: resource.type,
-                id: resource.id,
-                revision: resource.revision,
-                correctsRevision: resource.correctsRevision,
-              },
-            ],
-      ),
-    })
-
     const resources: ResourceRevisionValue[] = []
 
-    for (const resource of effective.versions) {
-      const entity = ResourceRevisionValue.restore(resource)
+    for (const group of index.groups) {
+      const series = new CompanyRevisionSeriesValue({
+        versions: group,
+        unit: group[0]?.type === "organization-unit" ? "resource" : "effective-date",
+        correctsRevision: (version) => version.correctsRevision,
+      })
 
-      if (entity instanceof Error) {
-        return entity
+      for (const resource of series.versions.toSorted((left, right) =>
+        left.effectiveFrom.localeCompare(right.effectiveFrom),
+      )) {
+        const entity = ResourceRevisionValue.restore(resource)
+
+        if (entity instanceof Error) {
+          return entity
+        }
+
+        resources.push(entity)
       }
-
-      resources.push(entity)
     }
 
     for (const resource of index.ordered) {
