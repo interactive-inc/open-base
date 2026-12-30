@@ -1,3 +1,5 @@
+import { CompanyProcedureQuorumValue } from "@open-base/core/company/procedure/domain/values/company-procedure-quorum.value"
+import { CompanyProcedureWorkflowValue } from "@open-base/core/company/procedure/domain/values/company-procedure-workflow.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { UndecidableWorkflowStepError } from "@open-base/core/company/procedure/domain/errors"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
@@ -77,52 +79,14 @@ const stepSchema = z
      */
     exclude_prior_deciders: z.boolean().default(false),
   })
-  .superRefine((step, ctx) => {
-    if (step.governance_authority !== undefined) {
-      if (
-        step.approvers.length !== 0 ||
-        step.escalation_approvers.length !== 0 ||
-        step.approval_mode !== "any" ||
-        step.minimum_approvals !== undefined
-      ) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["governance_authority"],
-          message: "governance authority defines its own candidates and quorum",
-        })
-      }
-    } else if (step.approvers.length === 0) {
-      ctx.addIssue({ code: "custom", path: ["approvers"], message: "approvers are required" })
-    }
-    if (step.approval_mode === "minimum" && step.minimum_approvals === undefined) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["minimum_approvals"],
-        message: "minimum_approvals is required for minimum mode",
-      })
-    }
-  })
+  .superRefine(CompanyProcedureQuorumValue.checkCandidates)
 
 const workflowSchema = z
   .object({
     version: z.literal(1),
     steps: z.array(stepSchema).min(1).max(20),
   })
-  .superRefine((workflow, ctx) => {
-    const seen = new Set<string>()
-
-    for (const entry of workflow.steps.entries()) {
-      if (seen.has(entry[1].key)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["steps", entry[0], "key"],
-          message: "step key must be unique",
-        })
-      }
-
-      seen.add(entry[1].key)
-    }
-  })
+  .superRefine(CompanyProcedureWorkflowValue.checkKeys)
 
 const policySchema = z
   .object({
@@ -133,15 +97,7 @@ const policySchema = z
     workflowRevision: z.number().int().nonnegative(),
   })
   .strict()
-  .superRefine((policy, context) => {
-    if ((policy.workflow === null) !== (policy.workflowRevision === 0)) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["workflowRevision"],
-        message: "workflow and workflowRevision must advance together",
-      })
-    }
-  })
+  .superRefine(CompanyProcedureWorkflowValue.checkRevision)
 
 type Props = Readonly<{
   schemaVersion: 1

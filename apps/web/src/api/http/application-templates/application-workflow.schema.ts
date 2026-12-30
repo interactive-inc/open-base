@@ -1,3 +1,5 @@
+import { CompanyProcedureQuorumValue } from "@open-base/core/company/procedure/domain/values/company-procedure-quorum.value"
+import { CompanyProcedureWorkflowValue } from "@open-base/core/company/procedure/domain/values/company-procedure-workflow.value"
 import { z } from "zod"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
@@ -73,31 +75,7 @@ const zApplicationWorkflowStep = z
     /** 前の段階で判断した人と、その人に判断を委ねた人を、この段階の判断から外す。 */
     exclude_prior_deciders: z.boolean().default(false),
   })
-  .superRefine((step, ctx) => {
-    if (step.governance_authority !== undefined) {
-      if (
-        step.approvers.length !== 0 ||
-        step.escalation_approvers.length !== 0 ||
-        step.approval_mode !== "any" ||
-        step.minimum_approvals !== undefined
-      ) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["governance_authority"],
-          message: "governance authority defines its own candidates and quorum",
-        })
-      }
-    } else if (step.approvers.length === 0) {
-      ctx.addIssue({ code: "custom", path: ["approvers"], message: "approvers are required" })
-    }
-    if (step.approval_mode === "minimum" && step.minimum_approvals === undefined) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["minimum_approvals"],
-        message: "minimum_approvals is required for minimum mode",
-      })
-    }
-  })
+  .superRefine(CompanyProcedureQuorumValue.checkCandidates)
 
 /** 申請と評価の承認経路を受け取る入口の形。保存の検査はCompanyの判断方針が別に行う。 */
 export const zApplicationWorkflow = z
@@ -105,18 +83,4 @@ export const zApplicationWorkflow = z
     version: z.literal(1),
     steps: z.array(zApplicationWorkflowStep).min(1).max(20),
   })
-  .superRefine((workflow, ctx) => {
-    const seen = new Set<string>()
-
-    for (const entry of workflow.steps.entries()) {
-      if (seen.has(entry[1].key)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["steps", entry[0], "key"],
-          message: "step key must be unique",
-        })
-      }
-
-      seen.add(entry[1].key)
-    }
-  })
+  .superRefine(CompanyProcedureWorkflowValue.checkKeys)

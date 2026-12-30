@@ -39,39 +39,6 @@ function isJson(value: string | null): boolean {
   }
 }
 
-function isCanonical<ActorAccountId extends string>(props: Props<ActorAccountId>): boolean {
-  return (
-    typeof props.eventId === "string" &&
-    props.eventId.length >= 1 &&
-    props.eventId.length <= 256 &&
-    (props.actorAccountId === null ||
-      (typeof props.actorAccountId === "string" &&
-        props.actorAccountId.trim().length >= 1 &&
-        props.actorAccountId.length <= 256)) &&
-    typeof props.action === "string" &&
-    props.action.length <= 200 &&
-    vocabularyPattern.test(props.action) &&
-    typeof props.targetType === "string" &&
-    props.targetType.length <= 100 &&
-    vocabularyPattern.test(props.targetType) &&
-    (props.targetId === null ||
-      (typeof props.targetId === "string" &&
-        props.targetId.length >= 1 &&
-        props.targetId.length <= 512)) &&
-    (props.outcome === "succeeded" || props.outcome === "denied" || props.outcome === "failed") &&
-    (props.reasonCode === null ||
-      (typeof props.reasonCode === "string" &&
-        props.reasonCode.length >= 1 &&
-        props.reasonCode.length <= 200)) &&
-    isJson(props.authorizationJson) &&
-    isJson(props.beforeJson) &&
-    isJson(props.afterJson) &&
-    isJson(props.metadataJson) &&
-    Number.isSafeInteger(props.occurredAtEpochMilliseconds) &&
-    Number.isFinite(new Date(props.occurredAtEpochMilliseconds).getTime())
-  )
-}
-
 /** System上の重要操作を、変更不能なappend-only監査事実として表す。 */
 export class SystemAuditEventValue<ActorAccountId extends string = string> {
   readonly eventId: string
@@ -103,6 +70,40 @@ export class SystemAuditEventValue<ActorAccountId extends string = string> {
     Object.freeze(this)
   }
 
+  /** 既にある監査記録を、別の記録を生成せずに検査する。 */
+  static isCanonical<ActorAccountId extends string>(props: Props<ActorAccountId>): boolean {
+    return (
+      typeof props.eventId === "string" &&
+      props.eventId.length >= 1 &&
+      props.eventId.length <= 256 &&
+      (props.actorAccountId === null ||
+        (typeof props.actorAccountId === "string" &&
+          props.actorAccountId.trim().length >= 1 &&
+          props.actorAccountId.length <= 256)) &&
+      typeof props.action === "string" &&
+      props.action.length <= 200 &&
+      vocabularyPattern.test(props.action) &&
+      typeof props.targetType === "string" &&
+      props.targetType.length <= 100 &&
+      vocabularyPattern.test(props.targetType) &&
+      (props.targetId === null ||
+        (typeof props.targetId === "string" &&
+          props.targetId.length >= 1 &&
+          props.targetId.length <= 512)) &&
+      (props.outcome === "succeeded" || props.outcome === "denied" || props.outcome === "failed") &&
+      (props.reasonCode === null ||
+        (typeof props.reasonCode === "string" &&
+          props.reasonCode.length >= 1 &&
+          props.reasonCode.length <= 200)) &&
+      isJson(props.authorizationJson) &&
+      isJson(props.beforeJson) &&
+      isJson(props.afterJson) &&
+      isJson(props.metadataJson) &&
+      Number.isSafeInteger(props.occurredAtEpochMilliseconds) &&
+      Number.isFinite(new Date(props.occurredAtEpochMilliseconds).getTime())
+    )
+  }
+
   static create<ActorAccountId extends string>(
     eventId: string,
     input: Input<ActorAccountId>,
@@ -125,7 +126,7 @@ export class SystemAuditEventValue<ActorAccountId extends string = string> {
   static restore<ActorAccountId extends string>(
     props: Props<ActorAccountId>,
   ): SystemAuditEventValue<ActorAccountId> | InvalidSystemAuditEventError {
-    return isCanonical(props)
+    return SystemAuditEventValue.isCanonical(props)
       ? new SystemAuditEventValue(props)
       : new InvalidSystemAuditEventError()
   }

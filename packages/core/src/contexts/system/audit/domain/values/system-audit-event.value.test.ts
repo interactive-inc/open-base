@@ -117,3 +117,43 @@ test("監査の公開値は入力時の事実だけを保持し、復元時に�
   expect(SystemAuditEventValue.restore(withExtra)).toEqual(event)
   expect(SystemAuditEventValue.restore({ ...event, metadataJson: "{" })).toBeInstanceOf(Error)
 })
+
+test("復元と事前検査で、識別子の上限・語彙・各JSON・発生日時の境界が一致する", () => {
+  const record = {
+    eventId: "e".repeat(256),
+    actorAccountId: "a".repeat(256),
+    action: "a".repeat(200),
+    targetType: "t".repeat(100),
+    targetId: "k".repeat(512),
+    outcome: "denied" as const,
+    reasonCode: "r".repeat(200),
+    authorizationJson: "true",
+    beforeJson: "{}",
+    afterJson: "[]",
+    metadataJson: "null",
+    occurredAtEpochMilliseconds: 8_640_000_000_000_000,
+  }
+  expect(SystemAuditEventValue.isCanonical(record)).toBe(true)
+  expect(SystemAuditEventValue.restore(record)).toEqual(record)
+  for (const invalid of [
+    { eventId: record.eventId + "x" },
+    { actorAccountId: " " },
+    { actorAccountId: record.actorAccountId + "x" },
+    { action: "invalid..action" },
+    { action: record.action + "x" },
+    { targetType: "1st" },
+    { targetType: record.targetType + "x" },
+    { targetId: record.targetId + "x" },
+    { reasonCode: record.reasonCode + "x" },
+    { authorizationJson: "{" },
+    { beforeJson: "[" },
+    { afterJson: "undefined" },
+    { metadataJson: "" },
+    { occurredAtEpochMilliseconds: 0.5 },
+    { occurredAtEpochMilliseconds: 8_640_000_000_000_001 },
+  ]) {
+    const row = { ...record, ...invalid }
+    expect(SystemAuditEventValue.isCanonical(row)).toBe(false)
+    expect(SystemAuditEventValue.restore(row)).toBeInstanceOf(Error)
+  }
+})
