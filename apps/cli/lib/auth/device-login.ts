@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises"
 import { z } from "zod"
+import { readErrorBody } from "web/read-error-body"
 import { ApiError } from "@/lib/errors"
 import { apiUrl } from "@/lib/http/api-url"
 
@@ -78,9 +79,20 @@ export async function waitForDeviceLogin(
       }),
       signal: AbortSignal.timeout(15_000),
     })
-    const body: unknown = await response.json().catch(() => ({}))
     if (response.ok) {
+      const body: unknown = await response.json().catch(() => ({}))
       return z.object({ access_token: z.string().min(1) }).parse(body).access_token
+    }
+    const raw = await readErrorBody(response)
+    if (raw === null) {
+      throw ApiError.unreadable(response.status)
+    }
+    let body: unknown
+    try {
+      body = JSON.parse(raw)
+    } catch {
+      // 読み取れた空の本文と JSON でない本文の診断は従来どおりにする。
+      body = {}
     }
     const error = z.object({ error: z.string() }).safeParse(body)
     const code = error.success ? error.data.error : ""

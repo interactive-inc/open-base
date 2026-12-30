@@ -2,6 +2,7 @@
   "name": "web",
   "type": "module",
   "exports": {
+    "./read-error-body": "./src/lib/read-error-body.ts",
     "./app": {
       "types": "./dist/apps/web/src/api/app.d.ts",
       "default": "./src/api/app.ts"

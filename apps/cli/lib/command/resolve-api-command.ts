@@ -1,12 +1,12 @@
 import type { ApiCommand, ApiCommandGroup } from "@/lib/command/types"
 
-const ID_SEGMENT = /^(?!\.{1,2}$)[^\s/\\]{1,255}$/
+const ID_SEGMENT = /^(?!\.{1,2}$)\S{1,255}$/
 
 type ResolvedApiCommand = { name: string; command: ApiCommand; ids: ReadonlyArray<string> }
 
 /**
  * 位置引数の先頭から最も長く一致するコマンド名を選び、残りを経路の識別子として受け取る。
- * 識別子の数が経路と合わないときや、`.`・`..`・区切り文字で別の経路へ届く値は null にする。
+ * 識別子の数が合わないときや、URL が取り除く `.` と `..` は null にする。区切り文字は送信前に符号化する。
  */
 export function resolveApiCommand(
   group: ApiCommandGroup,
