@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { QuotationLineAmountValue } from "@open-base/core/commerce/quotation/domain/values/quotation-line-amount.value"
 
 type Props = Readonly<{
   name: string
@@ -46,12 +47,7 @@ const line = z
     unit_minor: money,
     discount_minor: money,
   })
-  .refine(
-    (item) =>
-      Number.isSafeInteger(item.quantity * item.unit_minor) &&
-      item.quantity * item.unit_minor >= item.discount_minor,
-    "invalid line amount",
-  )
+  .refine((item) => new QuotationLineAmountValue(item).isValid, "invalid line amount")
 
 const schema = z
   .strictObject({
@@ -73,11 +69,7 @@ const schema = z
     terms: z.string().trim().min(1),
   })
   .refine(
-    (quote) =>
-      quote.lines.reduce(
-        (sum, item) => sum + (item.quantity * item.unit_minor - item.discount_minor),
-        0,
-      ) === quote.total_minor,
+    (quote) => QuotationLineAmountValue.totalMinor(quote.lines) === quote.total_minor,
     "agreement total mismatch",
   )
 

@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { QuotationLineAmountValue } from "@open-base/core/commerce/quotation/domain/values/quotation-line-amount.value"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 
 type Props = Readonly<{
@@ -62,12 +63,7 @@ const line = z
     (item) => item.list_unit_minor === undefined || item.plan_id !== undefined,
     "a list price needs a plan",
   )
-  .refine(
-    (item) =>
-      Number.isSafeInteger(item.quantity * item.unit_minor) &&
-      item.quantity * item.unit_minor >= item.discount_minor,
-    "invalid line amount",
-  )
+  .refine((item) => new QuotationLineAmountValue(item).isValid, "invalid line amount")
 
 /**
  * 後から足した項目は、空の値で補わずに省いたままにする。補うと、提出済みの見積から作り直す本文が、承認に回した文字列と
@@ -98,11 +94,7 @@ const schema = z
     reason: z.string().trim().min(1).max(1000),
   })
   .refine(
-    (quote) =>
-      quote.lines.reduce(
-        (sum, item) => sum + (item.quantity * item.unit_minor - item.discount_minor),
-        0,
-      ) === quote.total_minor,
+    (quote) => QuotationLineAmountValue.totalMinor(quote.lines) === quote.total_minor,
     "quotation total mismatch",
   )
   .refine(

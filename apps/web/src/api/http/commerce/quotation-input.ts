@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { QuotationLineAmountValue } from "@open-base/core/commerce/quotation/domain/values/quotation-line-amount.value"
 
 const text = z.string().trim().min(1).max(200)
 const revision = z.number().int().min(1).max(2147483647)
@@ -19,12 +20,7 @@ const line = z
     (item) => item.list_unit_minor === undefined || item.plan_id !== undefined,
     "a list price needs a plan",
   )
-  .refine(
-    (item) =>
-      Number.isSafeInteger(item.quantity * item.unit_minor) &&
-      item.quantity * item.unit_minor >= item.discount_minor,
-    "invalid line amount",
-  )
+  .refine((item) => new QuotationLineAmountValue(item).isValid, "invalid line amount")
 export const quotationInputSchema = z
   .strictObject({
     id: z.uuid().lowercase(),
@@ -55,11 +51,7 @@ export const quotationInputSchema = z
     reason: z.string().trim().min(1).max(1000),
   })
   .refine(
-    (quote) =>
-      quote.lines.reduce(
-        (sum, item) => sum + (item.quantity * item.unit_minor - item.discount_minor),
-        0,
-      ) === quote.total_minor,
+    (quote) => QuotationLineAmountValue.totalMinor(quote.lines) === quote.total_minor,
     "quotation total mismatch",
   )
   .refine(
