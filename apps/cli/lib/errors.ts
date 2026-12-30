@@ -1,4 +1,5 @@
 import { HTTPException } from "hono/http-exception"
+import { readErrorBody } from "web/read-error-body"
 
 /**
  * 引数・フラグの不足や形式誤りなど、コマンドの使い方の誤り。
@@ -20,8 +21,17 @@ export class InputError extends HTTPException {
 
 /** API がエラー応答を返した（4xx/5xx をそのまま伝える）。 */
 export class ApiError extends HTTPException {
-  static async fromResponse(response: Response) {
-    const raw = await response.text().catch(() => "")
+  static unreadable(status: number) {
+    return new ApiError(status, `ERR ${status} 応答本文を読み取れませんでした`)
+  }
+
+  static async fromResponse(response: Response, signal?: AbortSignal | null) {
+    const raw = await readErrorBody(response, signal)
+
+    if (raw === null) {
+      return ApiError.unreadable(response.status)
+    }
+
     let detail = raw
 
     try {

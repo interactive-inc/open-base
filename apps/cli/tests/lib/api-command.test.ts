@@ -77,13 +77,39 @@ for (const argv of [["accounts", "show", "account-1"], ["whoami"]]) {
         new Response(
           new ReadableStream({
             start(controller) {
-              controller.error(new Error("broken"))
+              controller.enqueue(new TextEncoder().encode("partial body"))
+              controller.error(new Error("transport details"))
             },
           }),
           { status: 502 },
         ),
     )
     expect(run.status).toBe(502)
-    expect(run.text).toContain("ERR 502")
+    expect(run.text).toBe("ERR 502 応答本文を読み取れませんでした")
+  })
+
+  test(`${argv[0]} は読み取った空の障害本文に診断を足さない`, async () => {
+    const run = await runCliInProcess(argv, () => new Response("", { status: 502 }))
+    expect(run.text).toBe("ERR 502")
   })
 }
+
+test("アカウントと本人確認の識別子は区切り文字と符号化済みの文字を含んでも一つずつのパス要素になる", async () => {
+  const account = "研究/開発\\部?#%"
+  const identity = "..%2F/認証.1"
+  const command = ["accounts", "identities", "delete"]
+  const flags = ["--step-up", "a".repeat(64)]
+  const run = await runCliInProcess([...command, account, identity, ...flags])
+  expect(run.status).toBe(200)
+  expect(run.requests).toHaveLength(1)
+  expect(run.requests[0]).toMatchObject({
+    method: "DELETE",
+    path: `/api/system/accounts/${encodeURIComponent(account)}/identities/${encodeURIComponent(identity)}`,
+    query: {},
+  })
+  for (const invalid of ["", ".", ".."]) {
+    const rejected = await runCliInProcess([...command, account, invalid, ...flags])
+    expect(rejected.status).toBe(400)
+    expect(rejected.requests).toHaveLength(0)
+  }
+})

@@ -24,7 +24,8 @@ function toFetchOrThrow(): typeof fetch {
       return response
     }
 
-    throw await ApiError.fromResponse(response)
+    // 呼び出した側が中断したときだけ、受け取った状態より中断を優先する。
+    throw await ApiError.fromResponse(response, init?.signal)
   }
 
   return handleFetch

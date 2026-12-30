@@ -45,7 +45,7 @@ test("未指定の名前や不正な版番号を登録に使わない", async ()
 })
 
 test("従業員コードを一つのパス要素として送り、版番号を丸めない", async () => {
-  const code = "A?B#C/D%"
+  const code = "研究/開発\\部?#%2F"
   const path = "/api/company/employee-directory/" + encodeURIComponent(code)
   const shown = await runCliInProcess(["employees", "show", code])
   expect(shown.requests[0]).toMatchObject({ path, query: {} })
@@ -83,7 +83,7 @@ test("人事状態と履歴でもコードで URL の経路を変えない", asy
     ["state", "state"],
     ["timeline", "events"],
   ] as const) {
-    const code = "A?B#C/D%"
+    const code = "研究/開発\\部?#%2F"
     const run = await runCliInProcess(["employees", command, "--code", code])
     expect(run.requests[0]).toMatchObject({
       path: "/api/company/employee-lifecycle/" + encodeURIComponent(code) + "/" + resource,
