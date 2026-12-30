@@ -153,6 +153,14 @@ export const commerceCases: ToolCase[] = [
     query: { owner_employee_id: "employee-1", code: "C-0001" },
   },
   {
+    tool: "counterparty_records",
+    args: { ids: [opportunity.id, "00000000-0000-4000-8000-000000000001"] },
+    rejectedArgs: [{ ids: [] }],
+    method: "GET",
+    path: "/external/counterparties",
+    query: { ids: [opportunity.id, "00000000-0000-4000-8000-000000000001"] },
+  },
+  {
     tool: "counterparty_delete",
     args: { id: opportunity.id, expected_revision: 1 },
     method: "DELETE",

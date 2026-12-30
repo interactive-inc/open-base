@@ -981,6 +981,13 @@
       "when": 1700000139000,
       "tag": "0140_opportunity_customer",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "6",
+      "when": 1700000140000,
+      "tag": "0141_project_status_and_effort_readers",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { segment } from "@/mcp/lib/segment"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { apiRequest } from "@/mcp/lib/api-request"
+import { jsonResult } from "@/mcp/lib/json-result"
 import { surveyResponseInputSchema } from "@/api/http/talent/survey-response-input"
 import { surveyInputSchema } from "@/api/http/talent/survey-input"
 import { meetingInputSchema } from "@/api/http/talent/meeting-input"
@@ -187,6 +188,9 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
         id: z.uuid().lowercase().optional(),
         search: z.string().trim().min(1).max(200).optional(),
         history: z.boolean().optional(),
+        ...(catalog === "counterparty" || catalog === "offering"
+          ? { ids: z.array(z.uuid().lowercase()).min(1).optional() }
+          : {}),
         ...(catalog === "document"
           ? {
               subject: z.string().trim().min(1).max(200).optional(),
@@ -307,11 +311,10 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
         limit: z.number().int().min(1).max(100).optional(),
       },
       toolAnnotations.readOnly,
-      async (query) => ({
-        content: [
-          { type: "text" as const, text: JSON.stringify(await apiRequest(path, { query })) },
-        ],
-      }),
+      async ({ ids, ...query }) => {
+        const search = new URLSearchParams(ids?.map((id) => ["ids", id]))
+        return jsonResult(await apiRequest(`${path}?${search.toString()}`, { query }))
+      },
     )
     server.tool(
       `${catalog}_save`,

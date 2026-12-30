@@ -518,6 +518,7 @@ const HTTP_ROOT_FILES = new Set([
   "factory.ts",
   "lazy-route-handlers.ts",
   "linked-catalog-query.schema.ts",
+  "record-ids.schema.ts",
   "public-factory.ts",
   "require-extension-access.ts",
   "read-request-submission.ts",

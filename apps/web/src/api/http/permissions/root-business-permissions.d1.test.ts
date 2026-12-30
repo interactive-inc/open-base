@@ -23,6 +23,7 @@ test("root role carries the opt-in business permissions so a sole admin can mana
     "offering:read",
     "offering:write",
     "project:read",
+    "project:read:all",
     "project:record",
     "project:write",
   ])
