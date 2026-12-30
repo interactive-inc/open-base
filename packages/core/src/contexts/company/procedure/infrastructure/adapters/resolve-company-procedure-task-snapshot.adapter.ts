@@ -1,54 +1,11 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ConsolidateCompanyProcedureCandidatesService } from "@open-base/core/company/procedure/domain/services/consolidate-company-procedure-candidates.service"
 import type { CompanyProcedureStep } from "@open-base/core/company/procedure/domain/values/company-procedure-step.value"
-import type { WorkflowApproverMatch } from "@open-base/core/company/procedure/domain/values/company-procedure-approver.value"
 import type { ProcedureAuthoritySubject } from "@open-base/core/company/procedure/domain/values/procedure-authority-subject.value"
 import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/procedure/domain/values/workflow-step-candidate-snapshot.value"
 import { CompanyProcedureDueAtService } from "@open-base/core/company/procedure/domain/services/company-procedure-due-at.service"
 import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-procedure-approver-matches.adapter"
 import { UnresolvableWorkflowStepError } from "@open-base/core/company/procedure/domain/errors"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-
-function requiredApprovalsForStep(step: CompanyProcedureStep, candidateCount: number): number {
-  if (step.approval_mode === "all") {
-    return candidateCount
-  }
-  if (step.approval_mode === "minimum") {
-    return step.minimum_approvals ?? 1
-  }
-  return 1
-}
-
-function candidateRows(props: {
-  matches: ReadonlyArray<WorkflowApproverMatch>
-  source: "primary" | "escalation"
-  eligibleFrom: string | null
-  resolvedAt: string
-}): ReadonlyArray<WorkflowStepCandidateSnapshot> {
-  const candidatesByEmployee = new Map<
-    EmployeeId,
-    Map<WorkflowApproverMatch["accountId"], Array<WorkflowApproverMatch["provenance"]>>
-  >()
-
-  for (const match of props.matches) {
-    const candidatesByAccount = candidatesByEmployee.get(match.employeeId) ?? new Map()
-    const provenance = candidatesByAccount.get(match.accountId) ?? []
-    provenance.push(match.provenance)
-    candidatesByAccount.set(match.accountId, provenance)
-    candidatesByEmployee.set(match.employeeId, candidatesByAccount)
-  }
-
-  return [...candidatesByEmployee.entries()].flatMap((employee) =>
-    [...employee[1].entries()].map((entry) => ({
-      employeeId: employee[0],
-      accountId: entry[0],
-      source: props.source,
-      selectorsJson: JSON.stringify(entry[1]),
-      eligibleFrom: props.eligibleFrom,
-      resolvedAt: props.resolvedAt,
-    })),
-  )
-}
 
 type WorkflowStepSnapshotDraft = Readonly<{
   requiredApprovals: number
@@ -71,7 +28,6 @@ export class ResolveCompanyProcedureTaskSnapshotAdapter {
 
   async execute(props: Props): Promise<WorkflowStepSnapshotDraft | Error> {
     const stepDueAt = new CompanyProcedureDueAtService().dueAt(props.openedAt, props.step.due_days)
-    const escalationOffset = props.step.approvers.length
     const includesEscalation = stepDueAt !== null && props.step.escalation_approvers.length > 0
 
     const matches = await new ResolveCompanyProcedureApproverMatchesAdapter(this.c).execute({
@@ -86,58 +42,23 @@ export class ResolveCompanyProcedureTaskSnapshotAdapter {
       return matches
     }
 
-    const primaryMatches = matches.filter(
-      (match) => match.provenance.selector_index < escalationOffset,
-    )
+    const selection = new ConsolidateCompanyProcedureCandidatesService().resolve({
+      step: props.step,
+      matches,
+      excludedEmployeeIds: props.authoritySubject.excludedEmployeeIds,
+      resolvedAt: props.openedAt,
+      dueAt: stepDueAt,
+    })
 
-    const escalationMatches = matches
-      .filter((match) => match.provenance.selector_index >= escalationOffset)
-      .map((match) => ({
-        ...match,
-        provenance: {
-          ...match.provenance,
-          selector_index: match.provenance.selector_index - escalationOffset,
-        },
-      }))
-
-    const primaryCandidates = new ConsolidateCompanyProcedureCandidatesService().consolidate(
-      candidateRows({
-        matches: primaryMatches,
-        source: "primary",
-        eligibleFrom: null,
-        resolvedAt: props.openedAt,
-      }).filter(
-        (candidate) => !props.authoritySubject.excludedEmployeeIds.has(candidate.employeeId),
-      ),
-    )
-
-    const primaryEmployeeIds = [
-      ...new Set(primaryCandidates.map((candidate) => candidate.employeeId)),
-    ]
-
-    const requiredApprovals = requiredApprovalsForStep(props.step, primaryEmployeeIds.length)
-
-    if (primaryEmployeeIds.length === 0 || requiredApprovals > primaryEmployeeIds.length) {
+    if (selection === null) {
       return new UnresolvableWorkflowStepError(props.step.key)
     }
 
-    const candidates = new ConsolidateCompanyProcedureCandidatesService().consolidate([
-      ...primaryCandidates,
-      ...candidateRows({
-        matches: escalationMatches,
-        source: "escalation",
-        eligibleFrom: stepDueAt,
-        resolvedAt: props.openedAt,
-      }).filter(
-        (candidate) => !props.authoritySubject.excludedEmployeeIds.has(candidate.employeeId),
-      ),
-    ])
-
     return {
-      requiredApprovals,
+      requiredApprovals: selection.requiredApprovals,
       dueAt: stepDueAt,
       resolutionId: this.c.var.uuid(),
-      candidates,
+      candidates: selection.candidates,
     }
   }
 }
