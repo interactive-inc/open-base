@@ -2,6 +2,7 @@ import type { AccountIdValue } from "@open-base/core/system/identity/domain/valu
 import type { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import type { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
 import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
+import type { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import type { RevisionPort } from "@open-base/core/lib/d1/revision-port"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
@@ -199,6 +200,17 @@ export type Variables = {
   requireCompanyAccess: (
     authorization?: Readonly<Record<string, unknown>>,
   ) => Promise<RevisionAccess>
+  /** 今日在籍する人の本人か。権限は確かめない。`basis` は、変更の監査に残す根拠。 */
+  findActiveEmployee: (
+    basis: "designee_acknowledgment" | "submission_decider" | "designated_handler",
+  ) => Promise<(RevisionAccess & Readonly<{ db: D1Database; employeeId: string }>) | ForbiddenError>
+  /** 定型業務の権限を確かめる。 */
+  authorizeRoutine: (
+    permission: "routine:read" | "routine:manage" | "routine:record",
+  ) => Promise<
+    | import("@open-base/core/work/routine/infrastructure/repositories/routine-access").RoutineAccess
+    | ApplicationError
+  >
   resolveOperationPrincipal: () => ReturnType<typeof resolveOperationPrincipal>
   companyBusinessDate: ResolveCompanyBusinessDateService
   bearerReadAuthentication?: SystemReadAuthentication

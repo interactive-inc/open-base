@@ -1,9 +1,6 @@
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
-import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
-import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { ResolveWhistleblowingHandlerService } from "@open-base/core/compliance/whistleblowing/domain/services/resolve-whistleblowing-handler.service"
 import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
 import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
@@ -31,10 +28,9 @@ export async function requireWhistleblowingHandler(
 ) {
   c.header("Cache-Control", "no-store")
   const session = c.var.session
-  const authentication = c.var.bearerReadAuthentication
   const now = c.var.now()
   const requestId = c.var.auditContext.requestId
-  if (!session || !authentication || authentication.accountId !== session.accountId) {
+  if (!session) {
     throw new HTTPException(403, { message: "human_session_required" })
   }
   const today = c.var.businessDateOf(now.toISOString())
@@ -64,45 +60,26 @@ export async function requireWhistleblowingHandler(
       message,
     })
   }
-  const authorization = new AuthorizeSystemRead(c)
-  const proof = await authorization.execute({ authentication, at: now })
-  if (proof instanceof Error) {
-    throw new HTTPException(503, { message: "authorization_unavailable" })
-  }
-  if (proof === null) {
+  const employee = await c.var.findActiveEmployee("designated_handler")
+  if (employee instanceof ApplicationError) {
     return deny()
   }
-  const authoritySnapshot = new CompanyAuthoritySnapshotGuard(c)
-  const companyGuard = await authoritySnapshot.execute({
-    accountIds: [session.accountId],
-    employeeCodes: [],
-  })
-  const directory = new CompanyEmployeeDirectory(c)
-  const people = await directory.findForAccountIds([session.accountId])
-  if (companyGuard instanceof Error || people instanceof Error) {
-    throw new HTTPException(503, { message: "employment_unavailable" })
-  }
-  const employee = people.find((person) => person.accountId === session.accountId)?.employee
-  const activeEmployee =
-    employee !== undefined &&
-    employee.id === session.employeeId &&
-    employee.employment?.status === "ACTIVE"
   const designations = new WhistleblowingDesignationReadAdapter(c)
   const grant = resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
     human: c.var.resolveOperationPrincipal() === "human",
-    machine: authentication.machineCredentialId !== null,
-    activeEmployee,
-    designations: activeEmployee ? await designations.latestFor(employee.id) : [],
+    // 機械の資格情報と、在籍しない人は、上で断っている。
+    machine: false,
+    activeEmployee: true,
+    designations: await designations.latestFor(employee.employeeId),
   })
-  if (grant instanceof ApplicationError || employee === undefined) {
+  if (grant instanceof ApplicationError) {
     return deny()
   }
-  const employeeId = String(employee.id)
   // 通報を指す要求は、担当者がその通報から外されていれば、無い通報と同じく見つからないとし、拒否を残す。
   // 外されたことが読み書きの間に記録されたときは、同じバッチの文が読み書きを取り消す。
   const exclusions = new WhistleblowingExclusionReadAdapter(c)
   if (reportId !== null) {
-    const excluded = await exclusions.isExcluded(reportId, employeeId).catch(() => null)
+    const excluded = await exclusions.isExcluded(reportId, employee.employeeId).catch(() => null)
     if (excluded === null) {
       throw new HTTPException(503, { message: "whistleblowing_exclusion_unavailable" })
     }
@@ -110,19 +87,14 @@ export async function requireWhistleblowingHandler(
       return deny("handler", "whistleblowing_report_not_found")
     }
   }
-  const assertions = proof.assertions(now)
-  if (assertions instanceof Error) {
-    throw new HTTPException(403, { message: "authorization_changed" })
-  }
   return {
     contents: whistleblowingContents(c),
-    handler: { employeeId, kinds: [...grant.kinds], today },
+    handler: { employeeId: employee.employeeId, kinds: [...grant.kinds], today },
     decidedByHuman: true,
     guards: [
-      ...assertions,
-      companyGuard,
+      ...employee.guards,
       designations.requireEffective(grant.designationIds),
-      ...(reportId === null ? [] : [exclusions.requireNotExcluded(reportId, employeeId)]),
+      ...(reportId === null ? [] : [exclusions.requireNotExcluded(reportId, employee.employeeId)]),
     ],
     accountId: session.accountId,
     requestId,
