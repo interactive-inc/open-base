@@ -358,6 +358,35 @@ describe("StableSystemAuditJsonValue", () => {
     expect(codePointComparisons).toBe(0)
   })
 
+  test("applies a lower byte limit to the redacted UTF-8 output for this call only", () => {
+    const value = { a: "€", token: "x".repeat(10_000) }
+    const expected = '{"a":"€","token":"[REDACTED]"}'
+    const maxBytes = new TextEncoder().encode(expected).byteLength
+
+    expect(StableSystemAuditJsonValue.create(value, { maxBytes })?.toString()).toBe(expected)
+    expect(StableSystemAuditJsonValue.create(value, { maxBytes: maxBytes - 1 })).toMatchObject({
+      code: "payload_too_large",
+    })
+    expect(serializeStableSystemAuditJson(value)).toBe(expected)
+  })
+
+  test("a caller cannot increase the shared byte limit", () => {
+    expect(
+      StableSystemAuditJsonValue.create("x".repeat(239_999), { maxBytes: 500_000 }),
+    ).toMatchObject({
+      code: "payload_too_large",
+    })
+  })
+
+  test.each([Number.NaN, Number.POSITIVE_INFINITY, -1, 0, 1.5])(
+    "rejects an invalid byte limit of %s",
+    (maxBytes) => {
+      expect(StableSystemAuditJsonValue.create(1, { maxBytes })).toMatchObject({
+        code: "payload_too_large",
+      })
+    },
+  )
+
   test("allows exactly 240,000 UTF-8 bytes", () => {
     const serialized = requireSerializedJson(
       serializeStableSystemAuditJson({ value: "x".repeat(239_988) }),
