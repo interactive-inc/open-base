@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -32,10 +33,7 @@ const distinct = <T extends z.ZodType>(item: T, max: number) =>
   z
     .array(item)
     .max(max)
-    .refine(
-      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
-      "duplicate",
-    )
+    .refine((values) => hasUniqueKeys(values, (value) => JSON.stringify(value)), "duplicate")
 
 /** 保存した情報を開いた後の形。 */
 const contentSchema = z.strictObject({

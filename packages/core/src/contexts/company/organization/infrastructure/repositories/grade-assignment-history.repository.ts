@@ -1,3 +1,4 @@
+import { splitPage } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { z } from "zod"
 import { sql } from "drizzle-orm"
@@ -96,12 +97,14 @@ export class GradeAssignmentHistoryRepository {
         }
       }
 
+      const page = splitPage(parsed.data, props.limit)
+
       return {
         organizationId: props.organizationId,
         organizationRevision: props.organizationRevision,
         employeeId: props.employeeId,
-        revisions: parsed.data.slice(0, props.limit),
-        nextOffset: parsed.data.length > props.limit ? props.offset + props.limit : null,
+        revisions: page.items,
+        nextOffset: page.nextAfter !== null ? props.offset + props.limit : null,
       }
     } catch (cause) {
       return new Error("Grade assignment history is unavailable", { cause })

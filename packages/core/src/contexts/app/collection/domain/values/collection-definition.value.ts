@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 const key = z
@@ -126,7 +127,7 @@ export class CollectionDefinitionValue {
         : !definition.ownerField
 
     return (
-      new Set(definition.fields.map((field) => field.id)).size === definition.fields.length &&
+      hasUniqueKeys(definition.fields, (field) => field.id) &&
       definition.fields.every((field) => field.target !== definition.id) &&
       fitsOwner &&
       definition.fields.every(

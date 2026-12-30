@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 const id = z.uuid().lowercase()
@@ -17,10 +18,7 @@ const distinct = <T extends z.ZodType>(item: T, max: number) =>
     .array(item)
     .min(1)
     .max(max)
-    .refine(
-      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
-      "duplicate",
-    )
+    .refine((values) => hasUniqueKeys(values, (value) => JSON.stringify(value)), "duplicate")
 
 /** 第三者提供と受領の相手。社外の組織か人物か、台帳にいない相手の名前と住所。 */
 const counterpartySchema = z.discriminatedUnion("type", [

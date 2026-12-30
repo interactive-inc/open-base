@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkActorValue } from "@open-base/core/work/task/domain/values/system-work-actor.value"
@@ -19,7 +20,7 @@ const schema = z.object({
         })
         .readonly(),
     )
-    .refine((items) => new Set(items.map((item) => item.attachmentId)).size === items.length)
+    .refine((items) => hasUniqueKeys(items, (item) => item.attachmentId))
     .transform((items) =>
       items.toSorted((left, right) =>
         left.attachmentId < right.attachmentId

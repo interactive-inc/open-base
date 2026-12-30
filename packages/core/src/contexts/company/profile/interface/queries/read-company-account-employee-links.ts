@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -67,8 +68,8 @@ export class ReadCompanyAccountEmployeeLinks {
       }
 
       if (
-        new Set(parsed.data.map((row) => row.account_id)).size !== parsed.data.length ||
-        new Set(parsed.data.map((row) => row.employee_id)).size !== parsed.data.length
+        !hasUniqueKeys(parsed.data, (row) => row.account_id) ||
+        !hasUniqueKeys(parsed.data, (row) => row.employee_id)
       ) {
         return new Error("Company Account links are ambiguous")
       }

@@ -3,7 +3,7 @@ import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report-revision.entity"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/utils"
+import { hasUniqueKeys, omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import {
   whistleblowingEntries as entries,
@@ -30,10 +30,7 @@ const distinct = <T extends z.ZodType>(item: T, max: number) =>
   z
     .array(item)
     .max(max)
-    .refine(
-      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
-      "duplicate",
-    )
+    .refine((values) => hasUniqueKeys(values, (value) => JSON.stringify(value)), "duplicate")
 
 /** 保存する通報の中身。暗号化した項目を開いた後の形。 */
 const submissionRecordSchema = z.strictObject({

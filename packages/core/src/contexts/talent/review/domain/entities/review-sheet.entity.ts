@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { ApplicationError, ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
 import { z } from "zod"
 import type { ReviewPhaseValue } from "@open-base/core/talent/review/domain/values/review-phase.value"
@@ -130,7 +131,7 @@ export class ReviewSheetEntity {
       }
     }
 
-    if (new Set(parsed.data.goals.map((goal) => goal.id)).size !== parsed.data.goals.length) {
+    if (!hasUniqueKeys(parsed.data.goals, (goal) => goal.id)) {
       return new UnprocessableError("duplicate_goal")
     }
 

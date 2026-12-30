@@ -3,12 +3,28 @@ import {
   bytesToBase64Url,
   calendarDate,
   groupBy,
+  hasUniqueKeys,
   isEffectiveAt,
   omitKeys,
   parentMapHasCycle,
   sameJson,
   splitPage,
 } from "@open-base/core/lib/utils"
+
+test("キーの重複で止まり、入力の並びとキーの型を保つ", () => {
+  const rows = Object.freeze([{ id: 1 }, { id: "1" }, { id: 1 }, { id: 2 }])
+  const visited: (number | string)[] = []
+  expect(hasUniqueKeys([], (row) => row)).toBe(true)
+  expect(hasUniqueKeys(rows.slice(0, 2), (row) => row.id)).toBe(true)
+  expect(
+    hasUniqueKeys(rows, (row) => {
+      visited.push(row.id)
+      return row.id
+    }),
+  ).toBe(false)
+  expect(visited).toEqual([1, "1", 1])
+  expect(hasUniqueKeys([Number.NaN, Number.NaN], (value) => value)).toBe(false)
+})
 
 test("指定のキーだけを除いて、残したキーの順序と値を保つ", () => {
   const retained = Symbol("retained")

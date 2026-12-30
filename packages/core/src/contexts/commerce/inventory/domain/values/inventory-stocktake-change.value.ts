@@ -1,4 +1,4 @@
-import { sameJson } from "@open-base/core/lib/utils"
+import { hasUniqueKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -29,10 +29,7 @@ const oneLinePerItem = <T extends z.ZodType<{ item_id: string }>>(line: T, min: 
     .array(line)
     .min(min)
     .max(MAX_LINES)
-    .refine(
-      (lines) => new Set(lines.map((item) => item.item_id)).size === lines.length,
-      "one line per item",
-    )
+    .refine((lines) => hasUniqueKeys(lines, (item) => item.item_id), "one line per item")
 
 /**
  * 数量の単位。品目ごとに最小の単位を一つ決め、数量はその単位の整数で持つ。`piece`、`gram`、`millilitre` のように

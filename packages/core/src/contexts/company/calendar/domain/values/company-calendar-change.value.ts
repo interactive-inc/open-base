@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { sameJson } from "@open-base/core/lib/utils"
+import { hasUniqueKeys, sameJson } from "@open-base/core/lib/utils"
 
 type Props = Readonly<{
   id: string
@@ -72,7 +72,7 @@ export class CompanyCalendarChangeValue {
   ): boolean {
     return (
       new Set(calendar.closed_weekdays).size === calendar.closed_weekdays.length &&
-      new Set(calendar.days.map((day) => day.date)).size === calendar.days.length &&
+      hasUniqueKeys(calendar.days, (day) => day.date) &&
       calendar.days.every((day) => Number(day.date.slice(0, 4)) === calendar.year)
     )
   }

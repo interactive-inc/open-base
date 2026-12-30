@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 const id = z.uuid().lowercase()
@@ -17,10 +18,7 @@ const distinct = <T extends z.ZodType>(item: T, max: number) =>
     .array(item)
     .min(1)
     .max(max)
-    .refine(
-      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
-      "duplicate",
-    )
+    .refine((values) => hasUniqueKeys(values, (value) => JSON.stringify(value)), "duplicate")
 
 /**
  * 請求の種類。開示（33条）、訂正・追加・削除（34条）、利用の停止（35条1項）、消去（35条1項）、第三者への提供の停止

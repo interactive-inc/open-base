@@ -1,3 +1,5 @@
+import { CompanyRevisionSeriesValue } from "@open-base/core/company/revision/domain/values/company-revision-series.value"
+import { groupBy } from "@open-base/core/lib/utils"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
 import type { ReferencePeriod } from "@open-base/core/company/revision/domain/values/reference-period.value"
@@ -46,43 +48,24 @@ export class CompanyResourceEffectivePeriodsValue<Version extends ReferencePerio
       ]),
     )
 
-    const corrected = new Set<string>()
-    const resources = new Map<string, Map<CalendarDate | null, Version>>()
-
-    for (const version of props.versions) {
-      const correctsRevision = corrections.get(
-        JSON.stringify([version.type, version.id, version.revision]),
-      )
-
-      if (correctsRevision !== undefined) {
-        corrected.add(JSON.stringify([version.type, version.id, correctsRevision]))
-      }
-
-      const identity = JSON.stringify([version.organizationId, version.type, version.id])
-      const latest = resources.get(identity) ?? new Map<CalendarDate | null, Version>()
-      const slot = version.type === "organization-unit" ? null : version.effectiveFrom
-      const previous = latest.get(slot)
-
-      if (previous === undefined || previous.revision < version.revision) {
-        latest.set(slot, version)
-      }
-
-      resources.set(identity, latest)
-    }
+    const resources = groupBy(props.versions, (version) =>
+      JSON.stringify([version.organizationId, version.type, version.id]),
+    )
 
     const versions: Version[] = []
     const periods: EffectivePeriod<Version>[] = []
 
-    for (const latest of resources.values()) {
-      const effective = [...latest.values()]
-        .filter((version) => {
-          const revision = JSON.stringify([version.type, version.id, version.revision])
+    for (const group of resources.values()) {
+      const series = new CompanyRevisionSeriesValue({
+        versions: group,
+        unit: group[0]?.type === "organization-unit" ? "resource" : "effective-date",
+        correctsRevision: (version) =>
+          corrections.get(JSON.stringify([version.type, version.id, version.revision])),
+      })
 
-          return (
-            !corrected.has(revision) && !(version.state === "void" && corrections.has(revision))
-          )
-        })
-        .toSorted((left, right) => left.effectiveFrom.localeCompare(right.effectiveFrom))
+      const effective = series.versions.toSorted((left, right) =>
+        left.effectiveFrom.localeCompare(right.effectiveFrom),
+      )
 
       versions.push(...effective)
 

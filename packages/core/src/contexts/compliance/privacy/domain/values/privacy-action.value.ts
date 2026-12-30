@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 /** 一度に書き出す記録の上限。超えるときは請求を分ける。 */
@@ -12,10 +13,7 @@ const distinct = <T extends z.ZodType>(item: T, max: number) =>
     .array(item)
     .min(1)
     .max(max)
-    .refine(
-      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
-      "duplicate",
-    )
+    .refine((values) => hasUniqueKeys(values, (value) => JSON.stringify(value)), "duplicate")
 
 /**
  * 訂正の参照。訂正は所有する業務の操作で行い、ここには訂正した版を指す参照だけを残す。社外の人物の版、従業員の版、

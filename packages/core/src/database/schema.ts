@@ -314,8 +314,8 @@ import {
   systemNotificationMessages,
   systemNotificationResourceScopes,
   systemNotificationDeliveries,
-  systemNotificationEmails,
 } from "@open-base/core/database/schema/system/notification"
+import { systemNotificationEmails } from "@open-base/core/database/schema/system/notification/email"
 import {
   systemDelegationProcedureScopes,
   systemDelegationNumbers,

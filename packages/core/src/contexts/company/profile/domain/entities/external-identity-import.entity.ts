@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
@@ -78,10 +79,7 @@ export class ExternalIdentityImportEntity {
       return new Error("invalid external identity import", { cause: parsed.error })
     }
 
-    if (
-      new Set(parsed.data.identities.map((identity) => identity.subject)).size !==
-      parsed.data.identities.length
-    ) {
+    if (!hasUniqueKeys(parsed.data.identities, (identity) => identity.subject)) {
       return new Error("duplicate external identity subject")
     }
 

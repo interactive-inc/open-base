@@ -2,6 +2,7 @@ import * as accessSetup from "@open-base/core/database/schema/system/authorizati
 import { readColumnNames } from "@open-base/core/lib/database/schema.test-support"
 import { openMigratedSqlite } from "@tests/system/start-local-d1.test-support"
 import * as roles from "@open-base/core/database/schema/system/authorization/roles"
+import * as notificationEmails from "@open-base/core/database/schema/system/notification/email"
 import * as notifications from "@open-base/core/database/schema/system/notification"
 import * as batchjobs from "@open-base/core/database/schema/system/delivery/batch-jobs"
 import * as audit from "@open-base/core/database/schema/system/audit/audit"
@@ -17,6 +18,7 @@ const systemCoreSchema = {
   ...accessSetup,
   ...roles,
   ...notifications,
+  ...notificationEmails,
   ...batchjobs,
   ...audit,
 }

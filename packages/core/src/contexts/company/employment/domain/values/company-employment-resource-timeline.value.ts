@@ -1,3 +1,4 @@
+import { EmploymentStatusPeriodsValue } from "@open-base/core/company/employment/domain/values/employment-status-periods.value"
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
@@ -33,7 +34,7 @@ export class CompanyEmploymentResourceTimelineValue {
     this.employeeId = props.employeeId
     this.employmentType = props.employmentType
     this.revision = props.revision
-    this.periods = Object.freeze(props.periods.map((period) => Object.freeze(period)))
+    this.periods = props.periods
     Object.freeze(this)
   }
 
@@ -82,50 +83,10 @@ export class CompanyEmploymentResourceTimelineValue {
       left.effectiveFrom.localeCompare(right.effectiveFrom),
     )
 
-    const periods: StatusPeriod[] = []
+    const status = EmploymentStatusPeriodsValue.create(effective)
 
-    for (const entry of effective.entries()) {
-      const resource = entry[1]
-      const status = resource.readText("status")
-
-      if (resource.state === "void") {
-        continue
-      }
-
-      if (status === "TERMINATED") {
-        if (periods.length === 0) {
-          return new CompanyResourceValidationError("invalid_retirement_period")
-        }
-
-        continue
-      }
-
-      if (status !== "ACTIVE" && status !== "ON_LEAVE") {
-        return new CompanyResourceValidationError("invalid_resource")
-      }
-
-      const nextStart = effective[entry[0] + 1]?.effectiveFrom ?? null
-
-      const endsOn =
-        nextStart !== null && (resource.effectiveTo === null || nextStart < resource.effectiveTo)
-          ? nextStart
-          : resource.effectiveTo
-
-      const previous = periods.at(-1)
-
-      if (previous !== undefined && previous.endsOn !== resource.effectiveFrom) {
-        return new CompanyResourceValidationError("invalid_period")
-      }
-
-      const currentStatus = status === "ACTIVE" ? "active" : "leave"
-
-      if (previous !== undefined && previous.status === currentStatus) {
-        periods[periods.length - 1] = { ...previous, endsOn }
-
-        continue
-      }
-
-      periods.push({ startsOn: resource.effectiveFrom, endsOn, status: currentStatus })
+    if (status instanceof Error) {
+      return status
     }
 
     return new CompanyEmploymentResourceTimelineValue({
@@ -134,7 +95,7 @@ export class CompanyEmploymentResourceTimelineValue {
       employeeId,
       employmentType,
       revision: revisions.length,
-      periods,
+      periods: status.periods,
     })
   }
 

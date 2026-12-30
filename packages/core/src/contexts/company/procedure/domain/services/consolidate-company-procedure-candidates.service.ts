@@ -1,3 +1,4 @@
+import { CompanyProcedureQuorumValue } from "@open-base/core/company/procedure/domain/values/company-procedure-quorum.value"
 import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/procedure/domain/values/workflow-step-candidate-snapshot.value"
 
 type Props<Person extends string, Account extends string> = Readonly<{
@@ -27,9 +28,13 @@ export class ConsolidateCompanyProcedureCandidatesService {
   resolve<Person extends string, Account extends string>(props: Props<Person, Account>) {
     const primary = this.consolidate(this.rows(props, "primary"))
     const count = new Set(primary.map((candidate) => candidate.employeeId)).size
-    const requiredApprovals = this.requiredApprovals(props.step, count)
 
-    if (count === 0 || requiredApprovals > count) {
+    const requiredApprovals = new CompanyProcedureQuorumValue({
+      mode: props.step.approval_mode,
+      minimum: props.step.minimum_approvals ?? null,
+    }).requiredFor(count)
+
+    if (requiredApprovals === null) {
       return null
     }
 
@@ -39,18 +44,6 @@ export class ConsolidateCompanyProcedureCandidatesService {
       requiredApprovals,
       candidates: escalation.length === 0 ? primary : this.consolidate([...primary, ...escalation]),
     }
-  }
-
-  private requiredApprovals(step: Props<string, string>["step"], count: number): number {
-    if (step.approval_mode === "all") {
-      return count
-    }
-
-    if (step.approval_mode === "minimum") {
-      return step.minimum_approvals ?? 1
-    }
-
-    return 1
   }
 
   /** 従業員、次にアカウントの出現順を保つ。期限後の条件番号はその一覧の先頭から数える。 */

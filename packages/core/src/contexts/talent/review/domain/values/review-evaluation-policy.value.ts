@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { UnprocessableError } from "@open-base/core/lib/errors"
 import { z } from "zod"
 
@@ -41,7 +42,7 @@ const schema = z
         message: "scale values must be strictly increasing",
       })
     }
-    if (new Set(policy.sections.map((section) => section.key)).size !== policy.sections.length) {
+    if (!hasUniqueKeys(policy.sections, (section) => section.key)) {
       context.addIssue({
         code: "custom",
         path: ["sections"],
@@ -103,7 +104,7 @@ export class ReviewEvaluationPolicyValue {
 
   /** 目標の配分と区分を確かめる。問題が無ければ null。 */
   validateGoals(goals: ReadonlyArray<Goal>, submitted: boolean): UnprocessableError | null {
-    if (new Set(goals.map((goal) => goal.id)).size !== goals.length) {
+    if (!hasUniqueKeys(goals, (goal) => goal.id)) {
       return new UnprocessableError("duplicate_goal")
     }
 

@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import type { EmploymentStatus } from "@open-base/core/company/employment/domain/values/employment-status.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
@@ -166,11 +167,11 @@ export class WorkforceDayValue {
       return new OrganizationalAuthorityError("organizational_authority_account_employee_missing")
     }
 
-    if (new Set(this.accountLinks.map((link) => link.employeeId)).size < this.accountLinks.length) {
+    if (!hasUniqueKeys(this.accountLinks, (link) => link.employeeId)) {
       return new OrganizationalAuthorityError("organizational_authority_account_employee_duplicate")
     }
 
-    return new Set(this.accountLinks.map((link) => link.accountId)).size < this.accountLinks.length
+    return !hasUniqueKeys(this.accountLinks, (link) => link.accountId)
       ? new OrganizationalAuthorityError("organizational_authority_account_duplicate")
       : null
   }

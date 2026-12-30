@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { omitKeys } from "@open-base/core/lib/utils"
+import { hasUniqueKeys, omitKeys } from "@open-base/core/lib/utils"
 
 const id = z.uuid().lowercase()
 
@@ -14,10 +14,7 @@ const distinct = <T extends z.ZodType>(item: T, max: number) =>
   z
     .array(item)
     .max(max)
-    .refine(
-      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
-      "duplicate",
-    )
+    .refine((values) => hasUniqueKeys(values, (value) => JSON.stringify(value)), "duplicate")
 
 /**
  * 健康の記録の原本。Systemの添付の識別子と内容のハッシュで指す。結果の数値、所見、病名は構造化した項目に持たず、

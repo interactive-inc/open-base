@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -109,7 +110,7 @@ export class ArticleContentValue {
     return (
       (!props.effective_until || props.effective_until > props.effective_from) &&
       new Set(props.readers).size === props.readers.length &&
-      new Set(props.sources.map((source) => source.id)).size === props.sources.length &&
+      hasUniqueKeys(props.sources, (source) => source.id) &&
       (!["summary", "decision"].includes(props.kind) || props.sources.length > 0) &&
       (props.origin !== "inference" || props.sources.length > 0)
     )

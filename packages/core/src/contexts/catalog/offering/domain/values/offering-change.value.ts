@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { sameJson } from "@open-base/core/lib/utils"
+import { hasUniqueKeys, sameJson } from "@open-base/core/lib/utils"
 
 type Price = {
   currency: string
@@ -70,7 +70,7 @@ export class OfferingChangeValue {
               ),
           }),
         )
-        .refine((plans) => new Set(plans.map((p) => p.id)).size === plans.length, "duplicate plan")
+        .refine((plans) => hasUniqueKeys(plans, (p) => p.id), "duplicate plan")
         .optional(),
       status: z.enum(["active", "inactive"]),
       /** 理由。省ける。書いたときは版に残す。 */
