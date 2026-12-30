@@ -48,7 +48,7 @@ reviewed: 2026-12-20
 
 APIは `/api/accounting/fixed-assets`（資産の一覧と版の保存）、`/api/accounting/fixed-assets/runs`（期間の償却の一覧と記録）、`/api/accounting/fixed-assets/:asset/schedule`（償却の記録と予定）、`/api/accounting/fixed-assets/property-tax`（償却資産の申告の材料）、MCPは `fixed_asset_records`、`fixed_asset_save`、`fixed_asset_schedule`、`fixed_asset_runs`、`fixed_asset_run`、`fixed_asset_property_tax` を使う。一覧は状態、方法、組織の単位、市町村、名前と種類で絞れる。
 
-承認に使う手続きを `FIXED_ASSET_APPROVAL_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `fixed_asset_action`、`fixed_asset_record_id`、`fixed_asset_terms` と、数の `fixed_asset_record_revision` を必須の項目として置く。`fixed_asset_action` は `register`、`correct`、`dispose` のどれか。設定が無ければ承認の要る版を記録しない。承認を求める取得価額の基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN` に円の整数で指定し、未設定なら0円とみなしてすべての登録に承認を求める。仕訳の下書きに使う勘定科目は `FIXED_ASSET_JOURNAL_ACCOUNTS` に `depreciation=650,accumulated=169,asset=160,proceeds=100,gain=710,loss=750` の形で指定し、未設定なら下書きを作らない。
+承認に使う手続きを `FIXED_ASSET_APPROVAL_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `fixed_asset_action`、`fixed_asset_record_id`、`fixed_asset_terms` と、数の `fixed_asset_record_revision` を必須の項目として置く。`fixed_asset_action` は `register`、`correct`、`dispose` のどれか。設定が無ければ承認の要る版を記録しない。承認を求める取得価額の基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN` に円の整数で指定し、未設定なら0円とみなしてすべての登録に承認を求める。仕訳の下書きに使う勘定科目は `FIXED_ASSET_JOURNAL_ACCOUNTS` に `depreciation=650,accumulated=169,asset=160,proceeds=100,gain=710,loss=750` の形で指定し、未設定なら下書きを作らない。
 
 権限は、参照が `fixed_asset:read`、登録、訂正、申請の取り下げが `fixed_asset:write`、期間の償却が `fixed_asset:depreciate`、除却と売却の申請と記録が `fixed_asset:dispose`。どの操作も `fixed_asset:read` と在籍を求める。期間の償却と除却の記録は締めた期間を読むため `journal:read` も要る。機能のキーは `fixed-asset` で、前提の `journal` が無効なら無効になる。
 

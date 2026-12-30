@@ -179,9 +179,38 @@ test("依頼は機能、購買と取引先の権限、仕入先の役割と版�
 })
 
 test("承認を受けた依頼の版だけを発注にし、承認の後に依頼を変えたら発注できない", async () => {
-  const { subjectOf, call, fixture, db } = await setup()
+  const { subjectOf, call, fixture, db } = await setup([
+    "counterparty:read",
+    "application_template:manage",
+  ])
   expect((await call("external/counterparties", await subjectOf(supplier))).status).toBe(200)
   const { submit, approve } = await prepareReview(fixture, call, "purchase_review")
+  const templatePath = "company/application-templates/purchase_review"
+  const put = (url: string, body: unknown) =>
+    call(url, body, undefined, undefined, undefined, undefined, undefined, {}, "PUT")
+  const workflowPath = templatePath + "/workflow"
+  const flow: { workflow: { steps: object[] }; revision: number } = await (
+    await call(workflowPath)
+  ).json()
+  const configured = await put(workflowPath, {
+    ...flow.workflow,
+    steps: flow.workflow.steps.map((step) => ({ ...step, name: "Confirm purchase" })),
+    expected_revision: flow.revision,
+  })
+  expect(configured.status).toBe(200)
+  const form: { schema_json: unknown; revision: number } = await (await call(templatePath)).json()
+  expect(await configured.json()).toMatchObject({ procedure_revision: form.revision })
+  const renamed = await put(templatePath, {
+    name: "Revised",
+    category: "review",
+    schema_json: form.schema_json,
+  })
+  expect(renamed.status).toBe(200)
+  const template: { code: string; revision: number } = await (await call(templatePath)).json()
+  expect(template.revision).toBe(form.revision + 1)
+  expect(await renamed.json()).toMatchObject({ revision: template.revision })
+  const settingFromTemplate = `${template.code}@${template.revision}`
+
   expect((await call(path, request)).status).toBe(200)
   const [current] = await listed(call, "?id=" + request.id)
   const payload = current!.approval_payload!
@@ -202,14 +231,14 @@ test("承認を受けた依頼の版だけを発注にし、承認の後に依�
   const save = (
     body: unknown,
     key = crypto.randomUUID(),
-    setting: string | undefined = procedure,
+    setting: string | undefined = settingFromTemplate,
   ) => call(path, body, key, undefined, setting)
   expect((await save(order, undefined, "")).status).toBe(503)
   expect((await save(order)).status).toBe(409)
   await approve(application, 1)
   expect((await save(order)).status).toBe(409)
   await approve(application, 2)
-  expect((await save(order, undefined, "purchase_review@2")).status).toBe(409)
+  expect((await save(order, undefined, `${template.code}@${form.revision}`)).status).toBe(409)
   const late = { ...order, notice: { ...notice, payment_due_on: "2026-08-29" } }
   const rejected = await save(late)
   expect(rejected.status).toBe(409)

@@ -39,7 +39,7 @@ reviewed: 2026-12-25
 - 取引先、状態、取引先の名前の一部で絞り、これまでの決定と、申請を直した履歴を見る。
 - APIは `GET`・`POST /api/external/credit-limits` と `GET /api/external/credit-limits/effective`。MCPは `credit_limit_records`、`credit_limit_save`、`credit_limit_effective`。
 
-承認に使う手続きを `CREDIT_LIMIT_APPROVAL_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `credit_limit_id`、`credit_limit_terms`、`currency` と、数の `credit_limit_revision`、`limit_minor` を必須の項目として置く。設定が無ければ承認を記録しない。通貨と額は書式の項目なので、額の大きさで承認する人を変える流れを、[[approvals|申請と承認]]の条件で作れる。
+承認に使う手続きを `CREDIT_LIMIT_APPROVAL_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `credit_limit_id`、`credit_limit_terms`、`currency` と、数の `credit_limit_revision`、`limit_minor` を必須の項目として置く。設定が無ければ承認を記録しない。通貨と額は書式の項目なので、額の大きさで承認する人を変える流れを、[[approvals|申請と承認]]の条件で作れる。
 
 ## 業務の規則
 

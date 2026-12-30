@@ -1,3 +1,4 @@
+import { applicationTemplateSummary } from "@/api/http/application-templates/application-template-summary"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import { findUnknownCompanyApproverRoles } from "@/api/http/application-templates/find-unknown-company-approver-roles"
 import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
@@ -24,14 +25,7 @@ import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
 /** 申請テンプレート詳細（GET /templates/:code）のレスポンス。 */
-const zAppApplicationTemplate = z.object({
-  code: z.string(),
-  name: z.string(),
-  category: z.string(),
-  description: z.string().nullable(),
-  schema_json: z.unknown(),
-  approver_roles: z.array(z.string()),
-})
+const zAppApplicationTemplate = zAppApplicationTemplateDetail.omit({ id: true })
 
 // @authorization authenticated - ログインしていれば誰でも読める共有データ
 export const GET = factory.createHandlers(verifyBearer, async (c) => {
@@ -55,10 +49,7 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
 
   return c.json(
     zAppApplicationTemplate.parse({
-      code: definition.key,
-      name: definition.title,
-      category: definition.category,
-      description: definition.description,
+      ...applicationTemplateSummary(definition),
       schema_json: schema.value,
       approver_roles: policy.approverRoles,
     }),
@@ -192,10 +183,7 @@ export const PUT = factory.createHandlers(
     return c.json(
       zAppApplicationTemplateDetail.parse({
         id: number,
-        code: updated.key,
-        name: updated.title,
-        category: updated.category,
-        description: updated.description,
+        ...applicationTemplateSummary(updated),
         schema_json: schema.value,
         approver_roles: policy.approverRoles,
       }),

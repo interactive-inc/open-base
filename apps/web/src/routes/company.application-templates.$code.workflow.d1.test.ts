@@ -66,12 +66,8 @@ async function setup() {
       },
       "PUT",
     )
-  const publishForm = (code: string, fields: ReadonlyArray<unknown>) =>
-    send(
-      `${templates}/${code}`,
-      { name: "Request", category: "review", schema_json: { fields } },
-      "PUT",
-    )
+  const publishForm = (code: string, fields: ReadonlyArray<unknown>, name = "Request") =>
+    send(`${templates}/${code}`, { name, category: "review", schema_json: { fields } }, "PUT")
   const submit = (code: string, payload: unknown) =>
     send(applications, { template_code: code, payload })
   const approve = async (submitted: Response) => {
@@ -87,7 +83,7 @@ async function setup() {
     return decided.json()
   }
   const cases = () => db.prepare("SELECT count(*) AS total FROM system_cases").first("total")
-  return { create, publishWorkflow, publishForm, submit, approve, cases }
+  return { send, create, publishWorkflow, publishForm, submit, approve, cases }
 }
 
 test("条件の項目が無い申請は、段階を飛ばさずに断り、項目があれば条件どおりの段階を通る", async () => {
@@ -128,6 +124,48 @@ test("条件の項目を様式から読めなければ、承認の流れも様�
     expect(await refused.json()).toMatchObject({ code: "workflow_condition_undecidable" })
   }
   expect((await f.publishForm("spending", [title, { ...amount, required: true }])).status).toBe(200)
+})
+
+test("手続きの版と承認の流れの版を区別し、承認後の操作も読み返せる", async () => {
+  const f = await setup()
+  const path = templates + "/erasure"
+  const completion = "system.attachment.erase"
+  const operation = { completion_operation_key: completion }
+  expect(await (await f.create("erasure", [], completion)).json()).toMatchObject({
+    ...operation,
+    revision: 1,
+  })
+  expect(await (await f.send(path + "/workflow", undefined)).json()).toMatchObject({
+    ...operation,
+    revision: null,
+    procedure_revision: 1,
+    workflow: null,
+    updated_at: null,
+  })
+  expect(await (await f.publishWorkflow("erasure", "scope.attachment_count")).json()).toMatchObject(
+    {
+      ...operation,
+      revision: 1,
+      procedure_revision: 2,
+    },
+  )
+  const latest = { ...operation, code: "erasure", name: "Rename", revision: 3 }
+  expect(await (await f.publishForm("erasure", [], "Rename")).json()).toMatchObject(latest)
+  expect(await (await f.send(path, undefined)).json()).toMatchObject(latest)
+  expect(await (await f.send(path + "/workflow", undefined)).json()).toMatchObject({
+    ...operation,
+    revision: 1,
+    procedure_revision: 3,
+  })
+  expect((await f.send(path + "/workflow", undefined, undefined, 1)).status).toBe(403)
+  const ordinary = { code: "spending", revision: 1, completion_operation_key: null }
+  expect(await (await f.create("spending", [title])).json()).toMatchObject(ordinary)
+  expect(await (await f.send(templates, undefined, undefined, 1)).json()).toMatchObject({
+    data: expect.arrayContaining([
+      expect.objectContaining(latest),
+      expect.objectContaining(ordinary),
+    ]),
+  })
 })
 
 test("後の操作がある手続きの本文は業務が決めるので、条件の項目を様式と照らさない", async () => {

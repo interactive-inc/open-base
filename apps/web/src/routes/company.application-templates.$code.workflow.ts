@@ -47,13 +47,13 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
   }
 
   return c.json(
-    policy.workflow === null
-      ? { workflow: null, revision: null, updated_at: null }
-      : {
-          workflow: policy.workflow,
-          revision: policy.workflowRevision,
-          updated_at: definition.createdAt.toISOString(),
-        },
+    {
+      workflow: policy.workflow,
+      revision: policy.workflow === null ? null : policy.workflowRevision,
+      procedure_revision: definition.revision,
+      completion_operation_key: definition.completionOperationKey,
+      updated_at: policy.workflow === null ? null : definition.createdAt.toISOString(),
+    },
     200,
   )
 })
@@ -152,6 +152,8 @@ export const PUT = factory.createHandlers(
       {
         workflow: policy.workflow,
         revision: policy.workflowRevision,
+        procedure_revision: saved.revision,
+        completion_operation_key: saved.completionOperationKey,
         updated_at: saved.createdAt.toISOString(),
       },
       200,

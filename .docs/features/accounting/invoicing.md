@@ -61,7 +61,7 @@ reviewed: 2026-12-25
 
 APIは `/api/accounting/invoices`（請求書と返還の請求書）、`/api/accounting/invoices/payments`（入金と消し込み）、`/api/accounting/invoices/receivables`（売掛金と期日を過ぎた請求）、MCPは `invoice_records`、`invoice_save`、`invoice_payment_records`、`invoice_payment_save`、`invoice_receivables` を使う。
 
-交付と取消に使う承認の手続きを `INVOICE_APPROVAL_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `invoice_action`、`invoice_record_id`、`invoice_terms` と、数の `invoice_record_revision` を必須の項目として置く。`invoice_action` は `issue` か `void`。設定が無ければ交付と取消を受け付けない。下書きと交付した請求書の一覧は、申請に回す本文を `approval_payload` として返す。
+交付と取消に使う承認の手続きを `INVOICE_APPROVAL_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `invoice_action`、`invoice_record_id`、`invoice_terms` と、数の `invoice_record_revision` を必須の項目として置く。`invoice_action` は `issue` か `void`。設定が無ければ交付と取消を受け付けない。下書きと交付した請求書の一覧は、申請に回す本文を `approval_payload` として返す。
 
 仕訳の下書きに使う科目を `INVOICE_JOURNAL_ACCOUNTS` に `receivable=130,revenue=400,tax=240,cash=100` の形で指定する。売掛金、売上、仮受消費税、入金を受ける科目の番号で、形が違えば交付と入金の記録を受け付けない。設定が無ければ下書きを作らない。
 

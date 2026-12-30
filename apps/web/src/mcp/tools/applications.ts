@@ -30,7 +30,8 @@ const decisionNote =
 export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "application_templates_list",
-    description: "List application templates that can be submitted and their input schemas.",
+    description:
+      "List application templates with procedure revisions and completion operation keys. Use application_templates_show for input schemas.",
     annotations: toolAnnotations.readOnly,
     input: { category: z.string().optional().describe("Filter by template category") },
     request: ({ category }) => ({ path: "/company/application-templates", query: { category } }),
@@ -161,7 +162,8 @@ export function registerApplicationTools(server: McpServer) {
   })
   registerApiTool(server, {
     name: "application_templates_show",
-    description: "Read one application template and its field schema.",
+    description:
+      "Read a template, its field schema and completion_operation_key (null for no operation). Use code@revision for procedure settings.",
     annotations: toolAnnotations.readOnly,
     input: { code: templateCode },
     request: ({ code }) => ({ path: `/company/application-templates/${segment(code)}` }),
@@ -201,14 +203,14 @@ export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "application_templates_workflow_show",
     description:
-      "Read the approval workflow of an application template and its revision. Requires application_template:manage.",
+      "Read the approval workflow. Use revision (0 if null) for expected_revision when saving, and procedure_revision for procedure settings. Requires application_template:manage.",
     annotations: toolAnnotations.readOnly,
     input: { code: templateCode },
     request: ({ code }) => ({ path: `/company/application-templates/${segment(code)}/workflow` }),
   })
   registerApiTool(server, {
     name: "application_templates_workflow_save",
-    description: `Replace the approval workflow of an application template at the revision you read. Steps use the shape returned by application_templates_workflow_show (key, name, approvers, approval_mode, conditions, rejection_behavior, ...); the API validates them. Set exclude_prior_deciders on a step to keep everyone who decided an earlier step, and whoever they decided for, from deciding it too. Requires application_template:manage. ${intentNote} After a revision conflict read again.`,
+    description: `Replace the approval workflow of an application template using the workflow revision (0 if null) as expected_revision. The result includes the new procedure_revision for procedure settings. Steps use the shape returned by application_templates_workflow_show (key, name, approvers, approval_mode, conditions, rejection_behavior, ...); the API validates them. Set exclude_prior_deciders on a step to keep everyone who decided an earlier step, and whoever they decided for, from deciding it too. Requires application_template:manage. ${intentNote} After a revision conflict read again.`,
     annotations: toolAnnotations.write,
     input: {
       code: templateCode,

@@ -66,7 +66,7 @@ reviewed: 2026-12-26
 
 APIは `/api/commerce/purchases`、MCPは `purchase_records` と `purchase_save` を使う。支払期日の近い発注は `due_by` に日付を指定する。
 
-発注に使う承認の手続きを `PURCHASE_REQUEST_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `purchase_id`、`purchase_terms`、`currency` と、数の `purchase_revision`、`total_minor` を必須の項目として置く。設定が無ければ、承認の要る発注を受け付けない。
+発注に使う承認の手続きを `PURCHASE_REQUEST_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `purchase_id`、`purchase_terms`、`currency` と、数の `purchase_revision`、`total_minor` を必須の項目として置く。設定が無ければ、承認の要る発注を受け付けない。
 
 ## 業務の規則
 
