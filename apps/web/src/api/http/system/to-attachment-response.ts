@@ -71,7 +71,7 @@ export function toAttachmentResponse(
     "content-type": "application/octet-stream",
     "content-length": String(props.range.length),
     ...(props.range.isPartial ? { "content-range": props.range.contentRange } : {}),
-    "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(props.attachment.fileName)}`,
+    "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(props.attachment.fileName).replace(/['()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`)}`,
     "content-security-policy": "sandbox",
     "x-content-type-options": "nosniff",
     "x-attachment-content-type": props.attachment.contentType,

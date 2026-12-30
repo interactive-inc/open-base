@@ -210,7 +210,7 @@ test("預けたHTMLは、入口を通っても保存だけができる見出し�
     new Request(
       ...createAttachmentUpload(
         origin + "/api/system/attachments",
-        { name: "page.html", type: "text/html", content: "<script>alert(1)</script>" },
+        { name: "page (1)'*.html", type: "text/html", content: "<script>alert(1)</script>" },
         { authorization, origin },
       ),
     ),
@@ -228,7 +228,7 @@ test("預けたHTMLは、入口を通っても保存だけができる見出し�
   expect(response.status).toBe(200)
   expect(Object.fromEntries(response.headers)).toMatchObject({
     "content-type": "application/octet-stream",
-    "content-disposition": "attachment; filename*=UTF-8''page.html",
+    "content-disposition": "attachment; filename*=UTF-8''page%20%281%29%27%2A.html",
     "content-security-policy": "sandbox",
     "x-content-type-options": "nosniff",
     "cache-control": "private, no-store, no-transform",

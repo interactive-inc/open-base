@@ -36,12 +36,12 @@ export const GET = systemFactory.createHandlers(
       accountId: c.var.userId,
       threadId: query.thread_id,
       unread: query.unread === "true",
-      limit: query.limit,
+      limit: query.limit + 1,
       offset: query.offset,
     })
     return c.json({
-      messages: data,
-      next_offset: data.length === query.limit ? query.offset + query.limit : null,
+      messages: data.slice(0, query.limit),
+      next_offset: data.length > query.limit ? query.offset + query.limit : null,
     })
   },
 )

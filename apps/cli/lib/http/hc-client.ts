@@ -14,26 +14,17 @@ function toFetchOrThrow(): typeof fetch {
     input: Parameters<typeof fetch>[0],
     init?: Parameters<typeof fetch>[1],
   ): Promise<Response> => {
-    const response = await fetch(input, init)
+    const response = await fetch(input, {
+      ...init,
+      redirect: "error",
+      signal: init?.signal ?? AbortSignal.timeout(15_000),
+    })
 
     if (response.ok) {
       return response
     }
 
-    const raw = await response.text()
-
-    let detail: string
-
-    try {
-      detail = JSON.stringify(JSON.parse(raw))
-    } catch {
-      detail = raw
-    }
-
-    throw new ApiError(
-      response.status,
-      detail === "" ? `ERR ${response.status}` : `ERR ${response.status} ${detail}`,
-    )
+    throw await ApiError.fromResponse(response)
   }
 
   return handleFetch

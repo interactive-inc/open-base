@@ -4,7 +4,7 @@ import {
   systemNotificationDeliveries as deliveries,
   systemNotificationMessages as messages,
 } from "@open-base/core/database/schema/system/notification"
-import { and, desc, eq, isNull, like, or, sql } from "drizzle-orm"
+import { and, desc, eq, isNull, like, ne, or, sql } from "drizzle-orm"
 
 type Props = Readonly<{
   accountId: string
@@ -56,7 +56,13 @@ export class DirectMessages {
             ? received
             : and(
                 eq(messages.sourceId, props.threadId),
-                or(received, eq(messages.senderAccountId, props.accountId)),
+                or(
+                  received,
+                  and(
+                    eq(messages.senderAccountId, props.accountId),
+                    ne(deliveries.recipientAccountId, props.accountId),
+                  ),
+                ),
               ),
           props.unread ? and(received, isNull(deliveries.readAt)) : undefined,
         ),

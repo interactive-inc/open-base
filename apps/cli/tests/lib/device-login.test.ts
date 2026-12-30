@@ -1,6 +1,6 @@
 import { startDeviceLogin, waitForDeviceLogin } from "@/lib/auth/device-login"
 import { ApiError } from "@/lib/errors"
-import { afterEach, describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 
 const baseUrl = "https://base.example.test"
 const originalFetch = globalThis.fetch
@@ -13,6 +13,7 @@ function replyWith(replies: Reply[], seen: Array<{ url: string; body: unknown }>
     init?: Parameters<typeof fetch>[1],
   ) => {
     const url = input instanceof Request ? input.url : input.toString()
+    expect(init?.redirect).toBe("error")
     seen.push({ url, body: JSON.parse(typeof init?.body === "string" ? init.body : "{}") })
     const reply = replies.shift()
     if (reply === undefined) {
@@ -88,4 +89,27 @@ describe("device login", () => {
 
     expect(outcome).toBeInstanceOf(ApiError)
   })
+})
+
+test("待機中にコードの期限が切れたら交換を要求しない", async () => {
+  const seen: Array<{ url: string; body: unknown }> = []
+  replyWith([{ status: 200, body: { access_token: "late" } }], seen)
+  const authorization = {
+    deviceCode: "device-1",
+    userCode: "code",
+    verificationUrl: baseUrl,
+    expiresAt: Date.now() + 5000,
+    intervalMilliseconds: 5000,
+  }
+  vi.useFakeTimers()
+  try {
+    await expect(
+      waitForDeviceLogin(baseUrl, authorization, async (ms) => {
+        vi.advanceTimersByTime(ms)
+      }),
+    ).rejects.toThrow("期限が切れました")
+    expect(seen).toHaveLength(0)
+  } finally {
+    vi.useRealTimers()
+  }
 })

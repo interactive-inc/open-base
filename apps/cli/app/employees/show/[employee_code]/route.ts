@@ -1,3 +1,4 @@
+import { employeeCodeSegment } from "@/app/employees/employee-code-segment"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import { createClient } from "@/lib/http/hc-client"
@@ -23,7 +24,7 @@ export default factory.createHandlers(
     const client = await createClient()
 
     const response = await client.company["employee-directory"][":code"].$get({
-      param: { code: employeeCode },
+      param: { code: employeeCodeSegment(employeeCode) },
     })
 
     return c.json(await response.json())

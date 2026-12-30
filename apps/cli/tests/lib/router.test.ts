@@ -31,3 +31,22 @@ describe("toRequest", () => {
     }
   })
 })
+
+test("値のない引数と URL が取り除く位置引数を拒否する", () => {
+  for (const args of [
+    ["employees", "search", "-q"],
+    ["accounts", "show", ".."],
+    ["employees", "show", "."],
+    ["employees", "state", "--code", "--as-of", "2026-01-01"],
+  ]) {
+    expect(() => toRequest(args)).toThrow()
+  }
+  expect(toRequest(["login", "--no-browser", "-h"]).body).toEqual({
+    "no-browser": "true",
+    help: "true",
+  })
+  expect(toRequest(["accounts", "create", "--data", "-", "--password-stdin"]).body).toEqual({
+    data: "-",
+    "password-stdin": "true",
+  })
+})

@@ -29,13 +29,14 @@ type DeviceAuthorization = Readonly<{
 /** デバイス認証を始める。返したURLをブラウザで開き、サインインし直して承認してもらう。 */
 export async function startDeviceLogin(baseUrl: string): Promise<DeviceAuthorization> {
   const response = await fetch(apiUrl("/auth/device/code", baseUrl), {
+    redirect: "error",
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ client_id: BASE_CLI_CLIENT_ID }),
     signal: AbortSignal.timeout(15_000),
   })
   if (!response.ok) {
-    throw new ApiError(response.status, `ERR ${response.status} ${await response.text()}`)
+    throw await ApiError.fromResponse(response)
   }
   const code = zDeviceCode.parse(await response.json())
   const verificationUrl = new URL(code.verification_uri_complete ?? code.verification_uri, baseUrl)
@@ -62,8 +63,12 @@ export async function waitForDeviceLogin(
 ): Promise<string> {
   let interval = authorization.intervalMilliseconds
   while (Date.now() < authorization.expiresAt) {
-    await sleep(interval)
+    await sleep(Math.min(interval, authorization.expiresAt - Date.now()))
+    if (Date.now() >= authorization.expiresAt) {
+      break
+    }
     const response = await fetch(apiUrl("/auth/device/token", baseUrl), {
+      redirect: "error",
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({

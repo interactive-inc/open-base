@@ -1,3 +1,5 @@
+import { UsageError } from "@/lib/errors"
+
 /**
  * 位置引数をパスセグメントに、`--flag value` / `--flag`（boolトグル）を JSON body に変換する。
  * すべてのコマンドは POST でローカル Hono アプリに渡される。
@@ -6,6 +8,8 @@ const SHORT_FLAGS: Record<string, string> = {
   h: "help",
   q: "q",
 }
+
+const switches = new Set(["help", "no-browser", "password-stdin", "external-identity-token-stdin"])
 
 export function toRequest(args: string[]) {
   const segments: string[] = []
@@ -17,36 +21,32 @@ export function toRequest(args: string[]) {
     if (arg === undefined) {
       break
     }
-    if (arg.startsWith("--")) {
-      const key = arg.slice(2)
-      const next = args[i + 1]
-      if (next !== undefined && (next === "-" || !next.startsWith("-"))) {
-        body[key] = next
-        i += 2
-      } else {
-        body[key] = "true"
-        i++
-      }
-      continue
-    }
-    if (arg.startsWith("-") && arg.length === 2) {
-      const short = arg[1]
-      const long = short ? SHORT_FLAGS[short] : undefined
-      if (long) {
-        const next = args[i + 1]
-        if (next && !next.startsWith("-")) {
-          body[long] = next
-          i += 2
-        } else {
-          body[long] = "true"
-          i++
+    const short = arg.startsWith("-") && arg.length === 2
+    if (arg.startsWith("--") || short) {
+      const key = arg.startsWith("--") ? arg.slice(2) : SHORT_FLAGS[arg.slice(1)]
+      if (!key) {
+        if (arg === "--") {
+          throw new UsageError("フラグ名が必要です")
         }
-      } else {
-        // 未定義の短縮フラグは無視するが、サイレントにせず stderr に警告する。
         process.stderr.write(`警告: 不明なフラグ ${arg} を無視しました\n`)
         i++
+        continue
       }
+      if (switches.has(key)) {
+        body[key] = "true"
+        i++
+        continue
+      }
+      const next = args[i + 1]
+      if (next === undefined || (next !== "-" && next.startsWith("-"))) {
+        throw new UsageError(`${arg} の値が必要です`)
+      }
+      body[key] = next
+      i += 2
       continue
+    }
+    if (arg === "." || arg === ".." || arg === "") {
+      throw new UsageError("空文字と . と .. は位置引数に使えません")
     }
     segments.push(encodeURIComponent(arg))
     i++

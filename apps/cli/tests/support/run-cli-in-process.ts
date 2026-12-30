@@ -1,8 +1,10 @@
+import { UsageError } from "@/lib/errors"
 import { vi } from "vitest"
 import { app } from "@/app/index"
 import { toRequest } from "@/lib/router/router"
 
 type CapturedApiRequest = {
+  redirect: Request["redirect"]
   method: string
   path: string
   query: Record<string, string>
@@ -29,6 +31,7 @@ export async function runCliInProcess(
         const text = await request.text()
         const isJson = (request.headers.get("content-type") ?? "").includes("application/json")
         requests.push({
+          redirect: request.redirect,
           method: request.method,
           path: url.pathname,
           query: Object.fromEntries(url.searchParams),
@@ -47,6 +50,11 @@ export async function runCliInProcess(
       body: JSON.stringify(cli.body),
     })
     return { status: response.status, text: await response.text(), requests }
+  } catch (error) {
+    if (error instanceof UsageError) {
+      return { status: error.status, text: error.message, requests }
+    }
+    throw error
   } finally {
     interception.mockRestore()
   }

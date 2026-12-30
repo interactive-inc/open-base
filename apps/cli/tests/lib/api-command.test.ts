@@ -61,3 +61,29 @@ test("APIの失敗はそのままの状態で返す", async () => {
   expect(run.status).toBe(404)
   expect(run.text).toContain("account_not_found")
 })
+
+for (const argv of [["accounts", "show", "account-1"], ["whoami"]]) {
+  test(`${argv[0]} は JSON でない障害本文を一度だけ読み、状態を保つ`, async () => {
+    const run = await runCliInProcess(argv, () => new Response("maintenance", { status: 503 }))
+    expect(run.requests[0]?.redirect).toBe("error")
+    expect(run.status).toBe(503)
+    expect(run.text).toContain("maintenance")
+  })
+
+  test(`${argv[0]} は本文の途中で切断されても応答の状態を保つ`, async () => {
+    const run = await runCliInProcess(
+      argv,
+      () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.error(new Error("broken"))
+            },
+          }),
+          { status: 502 },
+        ),
+    )
+    expect(run.status).toBe(502)
+    expect(run.text).toContain("ERR 502")
+  })
+}
