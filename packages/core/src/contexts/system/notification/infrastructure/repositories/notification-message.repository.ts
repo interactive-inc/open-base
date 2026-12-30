@@ -13,6 +13,9 @@ import { ActiveAccountIdsSql } from "@open-base/core/system/identity/interface/q
 import type { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
 import { eq, sql } from "drizzle-orm"
 
+// 本文は一通あたり最大 13 引数。7 通ずつなら D1 の一文 100 引数に収まる。
+const messagesPerInsert = 7
+
 type Saved = Readonly<{
   id: string
   createdAt: Date
@@ -33,25 +36,65 @@ export class NotificationMessageRepository {
    * 今は有効でない宛先が一人でもいれば、`recipient_not_found` の理由でバッチを止める。同じ公開の鍵の通知が既にあれば、
    * 何も足さずに進む。宛先の確認もしないので、届けた後に停止した人がいても再送は止まらない。
    */
-  prepareSave(message: NotificationMessageEntity): ReadonlyArray<BatchStatement> {
+  prepareSave(
+    input: NotificationMessageEntity | readonly NotificationMessageEntity[],
+  ): ReadonlyArray<BatchStatement> {
+    const batch = "recipients" in input ? [input] : input
+
+    // 同じ鍵の再送は最初の通知を残す。後の宛先は検査の対象にも含めない。
+    const keys = new Set<string>()
+
+    const pending = batch.filter((message) => {
+      if (message.publicationKey === null) {
+        return true
+      }
+
+      if (keys.has(message.publicationKey)) {
+        return false
+      }
+
+      keys.add(message.publicationKey)
+
+      return true
+    })
+
+    if (pending.length === 0) {
+      return []
+    }
+
     const database = this.c.var.database
-    const recipients = JSON.stringify(message.recipients)
-    const written = eq(messages.id, message.id)
+
+    const single = pending.length === 1 ? pending[0]! : null
+
+    const targets = pending.map((message) => ({
+      key: message.publicationKey,
+      ids: message.recipients.map((recipient) => recipient.accountId),
+    }))
 
     const active = new ActiveAccountIdsSql().execute({
-      accountIds: message.recipients.map((recipient) => recipient.accountId),
+      accountIds: single ? targets[0]!.ids : targets.flatMap((target) => target.ids),
     })
 
     const required = abortUnless({
       database,
-      condition: sql`(SELECT count(*) FROM ${active}) = ${message.recipients.length}
-        OR EXISTS (SELECT 1 FROM ${messages} WHERE ${messages.dedupeKey} = ${message.publicationKey})`,
+      condition: single
+        ? sql`(SELECT count(*) FROM ${active}) = ${single.recipients.length}
+          OR EXISTS (SELECT 1 FROM ${messages} WHERE ${messages.dedupeKey} = ${single.publicationKey})`
+        : sql`NOT EXISTS (
+            SELECT 1 FROM json_each(${JSON.stringify(targets)}) AS target
+            CROSS JOIN json_each(target.value, '$.ids') AS account
+            WHERE account.value NOT IN ${active}
+              AND NOT EXISTS (
+                SELECT 1 FROM ${messages} WHERE ${messages.dedupeKey} = json_extract(target.value, '$.key')
+              )
+          )`,
       reason: "recipient_not_found",
     })
 
-    const body = database
-      .insert(messages)
-      .values({
+    const statements: BatchStatement[] = [required]
+
+    for (let start = 0; start < pending.length; start += messagesPerInsert) {
+      const rows = pending.slice(start, start + messagesPerInsert).map((message) => ({
         id: message.id,
         kind: message.kind,
         title: message.title,
@@ -65,42 +108,64 @@ export class NotificationMessageRepository {
         senderLabel: message.sender?.label,
         dedupeKey: message.publicationKey,
         createdAt: message.createdAt,
-      })
-      .onConflictDoNothing({ target: messages.dedupeKey })
+      }))
 
-    // 先に届けた通知があれば本文を足していないので、範囲と届け先も足さない。
-    const scope = database.insert(scopes).select(
-      database
-        .select({
-          messageId: messages.id,
-          resourceType: sql<string>`${message.resourceScope?.type}`.as("resource_type"),
-          resourceId: sql<string>`${message.resourceScope?.id}`.as("resource_id"),
-        })
-        .from(messages)
-        .where(written),
+      statements.push(
+        database.insert(messages).values(rows).onConflictDoNothing({ target: messages.dedupeKey }),
+      )
+    }
+
+    // 入力を先に読み、新しく発行した ID で本文を引く。再送で本文を足さなかったものには範囲も配信も足さない。
+    const references = pending.flatMap((message) =>
+      message.resourceScope === null ? [] : [{ messageId: message.id, ...message.resourceScope }],
     )
 
-    const recipient = database.insert(deliveries).select(
-      database
-        .select({
-          id: sql<string>`json_extract(recipient.value, '$.id')`.as("id"),
-          messageId: messages.id,
-          recipientAccountId: sql<string>`json_extract(recipient.value, '$.accountId')`.as(
-            "recipient_account_id",
-          ),
-          deliveredAt: messages.createdAt,
-          readAt: sql<null>`NULL`.as("read_at"),
-          dismissedAt: sql<null>`NULL`.as("dismissed_at"),
-        })
-        .from(messages)
-        .crossJoin(sql`json_each(${recipients}) AS recipient`)
-        .where(written)
-        .orderBy(sql`recipient.key`),
-    )
+    if (references.length > 0) {
+      statements.push(
+        database.insert(scopes).select(
+          database
+            .select({
+              messageId: messages.id,
+              resourceType: sql<string>`json_extract(scope.value, '$.type')`.as("resource_type"),
+              resourceId: sql<string>`json_extract(scope.value, '$.id')`.as("resource_id"),
+            })
+            .from(sql`json_each(${JSON.stringify(references)}) AS scope`)
+            .crossJoin(messages)
+            .where(eq(messages.id, sql`json_extract(scope.value, '$.messageId')`)),
+        ),
+      )
+    }
 
-    return message.resourceScope === null
-      ? [required, body, recipient]
-      : [required, body, scope, recipient]
+    // 一通を複数人に届けるときは本文を一度だけ引き、宛先の数だけ本文の ID を送らずに済ませる。
+    const recipients =
+      single?.recipients ??
+      pending.flatMap((message) =>
+        message.recipients.map((recipient) => ({ messageId: message.id, ...recipient })),
+      )
+
+    const entries = sql`json_each(${JSON.stringify(recipients)}) AS recipient`
+
+    const select = database.select({
+      id: sql<string>`json_extract(recipient.value, '$.id')`.as("id"),
+      messageId: messages.id,
+      recipientAccountId: sql<string>`json_extract(recipient.value, '$.accountId')`.as(
+        "recipient_account_id",
+      ),
+      deliveredAt: messages.createdAt,
+      readAt: sql<null>`NULL`.as("read_at"),
+      dismissedAt: sql<null>`NULL`.as("dismissed_at"),
+    })
+
+    const written = single
+      ? select.from(messages).crossJoin(entries).where(eq(messages.id, single.id))
+      : select
+          .from(entries)
+          .crossJoin(messages)
+          .where(eq(messages.id, sql`json_extract(recipient.value, '$.messageId')`))
+
+    statements.push(database.insert(deliveries).select(written.orderBy(sql`recipient.key`)))
+
+    return statements
   }
 
   /**

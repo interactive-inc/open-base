@@ -6,7 +6,7 @@ import { NotificationMessageRepository } from "@open-base/core/system/notificati
 
 type Reference = Readonly<{ type: string; id: string }>
 
-type Props = Readonly<{
+type Notice = Readonly<{
   recipientAccountIds: readonly string[]
   kind: string
   title: string
@@ -20,8 +20,11 @@ type Props = Readonly<{
   createdAt: Date
 }>
 
+type Props = Notice | Readonly<{ notifications: readonly Notice[] }>
+
 /**
- * 業務の書き込みと同じバッチに並べる、通知を一通保存する文を作る。文は Drizzle の組み立てのまま返すので、D1 のバッチに
+ * 同じ通知を複数人に届けるときは recipientAccountIds にまとめる。宛先ごとに内容や公開の鍵が異なるときは
+ * notifications に各通知を並べる。業務の書き込みと同じバッチに並べられるよう、Drizzle の文を返す。D1 のバッチに
  * 並べるときは `toD1Statement` で変える。
  *
  * バッチをやり直しても一度だけ届くよう、`publicationKey` を必ず決める。今は有効でない宛先が一人でもいるとバッチが止まる。
@@ -33,10 +36,18 @@ export class PrepareSystemNotification {
   }
 
   execute(props: Props): ReadonlyArray<BatchStatement> | ValidationError {
-    const message = NotificationMessageEntity.create(props, this.c.var.uuid)
+    const messages: NotificationMessageEntity[] = []
 
-    return message instanceof Error
-      ? message
-      : new NotificationMessageRepository(this.c).prepareSave(message)
+    for (const notice of "notifications" in props ? props.notifications : [props]) {
+      const message = NotificationMessageEntity.create(notice, this.c.var.uuid)
+
+      if (message instanceof Error) {
+        return message
+      }
+
+      messages.push(message)
+    }
+
+    return new NotificationMessageRepository(this.c).prepareSave(messages)
   }
 }

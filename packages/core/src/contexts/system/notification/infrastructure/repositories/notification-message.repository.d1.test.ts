@@ -204,3 +204,156 @@ test("文は Drizzle のバッチにもそのまま並べられる", async () =>
   await context.var.database.batch([statements[0]!, ...statements.slice(1)])
   expect(await counts(db)).toEqual([1, 1, 2])
 })
+
+test("公開の鍵が異なる50通でも本文をまとめ、入力順と宛先ごとの範囲を保つ", async () => {
+  const db = await notificationDatabase()
+  const context = createContext(db)
+  const notifications = Array.from({ length: 50 }, (_, index) => ({
+    recipientAccountIds: [index % 2 === 0 ? first : second],
+    kind: "example:reminder",
+    title: `Title ${index}`,
+    body: `Body ${index}`,
+    action: { type: "example:action", id: `action:${index}` },
+    source: { type: "example:event", id: `event:${index}` },
+    resourceScope: { type: "example:place", id: `scope:${index}` },
+    sender: { accountId: first, label: "Sender" },
+    publicationKey: `example:batch:${index}`,
+    createdAt: new Date(deliveredAt.getTime() + index),
+  }))
+  const statements = new PrepareSystemNotification(context).execute({ notifications })
+  if (statements instanceof Error) {
+    throw statements
+  }
+  expect(statements.length).toBeLessThanOrEqual(11)
+  for (const statement of statements) {
+    expect(statement.toSQL().params.length).toBeLessThanOrEqual(100)
+  }
+  await context.var.database.batch([statements[0]!, ...statements.slice(1)])
+  expect(await counts(db)).toEqual([50, 50, 50])
+  const rows = await db
+    .prepare(`
+    SELECT m.title, m.body, m.action_id, m.source_id, m.sender_label, s.resource_id,
+           d.recipient_account_id, d.id = m.id, d.delivered_at, d.read_at, d.dismissed_at
+    FROM system_notification_deliveries d
+    JOIN system_notification_messages m ON m.id = d.message_id
+    JOIN system_notification_resource_scopes s ON s.message_id = m.id
+    ORDER BY d.rowid`)
+    .raw()
+  expect(rows).toEqual(
+    notifications.map((notice) => [
+      notice.title,
+      notice.body,
+      notice.action.id,
+      notice.source.id,
+      notice.sender.label,
+      notice.resourceScope.id,
+      notice.recipientAccountIds[0],
+      1,
+      notice.createdAt.getTime(),
+      null,
+      null,
+    ]),
+  )
+})
+
+test("まとめた中での重複も再送も最初の一通だけを残し、後から宛先や範囲を足さない", async () => {
+  const db = await notificationDatabase()
+  const context = createContext(db)
+  const notice = {
+    recipientAccountIds: [second],
+    kind: "example:reminder",
+    title: "Title",
+    publicationKey: "example:one",
+    createdAt: deliveredAt,
+  }
+  const changed = {
+    ...notice,
+    recipientAccountIds: [suspended],
+    title: "Changed",
+    resourceScope: { type: "example:place", id: "changed" },
+  }
+  const run = async (retry: boolean) => {
+    const statements = new PrepareSystemNotification(context).execute({
+      notifications: [
+        notice,
+        changed,
+        {
+          ...notice,
+          recipientAccountIds: retry ? [first] : [second, first],
+          resourceScope: { type: "example:place", id: "original" },
+          publicationKey: "example:two",
+        },
+        ...(retry
+          ? [{ ...notice, recipientAccountIds: [first], publicationKey: "example:three" }]
+          : []),
+      ],
+    })
+    if (statements instanceof Error) {
+      throw statements
+    }
+    await db.batch(statements.map((statement) => toD1Statement(db, statement)))
+  }
+  await run(false)
+  expect(await counts(db)).toEqual([2, 1, 3])
+  await suspend(db, second)
+  await run(true)
+  expect(await counts(db)).toEqual([3, 1, 4])
+  expect(
+    await db
+      .prepare(`
+    SELECT m.dedupe_key, m.title, s.resource_id, d.recipient_account_id
+    FROM system_notification_deliveries d
+    JOIN system_notification_messages m ON m.id = d.message_id
+    LEFT JOIN system_notification_resource_scopes s ON s.message_id = m.id
+    ORDER BY d.rowid`)
+      .raw(),
+  ).toEqual([
+    ["example:one", "Title", null, second],
+    ["example:two", "Title", "original", second],
+    ["example:two", "Title", "original", first],
+    ["example:three", "Title", null, first],
+  ])
+})
+
+test("複数の通知のうち一通でも宛先が停止していれば業務ごと取り消し、後続の失敗でも一通も残らない", async () => {
+  const db = await notificationDatabase()
+  const prepare = new PrepareSystemNotification(createContext(db))
+  expect(prepare.execute({ notifications: [] })).toEqual([])
+  const notice = {
+    recipientAccountIds: [first],
+    kind: "example:reminder",
+    title: "Title",
+    publicationKey: "example:batch",
+    createdAt: deliveredAt,
+  }
+  expect(prepare.execute({ notifications: [notice, { ...notice, title: "" }] })).toMatchObject({
+    code: "invalid_notification",
+  })
+
+  await db.prepare("CREATE TABLE business_effects (id TEXT PRIMARY KEY)").run()
+  const batch = (recipientAccountIds: string[]) => {
+    const statements = prepare.execute({
+      notifications: [
+        ...Array.from({ length: 8 }, (_, i) => ({
+          ...notice,
+          publicationKey: `example:batch:${i}`,
+        })),
+        { ...notice, recipientAccountIds },
+      ],
+    })
+    if (statements instanceof Error) {
+      throw statements
+    }
+    return [
+      db.prepare("INSERT INTO business_effects (id) VALUES ('written')"),
+      ...statements.map((statement) => toD1Statement(db, statement)),
+    ]
+  }
+  const staged = batch([first, second])
+  await suspend(db, second)
+  const failure = await db.batch(staged).catch((error) => error)
+  expect(isAbortedByGuard(failure, "recipient_not_found")).toBe(true)
+  await expect(db.batch([...batch([first]), refusal(db)])).rejects.toThrow()
+  expect(await db.prepare("SELECT id FROM business_effects").raw()).toEqual([])
+  expect(await counts(db)).toEqual([0, 0, 0])
+})
