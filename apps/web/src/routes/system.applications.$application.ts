@@ -1,4 +1,5 @@
 /** /system/applications/:application */
+import { applicationAccessSchema } from "@/api/http/system/application-access.schema"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
@@ -28,6 +29,7 @@ export const PATCH = systemFactory.createHandlers(
     z
       .object({
         name: z.string().trim().min(1).max(100),
+        access: applicationAccessSchema.nullable().optional(),
         permissions: z
           .array(
             z
@@ -63,9 +65,17 @@ export const PATCH = systemFactory.createHandlers(
     if (current.revision !== body.expected_revision) {
       throw new SystemApplicationConflictError()
     }
-    const changed = current.revise({ name: body.name, permissions: body.permissions, at: now })
+    const changed = current.revise({
+      access: body.access,
+      name: body.name,
+      permissions: body.permissions,
+      at: now,
+    })
     if (changed instanceof Error) {
       throw new SystemApplicationInvalidError(changed)
+    }
+    if (changed.conflictsWith(context.env)) {
+      throw new SystemApplicationInvalidError()
     }
     const before = StableSystemAuditJsonValue.create(systemApplicationResponse(current))
     const after = StableSystemAuditJsonValue.create(systemApplicationResponse(changed))
@@ -92,6 +102,7 @@ export const PATCH = systemFactory.createHandlers(
       context.var.userId,
       changed,
       new SystemAuditWriter(context).prepareAppend(event),
+      body.access !== undefined,
     )
     if (saved instanceof Error) {
       throw new SystemIAMUnavailableError()

@@ -1,3 +1,4 @@
+import { applicationAccessSchema } from "@/api/http/system/application-access.schema"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { registerApiTool } from "@/mcp/lib/api-tool"
@@ -25,6 +26,12 @@ const roleBody = {
   permission_keys: permissionKeys,
 }
 const applicationBody = {
+  access: applicationAccessSchema
+    .nullable()
+    .optional()
+    .describe(
+      "Trust this issuer for selected identity bindings and read operations only. Omit to preserve settings, null to disable.",
+    ),
   name: z.string().trim().min(1).max(100),
   permissions: z
     .array(

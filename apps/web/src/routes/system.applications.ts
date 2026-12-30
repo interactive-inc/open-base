@@ -1,4 +1,5 @@
 /** /system/applications */
+import { applicationAccessSchema } from "@/api/http/system/application-access.schema"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
@@ -28,7 +29,14 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   if (applications instanceof Error) {
     throw new SystemIAMUnavailableError()
   }
-  return context.json({ applications: applications.map(systemApplicationResponse) }, 200)
+  return context.json(
+    {
+      applications: applications.map((application) =>
+        systemApplicationResponse(application, context.var.permissions.has("system:admin")),
+      ),
+    },
+    200,
+  )
 })
 
 // @authorization permission system:admin - 別に配備したアプリと、その権限の名前を登録する
@@ -42,6 +50,7 @@ export const POST = systemFactory.createHandlers(
         id: z.uuid().lowercase(),
         key: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/),
         name: z.string().trim().min(1).max(100),
+        access: applicationAccessSchema.nullable().optional(),
         permissions: z
           .array(
             z
@@ -68,6 +77,7 @@ export const POST = systemFactory.createHandlers(
       id: body.id,
       key: body.key,
       name: body.name,
+      access: body.access,
       permissions: body.permissions.map((permission) => ({ ...permission, retired: false })),
       revision: 1,
       createdAt: now,
@@ -75,6 +85,9 @@ export const POST = systemFactory.createHandlers(
     })
     if (application instanceof Error) {
       throw new SystemApplicationInvalidError(application)
+    }
+    if (application.conflictsWith(context.env)) {
+      throw new SystemApplicationInvalidError()
     }
     const after = StableSystemAuditJsonValue.create(systemApplicationResponse(application))
     if (after === null || after instanceof Error) {

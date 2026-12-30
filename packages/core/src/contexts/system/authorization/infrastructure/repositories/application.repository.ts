@@ -9,6 +9,7 @@ type ApplicationRow = Readonly<{
   id: string
   key: string
   name: string
+  access_json: string | null
   permissions_json: string
   revision: number
   created_at: number
@@ -25,7 +26,7 @@ export class ApplicationRepository {
     try {
       const rows = await toD1Statement(
         this.c.env.DB,
-        sql`SELECT id, key, name, permissions_json, revision, created_at, updated_at
+        sql`SELECT id, key, name, permissions_json, access_json, revision, created_at, updated_at
          FROM system_applications ORDER BY key`,
       ).all<ApplicationRow>()
 
@@ -51,7 +52,7 @@ export class ApplicationRepository {
     try {
       const row = await toD1Statement(
         this.c.env.DB,
-        sql`SELECT id, key, name, permissions_json, revision, created_at, updated_at
+        sql`SELECT id, key, name, permissions_json, access_json, revision, created_at, updated_at
          FROM system_applications WHERE id = ${id} LIMIT 1`,
       ).first<ApplicationRow>()
 
@@ -69,11 +70,12 @@ export class ApplicationRepository {
     return this.save(
       actorAccountId,
       [
+        ...this.prepareIdentities(application),
         toD1Statement(
           this.c.env.DB,
           sql`INSERT INTO system_applications
-             (id, key, name, permissions_json, revision, created_at, updated_at)
-           VALUES (${application.id}, ${application.key}, ${application.name}, ${JSON.stringify(application.permissions)}, ${application.revision}, ${application.createdAt.getTime()}, ${application.updatedAt.getTime()})`,
+             (id, key, name, permissions_json, access_json, revision, created_at, updated_at)
+           VALUES (${application.id}, ${application.key}, ${application.name}, ${JSON.stringify(application.permissions)}, ${application.access === null ? null : JSON.stringify(application.access)}, ${application.revision}, ${application.createdAt.getTime()}, ${application.updatedAt.getTime()})`,
         ),
       ],
       auditStatements,
@@ -84,14 +86,17 @@ export class ApplicationRepository {
     actorAccountId: AccountIdValue["value"],
     application: ApplicationEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
+    validateIdentities: boolean,
   ): Promise<"saved" | "conflict" | "forbidden" | Error> {
     return this.save(
       actorAccountId,
       [
+        ...(validateIdentities ? this.prepareIdentities(application) : []),
         toD1Statement(
           this.c.env.DB,
           sql`UPDATE system_applications
            SET name = ${application.name}, permissions_json = ${JSON.stringify(application.permissions)},
+             access_json = ${application.access === null ? null : JSON.stringify(application.access)},
              revision = ${application.revision}, updated_at = ${application.updatedAt.getTime()}
            WHERE id = ${application.id} AND revision = ${application.revision - 1}`,
         ),
@@ -102,6 +107,30 @@ export class ApplicationRepository {
       ],
       auditStatements,
     )
+  }
+
+  private prepareIdentities(application: ApplicationEntity): D1PreparedStatement[] {
+    if (!application.access) {
+      return []
+    }
+
+    const ids = application.access.identity_binding_ids
+    const at = application.updatedAt.getTime()
+
+    return [
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT CASE WHEN count(*) = ${ids.length} THEN 1 ELSE json('') END AS ok
+      FROM system_identity_bindings identity
+      JOIN system_accounts account ON account.id = identity.account_id
+      WHERE identity.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
+        AND identity.provider = 'oidc' AND identity.created_at <= ${at}
+        AND identity.activated_at IS NOT NULL AND identity.activated_at <= ${at} AND identity.revoked_at IS NULL
+        AND account.status = 'active' AND account.created_at <= ${at} AND account.closed_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM system_principals p WHERE p.account_id = account.id
+          AND (p.kind <> 'human' OR p.created_at > ${at}))`,
+      ),
+    ]
   }
 
   private async save(
@@ -139,6 +168,7 @@ export class ApplicationRepository {
       key: row.key,
       name: row.name,
       permissions: JSON.parse(row.permissions_json),
+      access: row.access_json === null ? null : JSON.parse(row.access_json),
       revision: row.revision,
       createdAt: new Date(row.created_at),
       updatedAt: new Date(row.updated_at),

@@ -2,6 +2,7 @@ import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
 import { expect, test } from "vitest"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
+import { grantPermissions } from "@tests/grant-permissions"
 import { prepareReview } from "@tests/prepare-review"
 import { recordExternalOrganization } from "@tests/external-subject"
 import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
@@ -1179,4 +1180,170 @@ test("送る相手の連絡先は取引先の主体の使える連絡先の版�
   })
   expect(forbidden.status).toBe(403)
   expect(await forbidden.text()).toContain("contact_reference_forbidden")
+})
+
+test("台帳の権限のない承認者が交付と取消で申請した版の明細だけを読み、判断した承認で確定できる", async () => {
+  const { send, listed, call, fixture, review, person, db } = await setup()
+  const first = fixture.people[1]!
+  const outsider = fixture.people[3]!
+  await grantPermissions(db, outsider.accountId, ["application:read:all"])
+  const draft = invoice([line(1450, "standard", { description: "Consulting" })])
+  expect((await send("invoices", draft)).status).toBe(200)
+  const original = (await listed(draft.id)).approval_payload!
+  const issue = await review.submit(original)
+  const open = (number: number, revision = 1, who = first, configured = procedure) =>
+    call(
+      `${root}/${draft.id}/revisions/${revision}/approval-lines?application_number=${number}`,
+      undefined,
+      undefined,
+      undefined,
+      configured,
+      who,
+    )
+  expect((await call(root, undefined, undefined, undefined, procedure, first)).status).toBe(403)
+  expect((await open(issue.id, 1, person)).status).toBe(404)
+  expect((await open(issue.id, 1, outsider)).status).toBe(404)
+  expect((await open(issue.id, 1, first, "invoice_review@2")).status).toBe(404)
+  const wrong = await review.submit({ ...original, invoice_terms: "{}" })
+  expect((await open(wrong.id)).status).toBe(404)
+  const response = await open(issue.id)
+  expect(response.status, await response.clone().text()).toBe(200)
+  expect(response.headers.get("cache-control")).toContain("no-store")
+  const lines = [
+    {
+      description: "Consulting",
+      quantity: 1,
+      unit_minor: 1450,
+      discount_minor: 0,
+      amount_minor: 1450,
+      tax: { category: "standard" },
+    },
+  ]
+  expect(await response.json()).toEqual({
+    id: draft.id,
+    revision: 1,
+    application_number: issue.id,
+    lines,
+  })
+  await review.approve(issue, 1)
+  await review.approve(issue, 2)
+  const issued = {
+    ...draft,
+    expected_revision: 1,
+    status: "issued",
+    change: { type: "issued", application_number: issue.id },
+    reason: "Approved",
+  }
+  expect((await send("invoices", issued)).status).toBe(200)
+  const payload = (await listed(draft.id)).approval_payload!
+  const voiding = await review.submit(payload)
+  expect((await open(issue.id, 2)).status).toBe(404)
+  expect((await open(voiding.id)).status).toBe(404)
+  const forged = await call(
+    review.applications,
+    { template_code: "invoice_review", payload },
+    undefined,
+    undefined,
+    procedure,
+    outsider,
+  )
+  expect(forged.status).toBe(201)
+  const forgedId = ((await forged.json()) as { id: number }).id
+  expect((await open(forgedId, 2)).status).toBe(404)
+  // 取消の申請者が将来の割当を持つだけなら、承認者へ明細を開示しない。
+  const future = crypto.randomUUID()
+  await db.batch([
+    db
+      .prepare(
+        "INSERT INTO system_iam_roles(id,key,kind,name,created_at,updated_at) VALUES(?1,'custom:' || ?1,'custom','Example',0,0)",
+      )
+      .bind(future),
+    db
+      .prepare("INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES(?,?,?,?)")
+      .bind(crypto.randomUUID(), outsider.accountId, future, Date.UTC(2099, 0, 1)),
+    db
+      .prepare(
+        "INSERT INTO system_iam_role_permissions(role_id,permission_key) VALUES(?1,'invoice:read'),(?1,'invoice:write')",
+      )
+      .bind(future),
+  ])
+  expect((await open(forgedId, 2)).status).toBe(404)
+  expect(await (await open(voiding.id, 2)).json()).toEqual({
+    id: draft.id,
+    revision: 2,
+    application_number: voiding.id,
+    lines,
+  })
+  await review.approve(voiding, 1)
+  await review.approve(voiding, 2)
+  expect(
+    (
+      await send("invoices", {
+        ...issued,
+        expected_revision: 2,
+        status: "voided",
+        change: { type: "voided", application_number: voiding.id },
+      })
+    ).status,
+  ).toBe(200)
+  expect((await open(issue.id)).status).toBe(200)
+  const audit = await db
+    .prepare(
+      "SELECT actor_account_id,target_id,metadata_json FROM system_audit_events WHERE action='invoice.approval_lines.read' ORDER BY rowid",
+    )
+    .all<{ actor_account_id: string; target_id: string; metadata_json: string }>()
+  expect(
+    audit.results.map((row) => ({ ...row, metadata_json: JSON.parse(row.metadata_json) })),
+  ).toMatchObject(
+    [issue, voiding, issue].map((application) => ({
+      actor_account_id: first.accountId,
+      target_id: draft.id,
+      metadata_json: { applicationNumber: application.id, revision: application === issue ? 1 : 2 },
+    })),
+  )
+  expect(JSON.stringify(audit.results)).not.toContain("Consulting")
+})
+
+test("判断の資格を確かめた後でも閲覧の監査までに取り下げられた申請の明細は返さない", async () => {
+  const { send, listed, call, fixture, review, person, db } = await setup()
+  const draft = invoice()
+  expect((await send("invoices", draft)).status).toBe(200)
+  const issue = await review.submit((await listed(draft.id)).approval_payload!)
+  let withdrawn = false
+  fixture.context.env.DB = interruptLocalD1(db, /insert into "?system_audit_events/i, async () => {
+    const response = await call(
+      `${review.applications}/${issue.id}`,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      person,
+      undefined,
+      {},
+      "DELETE",
+    )
+    withdrawn = response.ok
+  })
+  const open = () =>
+    call(
+      `${root}/${draft.id}/revisions/1/approval-lines?application_number=${issue.id}`,
+      undefined,
+      undefined,
+      undefined,
+      procedure,
+      fixture.people[1]!,
+    )
+  const result = await open()
+  fixture.context.env.DB = db
+  expect(withdrawn).toBe(true)
+  expect(result.status).toBe(503)
+  expect(await result.text()).not.toContain("Service")
+  expect((await open()).status).toBe(404)
+  expect(
+    await db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM system_audit_events WHERE action='invoice.approval_lines.read'",
+      )
+      .first("n"),
+  ).toBe(0)
 })

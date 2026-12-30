@@ -7,12 +7,11 @@ import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { PrepareChangeAudit } from "@open-base/core/system/audit/interface/operations/prepare-change-audit"
 
-/**
- * 権限を求めない在籍の従業員の主体。健康の情報の担当者に指定された本人が、自分を指す指定を受諾するときに使う。
- * 在籍と人の本人のセッションを確かめ、受諾の版はSystemの監査に残す。受諾できるのが指定された本人だけであることは
- * 指定の版が確かめる。
- */
-export async function requireActiveHealthEmployee(c: Context<HonoEnv>) {
+/** 台帳全体の権限に依らず、本人の指定や申請ごとの資格を別途確かめる操作のため、在籍と本人のセッションを確かめる。 */
+export async function requireActiveEmployee(
+  c: Context<HonoEnv>,
+  basis: "designee_acknowledgment" | "submission_decider",
+) {
   c.header("Cache-Control", "no-store")
   const session = c.var.session
   const authentication = c.var.bearerReadAuthentication
@@ -68,7 +67,7 @@ export async function requireActiveHealthEmployee(c: Context<HonoEnv>) {
     audit: ((change) =>
       changeAudit.execute({
         actorAccountId: session.accountId,
-        authorization: { basis: "designee_acknowledgment" },
+        authorization: { basis },
         change,
         request: { request_id: requestId },
         occurredAt: now,

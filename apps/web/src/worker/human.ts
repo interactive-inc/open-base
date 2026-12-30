@@ -7,7 +7,7 @@ export function humanPage(method: SignInMethod | null) {
   const nonce = crypto.randomUUID()
   return new Response(
     `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>本人確認 | Open Base</title><style nonce="${nonce}">body{font:16px/1.6 system-ui;max-width:48rem;margin:5vh auto;padding:1rem}button,input,textarea{font:inherit;padding:.6rem;margin:.5rem 0;display:block}textarea,pre{width:100%;white-space:pre-wrap;overflow-wrap:anywhere}button{cursor:pointer}output{color:#942b23}</style>
+<title>本人確認 | Open Base</title><style nonce="${nonce}">body{font:16px/1.6 system-ui;max-width:48rem;margin:5vh auto;padding:1rem}button,input,textarea{font:inherit;padding:.6rem;margin:.5rem 0;display:block}textarea,pre{width:100%;white-space:pre-wrap;overflow-wrap:anywhere}button{cursor:pointer}.lines{overflow:auto}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:.4rem;text-align:left}th{white-space:nowrap}td{overflow-wrap:anywhere}td.amount{text-align:right;white-space:nowrap}output{color:#942b23}</style>
 <main></main><output role="status"></output><script nonce="${nonce}" type="module">const method="${method}";${script}</script></html>`,
     {
       headers: {
@@ -85,6 +85,37 @@ async function start(){
  const item=await api(url)
  add("pre",JSON.stringify(item,null,2))
  if(!item.decision_target||(!review&&!item.can_decide))return
+ if(!review&&item.payload){
+ const p=item.payload
+ const invoice=p.invoice_action==="issue"||p.invoice_action==="void"
+ const record=invoice?p.invoice_record_id:p.journal_action==="post"?p.journal_record_id:null
+ const revision=invoice?p.invoice_record_revision:p.journal_record_revision
+ if(typeof record==="string"&&/^[0-9a-f-]{36}$/i.test(record)&&Number.isSafeInteger(revision)&&revision>0){
+ const ledger=invoice?"/accounting/invoices/":"/accounting/journals/entries/"
+ button(invoice?"請求書の明細を確認":"仕訳の明細を確認",async()=>{
+ details.replaceChildren()
+ const result=await api(ledger+record+"/revisions/"+revision+"/approval-lines?application_number="+id)
+ const table=document.createElement("table")
+ const header=table.createTHead().insertRow()
+ for(const label of invoice?["内容","数量","単価（円）","値引き（円）","金額（円）","税区分"]:["貸借","科目","補助科目","金額（円）","摘要"]){
+ const th=document.createElement("th");th.scope="col";th.textContent=label;header.append(th)
+ }
+ const body=table.createTBody()
+ for(const line of result.lines){
+ const row=body.insertRow()
+ const values=invoice?[line.description,line.quantity,line.unit_minor,line.discount_minor,line.amount_minor,line.tax.category]:[line.side==="debit"?"借方":"貸方",line.account_code,line.sub_account_code,line.amount_minor,line.memo]
+ for(const value of values){
+ const cell=row.insertCell()
+ if(typeof value==="number"){cell.className="amount";cell.textContent=value.toLocaleString("ja-JP")}
+ else{cell.textContent=value??"—"}
+ }
+ }
+ details.append(table)
+ })
+ const details=add("div")
+ details.className="lines"
+ }
+ }
  const reason=input("判断理由")
  const scores=review&&item.status==="evaluation_pending"?item.goals.map(g=>({goal_id:g.id,score:input(g.title+" の得点","number"),comment:input("評価コメント")})):[]
  const keys=new Map()

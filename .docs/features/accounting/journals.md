@@ -63,6 +63,8 @@ APIは `/api/accounting/journals/accounts`（勘定科目）、`/api/accounting/
 
 権限は、参照が `journal:read`、仕訳の記録と計上が `journal:write`、勘定科目の定義が `journal:chart`、締めと解除が `journal:close`。どの書き込みも `journal:read` と在籍を求める。消費税の区分を付けた仕訳には `tax` の機能と `tax:read`、取引先を付けた仕訳には `counterparty` の機能と `counterparty:read` も要る。
 
+計上を判断する人は、判断画面の「仕訳の明細を確認」、`journal_approval_lines`、または `GET /api/accounting/journals/entries/:entry/revisions/:revision/approval-lines?application_number=申請番号` で、下書きを記録した人が申請した版の貸借、科目と補助科目の番号、金額、行の摘要を読める。今の段階の候補、有効な委任を受けた人、判断済みの人に限り、`journal:read` は不要。申請の管理権限だけでは読めない。証憑を開くには `journal:read` が要る。申請の本文は要約のままなので、以前に出した申請もそのまま使える。閲覧は申請番号、記録と版、見た人を監査に残す（[[decisions/039-return-linked-files-through-their-record|039]]）。
+
 ## 業務の規則
 
 - 金額は円の整数で持ち、浮動小数点を使わない。各行は正の整数で、借方と貸方の合計はBigIntで足して一致し、安全な整数に収まらなければ記録しない。ドメインとデータベースのtriggerの両方で確かめる。

@@ -239,6 +239,11 @@ export class InvoiceRepository {
     )
   }
 
+  /** 判断する申請の明細を確かめるため、指定した版だけを読む。 */
+  async find(id: string, revision: number) {
+    return this.c.var.revisions.snapshot(invoices, { id, revision }, (value) => this.restore(value))
+  }
+
   async load(id: string, key: string) {
     const loaded = await this.c.var.revisions.load(invoices, {
       id,

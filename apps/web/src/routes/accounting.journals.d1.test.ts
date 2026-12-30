@@ -3,6 +3,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
+import { grantPermissions } from "@tests/grant-permissions"
 import { prepareReview } from "@tests/prepare-review"
 import { insertPendingAttachments } from "@tests/system/insert-pending-attachments.test-support"
 import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
@@ -939,4 +940,109 @@ test("他のcontextは公開操作で仕訳の下書きを自分のバッチに�
   expect(
     (await send("entries", { ...draft, expected_revision: 1, change: { type: "revised" } })).status,
   ).toBe(200)
+})
+
+test("台帳の権限のない承認者が計上する仕訳の申請から貸借、科目、金額、摘要だけを読める", async () => {
+  const { send, register, listed, call, fixture, review, db, person } = await setup()
+  await register()
+  const first = fixture.people[1]!
+  const outsider = fixture.people[3]!
+  await grantPermissions(db, outsider.accountId, ["application:read:all"])
+  const evidence = await insertPendingAttachments(db, {
+    count: 1,
+    ownerAccountId: person.accountId,
+    at: fixture.at,
+  })
+  const draft = entry(
+    [line("debit", "100", 1000, { memo: "Cash sale" }), line("credit", "400", 1000)],
+    { evidence },
+  )
+  expect((await send("entries", draft)).status).toBe(200)
+  const saved = await listed("entries", draft.id)
+  const application = await review.submit(saved.approval_payload!)
+  const open = (who = first, id = draft.id) =>
+    call(
+      `${root}/entries/${id}/revisions/1/approval-lines?application_number=${application.id}`,
+      undefined,
+      undefined,
+      undefined,
+      procedure,
+      who,
+    )
+  expect(
+    (await call(root + "/entries", undefined, undefined, undefined, procedure, first)).status,
+  ).toBe(403)
+  const attachment = await call(
+    `${root}/entries/${draft.id}/revisions/1/evidence/${evidence[0]!.attachment_id}?application_number=${application.id}`,
+    undefined,
+    undefined,
+    undefined,
+    procedure,
+    first,
+  )
+  expect(attachment.status).toBe(403)
+  expect((await open(outsider)).status).toBe(404)
+  // 委任を受けている間だけ、その人も同じ明細を見られる。
+  await db
+    .prepare(
+      "INSERT INTO system_delegations(id,delegator_account_id,delegate_account_id,starts_at,ends_at,created_at) VALUES(?1,?2,?3,?4,?5,?4)",
+    )
+    .bind(
+      crypto.randomUUID(),
+      first.accountId,
+      outsider.accountId,
+      fixture.at.getTime(),
+      fixture.at.getTime() + 60_000,
+    )
+    .run()
+  expect((await open(outsider)).status).toBe(200)
+  await db.prepare("UPDATE system_delegations SET revoked_at=?").bind(fixture.at.getTime()).run()
+  expect((await open(outsider)).status).toBe(404)
+  const other = sale()
+  expect((await send("entries", other)).status).toBe(200)
+  expect((await open(first, other.id)).status).toBe(404)
+  const response = await open()
+  expect(response.status, await response.clone().text()).toBe(200)
+  expect(await response.json()).toEqual({
+    id: draft.id,
+    revision: 1,
+    application_number: application.id,
+    lines: [
+      {
+        side: "debit",
+        account_code: "100",
+        sub_account_code: null,
+        amount_minor: 1000,
+        memo: "Cash sale",
+      },
+      {
+        side: "credit",
+        account_code: "400",
+        sub_account_code: null,
+        amount_minor: 1000,
+        memo: null,
+      },
+    ],
+  })
+  await review.approve(application, 1)
+  await review.approve(application, 2)
+  const posted = await send("entries", {
+    ...draft,
+    expected_revision: 1,
+    status: "posted",
+    change: { type: "posted", application_number: application.id },
+    reason: "Approved",
+  })
+  expect(posted.status).toBe(200)
+  const audit = await db
+    .prepare(
+      "SELECT actor_account_id,target_id,metadata_json FROM system_audit_events WHERE action='journal_entry.approval_lines.read' AND actor_account_id=?",
+    )
+    .bind(first.accountId)
+    .first<{ actor_account_id: string; target_id: string; metadata_json: string }>()
+  expect(audit).toMatchObject({ actor_account_id: first.accountId, target_id: draft.id })
+  expect(JSON.parse(audit!.metadata_json)).toMatchObject({
+    applicationNumber: application.id,
+    revision: 1,
+  })
 })
