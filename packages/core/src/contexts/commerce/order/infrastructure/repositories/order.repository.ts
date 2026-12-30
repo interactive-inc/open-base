@@ -1,4 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ConflictError } from "@open-base/core/lib/errors"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { orderCatalogRevisions } from "@open-base/core/database/schema/commerce/order"
@@ -77,11 +78,22 @@ export class OrderRepository {
     }
   }
 
-  save(order: OrderEntity, key: string) {
-    return this.c.var.revisions.save(storage, {
+  async save(order: OrderEntity, key: string) {
+    const saved = await this.c.var.revisions.save(storage, {
       command: this.toRow(order),
       key,
     })
+
+    if (
+      saved instanceof ConflictError &&
+      saved.code === "catalog_write_conflict" &&
+      saved.cause instanceof Error &&
+      saved.cause.message.includes("catalog_revision_conflict:order_allocated")
+    ) {
+      return new ConflictError("order_allocated", undefined, { cause: saved })
+    }
+
+    return saved
   }
 
   private restore(json: string): OrderEntity {

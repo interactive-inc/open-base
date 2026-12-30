@@ -18,6 +18,19 @@ test("受注の明細と、それを引き受けた案件を、どちらから�
   })
 
   const allocation = { order_id: crypto.randomUUID(), line_number: 2, quantity: 1 }
+  await db
+    .prepare(
+      "INSERT INTO order_catalog_revisions(record_id,revision,actor_account_id,idempotency_key,recorded_at,request_id,snapshot_json) VALUES(?,1,?,?,'2027-04-01T00:00:00.000Z',?,?)",
+    )
+    .bind(
+      allocation.order_id,
+      person.accountId,
+      crypto.randomUUID(),
+      crypto.randomUUID(),
+      JSON.stringify({ id: allocation.order_id, expected_revision: 0, status: "confirmed" }),
+    )
+    .run()
+
   /** 案件の版を、渡した数だけ置く。最後の版は取り消した案件にする。 */
   const project = async (revisions: number, extra: object = {}) => {
     const id = crypto.randomUUID()

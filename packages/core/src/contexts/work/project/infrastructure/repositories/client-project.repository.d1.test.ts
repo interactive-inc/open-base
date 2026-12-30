@@ -274,6 +274,50 @@ test("状態の索引は案件の入ったDBに当たり、案件を状態の索
   expect(await permissionsOf(recorder)).toEqual(["project:record"])
 })
 
+test("受注を取り消した後は割当のある案件を再開も完了もできず、取消の版は残せる", async () => {
+  const migration = "0142_order_references.sql"
+  const { db, insert } = await setup(
+    names
+      .filter((name) => name < migration)
+      .map(sqlOf)
+      .join("\n"),
+  )
+  const orderId = crypto.randomUUID()
+  const order = (revision: number, status: string) =>
+    db
+      .prepare(
+        "INSERT INTO order_catalog_revisions(record_id,revision,actor_account_id,idempotency_key,recorded_at,request_id,snapshot_json) VALUES (?,?,?,?,'2027-01-01T00:00:00.000Z','request',?)",
+      )
+      .bind(
+        orderId,
+        revision,
+        accountId,
+        crypto.randomUUID(),
+        JSON.stringify({ id: orderId, expected_revision: revision - 1, status }),
+      )
+  const project = {
+    ...projectOf(),
+    allocation: { order_id: orderId, line_number: 1, quantity: 1 },
+  }
+  // 以前の競合で、取り消した受注に割当が残った状態から移行する。
+  await db.batch([order(1, "confirmed"), ...insert(project), order(2, "cancelled")])
+  await execSql(db, sqlOf(migration))
+
+  const version = (revision: number, status: string) =>
+    db.batch(insert({ ...project, status }, revision))
+  await expect(version(2, "active")).rejects.toThrow("order_reference_invalid")
+  await version(2, "cancelled")
+  for (const status of ["planned", "active", "completed"]) {
+    await expect(version(3, status)).rejects.toThrow("order_reference_invalid")
+  }
+  await version(3, "cancelled")
+  const saved = await db
+    .prepare("SELECT revision FROM project_current WHERE id = ?")
+    .bind(project.id)
+    .first("revision")
+  expect(saved).toBe(3)
+})
+
 test("どの索引で引いても、一覧は識別子の順にページを進む", async () => {
   const { db, context, insert } = await setup()
   const project = projectOf()
