@@ -2,6 +2,12 @@
   "version": 2,
   "groups": [
     {
+      "routePrefix": "attendance.totals",
+      "participants": ["attendance", "company"],
+      "routes": ["attendance.totals"],
+      "reason": "勤務実績と勤務予定の月ごとの合計に、Companyの従業員の名前と部署を付けて一つのwireへ合成する"
+    },
+    {
       "routePrefix": "company.account-directory",
       "participants": ["company", "system"],
       "routes": ["company.account-directory"],

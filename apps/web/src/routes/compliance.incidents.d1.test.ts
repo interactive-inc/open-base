@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { attachFile } from "@tests/attach-file"
 import { employedApiFixture } from "@tests/employed-api"
 import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
 import { suspend } from "@open-base/core/system/notification/test/notification.test-support"
@@ -459,7 +460,8 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
 })
 
 test("報告の記録は人の本人が送った相手と内容の参照を残し、訂正は元の記録を残す", async () => {
-  const { ok, failure, register, reportOf, send } = await setup()
+  const { ok, failure, register, reportOf, send, db, person, fixture } = await setup()
+  const file = await attachFile(db, { accountId: person.accountId, at: fixture.at })
   const incident = await register()
   const reports = `${root}/${incident.id}/reports`
   const delegated = await requestChannel.run("mcp", () => send(reports, reportOf(incident.id)))
@@ -475,7 +477,7 @@ test("報告の記録は人の本人が送った相手と内容の参照を残�
   const fixed = reportOf(incident.id, {
     kind: "final_report",
     corrects_id: wrong.id,
-    content: { type: "attachment", attachment_id: crypto.randomUUID(), sha256: "d".repeat(64) },
+    content: { type: "attachment", ...file },
   })
   await ok(reports, fixed)
   expect(

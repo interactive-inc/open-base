@@ -1,5 +1,7 @@
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { asc, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -104,8 +106,22 @@ export class WrittenConsentRepository {
     }
   }
 
-  save(consent: WrittenConsentEntity, key: string) {
-    return this.c.var.revisions.save(storage, { command: this.toRow(consent), key })
+  /**
+   * 意思表示を足し、届いた書類を同じバッチで紐付ける。何人かの同意をまとめた一つの書類を、同じ提案の意思表示ごとに指せる。
+   */
+  async save(consent: WrittenConsentEntity, key: string) {
+    const recorded = await this.readFor(consent.version.written_resolution_id)
+
+    const references = await new SystemAttachmentLinks(this.c).prepare({
+      attachments: [consent.version.document],
+      shared: recorded.map((item) => item.version.document),
+    })
+
+    if (references instanceof ApplicationError) {
+      return references
+    }
+
+    return this.c.var.revisions.save(storage, { command: this.toRow(consent), key, references })
   }
 
   private toRow(consent: WrittenConsentEntity): z.infer<typeof rowSchema> {

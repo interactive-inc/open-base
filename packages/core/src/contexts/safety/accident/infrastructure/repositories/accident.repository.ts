@@ -1,4 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
@@ -114,7 +116,23 @@ export class AccidentRepository {
     return (rows?.results ?? []).map((row) => this.restore(row.snapshot_json))
   }
 
-  save(accident: AccidentEntity, key: string) {
+  /** 版を足し、前の版に無い原本を、記録する本人の添付として確かめて同じバッチで紐付ける。 */
+  async save(accident: AccidentEntity, key: string) {
+    const previous = await this.c.var.revisions.snapshot(
+      accidents,
+      { id: accident.id, revision: accident.baseRevision },
+      (stored) => this.restore(JSON.stringify(stored)),
+    )
+
+    const references = await new SystemAttachmentLinks(this.c).prepare({
+      attachments: [accident.document],
+      kept: [previous?.document],
+    })
+
+    if (references instanceof ApplicationError) {
+      return references
+    }
+
     const command = {
       id: accident.id,
       expected_revision: accident.baseRevision,
@@ -130,7 +148,7 @@ export class AccidentRepository {
       reason: accident.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key })
+    return this.c.var.revisions.save(storage, { command, key, references })
   }
 
   /** 保存した版を読み戻す。 */

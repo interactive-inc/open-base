@@ -1,5 +1,7 @@
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
 import { sql } from "drizzle-orm"
 import { whistleblowingNoticeRevisions as notices } from "@open-base/core/database/schema/compliance/whistleblowing"
 import { WhistleblowingNoticeValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
@@ -63,8 +65,23 @@ export class WhistleblowingNoticeRepository {
     )
   }
 
-  /** 読んだ版が最新のままであることを、保存と同じバッチで確かめる。 */
-  save(notice: WhistleblowingNoticeEntity, key: string) {
+  /** 読んだ版が最新のままであることを保存と同じバッチで確かめ、前の版に無い原本の添付も同じバッチで紐付ける。 */
+  async save(notice: WhistleblowingNoticeEntity, key: string) {
+    const previous = await this.c.var.revisions.snapshot(
+      notices,
+      { id: notice.id, revision: notice.baseRevision },
+      (stored) => this.restore(JSON.stringify(stored)),
+    )
+
+    const links = await new SystemAttachmentLinks(this.c).prepare({
+      attachments: [notice.content].filter((content) => content?.type === "attachment"),
+      kept: [previous?.content].filter((content) => content?.type === "attachment"),
+    })
+
+    if (links instanceof ApplicationError) {
+      return links
+    }
+
     const command = {
       id: notice.id,
       expected_revision: notice.baseRevision,
@@ -80,7 +97,7 @@ export class WhistleblowingNoticeRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references: [this.requireRevision(notice.id, notice.baseRevision)],
+      references: [this.requireRevision(notice.id, notice.baseRevision), ...links],
     })
   }
 

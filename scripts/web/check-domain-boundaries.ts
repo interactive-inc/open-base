@@ -111,7 +111,12 @@ const dependencies: Record<string, readonly string[]> = {
   "commerce/activity": [],
   "commerce/purchase": ["system/workflow", "external/counterparty", "commerce/contract"],
   "commerce/signature": ["system/attachment"],
-  "commerce/inventory": ["catalog/offering", "commerce/order", "commerce/purchase"],
+  "commerce/inventory": [
+    "system/attachment",
+    "catalog/offering",
+    "commerce/order",
+    "commerce/purchase",
+  ],
   "commerce/target": ["goal/objective", "commerce/opportunity"],
   "work/project": [
     "system/audit",
@@ -154,9 +159,15 @@ const dependencies: Record<string, readonly string[]> = {
   "accounting/billing": [],
   "accounting/revenue": [],
   "accounting/payment-request": ["system/attachment", "system/workflow", "external/bank-account"],
-  "governance/shareholder": ["external/organization", "external/person"],
-  "governance/resolution": ["company/kernel", "company/officer", "governance/shareholder"],
+  "governance/shareholder": ["system/attachment", "external/organization", "external/person"],
+  "governance/resolution": [
+    "system/attachment",
+    "company/kernel",
+    "company/officer",
+    "governance/shareholder",
+  ],
   "compliance/incident": [
+    "system/attachment",
     "system/notification",
     "company/kernel",
     "company/workforce",
@@ -223,6 +234,7 @@ const dependencies: Record<string, readonly string[]> = {
     "system/attachment",
   ],
   "compliance/whistleblowing": [
+    "system/attachment",
     "system/workflow",
     "company/kernel",
     "company/workforce",
@@ -230,9 +242,9 @@ const dependencies: Record<string, readonly string[]> = {
     "company/organization",
     "system/identity",
   ],
-  "safety/health": ["system/workflow"],
-  "safety/committee": [],
-  "safety/accident": [],
+  "safety/health": ["system/attachment", "system/workflow"],
+  "safety/committee": ["system/attachment"],
+  "safety/accident": ["system/attachment"],
   "app/collection": [
     "system/audit",
     "system/identity",

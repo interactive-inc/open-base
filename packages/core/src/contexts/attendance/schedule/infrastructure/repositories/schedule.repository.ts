@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sameJson } from "@open-base/core/lib/utils"
-import { sql } from "drizzle-orm"
+import { and, sql } from "drizzle-orm"
 import { z } from "zod"
 import { scheduleCatalogRevisions } from "@open-base/core/database/schema/attendance/schedule"
 import { ScheduleEntity } from "@open-base/core/attendance/schedule/domain/entities/schedule.entity"
@@ -34,13 +34,32 @@ const rowSchema = z.strictObject({
 export class ScheduleRepository {
   constructor(private readonly c: Context) {}
 
-  list(query: CatalogQuery) {
+  /**
+   * 本人の記録を一覧する。`everyone` を渡したときだけ全員の記録を返し、従業員と業務日（両端を含む）で絞れる。全員を読む
+   * 権限は入口が確かめる。
+   */
+  list(
+    query: CatalogQuery &
+      Readonly<{ everyone: boolean; employeeId?: string; from?: string; to?: string }>,
+  ) {
+    const employeeId = query.everyone ? query.employeeId : this.c.var.revisions.employeeId
+
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
           sql`json_extract(snapshot_json,'$.status')=${search} OR json_extract(snapshot_json,'$.business_date')=${search}`,
-        scope: sql`json_extract(snapshot_json,'$.employee_id')=${this.c.var.revisions.employeeId}`,
+        scope: and(
+          employeeId === undefined
+            ? undefined
+            : sql`json_extract(snapshot_json,'$.employee_id')=${employeeId}`,
+          query.from === undefined
+            ? undefined
+            : sql`json_extract(snapshot_json,'$.business_date')>=${query.from}`,
+          query.to === undefined
+            ? undefined
+            : sql`json_extract(snapshot_json,'$.business_date')<=${query.to}`,
+        ),
       },
       query,
     )

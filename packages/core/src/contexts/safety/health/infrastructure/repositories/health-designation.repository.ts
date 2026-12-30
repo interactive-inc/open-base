@@ -3,7 +3,7 @@ import { HealthDesignationValue } from "@open-base/core/safety/health/domain/val
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { sql } from "drizzle-orm"
+import { and, sql } from "drizzle-orm"
 import { healthDesignationRevisions as designations } from "@open-base/core/database/schema/safety/health"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -39,6 +39,8 @@ type HealthDesignationState = Readonly<{
 type HealthDesignationQuery = Readonly<{
   id?: string
   status?: HealthDesignationEntity["status"]
+  /** 指定された本人が、自分の指定だけを読むときの従業員。 */
+  employee_id?: string
   history: boolean
   offset: number
   limit: number
@@ -53,16 +55,22 @@ export class HealthDesignationRepository {
 
   /** 指定の版を一覧する。案の版には申請に回す本文を添える。読んだ識別子と版をSystemの監査に残す。 */
   async list(query: HealthDesignationQuery) {
-    const page = omitKeys(query, ["status"])
+    const page = omitKeys(query, ["status", "employee_id"])
+
+    const conditions = [
+      query.status === undefined
+        ? undefined
+        : sql`json_extract(current.snapshot_json, '$.status') = ${query.status}`,
+      query.employee_id === undefined
+        ? undefined
+        : sql`json_extract(current.snapshot_json, '$.employee_id') = ${query.employee_id}`,
+    ]
 
     const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
-        scope:
-          query.status === undefined
-            ? undefined
-            : sql`json_extract(current.snapshot_json, '$.status') = ${query.status}`,
+        scope: and(...conditions),
       },
       page,
     )

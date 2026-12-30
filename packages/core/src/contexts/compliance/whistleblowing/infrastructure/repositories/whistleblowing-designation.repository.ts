@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { sql } from "drizzle-orm"
+import { and, sql } from "drizzle-orm"
 import { z } from "zod"
 import { whistleblowingDesignationRevisions as designations } from "@open-base/core/database/schema/compliance/whistleblowing"
 import { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
@@ -56,6 +56,8 @@ type WhistleblowingDesignationState = Readonly<{
 type WhistleblowingDesignationQuery = Readonly<{
   id?: string
   status?: WhistleblowingDesignationEntity["status"]
+  /** 指定された本人が、自分の指定だけを読むときの従業員。 */
+  employee_id?: string
   history: boolean
   offset: number
   limit: number
@@ -70,16 +72,22 @@ export class WhistleblowingDesignationRepository {
 
   /** 指定の版を一覧する。案の版には申請に回す本文を添える。読んだ識別子と版をSystemの監査に残す。 */
   async list(query: WhistleblowingDesignationQuery) {
-    const page = omitKeys(query, ["status"])
+    const page = omitKeys(query, ["status", "employee_id"])
+
+    const conditions = [
+      query.status === undefined
+        ? undefined
+        : sql`json_extract(current.snapshot_json, '$.status') = ${query.status}`,
+      query.employee_id === undefined
+        ? undefined
+        : sql`json_extract(current.snapshot_json, '$.employee_id') = ${query.employee_id}`,
+    ]
 
     const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
-        scope:
-          query.status === undefined
-            ? undefined
-            : sql`json_extract(current.snapshot_json, '$.status') = ${query.status}`,
+        scope: and(...conditions),
       },
       page,
     )

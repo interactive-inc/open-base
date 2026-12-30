@@ -1,5 +1,7 @@
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { inventoryMovements as movements } from "@open-base/core/database/schema/commerce/inventory"
@@ -133,20 +135,29 @@ export class InventoryMovementRepository {
     }
   }
 
-  /** 入出庫を足す。`entryCount` は確かめた時に読んだ、触れる品目と置き場の組の増減の数で、保存の時にも変わっていないことを同じバッチで確かめる。 */
-  save(movement: InventoryMovementEntity, key: string, entryCount: number) {
+  /** 入出庫を足す。`entryCount` は確かめた時に読んだ、触れる品目と置き場の組の増減の数で、保存の時にも変わっていないことを同じバッチで確かめる。根拠の添付は、記録する本人のものとして確かめて同じバッチで紐付ける。 */
+  async save(movement: InventoryMovementEntity, key: string, entryCount: number) {
+    const links = await new SystemAttachmentLinks(this.c).prepare({
+      attachments: movement.version.evidence.filter((item) => item.type === "attachment"),
+    })
+
+    if (links instanceof ApplicationError) {
+      return links
+    }
+
     return this.c.var.revisions.save(storage, {
       command: this.toRow(movement),
       key,
       references: [
         new InventoryEntryAdapter(this.c).requireCount({ pairs: movement.pairs }, entryCount),
+        ...links,
       ],
     })
   }
 
   /**
    * 入出庫を足す文と監査の文を、実行せずに返す。棚卸の確定が、差異の調整を棚卸の版と同じバッチに並べるために使う。
-   * 冪等キーは棚卸の版と同じ値を使い、入出庫の表の中で一意になる。
+   * 冪等キーは棚卸の版と同じ値を使い、入出庫の表の中で一意になる。棚卸の調整は根拠の添付を持たないので、紐付けは行わない。
    */
   prepare(movement: InventoryMovementEntity, key: string): D1PreparedStatement[] {
     const command = this.toRow(movement)

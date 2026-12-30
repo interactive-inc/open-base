@@ -73,6 +73,7 @@ export const routeOperations = {
   "POST /attendance/schedules": "permission",
   "GET /attendance/shifts": "permission",
   "POST /attendance/shifts": "permission",
+  "GET /attendance/totals": "permission",
   "GET /catalog/offerings": "permission",
   "POST /catalog/offerings": "permission",
   "DELETE /catalog/offerings/:offering": "permission",

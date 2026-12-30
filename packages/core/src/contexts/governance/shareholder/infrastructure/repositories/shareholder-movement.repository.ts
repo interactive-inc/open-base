@@ -1,5 +1,7 @@
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { shareholderMovements as movements } from "@open-base/core/database/schema/governance/shareholder"
@@ -147,14 +149,23 @@ export class ShareholderMovementRepository {
 
   /**
    * 異動を足す。`recordedCount` は持株を確かめたときに記録済みだった異動の数で、変わっていないことを同じバッチで確かめる。
-   * 増えていれば、確かめた持株が古い。
+   * 増えていれば、確かめた持株が古い。根拠の添付は、記録する本人のものとして確かめて同じバッチで紐付ける。
    */
-  save(movement: ShareholderMovementEntity, key: string, recordedCount: number) {
+  async save(movement: ShareholderMovementEntity, key: string, recordedCount: number) {
+    const links = await new SystemAttachmentLinks(this.c).prepare({
+      attachments: movement.version.evidence.filter((item) => item.type === "attachment"),
+    })
+
+    if (links instanceof ApplicationError) {
+      return links
+    }
+
     return this.c.var.revisions.save(storage, {
       command: this.toRow(movement),
       key,
       references: [
         batchGuard(this.c.env.DB, sql`(SELECT count(*) FROM ${movements}) = ${recordedCount}`),
+        ...links,
       ],
     })
   }

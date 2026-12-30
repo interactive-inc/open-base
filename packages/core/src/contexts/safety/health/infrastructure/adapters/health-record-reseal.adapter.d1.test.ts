@@ -3,6 +3,7 @@ import type { HealthRecordEntity } from "@open-base/core/safety/health/domain/en
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test, vi } from "vitest"
+import { attachFile } from "@tests/attach-file"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { RecordHealthRecord } from "@open-base/core/safety/health/application/record-health-record"
 import { checkupOf, today } from "@open-base/core/safety/health/test/health.test-support"
@@ -42,13 +43,16 @@ async function setup() {
   const scopes = new Set<HealthRecordEntity["scope"]>(["checkup", "interview", "stress_check"])
   const handler = (contents: JsonSealer) => ({ scopes, contents })
   const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()].sort()
+  const results = new Map<string, Awaited<ReturnType<typeof attachFile>>>()
   for (const id of ids) {
+    const result = await attachFile(db, { accountId, at: now })
+    results.set(id, result)
     expect(
       await new RecordHealthRecord(execution, {
         contents: sealers.old,
         recordsRepository: new HealthRecordRepository(execution),
       }).execute({
-        ...checkupOf({ id, reason: null, abnormal_finding: true }),
+        ...checkupOf({ id, reason: null, abnormal_finding: true, result }),
         key: crypto.randomUUID(),
         today,
         decidedByHuman: true,
@@ -64,7 +68,12 @@ async function setup() {
       contents: sealers.old,
       recordsRepository: new HealthRecordRepository(execution),
     }).execute({
-      ...checkupOf({ id: ids[0]!, expected_revision: 1, reason: "Invented correction." }),
+      ...checkupOf({
+        id: ids[0]!,
+        expected_revision: 1,
+        reason: "Invented correction.",
+        result: results.get(ids[0]!)!,
+      }),
       key: crypto.randomUUID(),
       today,
       decidedByHuman: true,
