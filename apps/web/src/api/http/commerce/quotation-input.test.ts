@@ -59,3 +59,16 @@ test.each([
     expect(() => new OrderAgreementValue(agreement)).toThrow()
   },
 )
+
+test.each([
+  { field: "quantity", value: 0, total: 0 },
+  { field: "discount_minor", value: -1, total: 201 },
+])("項目の誤りだけなら、明細全体のエラーを重ねない ($field)", ({ field, value, total }) => {
+  const result = quotationInputSchema.safeParse({
+    ...submission,
+    ...terms,
+    lines: [{ ...line, discount_minor: 0, [field]: value }],
+    total_minor: total,
+  })
+  expect(result.error?.issues.map((issue) => issue.path)).toEqual([["lines", 0, field]])
+})

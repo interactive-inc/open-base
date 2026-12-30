@@ -4,6 +4,7 @@ type Props = Readonly<{ quantity: number; unit_minor: number; discount_minor: nu
 export class QuotationLineAmountValue {
   readonly subtotalMinor
   readonly amountMinor
+  /** 数量・単価・値引き額の各項目は入力側で検証する。ここでは小計の桁あふれと値引き超過だけを確かめる。 */
   readonly isValid
 
   constructor(props: Props) {
@@ -11,14 +12,7 @@ export class QuotationLineAmountValue {
     this.amountMinor = this.subtotalMinor - props.discount_minor
 
     this.isValid =
-      Number.isSafeInteger(props.quantity) &&
-      props.quantity > 0 &&
-      Number.isSafeInteger(props.unit_minor) &&
-      props.unit_minor >= 0 &&
-      Number.isSafeInteger(props.discount_minor) &&
-      props.discount_minor >= 0 &&
-      Number.isSafeInteger(this.subtotalMinor) &&
-      this.amountMinor >= 0
+      Number.isSafeInteger(this.subtotalMinor) && this.subtotalMinor >= props.discount_minor
 
     Object.freeze(this)
   }
