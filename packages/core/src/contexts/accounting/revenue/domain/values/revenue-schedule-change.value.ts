@@ -1,4 +1,4 @@
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { hasUniqueKeys, omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Status = "planned" | "recorded"
@@ -155,7 +155,7 @@ export class RevenueScheduleChangeValue {
    */
   static isConsistent(this: void, schedule: Pick<Props, "lines">) {
     return (
-      new Set(schedule.lines.map((line) => line.month)).size === schedule.lines.length &&
+      hasUniqueKeys(schedule.lines, (line) => line.month) &&
       schedule.lines.every(
         (line) =>
           (line.status === "recorded") === (line.recorded_on !== null) &&

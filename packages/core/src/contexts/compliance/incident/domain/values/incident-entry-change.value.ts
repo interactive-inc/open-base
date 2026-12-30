@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 const id = z.uuid().lowercase()
@@ -16,10 +17,7 @@ const evidence = z
     }),
   )
   .max(50)
-  .refine(
-    (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
-    "duplicate",
-  )
+  .refine((values) => hasUniqueKeys(values, (value) => JSON.stringify(value)), "duplicate")
 
 /** 経過の種類。影響の範囲の調査、封じ込め、復旧、再発防止の措置。 */
 const INCIDENT_ENTRY_KINDS = ["investigation", "containment", "recovery", "prevention"] as const

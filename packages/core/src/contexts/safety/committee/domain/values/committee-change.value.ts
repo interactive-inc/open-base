@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -68,11 +69,10 @@ const schema = z
     status: z.enum(["active", "dissolved"]),
     reason: text(1000).nullable(),
   })
-  .refine(
-    (value) =>
-      new Set(value.members.map((member) => member.employee_id)).size === value.members.length,
-    { message: "duplicate member", path: ["members"] },
-  )
+  .refine((value) => hasUniqueKeys(value.members, (member) => member.employee_id), {
+    message: "duplicate member",
+    path: ["members"],
+  })
 
 /**
  * 委員会の版。種類は最初の版から変えない。委員の入れ替えは版で残し、議長は一人（各条2項ただし書）。取り消しは解散

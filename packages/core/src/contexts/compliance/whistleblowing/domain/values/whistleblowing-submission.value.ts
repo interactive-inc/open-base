@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 const id = z.uuid().lowercase()
@@ -14,10 +15,7 @@ const distinct = <T extends z.ZodType>(item: T, max: number) =>
   z
     .array(item)
     .max(max)
-    .refine(
-      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
-      "duplicate",
-    )
+    .refine((values) => hasUniqueKeys(values, (value) => JSON.stringify(value)), "duplicate")
 
 /**
  * 通報と相談の種類。公益通報、パワーハラスメント、セクシュアルハラスメント、妊娠・出産・育児休業などに関する

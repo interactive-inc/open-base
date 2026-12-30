@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 const id = z.uuid().lowercase()
@@ -9,10 +10,7 @@ const distinct = <T extends z.ZodType>(item: T, max: number) =>
   z
     .array(item)
     .max(max)
-    .refine(
-      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
-      "duplicate",
-    )
+    .refine((values) => hasUniqueKeys(values, (value) => JSON.stringify(value)), "duplicate")
 
 /**
  * 担当者の指定の変更。案、案の取り下げ、承認を受けた指定、指定された本人による受諾、解除の案、解除の案の取り下げ、

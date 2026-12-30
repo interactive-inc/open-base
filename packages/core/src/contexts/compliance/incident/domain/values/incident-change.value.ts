@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 const id = z.uuid().lowercase()
@@ -70,10 +71,7 @@ const schema = z.strictObject({
   affected_records: z
     .array(incidentRecordReferenceSchema)
     .max(200)
-    .refine(
-      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
-      "duplicate",
-    ),
+    .refine((values) => hasUniqueKeys(values, (value) => JSON.stringify(value)), "duplicate"),
   affected_people: incidentAffectedPeopleSchema.nullable(),
   categories: z.strictObject({
     special_care: z.boolean(),

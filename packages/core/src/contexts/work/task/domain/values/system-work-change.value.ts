@@ -1,5 +1,5 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { omitKeys } from "@open-base/core/lib/utils"
+import { hasUniqueKeys, omitKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 /** 改行の表し方をそろえてから残す本文。同じ内容の要約値を端末の違いで変えない。二度そろえても同じになるよう、重なった CR も一つの改行にする。 */
@@ -81,7 +81,7 @@ const submitSystemWorkResultSchema = command.extend({
           })
           .readonly(),
       )
-      .refine((items) => new Set(items.map((item) => item.attachmentId)).size === items.length)
+      .refine((items) => hasUniqueKeys(items, (item) => item.attachmentId))
       .transform((items) =>
         items.toSorted((left, right) =>
           left.attachmentId < right.attachmentId

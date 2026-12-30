@@ -1,5 +1,6 @@
-import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceEffectivePeriodsValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-periods.value"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceHistoryIndexValue } from "@open-base/core/company/revision/domain/values/company-resource-history-index.value"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
@@ -19,27 +20,15 @@ export class CompanyResourceEffectiveHistoryValue {
   static create(
     history: ReadonlyArray<HistoricalResource>,
   ): CompanyResourceEffectiveHistoryValue | CompanyResourceValidationError {
-    const revisions = new Map<string, number>()
-    const latest = new Map<string, HistoricalResource>()
+    const index = CompanyResourceHistoryIndexValue.create(history)
 
-    const ordered = history.toSorted(
-      (a, b) => a.type.localeCompare(b.type) || a.id.localeCompare(b.id) || a.revision - b.revision,
-    )
-
-    for (const resource of ordered) {
-      const key = JSON.stringify([resource.organizationId, resource.type, resource.id])
-
-      if (resource.revision !== (revisions.get(key) ?? 0) + 1) {
-        return new CompanyResourceValidationError("invalid_revision")
-      }
-
-      revisions.set(key, resource.revision)
-      latest.set(JSON.stringify([key, resource.effectiveFrom]), resource)
+    if (index === null) {
+      return new CompanyResourceValidationError("invalid_revision")
     }
 
     const effective = CompanyResourceEffectivePeriodsValue.create({
-      versions: ordered,
-      corrections: ordered.flatMap((resource) =>
+      versions: index.ordered,
+      corrections: index.ordered.flatMap((resource) =>
         resource.correctsRevision === undefined || resource.correctsRevision === null
           ? []
           : [
@@ -65,13 +54,8 @@ export class CompanyResourceEffectiveHistoryValue {
       resources.push(entity)
     }
 
-    for (const resource of ordered) {
-      const replacement = latest.get(
-        JSON.stringify([
-          JSON.stringify([resource.organizationId, resource.type, resource.id]),
-          resource.effectiveFrom,
-        ]),
-      )
+    for (const resource of index.ordered) {
+      const replacement = index.latestOnSameDate(resource)
 
       if (replacement === undefined) {
         return new CompanyResourceValidationError("invalid_resource")

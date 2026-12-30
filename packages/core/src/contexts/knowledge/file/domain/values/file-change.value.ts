@@ -1,4 +1,4 @@
-import { sameJson } from "@open-base/core/lib/utils"
+import { hasUniqueKeys, sameJson } from "@open-base/core/lib/utils"
 import { FileLinkValue } from "@open-base/core/knowledge/file/domain/values/file-link.value"
 import { z } from "zod"
 
@@ -88,7 +88,7 @@ export class FileChangeValue {
   static isConsistent(this: void, file: Pick<Props, "expected_revision" | "links">) {
     return (
       (file.expected_revision === 0) === file.links.length > 0 &&
-      new Set(file.links.map((link) => `${link.type}:${link.id}`)).size === file.links.length
+      hasUniqueKeys(file.links, (link) => `${link.type}:${link.id}`)
     )
   }
 }

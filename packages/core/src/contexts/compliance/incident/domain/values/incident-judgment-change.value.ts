@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 const id = z.uuid().lowercase()
@@ -17,10 +18,7 @@ const evidence = z
     }),
   )
   .max(50)
-  .refine(
-    (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
-    "duplicate",
-  )
+  .refine((values) => hasUniqueKeys(values, (value) => JSON.stringify(value)), "duplicate")
 
 /** 報告の要否の判定の結果。報告を要する、要しない。人が判定し、この基盤は判定しない。 */
 const INCIDENT_JUDGMENT_RESULTS = ["reportable", "not_reportable"] as const

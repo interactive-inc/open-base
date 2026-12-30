@@ -1,3 +1,4 @@
+import { IdentityStartPlanValue } from "@open-base/core/company/workforce/domain/values/identity-start-plan.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
@@ -16,8 +17,8 @@ export class CompanyWorkforceIdentityStartCorrectionValue {
   readonly corrections: ReadonlyArray<CompanyResourceCorrection>
 
   private constructor(props: Props) {
-    this.resources = Object.freeze([...props.resources])
-    this.corrections = Object.freeze([...props.corrections])
+    this.resources = props.resources
+    this.corrections = props.corrections
     Object.freeze(this)
   }
 
@@ -25,21 +26,7 @@ export class CompanyWorkforceIdentityStartCorrectionValue {
     history: ReadonlyArray<HistoricalIdentity>,
     startsOn: CalendarDate,
   ): CompanyWorkforceIdentityStartCorrectionValue | CompanyResourceValidationError {
-    const first = history[0]
-
-    if (first === undefined || (first.type !== "person" && first.type !== "employee")) {
-      return new CompanyResourceValidationError("invalid_resource")
-    }
-
-    if (
-      history.some(
-        (resource, index) =>
-          resource.organizationId !== first.organizationId ||
-          resource.type !== first.type ||
-          resource.id !== first.id ||
-          resource.revision !== index + 1,
-      )
-    ) {
+    if (!IdentityStartPlanValue.isIdentityHistory(history)) {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
@@ -49,56 +36,30 @@ export class CompanyWorkforceIdentityStartCorrectionValue {
       return effective
     }
 
-    const current = effective.resources.toSorted(
-      (left, right) =>
-        left.effectiveFrom.localeCompare(right.effectiveFrom) || left.revision - right.revision,
-    )
+    const plan = IdentityStartPlanValue.create({
+      effective: effective.resources,
+      previousRevision: history.length,
+      startsOn,
+    })
 
-    const firstActive = current[0]
-
-    if (firstActive === undefined) {
-      return new CompanyResourceValidationError("invalid_resource")
+    if (plan instanceof Error) {
+      return plan
     }
 
-    if (firstActive.effectiveFrom <= startsOn) {
-      return new CompanyWorkforceIdentityStartCorrectionValue({ resources: [], corrections: [] })
+    if (plan.resources.length > 0) {
+      const after = CompanyResourceEffectiveHistoryValue.create([
+        ...history,
+        ...plan.resources.map((resource, index) => ({
+          ...resource,
+          correctsRevision: plan.corrections[index]?.correctsRevision,
+        })),
+      ])
+
+      if (after instanceof Error || !plan.matches(after.resources)) {
+        return new CompanyResourceValidationError("invalid_resource")
+      }
     }
 
-    if (current.some((resource) => resource.state !== "active")) {
-      return new CompanyResourceValidationError("invalid_resource")
-    }
-
-    const resources = current.map((resource, index) => ({
-      ...resource.toProps(),
-      revision: history.length + index + 1,
-      effectiveFrom: index === 0 ? startsOn : resource.effectiveFrom,
-    }))
-
-    const corrections = current.map((resource, index) => ({
-      type: resource.type,
-      id: resource.id,
-      revision: history.length + index + 1,
-      correctsRevision: resource.revision,
-    }))
-
-    const after = CompanyResourceEffectiveHistoryValue.create([
-      ...history,
-      ...resources.map((resource, index) => ({
-        ...resource,
-        correctsRevision: corrections[index]?.correctsRevision,
-      })),
-    ])
-
-    if (
-      after instanceof Error ||
-      after.resources.length !== current.length ||
-      after.resources.toSorted((left, right) =>
-        left.effectiveFrom.localeCompare(right.effectiveFrom),
-      )[0]?.effectiveFrom !== startsOn
-    ) {
-      return new CompanyResourceValidationError("invalid_resource")
-    }
-
-    return new CompanyWorkforceIdentityStartCorrectionValue({ resources, corrections })
+    return new CompanyWorkforceIdentityStartCorrectionValue(plan)
   }
 }

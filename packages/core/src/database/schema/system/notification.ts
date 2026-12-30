@@ -134,20 +134,3 @@ export const systemNotificationDeliveries = sqliteTable(
     ),
   ],
 )
-
-export const systemNotificationEmails = sqliteTable(
-  "system_notification_emails",
-  {
-    deliveryId: text("delivery_id")
-      .primaryKey()
-      .references(() => systemNotificationDeliveries.id, { onDelete: "restrict" }),
-    claimedAt: integer("claimed_at", { mode: "timestamp_ms" }).notNull(),
-    state: text("state", { enum: ["sending", "accepted", "unknown"] }).notNull(),
-  },
-  (table) => [
-    check(
-      "system_notification_email_state",
-      sql`${table.state} IN ('sending','accepted','unknown')`,
-    ),
-  ],
-)

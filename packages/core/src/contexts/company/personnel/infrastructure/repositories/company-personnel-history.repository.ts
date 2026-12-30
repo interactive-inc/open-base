@@ -1,3 +1,4 @@
+import { splitPage } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
@@ -111,9 +112,10 @@ export class CompanyPersonnelHistoryRepository {
         throw new Error("Personnel history query failed")
       }
 
+      const page = splitPage(rows.results, input.limit)
       const data = []
 
-      for (const row of rows.results.slice(0, input.limit)) {
+      for (const row of page.items) {
         const event = CompanyPersonnelEventEntity.create({
           sequence: row.sequence,
           id: row.id,
@@ -151,7 +153,7 @@ export class CompanyPersonnelHistoryRepository {
       const last = data.at(-1)
 
       const nextCursor =
-        rows.results.length <= input.limit || last === undefined
+        page.nextAfter === null || last === undefined
           ? null
           : btoa(
               JSON.stringify({

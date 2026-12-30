@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/utils"
+import { omitKeys, splitPage } from "@open-base/core/lib/utils"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   companyOrganizations,
@@ -111,15 +111,14 @@ export class CompanyResourceHistoryRepository {
         records.push({ change: change, resource: resource.toProps() })
       }
 
-      const hasMore = records.length > query.limit
-      const data = records.slice(0, query.limit)
+      const page = splitPage(records, query.limit)
 
       return {
         organizationId: query.organizationId,
         throughRevision,
-        data,
-        hasMore,
-        nextAfterRevision: data.at(-1)?.resource.revision ?? query.afterRevision,
+        data: page.items,
+        hasMore: page.nextAfter !== null,
+        nextAfterRevision: page.items.at(-1)?.resource.revision ?? query.afterRevision,
       }
     } catch (cause) {
       return new Error("Company resource history is unavailable", { cause })

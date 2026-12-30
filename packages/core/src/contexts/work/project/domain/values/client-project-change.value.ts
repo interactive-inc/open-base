@@ -1,4 +1,4 @@
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { hasUniqueKeys, omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<
@@ -200,6 +200,6 @@ export class ClientProjectChangeValue {
 
   /** 同じ識別子の区切りを二つ入れていないか。二つあると、工数がどちらに付くか決まらない。 */
   static hasDistinctWorkItems(this: void, items: ReadonlyArray<{ id: string }>) {
-    return new Set(items.map((item) => item.id)).size === items.length
+    return hasUniqueKeys(items, (item) => item.id)
   }
 }

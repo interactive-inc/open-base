@@ -1,4 +1,4 @@
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { hasUniqueKeys, omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -130,7 +130,7 @@ export class SignatureChangeValue {
 
   /** 同じ中身の書類を二つ持つか。同じ結果が二度届くと、同じ原本を別の添付として預けて足そうとする。 */
   get repeatsDocument() {
-    return new Set(this.documents.map((document) => document.sha256)).size < this.documents.length
+    return !hasUniqueKeys(this.documents, (document) => document.sha256)
   }
 
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */

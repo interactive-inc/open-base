@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -56,10 +57,7 @@ export class ShareholderMovementValue {
         .array(ShareholderMovementValue.certificateNumberSchema)
         .min(0)
         .max(1000)
-        .refine(
-          (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
-          "duplicate",
-        ),
+        .refine((values) => hasUniqueKeys(values, (value) => JSON.stringify(value)), "duplicate"),
     })
     .refine(
       (line) => line.shares > 0 === (line.acquired_on !== null),
@@ -101,17 +99,13 @@ export class ShareholderMovementValue {
         .array(ShareholderMovementValue.evidenceSchema)
         .min(1)
         .max(20)
-        .refine(
-          (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
-          "duplicate",
-        ),
+        .refine((values) => hasUniqueKeys(values, (value) => JSON.stringify(value)), "duplicate"),
       decision: ShareholderMovementValue.decisionSchema.nullable(),
       note: z.string().trim().min(1).max(1000).nullable(),
     })
     .refine(
       (movement) =>
-        new Set(movement.lines.map((line) => `${line.shareholder_id}:${line.class_id}`)).size ===
-        movement.lines.length,
+        hasUniqueKeys(movement.lines, (line) => `${line.shareholder_id}:${line.class_id}`),
       "one line per shareholder and class",
     )
     .refine(

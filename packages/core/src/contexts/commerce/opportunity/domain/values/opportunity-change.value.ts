@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { sameJson } from "@open-base/core/lib/utils"
+import { hasUniqueKeys, sameJson } from "@open-base/core/lib/utils"
 import type { OpportunityStageChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-stage-change.value"
 
 type Props = Readonly<{
@@ -175,6 +175,6 @@ export class OpportunityChangeValue {
 
   /** 同じ人物を二度入れていないか。 */
   static hasDistinctPeople(this: void, stakeholders: ReadonlyArray<{ person_id: string }>) {
-    return new Set(stakeholders.map((item) => item.person_id)).size === stakeholders.length
+    return hasUniqueKeys(stakeholders, (item) => item.person_id)
   }
 }

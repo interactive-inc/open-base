@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { NotificationEmailSql } from "@open-base/core/system/identity/interface/queries/notification-email-sql"
-import { systemNotificationEmails as emails } from "@open-base/core/database/schema/system/notification"
+import { systemNotificationEmails as emails } from "@open-base/core/database/schema/system/notification/email"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { and, eq, sql } from "drizzle-orm"
 

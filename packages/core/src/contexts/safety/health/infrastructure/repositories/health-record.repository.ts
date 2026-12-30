@@ -1,6 +1,6 @@
 import { UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/utils"
+import { hasUniqueKeys, omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
 import { z } from "zod"
 import { healthRecordRevisions as records } from "@open-base/core/database/schema/safety/health"
@@ -24,10 +24,7 @@ const distinct = <T extends z.ZodType>(item: T, max: number) =>
   z
     .array(item)
     .max(max)
-    .refine(
-      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
-      "duplicate",
-    )
+    .refine((values) => hasUniqueKeys(values, (value) => JSON.stringify(value)), "duplicate")
 
 const document = z.strictObject({
   attachment_id: id,

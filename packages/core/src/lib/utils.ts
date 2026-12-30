@@ -43,6 +43,19 @@ export function splitPage<T extends object>(
   return { items: rows.slice(0, limit), nextAfter: rows[limit - 1] ?? null }
 }
 
+/** 同じキーが二度出た時点で止める。比較用の配列は作らない。 */
+export function hasUniqueKeys<T, K>(values: readonly T[], keyOf: (value: T) => K): boolean {
+  const seen = new Set<K>()
+  for (const value of values) {
+    const key = keyOf(value)
+    if (seen.has(key)) {
+      return false
+    }
+    seen.add(key)
+  }
+  return true
+}
+
 /** 元の並びを保って、キーごとにまとめる。 */
 export function groupBy<T, K>(values: readonly T[], keyOf: (value: T) => K): Map<K, T[]> {
   const groups = new Map<K, T[]>()

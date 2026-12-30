@@ -1,4 +1,4 @@
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { hasUniqueKeys, omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Status = "planned" | "billed" | "cancelled"
@@ -165,7 +165,7 @@ export class BillingPlanChangeValue {
    */
   static isConsistent(this: void, plan: Pick<Props, "lines">) {
     return (
-      new Set(plan.lines.map((line) => line.number)).size === plan.lines.length &&
+      hasUniqueKeys(plan.lines, (line) => line.number) &&
       plan.lines.every(
         (line) =>
           (line.billing_on === null || line.due_on === null || line.due_on >= line.billing_on) &&

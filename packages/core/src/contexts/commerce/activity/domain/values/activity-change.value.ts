@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { sameJson } from "@open-base/core/lib/utils"
+import { hasUniqueKeys, sameJson } from "@open-base/core/lib/utils"
 
 type Props = Readonly<{
   id: string
@@ -137,8 +137,7 @@ export class ActivityChangeValue {
         (activity.starts_at !== null &&
           Date.parse(activity.starts_at) <= Date.parse(activity.ends_at))) &&
       activity.references.some((reference) => reference.type !== "employee") &&
-      new Set(activity.references.map((reference) => `${reference.type}:${reference.id}`)).size ===
-        activity.references.length
+      hasUniqueKeys(activity.references, (reference) => `${reference.type}:${reference.id}`)
     )
   }
 }
