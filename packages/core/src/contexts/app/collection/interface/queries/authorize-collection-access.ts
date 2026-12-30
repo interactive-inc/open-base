@@ -1,3 +1,4 @@
+import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import type { SQL } from "drizzle-orm"
 import { AgentGrantRepository } from "@open-base/core/app/collection/infrastructure/repositories/agent-grant.repository"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
@@ -205,7 +206,7 @@ export class AuthorizeCollectionAccess {
             request_id: props.requestId,
             operation: props.target.action,
             ...details,
-            command_digest: await this.digestOf(props.target),
+            command_digest: await toSha256Hex(JSON.stringify(props.target)),
           }),
           occurredAt: now,
         })
@@ -301,15 +302,5 @@ export class AuthorizeCollectionAccess {
         return archive.prepare(event)
       },
     }
-  }
-
-  /** 意図の記録と後の操作を結び付ける、対象の要約値。 */
-  private async digestOf(target: Props["target"]): Promise<string> {
-    const digest = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(JSON.stringify(target)),
-    )
-
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
   }
 }

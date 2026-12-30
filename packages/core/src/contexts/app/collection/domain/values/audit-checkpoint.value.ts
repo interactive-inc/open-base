@@ -1,3 +1,5 @@
+import { toHex } from "@open-base/core/lib/crypto/to-hex"
+import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import { z } from "zod"
 
 const schema = z.strictObject({
@@ -41,12 +43,7 @@ export class AuditCheckpointValue {
     previous: string,
     envelope: string,
   ): Promise<string> {
-    return AuditCheckpointValue.toHex(
-      await crypto.subtle.digest(
-        "SHA-256",
-        new TextEncoder().encode(JSON.stringify([sequence, previous, envelope])),
-      ),
-    )
+    return toSha256Hex(JSON.stringify([sequence, previous, envelope]))
   }
 
   /** 保管先の鍵で受け取りを証明する。 */
@@ -65,7 +62,7 @@ export class AuditCheckpointValue {
     return new AuditCheckpointValue({
       sequence,
       digest,
-      signature: AuditCheckpointValue.toHex(signature),
+      signature: toHex(signature),
     })
   }
 
@@ -89,9 +86,5 @@ export class AuditCheckpointValue {
 
   private static signedBytes(sequence: number, digest: string) {
     return new TextEncoder().encode(JSON.stringify(["app-audit-v1", sequence, digest]))
-  }
-
-  private static toHex(input: ArrayBuffer): string {
-    return Array.from(new Uint8Array(input), (byte) => byte.toString(16).padStart(2, "0")).join("")
   }
 }

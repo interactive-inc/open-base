@@ -15,14 +15,7 @@ function secureOrigin(value: string): URL | Error {
   try {
     const url = new URL(value)
 
-    if (
-      !new SystemIdentityIssuerValue({ issuer: url }).isSecure ||
-      url.username !== "" ||
-      url.password !== "" ||
-      url.pathname !== "/" ||
-      url.search !== "" ||
-      url.hash !== ""
-    ) {
+    if (!new SystemIdentityIssuerValue({ issuer: url }).isSecureOrigin) {
       return new Error("external access token issuer must be an HTTPS origin")
     }
 

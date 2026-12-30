@@ -1,3 +1,4 @@
+import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import { ApplicationError, ForbiddenError, UnprocessableError } from "@open-base/core/lib/errors"
 import type { AppRepository } from "@open-base/core/app/collection/infrastructure/repositories/app.repository"
 import type { AppWriteAccess } from "@open-base/core/app/collection/infrastructure/repositories/app-write-access"
@@ -76,14 +77,7 @@ export class ChangeApp {
       props.access.actor.canManage,
     ]
 
-    const digest = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(JSON.stringify([identity, command.toRecord()])),
-    )
-
-    const fingerprint = Array.from(new Uint8Array(digest), (byte) =>
-      byte.toString(16).padStart(2, "0"),
-    ).join("")
+    const fingerprint = await toSha256Hex(JSON.stringify([identity, command.toRecord()]))
 
     const app = await this.deps.appRepository.load(props.access, command)
 

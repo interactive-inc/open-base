@@ -1,3 +1,4 @@
+import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import type { AuditEventFiltersValue } from "@open-base/core/company/audit/domain/values/audit-event-filters.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { auditUnavailable } from "@/api/http/audit/audit-unavailable"
@@ -20,9 +21,7 @@ export async function hashAuditFilters(filters: AuditEventFiltersValue): Promise
     if (canonical instanceof Error) {
       throw canonical
     }
-    const bytes = new TextEncoder().encode(`${FILTER_HASH_PREFIX}${canonical.toString()}`)
-    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))
-    return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("")
+    return await toSha256Hex(`${FILTER_HASH_PREFIX}${canonical.toString()}`)
   } catch (error) {
     throw auditUnavailable(error)
   }

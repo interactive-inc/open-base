@@ -1,3 +1,4 @@
+import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
@@ -23,16 +24,7 @@ export class SystemWorkDigestValue {
     }
 
     try {
-      const bytes = await crypto.subtle.digest(
-        "SHA-256",
-        new TextEncoder().encode(canonical.toString()),
-      )
-
-      return new SystemWorkDigestValue({
-        digest: [...new Uint8Array(bytes)]
-          .map((value) => value.toString(16).padStart(2, "0"))
-          .join(""),
-      })
+      return new SystemWorkDigestValue({ digest: await toSha256Hex(canonical.toString()) })
     } catch (cause) {
       return new SystemWorkItemError("unavailable", cause)
     }
