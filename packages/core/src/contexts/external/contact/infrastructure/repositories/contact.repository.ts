@@ -1,7 +1,7 @@
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { and, sql, type SQL } from "drizzle-orm"
+import { and, sql, type SQL, type SQLWrapper } from "drizzle-orm"
 import { contactRevisions as contacts } from "@open-base/core/database/schema/external/contact"
 import { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
 import { ContactEntity } from "@open-base/core/external/contact/domain/entities/contact.entity"
@@ -87,6 +87,13 @@ const NUMBER_SYMBOLS = [" ", "-", "(", ")", "+", ".", "/", "ー", "‐", "−"]
 export class ContactRepository {
   constructor(private readonly c: Context) {}
 
+  /** 連絡先の版が有効な期間か。本人の所属、拒否、届かなかったかは別に確かめる。 */
+  static usableOn(snapshot: SQLWrapper, on: string): SQL {
+    return sql`(json_extract(${snapshot}, '$.status') = 'active'
+      AND coalesce(json_extract(${snapshot}, '$.valid_from') <= ${on}, 1)
+      AND coalesce(json_extract(${snapshot}, '$.valid_until') > ${on}, 1))`
+  }
+
   /**
    * 連絡先の版を一覧する。持ち主と、メールアドレスか番号の完全一致（`value`）で絞り、検索語はアドレスと番号の一部に一致
    * させる。読んだ識別子と版だけを監査に残し、アドレス、番号、検索語は残さない。断られた記録と届かなかった日は、無ければ
@@ -145,9 +152,7 @@ export class ContactRepository {
           CROSS JOIN ${contacts} current ON ${this.at("$.owner.affiliation_id")} = json_extract(affiliation.value, '$.id')
         ), reached AS (
           SELECT person_id, ${this.at("$.channel.type")} AS type, ${this.savedValue()} AS value,
-            is_current AND ${this.at("$.status")} = 'active'
-              AND coalesce(${this.at("$.valid_from")} <= ${query.on}, 1)
-              AND coalesce(${this.at("$.valid_until")} > ${query.on}, 1) AS is_usable
+            is_current AND ${ContactRepository.usableOn(sql`current.snapshot_json`, query.on)} AS is_usable
           FROM owned current WHERE ${isLatest}
         ), refused AS (
           SELECT wanted.type, wanted.value FROM (SELECT DISTINCT type, value FROM reached) wanted

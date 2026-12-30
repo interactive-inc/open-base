@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -183,6 +185,26 @@ test("結果を一度でも付けた記録は、取り消した後も、直に�
   ).rejects.toThrow(/catalog_revision_retained/)
 })
 
+test("一覧の行ごとに相手の種類と識別子を照合し、調査の結果を一度に読む", async () => {
+  const { context, save, issued } = await setup()
+  const id = crypto.randomUUID()
+  await save({ subject: { type: "organization", id }, ...cleared })
+  issued.length = 0
+  const clearedOn = IsPartyCleared.condition({
+    id: sql`current.id`,
+    type: sql`current.kind`,
+    on: "2027-04-01",
+  })
+  const rows = await toD1Statement(
+    context.env.DB,
+    sql`
+    WITH current(id, kind) AS (VALUES (${id}, 'organization'), (${id}, 'person'), (${crypto.randomUUID()}, 'organization'))
+    SELECT ${clearedOn} AS ok FROM current ORDER BY ok DESC`,
+  ).all()
+  expect(rows.results).toEqual([{ ok: 1 }, { ok: 0 }, { ok: 0 }])
+  expect(issued).toHaveLength(1)
+})
+
 test("相手の確認は、全件を読まずに索引で引く", async () => {
   const { db, issued, context, screenings, save, isCleared } = await setup()
   const screening = await save({})
@@ -206,6 +228,6 @@ test("相手の確認は、全件を読まずに索引で引く", async () => {
       .all<{ detail: string }>()
     const details = plan.results.map((row) => row.detail).join("\n")
     expect(details).toContain("USING INDEX screening_subject")
-    expect(details).not.toMatch(/SCAN (current|screening_revisions)/)
+    expect(details).not.toMatch(/SCAN (current|party_screening|screening_revisions)/)
   }
 })
