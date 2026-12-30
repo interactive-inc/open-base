@@ -1,11 +1,11 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { sql } from "drizzle-orm"
+import { sql, type SQL } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
 import { screeningRevisions as screenings } from "@open-base/core/database/schema/external/screening"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
 
-const current = alias(screenings, "current")
+const screening = alias(screenings, "party_screening")
 
 type Props = Readonly<{ type: "organization" | "person"; id: string; on: string }>
 
@@ -21,21 +21,25 @@ export class IsPartyCleared {
   }
 
   async execute(props: Props): Promise<boolean> {
-    return checkCondition(
-      this.c.env.DB,
-      sql`(
-        SELECT min(json_extract(current.snapshot_json, '$.result') = 'clear'
-          AND coalesce(json_extract(current.snapshot_json, '$.valid_until'), ${props.on}) >= ${props.on})
-        FROM ${screenings} current
-        WHERE json_extract(current.snapshot_json, '$.subject.id') = ${props.id}
-          AND json_extract(current.snapshot_json, '$.subject.type') = ${props.type}
-          AND json_extract(current.snapshot_json, '$.status') = 'completed'
-          AND json_extract(current.snapshot_json, '$.checked_on') <= ${props.on}
-          AND ${isLatestCatalogRevision({ table: screenings }, current)}
-        GROUP BY json_extract(current.snapshot_json, '$.checked_on')
-        ORDER BY json_extract(current.snapshot_json, '$.checked_on') DESC
+    return checkCondition(this.c.env.DB, IsPartyCleared.condition(props))
+  }
+
+  /** 外側の行の相手を渡せば、ほかの項目と同じ文で結果だけを読める。 */
+  static condition(
+    props: Readonly<{ id: string | SQL; type: Props["type"] | SQL; on: string }>,
+  ): SQL {
+    return sql`(
+        SELECT min(json_extract(party_screening.snapshot_json, '$.result') = 'clear'
+          AND coalesce(json_extract(party_screening.snapshot_json, '$.valid_until'), ${props.on}) >= ${props.on})
+        FROM ${screenings} party_screening
+        WHERE json_extract(party_screening.snapshot_json, '$.subject.id') = ${props.id}
+          AND json_extract(party_screening.snapshot_json, '$.subject.type') = ${props.type}
+          AND json_extract(party_screening.snapshot_json, '$.status') = 'completed'
+          AND json_extract(party_screening.snapshot_json, '$.checked_on') <= ${props.on}
+          AND ${isLatestCatalogRevision({ table: screenings }, screening)}
+        GROUP BY json_extract(party_screening.snapshot_json, '$.checked_on')
+        ORDER BY json_extract(party_screening.snapshot_json, '$.checked_on') DESC
         LIMIT 1
-      ) IS 1`,
-    )
+      ) IS 1`
   }
 }

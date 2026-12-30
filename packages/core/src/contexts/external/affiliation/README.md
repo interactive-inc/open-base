@@ -34,7 +34,7 @@
 
 ## 他のcontextへの公開
 
-`interface/queries/read-person-affiliations` は、渡した人物の全ての所属の識別子と、渡した日に続いている所属かを、終わったものと取り消したものも含めて返す。終わった日の分からない所属は、続いていないと答える。組織と役職は返さない。人物の所属が持つ連絡先を引くために `external/contact` が使う。
+`interface/queries/read-person-affiliations` は、渡した人物の全ての所属の識別子と、渡した日に続いている所属かを、終わったものと取り消したものも含めて返す。終わった日の分からない所属は、続いていないと答える。組織と役職は返さない。人物の所属が持つ連絡先を引くために `external/contact` が使う。版をすでに読んでいる問い合わせでは、`ReadPersonAffiliations.currentOn` にその版の本文の列と日を渡して同じ条件を使える。
 
 ## 検証
 
