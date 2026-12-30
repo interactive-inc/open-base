@@ -37,6 +37,7 @@
 
 - 持ち主は `contact_owner_person`、`contact_owner_affiliation`、`contact_owner_organization`、`contact_owner_department` で引く。一つの持ち主の全ての連絡先を読む `readOfOwner` も同じ。
 - 値の完全一致（`value`）は `contact_value` で引く。索引の式は、小文字にしたアドレスか、記号を除いた番号。`ContactRepository` の条件と一字でも違うと使われないので、除く記号を変えるときは索引も作り直す。
+- `ContactRepository.usableOn` は版の本文の列と日を受け、取消と有効期間を確認する SQL の条件を返す。所属、連絡の拒否、届かなかった記録は別に確かめる。
 - JSON の項目の場所は文に直に書く。束縛した値で渡すと索引が使われない。`infrastructure/repositories/contact.repository.d1.test.ts` が、どの絞り方も索引を使うことを確かめる。
 
 ## 他のcontextへの公開
