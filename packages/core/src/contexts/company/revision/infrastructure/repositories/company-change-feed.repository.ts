@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/utils"
+import { omitKeys, splitPage } from "@open-base/core/lib/utils"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   companyOrganizations,
@@ -88,20 +88,19 @@ export class CompanyChangeFeedRepository {
         .parse(pages[1]?.results)
         .map((row) => this.restore(row))
 
-      const hasMore = changes.length > props.limit
-      const visible = changes.slice(0, props.limit)
-      const last = visible.at(-1)
+      const page = splitPage(changes, props.limit)
+      const last = page.nextAfter
 
       return {
-        changes: visible,
+        changes: page.items,
         throughRevision,
-        hasMore,
+        hasMore: last !== null,
         next: {
           organizationId: props.organizationId,
-          revision: hasMore && last !== undefined ? last.organization_revision : throughRevision,
-          type: hasMore && last !== undefined ? last.resource_type : null,
-          id: hasMore && last !== undefined ? last.resource_id : null,
-          resourceRevision: hasMore && last !== undefined ? last.revision : null,
+          revision: last?.organization_revision ?? throughRevision,
+          type: last?.resource_type ?? null,
+          id: last?.resource_id ?? null,
+          resourceRevision: last?.revision ?? null,
         },
       }
     } catch (cause) {

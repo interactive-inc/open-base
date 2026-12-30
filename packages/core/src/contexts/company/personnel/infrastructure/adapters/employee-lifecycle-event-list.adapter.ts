@@ -1,3 +1,4 @@
+import { splitPage } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
@@ -104,9 +105,9 @@ export class EmployeeLifecycleEventListAdapter {
       )
     }
 
-    const page = rows.slice(0, input.limit)
+    const page = splitPage(rows, input.limit)
 
-    const data = page.map((row) => ({
+    const data = page.items.map((row) => ({
       ...row,
       displayStatus:
         row.kind === "corrected"
@@ -118,10 +119,10 @@ export class EmployeeLifecycleEventListAdapter {
               : ("confirmed" as const),
     }))
 
-    const last = page.at(-1)
+    const last = page.nextAfter
 
     const nextCursor =
-      rows.length <= input.limit || last === undefined
+      last === null
         ? null
         : new EmployeeLifecycleEventCursorValue({
             employeeId: input.employeeId,

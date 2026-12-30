@@ -29,6 +29,20 @@ export function sameJson(left: unknown, right: unknown): boolean {
   return JSON.stringify(left, ordered) === JSON.stringify(right, ordered)
 }
 
+/**
+ * 1行余分に取得した結果を表示範囲に絞る。次のページの起点は、先読みした行の直前の行。
+ * 表示用に行を加工する前に呼ぶ。最終ページは配列を複製せず読み取り専用で共有する。
+ */
+export function splitPage<T extends object>(
+  rows: readonly T[],
+  limit: number,
+): { items: readonly T[]; nextAfter: T | null } {
+  if (rows.length <= limit) {
+    return { items: rows, nextAfter: null }
+  }
+  return { items: rows.slice(0, limit), nextAfter: rows[limit - 1] ?? null }
+}
+
 /** 元の並びを保って、キーごとにまとめる。 */
 export function groupBy<T, K>(values: readonly T[], keyOf: (value: T) => K): Map<K, T[]> {
   const groups = new Map<K, T[]>()
@@ -65,12 +79,13 @@ export function parentMapHasCycle<TNode>(parents: ReadonlyMap<TNode, TNode>): bo
 }
 
 /** 時刻を、指定した時間帯の暦日（YYYY-MM-DD）に変換する。 */
-export function calendarDate(timestamp: string, zone: string | { offsetMinutes: number }) {
+export function calendarDate(timestamp: string | number, zone: string | { offsetMinutes: number }) {
   if (typeof zone !== "string") {
     if (!Number.isInteger(zone.offsetMinutes) || Math.abs(zone.offsetMinutes) >= 1440) {
       throw new RangeError("Invalid UTC offset")
     }
-    return new Date(Date.parse(timestamp) + zone.offsetMinutes * 60000).toISOString().slice(0, 10)
+    const millis = typeof timestamp === "number" ? timestamp : Date.parse(timestamp)
+    return new Date(millis + zone.offsetMinutes * 60000).toISOString().slice(0, 10)
   }
 
   const parts = new Intl.DateTimeFormat("en-US", {
