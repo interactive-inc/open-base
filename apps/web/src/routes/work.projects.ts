@@ -13,6 +13,7 @@ import { requireReadableFeature } from "@/api/http/features/require-readable-fea
 import { resolveProjectReference } from "@/api/http/work/resolve-project-reference"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
+import { recordIdsSchema } from "@/api/http/record-ids.schema"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
@@ -24,10 +25,18 @@ import { ClientProjectRepository } from "@open-base/core/work/project/infrastruc
 /** 記録の種類。案件か工数。 */
 const projectRecordKindSchema = z.enum(["project", "effort"])
 
+/** 案件の状態。 */
+const projectStatusSchema = z.enum(["planned", "active", "completed", "cancelled"])
+
 const querySchema = z
   .strictObject({
     kind: projectRecordKindSchema,
     id: z.uuid().lowercase().optional(),
+    ids: recordIdsSchema.optional(),
+    /** 案件の状態。繰り返すと、そのどれかの案件を返す。 */
+    status: z
+      .union([projectStatusSchema.transform((value) => [value]), z.array(projectStatusSchema)])
+      .optional(),
     project_id: z.uuid().lowercase().optional(),
     customer_id: z.uuid().lowercase().optional(),
     opportunity_id: z.uuid().lowercase().optional(),
@@ -55,11 +64,12 @@ const querySchema = z
     (query) => (query.from === undefined && query.to === undefined) || query.kind === "effort",
   )
   .refine((query) => query.from === undefined || query.to === undefined || query.from <= query.to)
+  .refine((query) => query.status === undefined || query.kind === "project")
   .refine((query) => query.customer_id === undefined || query.kind === "project")
   .refine((query) => query.opportunity_id === undefined || query.kind === "project")
   .refine((query) => query.search === undefined || query.kind !== "effort")
 
-// @authorization permission - 現在在籍しクライアント案件の全件参照権限を持つ本人に限る
+// @authorization permission - 現在の在籍とクライアント案件の参照権限を検査し、案件は全件を返す。工数は、全員を読む権限を持たない人には本人の分だけを返し、ほかの従業員の指定を断る
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
@@ -67,10 +77,24 @@ export const GET = factory.createHandlers(
     const actor = await c.var.requireEmployedActor("project:read")
     const context = withRevisionAccess(c, actor)
     const repository = new ClientProjectRepository(context)
-    const query = c.req.valid("query")
-    const data = await repository.list(query)
+    const { status, ...query } = c.req.valid("query")
+    const readsEveryone = query.kind === "project" || actor.permissionKeys.has("project:read:all")
+    if (
+      !readsEveryone &&
+      query.employee_id !== undefined &&
+      query.employee_id !== actor.employeeId
+    ) {
+      throw new HTTPException(403, { message: "project_effort_reader_required" })
+    }
+    const data = await repository.list({
+      ...query,
+      statuses: status,
+      employee_id: readsEveryone ? query.employee_id : actor.employeeId,
+    })
     return c.json({
       data,
+      /** 工数の一覧がだれの分か。本人の分だけを、全員の分と取り違えないように返す。 */
+      ...(query.kind === "effort" ? { scope: readsEveryone ? "everyone" : "own" } : {}),
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
     })
   },

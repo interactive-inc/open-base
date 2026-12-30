@@ -61,6 +61,9 @@ export const projectRevisions = sqliteTable(
     index("project_opportunity")
       .on(sql`json_extract(${t.snapshotJson}, '$.opportunity_id')`)
       .where(sql`json_extract(${t.snapshotJson}, '$.opportunity_id') IS NOT NULL`),
+    index("project_status")
+      .on(sql`json_extract(${t.snapshotJson}, '$.status')`, t.recordId)
+      .where(sql`json_extract(${t.snapshotJson}, '$.kind') = 'project'`),
     index("project_effort_day").on(sql`json_extract(${t.snapshotJson}, '$.worked_on')`),
     foreignKey({
       columns: [t.projectId, t.projectKind],

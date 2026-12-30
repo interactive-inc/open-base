@@ -8,6 +8,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
+import { recordIdsSchema } from "@/api/http/record-ids.schema"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
 import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
@@ -22,7 +23,7 @@ const id = z.uuid().lowercase()
 const querySchema = catalogQuerySchema
   .safeExtend({
     /** 繰り返すと、そのどれかのリードを返す。名簿や活動が指すリードを、一度に読む。 */
-    ids: z.union([id.transform((value) => [value]), z.array(id)]).optional(),
+    ids: recordIdsSchema.optional(),
     /** 前の応答の `next_after`。この識別子より後のリードを返す。 */
     after: id.optional(),
     phone: text,

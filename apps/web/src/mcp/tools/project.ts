@@ -12,10 +12,16 @@ const projectRecordKindSchema = z.enum(["project", "effort"])
 export function registerProjectTools(server: McpServer) {
   server.tool(
     "project_records",
-    "List client projects or effort. A project includes planned, actual, remaining, forecast, and variance minutes, and the actual minutes of each of its work_items. Set history with a record ID to read its revisions.",
+    "List client projects or effort. A project includes planned, actual, remaining, forecast, and variance minutes, and the actual minutes of each of its work_items. Effort is only the caller's own unless they hold project:read:all: scope tells whether the list is own or everyone. Set history with a record ID to read its revisions.",
     {
       kind: projectRecordKindSchema,
       id: z.uuid().lowercase().optional(),
+      ids: z.array(z.uuid().lowercase()).min(1).optional(),
+      status: z
+        .array(z.enum(["planned", "active", "completed", "cancelled"]))
+        .min(1)
+        .optional()
+        .describe("Filter projects by status"),
       project_id: z.uuid().lowercase().optional().describe("Filter effort by project"),
       customer_id: z.uuid().lowercase().optional().describe("Filter projects by customer"),
       opportunity_id: z
@@ -35,14 +41,13 @@ export function registerProjectTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    async (query) => ({
-      content: [
-        {
-          type: "text" as const,
-          text: JSON.stringify(await apiRequest("/work/projects", { query })),
-        },
-      ],
-    }),
+    async ({ ids, status, ...query }) => {
+      const search = new URLSearchParams([
+        ...(ids ?? []).map((id) => ["ids", id]),
+        ...(status ?? []).map((value) => ["status", value]),
+      ])
+      return jsonResult(await apiRequest(`/work/projects?${search.toString()}`, { query }))
+    },
   )
   server.tool(
     "project_save",

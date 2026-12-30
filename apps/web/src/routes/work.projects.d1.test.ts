@@ -82,6 +82,7 @@ async function staffed() {
     "project,counterparty,organization",
     [
       "project:read",
+      "project:read:all",
       "project:write",
       "project:record",
       "counterparty:read",
@@ -440,6 +441,75 @@ test("工数は、記録した従業員と作業日で絞って読める", async
   ]) {
     expect((await call(`${path}?${query}`)).status).toBe(400)
   }
+})
+
+test("案件は状態と識別子の並びで絞れ、指す取引先も識別子の並びで一度に読める", async () => {
+  const { call, project } = await staffed()
+  const [active, planned, cancelled] = ["active", "planned", "cancelled"].map((status) => ({
+    ...project,
+    id: crypto.randomUUID(),
+    status,
+  }))
+  for (const record of [active, planned, cancelled]) {
+    expect((await call(path, record)).status).toBe(200)
+  }
+  const found = async (at: string) => {
+    const response = await call(at)
+    const { data } = (await response.json()) as { data: { id: string }[] }
+    return new Set(data.map(({ id }) => id))
+  }
+  const list = `${path}?kind=project`
+  expect(await found(`${list}&status=active`)).toEqual(new Set([active!.id]))
+  expect(await found(`${list}&status=active&status=planned`)).toEqual(
+    new Set([active!.id, planned!.id]),
+  )
+  expect(await found(`${list}&ids=${active!.id}&ids=${cancelled!.id}`)).toEqual(
+    new Set([active!.id, cancelled!.id]),
+  )
+  // 直した後の状態だけで見つかる。
+  const completed = { ...active, expected_revision: 1, status: "completed" }
+  expect((await call(path, completed)).status).toBe(200)
+  expect(await found(`${list}&status=active`)).toEqual(new Set())
+  expect(await found(`${list}&status=completed`)).toEqual(new Set([active!.id]))
+
+  const customers = "external/counterparties"
+  const others = `ids=${crypto.randomUUID()}`
+  expect(await found(`${customers}?ids=${project.customer_id}&${others}`)).toEqual(
+    new Set([project.customer_id]),
+  )
+  expect(await found(`${customers}?${others}`)).toEqual(new Set())
+  for (const query of ["kind=effort&status=active", "kind=project&status=open"]) {
+    expect((await call(`${path}?${query}`)).status).toBe(400)
+  }
+})
+
+test("全員を読む権限の無い人は、案件は全件、工数は自分の分だけを読める", async () => {
+  const { call, person, other, project } = await staffed()
+  expect((await call(path, project)).status).toBe(200)
+  const [managers, own] = [effortOf(project.id), effortOf(project.id)]
+  expect((await call(path, managers)).status).toBe(200)
+  expect((await call(path, own, undefined, undefined, undefined, other)).status).toBe(200)
+  const read = async (query: string, who = other) => {
+    const response = await call(`${path}?${query}`, undefined, undefined, undefined, undefined, who)
+    const body = (await response.json()) as { data?: { id: string }[]; scope?: string }
+    return { status: response.status, scope: body.scope, ids: body.data?.map(({ id }) => id) }
+  }
+  const all = await read("kind=effort", person)
+  expect(all).toMatchObject({ scope: "everyone" })
+  expect(new Set(all.ids)).toEqual(new Set([managers.id, own.id]))
+  expect(await read("kind=project")).toEqual({ status: 200, scope: undefined, ids: [project.id] })
+  const mine = { status: 200, scope: "own", ids: [own.id] }
+  expect(await read("kind=effort")).toEqual(mine)
+  expect(await read(`kind=effort&project_id=${project.id}`)).toEqual(mine)
+  expect(await read(`kind=effort&employee_id=${other.employeeId}`)).toEqual(mine)
+  for (const query of [
+    `id=${managers.id}`,
+    `id=${managers.id}&history=true`,
+    `ids=${managers.id}`,
+  ]) {
+    expect(await read(`kind=effort&${query}`)).toEqual({ ...mine, ids: [] })
+  }
+  expect((await read(`kind=effort&employee_id=${person.employeeId}`)).status).toBe(403)
 })
 
 const workItemOf = (name: string, status = "open") => ({ id: crypto.randomUUID(), name, status })

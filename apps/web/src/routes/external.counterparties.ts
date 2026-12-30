@@ -14,6 +14,7 @@ import { requireReadableFeature } from "@/api/http/features/require-readable-fea
 import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
 import { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
+import { recordIdsSchema } from "@/api/http/record-ids.schema"
 
 // @authorization permission - 在籍と顧客台帳の参照権限を検査する
 export const GET = factory.createHandlers(
@@ -21,6 +22,7 @@ export const GET = factory.createHandlers(
   zValidator(
     "query",
     catalogQuerySchema.safeExtend({
+      ids: recordIdsSchema.optional(),
       owner_employee_id: z
         .string()
         .regex(/^\S{1,128}$/)

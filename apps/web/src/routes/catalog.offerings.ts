@@ -11,11 +11,12 @@ import { offeringInputSchema } from "@/api/http/catalog/offering-input"
 import { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
 import { PriceListRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/price-list.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
+import { recordIdsSchema } from "@/api/http/record-ids.schema"
 
 // @authorization permission - 在籍と商品・サービス台帳の参照権限を検査する
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", catalogQuerySchema),
+  zValidator("query", catalogQuerySchema.safeExtend({ ids: recordIdsSchema.optional() })),
   async (c) => {
     const repository = new OfferingRepository(
       withRevisionAccess(c, await c.var.requireEmployedActor("offering:read")),

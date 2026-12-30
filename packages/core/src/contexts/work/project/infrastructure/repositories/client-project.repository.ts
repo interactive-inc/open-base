@@ -77,6 +77,10 @@ const effortMinutesSchema = z.record(z.string(), z.number())
 type Query = Readonly<{
   kind: "project" | "effort"
   id?: string
+  /** この識別子のどれかの記録。 */
+  ids?: readonly string[]
+  /** この状態のどれかの案件。 */
+  statuses?: readonly ("planned" | "active" | "completed" | "cancelled")[]
   project_id?: string
   customer_id?: string
   opportunity_id?: string
@@ -119,11 +123,12 @@ export class ClientProjectRepository {
 
     const isFoundByVersion =
       isFoundByDay ||
+      query.statuses !== undefined ||
       query.customer_id !== undefined ||
       query.opportunity_id !== undefined ||
       query.project_id !== undefined
 
-    // 索引は、取引先と商談と案件と作業日が版に、種類と従業員が記録にある。統計の無いSQLiteは件数を見ずに読む順を選ぶので、
+    // 索引は、取引先と商談と案件と案件の状態と作業日が版に、種類と従業員が記録にある。統計の無いSQLiteは件数を見ずに読む順を選ぶので、
     // どちらから読むかを結合の順で決める。
     const source = isFoundByVersion
       ? sql`${projectRevisions} v CROSS JOIN ${projectRecords} r ON r.id = v.record_id`
@@ -135,6 +140,14 @@ export class ClientProjectRepository {
         ? undefined
         : sql`v.revision = (SELECT max(latest.revision) FROM ${projectRevisions} latest WHERE latest.record_id = r.id)`,
       query.id === undefined ? undefined : sql`r.id = ${query.id}`,
+      query.ids === undefined
+        ? undefined
+        : sql`r.id IN (SELECT value FROM json_each(${JSON.stringify(query.ids)}))`,
+      // 種類の条件は、案件の版だけの索引の条件と同じ文にする。違う書き方をすると索引が使われない。
+      query.statuses === undefined
+        ? undefined
+        : sql`json_extract(v.snapshot_json, '$.kind') = 'project'
+            AND json_extract(v.snapshot_json, '$.status') IN (SELECT value FROM json_each(${JSON.stringify(query.statuses)}))`,
       query.project_id === undefined ? undefined : sql`v.project_id = ${query.project_id}`,
       query.customer_id === undefined ? undefined : sql`v.customer_id = ${query.customer_id}`,
       query.opportunity_id === undefined

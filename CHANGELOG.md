@@ -4,6 +4,11 @@
 
 ## 未リリース
 
+- 互換性のない変更。全員の工数を読む権限を、`project:read:all` に分けた。`project:read` だけを持つ人は、案件は全件、工数は自分の分だけを読む（`.docs/features/work/client-project.md`）。更新の前に、名前が `project_status_and_effort_readers` で終わるmigrationを当てる。`project:read` を持つロールに `project:read:all` も付けるので、前からの見え方は変わらない。自分の分だけにしたいロールから外す。
+  - 工数の一覧（`GET /api/work/projects?kind=effort`、`project_records`）は、だれの分か（`scope`。`own` か `everyone`）を返す。権限の無い人がほかの従業員を指定すると、403の `project_effort_reader_required` で断る。
+- 案件の一覧（`GET /api/work/projects?kind=project`、`project_records`）を、状態（`status`。繰り返せる）で絞れるようにした。上のmigrationが索引を足す。
+- 案件と工数、取引先（`/api/external/counterparties`、`counterparty_records`）、商品・サービス（`/api/catalog/offerings`、`offering_records`）を、社外の組織と同じく、識別子の並び（`ids`。繰り返せる）で読めるようにした。ほかの記録が指す名前を、台帳を全件読まずに引ける。Coreの台帳の一覧（`CatalogQuery`）も `ids` を受ける。
+
 ## v2026.12.28 - 2026-12-28
 
 - 別に配備したアプリの権限の名前を、コードを変えずに登録し、ロールに付けられるようにした。更新の前に、名前が `applications` で終わるmigrationを当てる。新しい表を足すだけで、ほかの表は変わらない。

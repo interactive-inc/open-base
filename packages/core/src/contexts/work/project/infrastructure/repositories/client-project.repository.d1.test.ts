@@ -223,6 +223,57 @@ test("商談の索引は案件の入ったDBに当たり、前の版を商談と
   expect(await isReferenced.execute({ opportunityId: crypto.randomUUID() })).toBe(false)
 })
 
+test("状態の索引は案件の入ったDBに当たり、案件を状態の索引で引き、前から案件を読めたロールは全員の工数も読める", async () => {
+  const migration = names.find((name) => name.endsWith("_project_status_and_effort_readers.sql"))!
+  const { db, context, insert, lastPlan } = await setup(
+    names
+      .filter((name) => name < migration)
+      .map(sqlOf)
+      .join("\n"),
+  )
+  const [active, closed] = [projectOf(), projectOf()]
+  await db.batch([
+    ...insert(active),
+    ...insert(closed),
+    ...insert({ ...closed, status: "completed" }, 2),
+    ...insert(effortOf(active.id)),
+  ])
+  const role = async (key: string, permission: string) => {
+    const id = crypto.randomUUID()
+    await db.batch([
+      db
+        .prepare(
+          "INSERT INTO system_iam_roles(id,key,kind,name,created_at,updated_at) VALUES(?,?,'custom','Role',0,0)",
+        )
+        .bind(id, key),
+      db
+        .prepare("INSERT INTO system_iam_role_permissions(role_id,permission_key) VALUES(?,?)")
+        .bind(id, permission),
+    ])
+    return id
+  }
+  const reader = await role("custom:reader", "project:read")
+  const recorder = await role("custom:recorder", "project:record")
+  await execSql(db, sqlOf(migration))
+
+  const repository = new ClientProjectRepository(context)
+  const found = await repository.list({ kind: "project", ...page, statuses: ["active", "planned"] })
+  expect(found.map(({ id }) => id)).toEqual([active.id])
+  expect(await lastPlan()).toContain("SEARCH v USING INDEX project_status (<expr>=?)")
+
+  const permissionsOf = async (id: string) =>
+    (
+      await db
+        .prepare(
+          "SELECT permission_key FROM system_iam_role_permissions WHERE role_id=? ORDER BY permission_key",
+        )
+        .bind(id)
+        .all<{ permission_key: string }>()
+    ).results.map((row) => row.permission_key)
+  expect(await permissionsOf(reader)).toEqual(["project:read", "project:read:all"])
+  expect(await permissionsOf(recorder)).toEqual(["project:record"])
+})
+
 test("どの索引で引いても、一覧は識別子の順にページを進む", async () => {
   const { db, context, insert } = await setup()
   const project = projectOf()

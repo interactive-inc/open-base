@@ -35,6 +35,21 @@ export const projectCases: ToolCase[] = [
     query: { kind: "project", opportunity_id: project.opportunity_id },
   },
   {
+    tool: "project_records",
+    args: {
+      kind: "project",
+      status: ["planned", "active"],
+      ids: [project.id, project.customer_id],
+    },
+    method: "GET",
+    path: "/work/projects",
+    query: {
+      kind: "project",
+      status: ["planned", "active"],
+      ids: [project.id, project.customer_id],
+    },
+  },
+  {
     tool: "project_save",
     args: { idempotency_key: id, record: project },
     method: "POST",

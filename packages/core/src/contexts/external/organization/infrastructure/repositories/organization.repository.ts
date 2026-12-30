@@ -42,8 +42,6 @@ const storage = { table: organizations, target: null, head: heads }
 
 type OrganizationQuery = CatalogQuery &
   Readonly<{
-    /** この識別子のどれかの組織。 */
-    ids?: readonly string[]
     /** 最新の版がこの外部リンクを持つ組織。 */
     link?: Readonly<{ kind: string; id: string }>
     region?: string
@@ -72,8 +70,6 @@ export class OrganizationRepository {
         // 検索語は、版の本文を読まない `matching` が受け持つ。
         predicate: () => sql`0`,
         scope: and(
-          query.ids &&
-            sql`current.record_id IN (SELECT value FROM json_each(${JSON.stringify(query.ids)}))`,
           query.link &&
             sql`current.record_id IN ${new QueryBuilder()
               .select({ id: links.organizationId })

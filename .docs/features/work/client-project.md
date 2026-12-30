@@ -16,6 +16,7 @@ enablement: opt-in
 feature_key: project
 permissions:
   - project:read
+  - project:read:all
   - project:write
   - project:record
   - objective:read
@@ -46,7 +47,7 @@ reviewed: 2026-12-26
 - 案件を作業の区切り（`work_items`）に分け、工数を区切りに付けて（`work_item_id`）、区切りごとの実績を見る。設計と実装のように、どこに時間が掛かったかを比べるときに使う。
 - 案件の元になった[[sales-pipeline|商談]]を残し（`opportunity_id`）、商談から、始めた案件を引く。
 - 案件を終えた日を残す（`completed_on`）。予定の日（`due_on`）までに終えたかと、いつ終えたかが、状態を直した日と別に分かる。
-- 案件を取引先（`customer_id`）、商談（`opportunity_id`）、名前の一部（`search`）で、工数を案件（`project_id`）、記録した従業員（`employee_id`）、作業日の範囲（`from`、`to`。両端の日を含む）で絞って読む。APIは `GET /api/work/projects`（`kind` に `project` か `effort`）、MCPは `project_records`。
+- 案件を状態（`status`。繰り返せる）、取引先（`customer_id`）、商談（`opportunity_id`）、名前の一部（`search`）で、工数を案件（`project_id`）、記録した従業員（`employee_id`）、作業日の範囲（`from`、`to`。両端の日を含む）で絞って読む。どちらも、識別子を並べて（`ids`）必要な分だけを一度に読める。APIは `GET /api/work/projects`（`kind` に `project` か `effort`）、MCPは `project_records`。
 - 案件を全ての版ごと消す。工数、[[project-plans|工程と依存]]の工程、作業報告、[[billing-plans|請求の予定]]、[[revenue-schedules|売上の計上]]が指す案件と、[[files|ファイル]]が付いた案件は消さず、`client_project_referenced` で断る。APIは `DELETE /api/work/projects/:record`（`kind` に `project` か `effort`、`expected_revision` に読んだ最新の版）、MCPは `project_delete`。保存、閲覧、削除のログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。
 - 実績、完了時の見込み、予定との差を見る。初版の予定は当初値として残る。
 - [[orders|受注]]の明細から、引き受ける数量を指定して案件を作る。一つの明細を複数の案件に分けられる。
@@ -64,7 +65,7 @@ reviewed: 2026-12-26
 - 案件を直すときも作業の区切りを、工数を直すときも付ける区切りを必ず送る。無ければ空の並びと `null` にする。書き忘れて前の区切りを消すことを防ぐ。
 - 案件と工数は社内の予実の管理の記録で、請求や契約の記録は受注と契約に残る。[[decisions/013-low-value-records-are-loose|危険度の低い記録の判断]]に合わせて緩め、変更の理由は省ける。書いたときは版に残す。案件を消すのは案件を管理する権限（`project:write`）、工数を消すのは工数を記録する権限（`project:record`）を持つ人で、他の人の工数も消せる。
 - 顧客や商品を新しく指定するときだけ、会社のタイムゾーン（`COMPANY_TIME_ZONE`）の今日に使えるかを保存の前に確かめる。既存の参照を変えない更新や工数の記録は、参照先が利用停止になっても続けられる。
-- 閲覧の権限（`project:read`）を持つ人は、全ての案件と、全員の工数を過去の版と理由まで読める。工数を記録する権限だけでは、一覧を読めない。
+- 閲覧の権限（`project:read`）を持つ人は、全ての案件と、自分の工数を過去の版と理由まで読める。全員の工数は、`project:read:all` を一緒に持つ人だけが読む。持たない人がほかの従業員を指定すれば403の `project_effort_reader_required` で断り、識別子で指しても空で返す。一部を全部と取り違えないように、工数の一覧はだれの分か（`scope`。`own` か `everyone`）を返す。案件の実績は全員の工数の合計なので、一人だけが工数を付けた案件では、その人の時間が分かる。工数を記録する権限だけでは、一覧を読めない。
 - 受注明細からの割り当てでは、同時に作られても合計が明細の数量を超えない。案件の取消で数量が戻り、完了では戻らない。取り消した案件は再開できない。
 - 外部台帳の照会は3秒以内に応答がなければ失敗とし、社内の台帳へ自動で切り替えない。照会した時点の版を案件に残す。外部台帳を使う設定では、受注明細からの割り当てを止める。受注と案件で同じ識別子が別のものを指すのを防ぐため。
 - 商談は省け、新しく指定するときだけ、商談の機能が有効で、記録する人が商談の参照権限（`opportunity:read`）を持つこと（`opportunity_reference_forbidden`）、記録があること（`project_opportunity_unavailable`）、取り消した商談でないこと（`project_opportunity_cancelled`）を保存の前に確かめる。商談の段階と、案件の顧客が商談の取引先と同じかは確かめない。商談を指したことのある案件が残る間は、その商談を消せない（`opportunity_referenced`）。

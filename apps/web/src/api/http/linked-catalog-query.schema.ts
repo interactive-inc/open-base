@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { recordIdsSchema } from "@/api/http/record-ids.schema"
 
 const id = z.uuid().lowercase()
 
@@ -9,8 +10,7 @@ const id = z.uuid().lowercase()
 export const linkedCatalogQuerySchema = z
   .strictObject({
     id: id.optional(),
-    /** 繰り返すと、そのどれかの記録を返す。名簿や活動が指す記録を、一度に読む。 */
-    ids: z.union([id.transform((value) => [value]), z.array(id)]).optional(),
+    ids: recordIdsSchema.optional(),
     search: z.string().trim().min(1).max(200).optional(),
     history: z
       .enum(["true", "false"])

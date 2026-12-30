@@ -146,6 +146,9 @@ export class RevisionStore implements RevisionPort {
     const conditions = [
       source.scope,
       query.id === undefined ? undefined : eq(current.recordId, query.id),
+      query.ids === undefined
+        ? undefined
+        : sql`${current.recordId} IN (SELECT value FROM json_each(${JSON.stringify(query.ids)}))`,
       query.search === undefined
         ? undefined
         : or(
