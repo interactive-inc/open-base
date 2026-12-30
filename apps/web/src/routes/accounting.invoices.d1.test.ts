@@ -1,3 +1,4 @@
+import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
 import { expect, test } from "vitest"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
@@ -684,7 +685,7 @@ test("請求書は交付の日に有効な顧客の最新の版と、発行者�
 })
 
 test("受注から作る請求書は確定した受注の明細を写し、同じ明細を二度交付しない", async () => {
-  const { send, issue, issuing, insert } = await setup()
+  const { send, issue, issuing, insert, fixture, db, approved } = await setup()
   const orderId = crypto.randomUUID()
   const offering = crypto.randomUUID()
   const agreement = {
@@ -736,10 +737,56 @@ test("受注から作る請求書は確定した受注の明細を写し、同�
     discount_minor: 1000,
     order_line: 1,
   })
+  for (const action of ["drafted", "revised", "issued"]) {
+    const id = crypto.randomUUID()
+    const source = { ...order, id, quotation_id: crypto.randomUUID(), application_number: null }
+    await insert("order_catalog_revisions", id, 1, source)
+    const draft = invoice([plan], { basis: { type: "order", order_id: id } })
+    const key = crypto.randomUUID()
+    if (action !== "drafted") {
+      expect((await send("invoices", draft, { key })).status).toBe(200)
+    }
+    const command =
+      action === "issued"
+        ? await issuing(draft)
+        : action === "revised"
+          ? { ...draft, expected_revision: 1, change: { type: action }, note: "Updated" }
+          : draft
+    fixture.context.env.DB = interruptLocalD1(db, /insert into "invoice_revisions"/i, () =>
+      insert("order_catalog_revisions", id, 2, {
+        ...source,
+        expected_revision: 1,
+        status: "cancelled",
+      }),
+    )
+    const refused = await send("invoices", command)
+    fixture.context.env.DB = db
+    expect(refused.status, action).toBe(409)
+    expect(await refused.text()).toContain("invoice_order_mismatch")
+    const count = await db
+      .prepare("SELECT count(*) AS n FROM invoice_revisions WHERE record_id=?")
+      .bind(draft.id)
+      .first("n")
+    expect(count).toBe(action === "drafted" ? 0 : 1)
+    if (action !== "drafted") {
+      expect((await send("invoices", draft, { key })).status).toBe(200)
+      expect(
+        (
+          await send("invoices", {
+            ...draft,
+            expected_revision: 1,
+            status: "discarded",
+            change: { type: "discarded" },
+          })
+        ).status,
+      ).toBe(200)
+    }
+  }
   const mismatch = await send("invoices", ordered([{ ...plan, description: "Other" }]))
   expect(mismatch.status).toBe(409)
   expect(await mismatch.text()).toContain("invoice_order_mismatch")
-  const first = await issue(ordered([plan, line(500, "standard", { description: "Shipping" })]))
+  const original = ordered([plan, line(500, "standard", { description: "Shipping" })])
+  const first = await issue(original)
   expect(first).toMatchObject({ status: "issued", total_minor: 10450 })
   const again = ordered([plan])
   expect((await send("invoices", again)).status).toBe(200)
@@ -757,6 +804,14 @@ test("受注から作る請求書は確定した受注の明細を写し、同�
   )
   expect(cancelled.status).toBe(409)
   expect(await cancelled.text()).toContain("invoice_order_mismatch")
+  const voided = await send("invoices", {
+    ...original,
+    expected_revision: 2,
+    status: "voided",
+    change: { type: "voided", application_number: await approved(original.id) },
+    reason: "Cancelled order",
+  })
+  expect(voided.status).toBe(200)
 })
 
 test("契約から作る請求書は請求する期間に有効な契約を指し、重なる期間を二度交付しない", async () => {

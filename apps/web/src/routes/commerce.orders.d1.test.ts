@@ -1,10 +1,15 @@
+import { RecordOrder } from "@open-base/core/commerce/order/application/record-order"
+import { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
+import { createContext } from "@open-base/core/lib/database/create-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { registerOpportunityStage } from "@tests/register-opportunity-stage"
 import { prepareReview } from "@tests/prepare-review"
 
 test("承認済み見積の受注を一度だけ記録し、発注根拠の差替えを拒否する", async () => {
-  const { subjectOf, call, fixture } = await employedApiFixture(
+  const { subjectOf, call, fixture, db } = await employedApiFixture(
     "/",
     "opportunity,activity,quotation,order,counterparty,organization,offering,project",
     [
@@ -204,9 +209,44 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
   const linked = await call(projects, { ...project, opportunity_id: draft.opportunity_id })
   expect(linked.status).toBe(409)
   expect(await linked.text()).toContain("project_opportunity_set_by_order")
-  for (let i = 0; i < 2; i++) {
-    expect((await call(projects, project, handoff)).status).toBe(200)
-  }
+  fixture.context.env.DB = interruptLocalD1(
+    db,
+    /insert into "order_catalog_revisions"/i,
+    async () => {
+      expect((await call(projects, project, handoff)).status).toBe(200)
+    },
+  )
+  const raced = await save(cancel)
+  fixture.context.env.DB = db
+  expect(raced.status).toBe(409)
+  expect(await raced.text()).toContain("order_allocated")
+
+  // 入口で再実行しなくても、割当の有無を読んだ直後に競合した理由が分かる。
+  const context = withRevisionAccess(createContext(db), {
+    accountId: fixture.creator.accountId,
+    guards: [],
+    requestId: crypto.randomUUID(),
+    now: new Date(),
+    disclose: async () => {},
+    audit: () => [],
+  })
+  const direct = await new RecordOrder(context, {
+    orderRepository: new OrderRepository(context),
+  }).execute({
+    ...cancel,
+    expected_revision: 1,
+    status: "cancelled",
+    key: crypto.randomUUID(),
+    procedure: config,
+    submission: null,
+    isApprovalWaivedAtListPrice: false,
+    isAllocated: false,
+    quotation: null,
+    isQuotationCurrent: false,
+  })
+  expect(direct).toMatchObject({ code: "order_allocated" })
+
+  expect((await call(projects, project, handoff)).status).toBe(200)
   const candidates = [
     { ...project, id: crypto.randomUUID() },
     { ...project, id: crypto.randomUUID() },
@@ -225,7 +265,27 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
     ).toBe(200)
     expect((await call(projects, { ...item, expected_revision: 2 })).status).toBe(409)
   }
-  expect((await save(cancel)).status).toBe(200)
+  const cancellationKey = crypto.randomUUID()
+  fixture.context.env.DB = interruptLocalD1(db, /insert into "project_revisions"/i, async () => {
+    expect((await save(cancel, cancellationKey)).status).toBe(200)
+  })
+  const late = { ...project, id: crypto.randomUUID() }
+  const refused = await call(projects, late)
+  fixture.context.env.DB = db
+  expect(refused.status).toBe(409)
+  expect(await refused.text()).toContain("order_reference_invalid")
+  expect(
+    await db.prepare("SELECT id FROM project_records WHERE id=?").bind(late.id).first(),
+  ).toBeNull()
+  expect(await (await call(projects, project, handoff)).json()).toMatchObject({
+    id: project.id,
+    revision: 1,
+  })
+  expect(await (await save(cancel, cancellationKey)).json()).toMatchObject({
+    id: order.id,
+    revision: 2,
+  })
+  expect(await (await save(order, key)).json()).toMatchObject({ id: order.id, revision: 1 })
   expect((await call(projects, { ...project, id: crypto.randomUUID() })).status).toBe(409)
   expect((await save(order)).status).toBe(409)
   expect(

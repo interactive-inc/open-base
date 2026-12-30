@@ -309,6 +309,10 @@ export class ClientProjectRepository {
         return replay
       }
 
+      if (error instanceof Error && error.message.includes("order_reference_invalid")) {
+        return new ConflictError("order_reference_invalid", undefined, { cause: error })
+      }
+
       if (capacity.length && error instanceof Error && /malformed JSON/i.test(error.message)) {
         return new ConflictError("project_allocation_exceeded", undefined, {
           cause: error,

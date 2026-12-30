@@ -129,6 +129,7 @@ const TRIGGER_FAILURES = [
   "invoice_return_exceeds",
   "invoice_replacement_invalid",
   "invoice_void_unsettled",
+  "invoice_order_mismatch",
   "invoice_order_line_billed",
   "invoice_contract_period_billed",
   "invoice_contact_invalid",
