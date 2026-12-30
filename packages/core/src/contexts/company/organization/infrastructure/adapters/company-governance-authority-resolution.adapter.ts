@@ -1,5 +1,5 @@
+import { CompanyGovernanceAccountsValue } from "@open-base/core/company/organization/domain/values/company-governance-accounts.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import type { CompanyGovernanceAuthorityResolution } from "@open-base/core/company/organization/domain/values/company-governance-authority-resolution.value"
 import type { CompanyGovernanceScope } from "@open-base/core/company/organization/domain/values/company-governance-scope.value"
@@ -19,23 +19,6 @@ type AuthoritySources = Readonly<{
 
 /** Company resource snapshotとliveなSystem Accountを合成し、会社上の判断資格を固定する。 */
 export class CompanyGovernanceAuthorityResolutionAdapter {
-  private static readonly authorityResourceTypes: ReadonlyArray<ResourceRevisionValue["type"]> = [
-    "legal-entity",
-    "site",
-    "workplace",
-    "employee",
-    "employment",
-    "organization-unit",
-    "organizational-office",
-    "office-assignment",
-    "responsibility",
-    "authority-scope",
-    "responsibility-assignment",
-    "collective-body",
-    "collective-body-membership",
-    "account-employee-link",
-  ]
-
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
@@ -53,7 +36,7 @@ export class CompanyGovernanceAuthorityResolutionAdapter {
   ): Promise<Result> {
     const read = await sources.repository.findMany({
       organizationId: input.organizationId,
-      types: CompanyGovernanceAuthorityResolutionAdapter.authorityResourceTypes,
+      types: CompanyGovernanceAccountsValue.resourceTypes,
       effectiveOn: input.asOf,
     })
 
@@ -61,32 +44,22 @@ export class CompanyGovernanceAuthorityResolutionAdapter {
       return { kind: "unavailable", cause: read.cause }
     }
 
-    const accountIds = new Set<string>()
+    const accounts = CompanyGovernanceAccountsValue.create(read.resources)
 
-    for (const resource of read.resources) {
-      if (resource.type !== "account-employee-link") {
-        continue
+    if (accounts === null) {
+      return {
+        kind: "invalid",
+        error: new CompanyGovernanceAuthorityError("governance_authority_account_link_ambiguous"),
       }
-
-      const accountId = resource.readText("accountId")
-
-      if (accountId === null) {
-        return {
-          kind: "invalid",
-          error: new CompanyGovernanceAuthorityError("governance_authority_account_link_ambiguous"),
-        }
-      }
-
-      accountIds.add(accountId)
     }
 
-    const activeAccountIds = await sources.readActiveAccountIds([...accountIds].toSorted())
+    const activeAccountIds = await sources.readActiveAccountIds(accounts.ids)
 
     if (activeAccountIds instanceof Error) {
       return { kind: "unavailable", cause: activeAccountIds }
     }
 
-    if ([...activeAccountIds].some((accountId) => !accountIds.has(accountId))) {
+    if (!accounts.includesAll(activeAccountIds)) {
       return {
         kind: "unavailable",
         cause: new Error("active Account response contains an unexpected identity"),

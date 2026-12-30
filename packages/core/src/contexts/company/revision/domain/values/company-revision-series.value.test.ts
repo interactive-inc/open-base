@@ -65,6 +65,13 @@ test("原履歴を法人、種別、記録ごとに照合し、欠番と重複�
   const next = { ...initial, revision: 3, effectiveFrom: "2025-03-01" }
   const history = [next, other, initial, second]
   const index = CompanyResourceHistoryIndexValue.create(history)
+  expect(index?.groups).toEqual([[other], [initial, second, next]])
+  const single = CompanyResourceHistoryIndexValue.create([next, initial, second])
+  expect(single?.groups).toEqual([[initial, second, next]])
+  expect(single?.latestOnSameDate({ ...initial })).toBe(second)
+  expect(single?.latestOnSameDate(other)).toBeUndefined()
+  expect(single?.latestOnSameDate({ ...initial, type: "other" })).toBeUndefined()
+  expect(single?.latestOnSameDate({ ...initial, id: "other" })).toBeUndefined()
   expect(index?.latestOnSameDate(initial)).toBe(second)
   expect(index?.latestOnSameDate(other)).toBe(other)
   expect(index?.latestOnSameDate(next)).toBe(next)

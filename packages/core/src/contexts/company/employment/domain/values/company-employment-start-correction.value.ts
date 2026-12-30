@@ -1,10 +1,8 @@
+import { EmploymentChangeScheduleValue } from "@open-base/core/company/employment/domain/values/employment-change-schedule.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
-import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
-import { CompanyEmploymentStartCorrectionTargetValue } from "@open-base/core/company/employment/domain/values/company-employment-start-correction-target.value"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
 
@@ -39,30 +37,22 @@ export class CompanyEmploymentStartCorrectionValue {
       return new CompanyResourceValidationError("invalid_period")
     }
 
-    const timeline = CompanyEmploymentResourceTimelineValue.create(input.history)
+    const resolved = CompanyEmploymentResourceTimelineValue.resolve(input.history)
 
-    if (timeline instanceof Error) {
-      return timeline
+    if (resolved instanceof Error) {
+      return resolved
     }
 
-    const firstPeriod = timeline.periods[0]
+    const timeline = resolved.timeline
+    const expectedPeriods = resolved.status.moveStart(input.startsOn)
 
-    if (
-      firstPeriod === undefined ||
-      timeline.startsOn === input.startsOn ||
-      (firstPeriod.endsOn !== null && input.startsOn >= firstPeriod.endsOn) ||
-      (timeline.endsOn !== null && input.startsOn >= timeline.endsOn)
-    ) {
+    if (expectedPeriods === null) {
       return new CompanyResourceValidationError("invalid_period")
     }
 
-    const target = CompanyEmploymentStartCorrectionTargetValue.create(input.history)
+    const target = resolved.status.startTarget(timeline.revision)
 
-    if (
-      target instanceof Error ||
-      target.correctsRevision !== input.correctsRevision ||
-      target.startsOn !== timeline.startsOn
-    ) {
+    if (target === null || target.correctsRevision !== input.correctsRevision) {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
@@ -74,64 +64,42 @@ export class CompanyEmploymentStartCorrectionValue {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
-    const effective = CompanyResourceEffectiveHistoryValue.create(input.history)
+    const schedule = EmploymentChangeScheduleValue.create({
+      employment: { startsOn: input.startsOn, endsOn: timeline.endsOn, isVoid: false },
+      versions: resolved.effective,
+      statuses: expectedPeriods,
+    })
 
-    if (effective instanceof Error) {
-      return effective
+    if (schedule === null) {
+      return new CompanyResourceValidationError("invalid_period")
     }
-
-    const expectedPeriods = timeline.periods.map((period, index) => ({
-      startsOn: index === 0 ? input.startsOn : period.startsOn,
-      endsOn: period.endsOn,
-      status: period.status,
-    }))
-
-    const dates = [
-      ...new Set([
-        input.startsOn,
-        ...effective.resources.flatMap((resource) =>
-          resource.effectiveTo === null
-            ? [resource.effectiveFrom]
-            : [resource.effectiveFrom, resource.effectiveTo],
-        ),
-      ]),
-    ].toSorted()
 
     const resources: CompanyResourceDraft[] = []
 
-    for (const entry of dates.entries()) {
-      const current = effective.resources
-        .filter((resource) => resource.effectiveFrom <= entry[1])
-        .toSorted((left, right) => right.effectiveFrom.localeCompare(left.effectiveFrom))[0]
-
-      const period = expectedPeriods.find((candidate) =>
-        new HalfOpenPeriod(candidate).containsDate(entry[1]),
-      )
-
+    for (const entry of schedule.entries) {
       const resource: CompanyResourceDraft = {
         organizationId: timeline.organizationId,
         type: "employment",
         id: timeline.employmentId,
         revision: timeline.revision + resources.length + 1,
-        state: entry[1] < input.startsOn ? "void" : "active",
-        effectiveFrom: entry[1],
-        effectiveTo: dates[entry[0] + 1] ?? null,
+        state: entry.state,
+        effectiveFrom: entry.effectiveFrom,
+        effectiveTo: entry.effectiveTo,
         attributes: {
-          ...(current?.attributes ?? firstActive.attributes),
-          status:
-            period === undefined ? "TERMINATED" : period.status === "leave" ? "ON_LEAVE" : "ACTIVE",
+          ...(entry.current?.attributes ?? firstActive.attributes),
+          status: entry.status,
         },
       }
 
       // 直した後の開始日の版は、同じ日の版が既にあっても必ず足す。どの版が訂正かを残すため。
       if (
-        entry[1] === input.startsOn ||
-        current === undefined ||
-        current.revision === input.correctsRevision ||
-        current.effectiveFrom !== entry[1] ||
-        current.effectiveTo !== resource.effectiveTo ||
-        current.state !== resource.state ||
-        current.attributes["status"] !== resource.attributes["status"]
+        entry.effectiveFrom === input.startsOn ||
+        entry.current === undefined ||
+        entry.current.revision === input.correctsRevision ||
+        entry.current.effectiveFrom !== entry.effectiveFrom ||
+        entry.current.effectiveTo !== resource.effectiveTo ||
+        entry.current.state !== resource.state ||
+        entry.current.attributes["status"] !== resource.attributes["status"]
       ) {
         resources.push(resource)
       }
@@ -157,15 +125,13 @@ export class CompanyEmploymentStartCorrectionValue {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
+    const correctedRevisions = new Set(corrections.map((correction) => correction.revision))
+
     const correctedHistory = [
       ...input.history,
       ...resources.map((resource) => ({
         ...resource,
-        correctsRevision: corrections.some(
-          (correction) => correction.revision === resource.revision,
-        )
-          ? input.correctsRevision
-          : null,
+        correctsRevision: correctedRevisions.has(resource.revision) ? input.correctsRevision : null,
       })),
     ]
 

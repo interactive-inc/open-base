@@ -41,6 +41,19 @@ export class CompanyEmploymentResourceTimelineValue {
   static create(
     history: ReadonlyArray<CompanyResourceDraft>,
   ): CompanyEmploymentResourceTimelineValue | CompanyResourceValidationError {
+    const resolved = CompanyEmploymentResourceTimelineValue.resolve(history)
+
+    return resolved instanceof Error ? resolved : resolved.timeline
+  }
+
+  /** 訂正に必要な明細と期間を、同じ版の検証結果から取り出す。 */
+  static resolve(history: ReadonlyArray<CompanyResourceDraft>):
+    | Readonly<{
+        timeline: CompanyEmploymentResourceTimelineValue
+        status: EmploymentStatusPeriodsValue<CalendarDate>
+        effective: CompanyResourceEffectiveHistoryValue["resources"]
+      }>
+    | CompanyResourceValidationError {
     const revisions = history.toSorted((left, right) => left.revision - right.revision)
     const first = revisions[0]
 
@@ -89,7 +102,7 @@ export class CompanyEmploymentResourceTimelineValue {
       return status
     }
 
-    return new CompanyEmploymentResourceTimelineValue({
+    const timeline = new CompanyEmploymentResourceTimelineValue({
       organizationId: first.organizationId,
       employmentId: first.id,
       employeeId,
@@ -97,6 +110,8 @@ export class CompanyEmploymentResourceTimelineValue {
       revision: revisions.length,
       periods: status.periods,
     })
+
+    return { timeline, status, effective }
   }
 
   get startsOn(): CalendarDate | null {

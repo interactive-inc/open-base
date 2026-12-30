@@ -1,6 +1,5 @@
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
-import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 type HistoricalEmployment = CompanyResourceDraft & Readonly<{ correctsRevision?: number | null }>
@@ -26,30 +25,18 @@ export class CompanyEmploymentStartCorrectionTargetValue {
   static create(
     history: ReadonlyArray<HistoricalEmployment>,
   ): CompanyEmploymentStartCorrectionTargetValue | CompanyResourceValidationError {
-    const timeline = CompanyEmploymentResourceTimelineValue.create(history)
+    const resolved = CompanyEmploymentResourceTimelineValue.resolve(history)
 
-    if (timeline instanceof Error) {
-      return timeline
+    if (resolved instanceof Error) {
+      return resolved
     }
 
-    const effective = CompanyResourceEffectiveHistoryValue.create(history)
+    const target = resolved.status.startTarget(resolved.timeline.revision)
 
-    if (effective instanceof Error) {
-      return effective
-    }
-
-    const firstActive = effective.resources
-      .filter((resource) => resource.state === "active")
-      .toSorted((left, right) => left.effectiveFrom.localeCompare(right.effectiveFrom))[0]
-
-    if (firstActive === undefined || firstActive.effectiveFrom !== timeline.startsOn) {
+    if (target === null) {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
-    return new CompanyEmploymentStartCorrectionTargetValue({
-      startsOn: timeline.startsOn,
-      correctsRevision: firstActive.revision,
-      latestRevision: timeline.revision,
-    })
+    return new CompanyEmploymentStartCorrectionTargetValue(target)
   }
 }

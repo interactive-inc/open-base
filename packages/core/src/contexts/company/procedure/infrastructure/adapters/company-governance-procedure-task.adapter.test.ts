@@ -57,6 +57,71 @@ describe("CompanyGovernanceProcedureTaskAdapter", () => {
     })
   })
 
+  test("人数不足、空の条件、期限の逆転では段を作らない", async () => {
+    const source = collectiveResolution()
+    const adapter = new CompanyGovernanceProcedureTaskAdapter(unitContext)
+    const command = {
+      resolution: source,
+      criterionIndex: 0,
+      taskKey: "review",
+      openedAt,
+      dueAt: null,
+    }
+
+    for (const input of [
+      { ...command, resolution: { ...source, candidates: source.candidates.slice(0, 1) } },
+      { ...command, criterionIndex: 1 },
+      { ...command, dueAt: new Date(openedAt.getTime() - 1) },
+      { ...command, taskKey: "" },
+    ]) {
+      expect(await adapter.prepare(input)).toMatchObject({
+        code: "governance_authority_task_invalid",
+      })
+    }
+  })
+
+  test("選んだ条件に関係のない資格は代理の可否にも根拠にも含めない", async () => {
+    const source = collectiveResolution()
+    const candidates = source.candidates.map((candidate) => ({
+      ...candidate,
+      qualifications: [
+        {
+          ...qualification("individual"),
+          holderType: "employee" as const,
+          holderId: candidate.employeeId,
+          collectiveDecision: null,
+          delegationAllowed: true,
+        },
+      ],
+    }))
+    const command = {
+      resolution: { ...source, candidates },
+      criterionIndex: 0,
+      taskKey: "review",
+      openedAt,
+      dueAt: openedAt,
+    }
+    const adapter = new CompanyGovernanceProcedureTaskAdapter(unitContext)
+    const task = await adapter.prepare(command)
+    expect(task).toMatchObject({
+      delegationPolicy: "allowed",
+      negativeDecisionRule: "any-reject",
+      returnPolicy: "allowed",
+      requiredParticipants: 1,
+      requiredApprovals: 1,
+    })
+    const extra = candidates.map((candidate) => ({
+      ...candidate,
+      qualifications: [
+        { ...qualification("committee"), criterionIndex: 1 },
+        ...candidate.qualifications,
+      ],
+    }))
+    expect(
+      await adapter.prepare({ ...command, resolution: { ...source, candidates: extra } }),
+    ).toEqual(task)
+  })
+
   test("異なる責務assignmentや個人資格を一つの合議として混ぜずfail closedにする", async () => {
     const resolution = collectiveResolution()
     const first = resolution.candidates[0]
