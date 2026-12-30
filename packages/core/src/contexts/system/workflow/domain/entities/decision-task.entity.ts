@@ -1,6 +1,7 @@
 import type { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
+import { DecisionRuleValue } from "@open-base/core/system/workflow/domain/values/decision-rule.value"
 import { z } from "zod"
 
 const countSchema = z.number().int().min(1).max(100)
@@ -138,7 +139,13 @@ export class DecisionTaskEntity {
     }
 
     const attestations = [...this.attestations, attestation]
-    const outcome = this.outcomeOf(attestations)
+
+    const outcome = new DecisionRuleValue({
+      candidateCount: this.candidates.length,
+      requiredApprovals: this.requiredApprovals,
+      requiredParticipants: this.requiredParticipants,
+      negativeDecisionRule: this.negativeDecisionRule,
+    }).outcomeOf(attestations)
 
     return new DecisionTaskEntity({
       ...this,
@@ -171,28 +178,6 @@ export class DecisionTaskEntity {
           exclusion.accountId === attestation.representedAccountId,
       )
     )
-  }
-
-  /** 差し戻し、却下、承認の順に決まる。どれにも足りなければ null を返し、段階を開いたままにする。 */
-  private outcomeOf(attestations: Props["attestations"]): Exclude<Outcome, "cancelled"> | null {
-    if (attestations.some((attestation) => attestation.action === "return")) {
-      return "returned"
-    }
-
-    const approvals = attestations.filter((attestation) => attestation.action === "approve").length
-    const rejections = attestations.length - approvals
-
-    if (
-      rejections > 0 &&
-      (this.negativeDecisionRule === "any-reject" ||
-        rejections > this.candidates.length - this.requiredApprovals)
-    ) {
-      return "rejected"
-    }
-
-    return approvals >= this.requiredApprovals && attestations.length >= this.requiredParticipants
-      ? "approved"
-      : null
   }
 
   private refusalToOpen(): InvalidSystemWorkflowError | null {

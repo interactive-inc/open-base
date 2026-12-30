@@ -39,11 +39,11 @@ type CompanyGovernanceAuthorityExclusion = Readonly<{
 }>
 
 /** ある会社版と日付で、条件に当てはまった人とその根拠、除いた人をまとめた答え。 */
-export type CompanyGovernanceAuthorityResolution = Readonly<{
+export type CompanyGovernanceAuthorityResolution<Day extends string = CalendarDate> = Readonly<{
   snapshot: Readonly<{
     schemaVersion: 1
     source: "company-resource"
-    asOf: CalendarDate
+    asOf: Day
     organizationRevision: number
   }>
   candidates: ReadonlyArray<CompanyGovernanceAuthorityCandidate>

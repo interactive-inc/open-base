@@ -8,7 +8,8 @@ import { describe, expect, test } from "vitest"
 const asOf = CalendarDateValue.restore("2026-01-01")
 
 describe("Company governance authority", () => {
-  test("金額scopeと合議体を評価し、在籍・Account・自己除外を満たす候補へ固定する", () => {
+  const amounts = [99, 100, 500, 1_000, 1_001]
+  test.each(amounts)("合議体の金額範囲と自己除外（%i 円）", (amount) => {
     const resources = [
       resource("responsibility", "responsibility:approve", {
         code: "APPROVE",
@@ -64,7 +65,7 @@ describe("Company governance authority", () => {
       criteria: [
         {
           responsibilityCode: "APPROVE",
-          scope: { scopeType: "amount", currencyCode: "JPY", amount: 500 },
+          scope: { scopeType: "amount", currencyCode: "JPY", amount },
         },
       ],
       resources,
@@ -85,6 +86,11 @@ describe("Company governance authority", () => {
       asOf,
       organizationRevision: 7,
     })
+    if (amount === 99 || amount === 1_001) {
+      expect(resolution.candidates).toEqual([])
+      return
+    }
+
     expect(resolution.candidates.map((candidate) => candidate.accountId)).toEqual([
       testDerivedId("account", "2"),
       testDerivedId("account", "3"),
