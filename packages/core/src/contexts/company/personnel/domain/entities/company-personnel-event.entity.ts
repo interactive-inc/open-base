@@ -1,3 +1,4 @@
+import { EmployeeLifecycleHistoryValue } from "@open-base/core/company/employment/domain/values/employee-lifecycle-history.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
@@ -8,24 +9,7 @@ const schema = z
     sequence: z.number().int().positive(),
     id: z.string().min(1).max(255),
     employeeId: z.string().min(1).max(255),
-    kind: z.enum([
-      "hire",
-      "rehire",
-      "primary_assignment_started",
-      "transferred",
-      "concurrent_assignment_started",
-      "assignment_ended",
-      "position_changed",
-      "manager_changed",
-      "department_responsibility_started",
-      "department_responsibility_ended",
-      "leave_started",
-      "returned",
-      "retired",
-      "corrected",
-      "initial_state",
-      "employment_revised",
-    ]),
+    kind: z.enum(EmployeeLifecycleHistoryValue.kinds),
     eventOn: z.string().date(),
     recordedAt: z.number().int().nonnegative(),
     fingerprint: z.string().regex(/^[a-f0-9]{64}$/),

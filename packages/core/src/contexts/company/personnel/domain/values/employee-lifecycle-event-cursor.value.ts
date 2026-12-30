@@ -38,16 +38,36 @@ export class EmployeeLifecycleEventCursorValue {
     Object.freeze(this)
   }
 
+  /** 復号済みの続きの位置。条件との一致は読み取る前に確かめる。 */
+  static parse(value: unknown): EmployeeLifecycleEventCursorValue | CompanyValidationError {
+    const result = cursorSchema.safeParse(value)
+
+    return result.success
+      ? new EmployeeLifecycleEventCursorValue(result.data)
+      : new CompanyValidationError("履歴カーソルが不正です", "invalid_lifecycle_cursor", {
+          cause: result.error,
+        })
+  }
+
   static decode(text: string): EmployeeLifecycleEventCursorValue | CompanyValidationError {
     try {
-      return new EmployeeLifecycleEventCursorValue(
-        cursorSchema.parse(JSON.parse(atob(text.replaceAll("-", "+").replaceAll("_", "/")))),
+      return EmployeeLifecycleEventCursorValue.parse(
+        JSON.parse(atob(text.replaceAll("-", "+").replaceAll("_", "/"))),
       )
     } catch (cause) {
       return new CompanyValidationError("履歴カーソルが不正です", "invalid_lifecycle_cursor", {
         cause,
       })
     }
+  }
+
+  matches(query: Pick<Props, "employeeId" | "from" | "to" | "limit">): boolean {
+    return (
+      this.employeeId === query.employeeId &&
+      this.from === query.from &&
+      this.to === query.to &&
+      this.limit === query.limit
+    )
   }
 
   encode(): string {

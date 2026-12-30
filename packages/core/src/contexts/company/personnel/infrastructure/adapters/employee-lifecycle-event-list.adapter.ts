@@ -1,3 +1,4 @@
+import { EmployeeLifecycleHistoryValue } from "@open-base/core/company/employment/domain/values/employee-lifecycle-history.value"
 import { splitPage } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -15,7 +16,7 @@ import type { PersonnelActionRecord } from "@open-base/core/company/personnel/do
 type EmployeeLifecycleEvent = PersonnelActionRecord & {
   rowId: number
   corrected: boolean
-  displayStatus: "correction" | "corrected" | "scheduled" | "confirmed"
+  displayStatus: ReturnType<EmployeeLifecycleHistoryValue["displayStatus"]>
 }
 
 /** ひとりの従業員について確定済み人事発令をページングして読む。 */
@@ -52,13 +53,7 @@ export class EmployeeLifecycleEventListAdapter {
       return decoded
     }
 
-    if (
-      decoded !== null &&
-      (decoded.employeeId !== input.employeeId ||
-        decoded.from !== input.from ||
-        decoded.to !== input.to ||
-        decoded.limit !== input.limit)
-    ) {
+    if (decoded !== null && !decoded.matches(input)) {
       return new CompanyValidationError("履歴カーソルが不正です", "invalid_lifecycle_cursor")
     }
 
@@ -107,16 +102,11 @@ export class EmployeeLifecycleEventListAdapter {
 
     const page = splitPage(rows, input.limit)
 
+    const history = new EmployeeLifecycleHistoryValue({ businessDate })
+
     const data = page.items.map((row) => ({
       ...row,
-      displayStatus:
-        row.kind === "corrected"
-          ? ("correction" as const)
-          : row.corrected
-            ? ("corrected" as const)
-            : row.eventOn > businessDate
-              ? ("scheduled" as const)
-              : ("confirmed" as const),
+      displayStatus: history.displayStatus(row, row.corrected),
     }))
 
     const nextCursor =

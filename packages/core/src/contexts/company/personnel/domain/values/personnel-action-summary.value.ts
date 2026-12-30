@@ -1,3 +1,4 @@
+import { EmployeeLifecycleHistoryValue } from "@open-base/core/company/employment/domain/values/employee-lifecycle-history.value"
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
@@ -84,21 +85,7 @@ const summarySchema = z.discriminatedUnion("kind", [
       kind: z.literal("corrected"),
       eventOn: z.string(),
       correctsActionId: z.string(),
-      replacementKind: z.enum([
-        "hire",
-        "rehire",
-        "primary_assignment_started",
-        "transferred",
-        "concurrent_assignment_started",
-        "assignment_ended",
-        "position_changed",
-        "manager_changed",
-        "department_responsibility_started",
-        "department_responsibility_ended",
-        "leave_started",
-        "returned",
-        "retired",
-      ]),
+      replacementKind: z.enum(EmployeeLifecycleHistoryValue.replacementKinds),
       replacementEventOn: z.string().date().optional(),
     })
     .strict(),
