@@ -70,3 +70,34 @@ describe("SystemMachineCredentialEntity", () => {
     )
   })
 })
+
+test("停止中・不明な種類・版の不正・連携先の停止は、資格が有効でも断る", () => {
+  const active = {
+    accountStatus: "active",
+    tokenVersion: 0,
+    principalKind: "agent",
+    connectorStatus: null,
+  }
+  for (const principalKind of ["agent", "service"]) {
+    expect(SystemMachineCredentialEntity.acceptsHolder({ ...active, principalKind })).toBe(true)
+  }
+  expect(
+    SystemMachineCredentialEntity.acceptsHolder({
+      ...active,
+      principalKind: "connector",
+      connectorStatus: "active",
+    }),
+  ).toBe(true)
+  for (const invalid of [
+    { accountStatus: "suspended" },
+    { principalKind: "human" },
+    { principalKind: "unknown" },
+    { tokenVersion: -1 },
+    { tokenVersion: 0.5 },
+    { tokenVersion: Number.NaN },
+    { principalKind: "connector" },
+    { principalKind: "connector", connectorStatus: "inactive" },
+  ]) {
+    expect(SystemMachineCredentialEntity.acceptsHolder({ ...active, ...invalid })).toBe(false)
+  }
+})

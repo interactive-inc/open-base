@@ -1,3 +1,4 @@
+import { CompanyRevisionBatchValue } from "@open-base/core/company/revision/domain/values/company-revision-batch.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
@@ -109,26 +110,7 @@ export class CompanyChangeValue {
     if (
       !ResourceRevisionValue.isIdentifier(props.commandId) ||
       !ResourceRevisionValue.isIdentifier(props.actorAccountId) ||
-      !Number.isSafeInteger(props.expectedRevision) ||
-      props.expectedRevision < 0 ||
-      !Number.isSafeInteger(props.recordedAt) ||
-      props.recordedAt < 0 ||
-      props.reason.length < 1 ||
-      props.reason.length > 2_000 ||
-      props.reason.trim() !== props.reason ||
-      (props.evidenceReferences?.length ?? 0) > 100 ||
-      props.evidenceReferences?.some((reference) =>
-        ([reference.context, reference.kind, reference.id, reference.version] as const).some(
-          (value, index) =>
-            typeof value !== "string" ||
-            value.length < 1 ||
-            value.length > [100, 100, 512, 255][index]! ||
-            value.trim() !== value,
-        ),
-      ) ||
-      (props.corrections?.length ?? 0) > props.resources.length ||
-      props.resources.length < 1 ||
-      (!historyBatch && props.resources.length > 100)
+      !CompanyRevisionBatchValue.acceptsDetails(props, historyBatch)
     ) {
       return new CompanyResourceValidationError("invalid_change")
     }
@@ -145,50 +127,12 @@ export class CompanyChangeValue {
       resources.push(resource)
     }
 
-    const organizationId = resources[0]?.organizationId
-    const identities = new Map<string, number>()
-
-    for (const resource of resources) {
-      if (resource.organizationId !== organizationId) {
-        return new CompanyResourceValidationError("invalid_change")
-      }
-
-      const identity = `${resource.type}\u0000${resource.id}`
-      const previousRevision = identities.get(identity)
-
-      if (
-        previousRevision !== undefined &&
-        (!historyBatch || resource.revision !== previousRevision + 1)
-      ) {
-        return new CompanyResourceValidationError("invalid_change")
-      }
-
-      identities.set(identity, resource.revision)
-    }
-
-    const corrections = new Set<string>()
-
-    for (const correction of props.corrections ?? []) {
-      const target = resources.find(
-        (resource) =>
-          resource.type === correction.type &&
-          resource.id === correction.id &&
-          resource.revision === correction.revision,
+    if (
+      !new CompanyRevisionBatchValue({ resources, corrections: props.corrections }).isConsistent(
+        historyBatch,
       )
-
-      const key = `${correction.type}\u0000${correction.id}\u0000${correction.revision}`
-
-      if (
-        target === undefined ||
-        corrections.has(key) ||
-        !Number.isSafeInteger(correction.correctsRevision) ||
-        correction.correctsRevision < 1 ||
-        correction.correctsRevision >= correction.revision
-      ) {
-        return new CompanyResourceValidationError("invalid_change")
-      }
-
-      corrections.add(key)
+    ) {
+      return new CompanyResourceValidationError("invalid_change")
     }
 
     return new CompanyChangeValue({ ...props, resources })

@@ -1,4 +1,20 @@
+import type { ProcedureAuthorityCriterion } from "@open-base/core/company/organization/domain/values/procedure-authority-criterion.value"
 import type { z } from "zod"
+
+type Selector =
+  | Readonly<{ type: "employee"; employee_code: string }>
+  | Readonly<{
+      type: "responsibility"
+      responsibility_type: string
+      organization_unit_code: string | null
+    }>
+  | Readonly<{
+      type:
+        | "direct_manager"
+        | "department_manager"
+        | "target_department_manager"
+        | "management_chain"
+    }>
 
 type Props = Readonly<{ steps: readonly Readonly<{ key: string }>[] }>
 
@@ -20,6 +36,23 @@ export class CompanyProcedureWorkflowValue {
 
     this.duplicateKeyIndexes = Object.freeze(duplicates)
     Object.freeze(this)
+  }
+
+  /** 段に記録した承認者の指定を、組織から候補を選ぶ条件に写す。 */
+  static criterionFor(this: void, selector: Selector): ProcedureAuthorityCriterion {
+    if (selector.type === "employee") {
+      return { kind: "employee", employeeCode: selector.employee_code }
+    }
+
+    if (selector.type === "responsibility") {
+      return {
+        kind: "responsibility",
+        responsibilityType: selector.responsibility_type,
+        organizationUnitCode: selector.organization_unit_code,
+      }
+    }
+
+    return { kind: selector.type }
   }
 
   static checkKeys(this: void, workflow: Props, ctx: Pick<z.RefinementCtx, "addIssue">): void {

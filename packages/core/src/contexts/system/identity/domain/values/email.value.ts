@@ -1,3 +1,4 @@
+import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { InvalidEmailError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
 
@@ -18,6 +19,13 @@ export class EmailValue {
     const parsed = schema.safeParse(value)
 
     return parsed.success ? new EmailValue({ value: parsed.data }) : new InvalidEmailError()
+  }
+
+  /** 一括登録では SQLite の lower() と同じく、ASCII の大小だけを区別せずに重複を確かめる。 */
+  static areDistinctAccounts(emails: readonly string[]): boolean {
+    return hasUniqueKeys(emails, (email) =>
+      email.replace(/[A-Z]/g, (character) => character.toLowerCase()),
+    )
   }
 
   toString(): string {

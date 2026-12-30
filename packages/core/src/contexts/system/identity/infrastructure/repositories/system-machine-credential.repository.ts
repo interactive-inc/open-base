@@ -154,11 +154,12 @@ export class SystemMachineCredentialRepository {
 
       if (
         row === null ||
-        row.account_status !== "active" ||
-        !["agent", "service", "connector"].includes(row.principal_kind) ||
-        !Number.isSafeInteger(row.token_version) ||
-        row.token_version < 0 ||
-        (row.principal_kind === "connector" && row.connector_status !== "active")
+        !SystemMachineCredentialEntity.acceptsHolder({
+          accountStatus: row.account_status,
+          tokenVersion: row.token_version,
+          principalKind: row.principal_kind,
+          connectorStatus: row.connector_status,
+        })
       ) {
         return Object.freeze({ kind: "rejected" as const })
       }

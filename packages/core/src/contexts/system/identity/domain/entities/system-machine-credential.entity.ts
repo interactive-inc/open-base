@@ -79,6 +79,25 @@ export class SystemMachineCredentialEntity {
     return toDate(this.#revokedAtEpochMilliseconds)
   }
 
+  /** 資格を発行した相手を確かめる。接続先を表す主体は、その接続先も利用中のときだけ認める。 */
+  static acceptsHolder(
+    holder: Readonly<{
+      accountStatus: string
+      tokenVersion: number
+      principalKind: string
+      connectorStatus: string | null
+    }>,
+  ): boolean {
+    return (
+      holder.accountStatus === "active" &&
+      (holder.principalKind === "agent" ||
+        holder.principalKind === "service" ||
+        (holder.principalKind === "connector" && holder.connectorStatus === "active")) &&
+      Number.isSafeInteger(holder.tokenVersion) &&
+      holder.tokenVersion >= 0
+    )
+  }
+
   isUsableAt(at: Date): boolean {
     const time = at.getTime()
 

@@ -1,3 +1,4 @@
+import { WorkEvidenceOrderValue } from "@open-base/core/work/task/domain/values/work-evidence-order.value"
 import { z } from "zod"
 
 const digest = z.string().regex(/^[0-9a-f]{64}$/)
@@ -23,12 +24,8 @@ const human = actor.extend({ kind: z.literal("human") })
 
 const evidence = z
   .array(z.strictObject({ attachmentId: z.string().min(1).max(64), sha256: digest }).readonly())
-  .refine((items) => new Set(items.map((item) => item.attachmentId)).size === items.length)
-  .transform((items) =>
-    items.toSorted((left, right) =>
-      left.attachmentId < right.attachmentId ? -1 : left.attachmentId > right.attachmentId ? 1 : 0,
-    ),
-  )
+  .refine(WorkEvidenceOrderValue.hasDistinctAttachments)
+  .transform((items) => new WorkEvidenceOrderValue({ items }).ordered)
   .readonly()
 
 /** 応答で返す作業の一つの版。返す項目の順番もこの宣言に従い、宣言の無い項目があれば返さずに失敗する。 */
