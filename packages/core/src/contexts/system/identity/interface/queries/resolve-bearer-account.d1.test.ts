@@ -1,3 +1,4 @@
+import { VerifyExternalAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/verify-external-access-token.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { ResolveBearerAccount } from "@open-base/core/system/identity/interface/queries/resolve-bearer-account"
 import { createSystemExternalAccessToken } from "@tests/system/create-system-external-access-token.test-support"
@@ -96,5 +97,76 @@ describe("ResolveBearerAccount with external access tokens", () => {
     expect(
       await resolve({ token, now }, { SERVICE_BINDING_ACCESS_TOKEN_AUDIENCE: apiAudience }),
     ).toEqual({ kind: "rejected", reason: "invalid token" })
+  })
+})
+
+test("外部の主体の検証と登録の有無を分け、主体と有効期間だけを渡す", async () => {
+  const now = new Date(1700000000000)
+  const verifier = new VerifyExternalAccessTokenAdapter(createContext(database))
+  const env = {
+    IDENTITY_ACCESS_TOKEN_ISSUER: issuer,
+    IDENTITY_ACCESS_TOKEN_AUDIENCE: apiAudience,
+    SERVICE_BINDING_ACCESS_TOKEN_AUDIENCE: serviceBindingAudience,
+    IDENTITY_JWKS: key.jwks,
+  }
+  const subject = "Unregistered-Subject"
+  const source = { signingKey: key.signingKey, keyId: key.keyId, issuer, now, subject }
+  const expected = {
+    kind: "verified",
+    subject,
+    issuedAtMs: now.getTime(),
+    expiresAtMs: now.getTime() + 300000,
+  }
+  const api = { env, purpose: "api" as const }
+  const rpc = { env, purpose: "service_binding" as const }
+  const token = await createSystemExternalAccessToken({
+    ...source,
+    audience: apiAudience,
+    claims: profileClaims,
+  })
+  expect(VerifyExternalAccessTokenAdapter.recognizes(token)).toBe(true)
+  expect(await verifier.verify(api, { token, now })).toEqual(expected)
+  expect(await resolve({ token, now })).toEqual({ kind: "rejected", reason: "invalid token" })
+  expect(await verifier.verify(rpc, { token, now })).toEqual({ kind: "rejected" })
+  const service = await createSystemExternalAccessToken({
+    ...source,
+    audience: serviceBindingAudience,
+  })
+  expect(await verifier.verify(rpc, { token: service, now })).toEqual(expected)
+  for (const override of [
+    { claims: { act: { sub: subject } } },
+    { claims: { scope: undefined } },
+    { audience: [serviceBindingAudience, apiAudience] },
+    { audience: [serviceBindingAudience, "other"] },
+    { expiresInSeconds: 0 },
+    { subject: "x".repeat(256) },
+    { subject: "line\nbreak" },
+    { typ: "AT+JWT" },
+  ]) {
+    const other = await createSystemExternalAccessToken({
+      ...source,
+      audience: serviceBindingAudience,
+      ...override,
+    })
+    expect(await verifier.verify(rpc, { token: other, now })).toEqual({ kind: "rejected" })
+  }
+  expect(await verifier.verify(api, { token, now: new Date(now.getTime() + 305000) })).toEqual({
+    kind: "rejected",
+  })
+  expect(
+    await verifier.verify(
+      { ...rpc, env: { ...env, IDENTITY_AUDIENCE: serviceBindingAudience } },
+      { token: service, now },
+    ),
+  ).toEqual({ kind: "rejected" })
+  expect(
+    await verifier.verify({ ...rpc, env: { ...env, IDENTITY_JWKS: "{" } }, { token: service, now }),
+  ).toEqual({ kind: "unavailable" })
+  expect(VerifyExternalAccessTokenAdapter.recognizes("opaque")).toBe(false)
+  expect(VerifyExternalAccessTokenAdapter.failure("api", new TypeError())).toEqual({
+    kind: "rejected",
+  })
+  expect(VerifyExternalAccessTokenAdapter.failure("service_binding", new TypeError())).toEqual({
+    kind: "unavailable",
   })
 })
