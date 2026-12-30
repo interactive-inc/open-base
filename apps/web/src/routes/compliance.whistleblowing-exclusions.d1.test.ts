@@ -290,8 +290,10 @@ test("年度ごとの件数は小さな件数と差から求まる件数を伏�
   for (const report of submitted) {
     expect(text).not.toContain(report.id)
   }
-  expect(text).not.toContain(received)
   expect(text).not.toContain("Invented subject")
+  // 年度の初日と最終日は、受け付けた日と重なることがある。
+  const counts = summary.periods.map((period) => ({ ...period, from: null, to: null }))
+  expect(JSON.stringify(counts)).not.toContain(received)
 
   // 外された通報は数えない。対応中が下限を下回ると、差から求まる終了も伏せる。
   await ok(exclusions, exclusionOf(submitted[3]!.id, designee), { as: approverB, stepUp: true })
