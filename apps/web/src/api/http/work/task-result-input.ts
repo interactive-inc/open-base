@@ -1,4 +1,4 @@
-import { WorkEvidenceOrderValue } from "@open-base/core/work/task/domain/values/work-evidence-order.value"
+import { AttachmentOrderValue } from "@open-base/core/system/attachment/domain/values/attachment-order.value"
 import { z } from "zod"
 
 /** 改行の表し方をそろえてから残す本文。同じ内容のハッシュを端末の違いで変えない。二度そろえても同じになるよう、重なった CR も一つの改行にする。 */
@@ -19,8 +19,8 @@ const evidence = z
       })
       .readonly(),
   )
-  .refine(WorkEvidenceOrderValue.hasDistinctAttachments)
-  .transform((items) => new WorkEvidenceOrderValue({ items }).ordered)
+  .refine(AttachmentOrderValue.hasDistinctAttachments)
+  .transform((items) => new AttachmentOrderValue({ items }).ordered)
   .readonly()
 
 /** 作業の成果を出す依頼。 */
