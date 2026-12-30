@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest"
 import {
   bytesToBase64Url,
   calendarDate,
+  chunksOf,
   groupBy,
   hasUniqueKeys,
   isEffectiveAt,
@@ -10,6 +11,50 @@ import {
   sameJson,
   splitPage,
 } from "@open-base/core/lib/utils"
+
+describe("chunksOf", () => {
+  test("空、上限の前後、ちょうどの倍数、端数と重複を保ち、入力とは別の配列を返す", () => {
+    const values = Object.freeze([1, 2, 1, 4, 5, 6])
+    expect([...chunksOf([], 3)]).toEqual([])
+    expect([...chunksOf(values, 1)]).toEqual([[1], [2], [1], [4], [5], [6]])
+    expect([...chunksOf(values, 3)]).toEqual([
+      [1, 2, 1],
+      [4, 5, 6],
+    ])
+    expect([...chunksOf(values, 5)]).toEqual([[1, 2, 1, 4, 5], [6]])
+    expect([...chunksOf(values, 6)]).toEqual([values])
+    const groups = [...chunksOf(values, 7)]
+    expect(groups).toEqual([values])
+    expect(groups[0]).not.toBe(values)
+  })
+
+  test("最初のまとまりで止めたら次の項目は読まない", () => {
+    const values = [1, 2, 3]
+    Object.defineProperty(values, 2, {
+      get: () => {
+        throw new Error("unexpected read")
+      },
+    })
+    for (const group of chunksOf(values, 2)) {
+      expect(group).toEqual([1, 2])
+      break
+    }
+  })
+
+  test("進まない件数や整数でない件数で処理を始めない", () => {
+    for (const size of [
+      0,
+      -1,
+      0.5,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.MAX_SAFE_INTEGER + 1,
+    ]) {
+      expect(() => chunksOf([1], size).next()).toThrow(RangeError)
+    }
+  })
+})
 
 test("キーの重複で止まり、入力の並びとキーの型を保つ", () => {
   const rows = Object.freeze([{ id: 1 }, { id: "1" }, { id: 1 }, { id: 2 }])

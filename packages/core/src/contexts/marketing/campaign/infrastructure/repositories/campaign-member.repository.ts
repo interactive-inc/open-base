@@ -1,3 +1,4 @@
+import { chunksOf } from "@open-base/core/lib/utils"
 import { z } from "zod"
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -130,10 +131,8 @@ export class CampaignMemberRepository {
     const campaign = sql`SELECT 1 FROM ${campaigns} WHERE ${campaigns.recordId} = ${addition.campaign_id} LIMIT 1`
     const statements: D1PreparedStatement[] = []
 
-    for (let start = 0; start < addition.members.length; start += ADDED_AT_ONCE) {
-      const added = addition.members
-        .slice(start, start + ADDED_AT_ONCE)
-        .map((member) => [member.type, member.id])
+    for (const group of chunksOf(addition.members, ADDED_AT_ONCE)) {
+      const added = group.map((member) => [member.type, member.id])
 
       statements.push(
         toD1Statement(

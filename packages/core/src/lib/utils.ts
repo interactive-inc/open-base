@@ -1,3 +1,16 @@
+/**
+ * 入力の順と重複を保ち、指定件数ずつ取り出す。使う分だけをコピーし、途中でやめたら残りを読まない。
+ * 件数は呼ぶ側が文の引数や送信量に合わせて決める。
+ */
+export function* chunksOf<T>(values: readonly T[], size: number): IterableIterator<T[]> {
+  if (!Number.isSafeInteger(size) || size < 1) {
+    throw new RangeError("Chunk size must be a positive integer")
+  }
+  for (let start = 0; start < values.length; start += size) {
+    yield values.slice(start, start + size)
+  }
+}
+
 /** 列挙できる自身のプロパティから指定のキーを除いた浅いコピーを返す。元の記録は変えない。 */
 export function omitKeys<T extends object, K extends keyof T>(
   value: T,

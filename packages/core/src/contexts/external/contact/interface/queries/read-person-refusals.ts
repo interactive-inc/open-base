@@ -1,3 +1,4 @@
+import { chunksOf } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadPersonAffiliations } from "@open-base/core/external/affiliation/interface/queries/read-person-affiliations"
 import { ContactRepository } from "@open-base/core/external/contact/infrastructure/repositories/contact.repository"
@@ -25,9 +26,7 @@ export class ReadPersonRefusals {
     const contacts = new ContactRepository(this.c)
     const refusals: Awaited<ReturnType<ContactRepository["refusals"]>> = []
 
-    for (let start = 0; start < props.people.length; start += PEOPLE_AT_ONCE) {
-      const people = props.people.slice(start, start + PEOPLE_AT_ONCE)
-
+    for (const people of chunksOf(props.people, PEOPLE_AT_ONCE)) {
       const affiliations = await new ReadPersonAffiliations(this.c).execute({
         people,
         on: props.on,

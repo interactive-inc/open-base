@@ -1,3 +1,4 @@
+import { chunksOf } from "@open-base/core/lib/utils"
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -117,9 +118,7 @@ export class SystemIdentityCatalogRepository {
     const emails = new Map<AccountIdValue["value"], string>()
 
     try {
-      for (let index = 0; index < accountIds.length; index += ACCOUNT_EMAIL_QUERY_CHUNK_SIZE) {
-        const chunk = accountIds.slice(index, index + ACCOUNT_EMAIL_QUERY_CHUNK_SIZE)
-
+      for (const chunk of chunksOf(accountIds, ACCOUNT_EMAIL_QUERY_CHUNK_SIZE)) {
         const rows = await toD1Statement(
           this.c.env.DB,
           sql`SELECT binding.account_id, profile.email
