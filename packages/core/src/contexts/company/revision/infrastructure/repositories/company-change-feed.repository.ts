@@ -89,18 +89,17 @@ export class CompanyChangeFeedRepository {
         .map((row) => this.restore(row))
 
       const page = splitPage(changes, props.limit)
-      const last = page.nextAfter
 
       return {
         changes: page.items,
         throughRevision,
-        hasMore: last !== null,
+        hasMore: page.nextAfter !== null,
         next: {
           organizationId: props.organizationId,
-          revision: last?.organization_revision ?? throughRevision,
-          type: last?.resource_type ?? null,
-          id: last?.resource_id ?? null,
-          resourceRevision: last?.revision ?? null,
+          revision: page.nextAfter?.organization_revision ?? throughRevision,
+          type: page.nextAfter?.resource_type ?? null,
+          id: page.nextAfter?.resource_id ?? null,
+          resourceRevision: page.nextAfter?.revision ?? null,
         },
       }
     } catch (cause) {

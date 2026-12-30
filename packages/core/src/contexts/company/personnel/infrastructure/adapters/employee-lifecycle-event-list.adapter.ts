@@ -119,19 +119,17 @@ export class EmployeeLifecycleEventListAdapter {
               : ("confirmed" as const),
     }))
 
-    const last = page.nextAfter
-
     const nextCursor =
-      last === null
+      page.nextAfter === null
         ? null
         : new EmployeeLifecycleEventCursorValue({
             employeeId: input.employeeId,
             from: input.from,
             to: input.to,
             anchorRowId,
-            eventOn: last.eventOn,
-            recordedAt: last.recordedAt,
-            id: last.id,
+            eventOn: page.nextAfter.eventOn,
+            recordedAt: page.nextAfter.recordedAt,
+            id: page.nextAfter.id,
             limit: input.limit,
           }).encode()
 
