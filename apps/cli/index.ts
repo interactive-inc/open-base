@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --use-system-ca --import tsx
+import { UsageError } from "@/lib/errors"
 import { toRequest } from "@/lib/router/router"
 import { helpText } from "@/lib/help-text"
 import { app } from "@/app"
@@ -10,7 +11,17 @@ if (args.length === 0) {
   process.exit(0)
 }
 
-const { path, url, body } = toRequest(args)
+let request: ReturnType<typeof toRequest>
+try {
+  request = toRequest(args)
+} catch (error) {
+  if (!(error instanceof UsageError)) {
+    throw error
+  }
+  process.stderr.write(`${error.message}\n`)
+  process.exit(1)
+}
+const { path, url, body } = request
 
 // ルート直下の help はトップヘルプを返す
 if (body.help !== undefined && path === "/") {

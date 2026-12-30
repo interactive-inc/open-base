@@ -53,6 +53,7 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   }
 
   const res = await fetch(url, {
+    redirect: "error",
     method: options.method ?? "GET",
     headers,
     body: options.json !== undefined ? JSON.stringify(options.json) : undefined,
@@ -60,15 +61,7 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   })
 
   if (res.ok === false) {
-    let message: string
-
-    try {
-      message = JSON.stringify(await res.json())
-    } catch {
-      message = await res.text()
-    }
-
-    throw new ApiError(res.status, `ERR ${res.status} ${message}`)
+    throw await ApiError.fromResponse(res)
   }
 
   return res

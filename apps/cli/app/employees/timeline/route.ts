@@ -1,3 +1,4 @@
+import { employeeCodeSegment } from "@/app/employees/employee-code-segment"
 import { factory } from "@/factory"
 import { UsageError } from "@/lib/errors"
 import { createClient } from "@/lib/http/hc-client"
@@ -28,7 +29,7 @@ export default factory.createHandlers(
     }
     const client = await createClient()
     const response = await client.company["employee-lifecycle"][":code"].events.$get({
-      param: { code: input.code },
+      param: { code: employeeCodeSegment(input.code) },
       query: {
         from: input.from,
         to: input.to,

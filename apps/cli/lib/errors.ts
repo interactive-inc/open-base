@@ -20,6 +20,22 @@ export class InputError extends HTTPException {
 
 /** API がエラー応答を返した（4xx/5xx をそのまま伝える）。 */
 export class ApiError extends HTTPException {
+  static async fromResponse(response: Response) {
+    const raw = await response.text().catch(() => "")
+    let detail = raw
+
+    try {
+      detail = JSON.stringify(JSON.parse(raw))
+    } catch {
+      // JSON でない応答は読み取った本文をそのまま使う。
+    }
+
+    return new ApiError(
+      response.status,
+      detail ? `ERR ${response.status} ${detail}` : `ERR ${response.status}`,
+    )
+  }
+
   constructor(status: number, message: string) {
     super(status as 400, { message })
   }

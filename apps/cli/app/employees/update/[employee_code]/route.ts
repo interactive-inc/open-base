@@ -1,3 +1,5 @@
+import { revisionNumber } from "@/app/employees/revision-number"
+import { employeeCodeSegment } from "@/app/employees/employee-code-segment"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import { createClient } from "@/lib/http/hc-client"
@@ -19,8 +21,8 @@ export default factory.createHandlers(
         .string()
         .regex(/^\S{1,128}$/)
         .optional(),
-      "company-revision": z.coerce.number().int().nonnegative().optional(),
-      "person-revision": z.coerce.number().int().positive().optional(),
+      "company-revision": revisionNumber.optional(),
+      "person-revision": revisionNumber.refine((revision) => revision > 0).optional(),
       "effective-on": z.string().date().optional(),
       "idempotency-key": z.string().uuid().optional(),
       reason: z.string().trim().min(1).max(1500).optional(),
@@ -59,7 +61,7 @@ export default factory.createHandlers(
     const client = await createClient()
 
     const response = await client.company["employee-directory"][":code"].$put({
-      param: { code: employeeCode },
+      param: { code: employeeCodeSegment(employeeCode) },
       header: { "idempotency-key": query["idempotency-key"] },
       json: {
         name: query.name,
