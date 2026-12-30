@@ -1,4 +1,4 @@
-import { WorkEvidenceOrderValue } from "@open-base/core/work/task/domain/values/work-evidence-order.value"
+import { AttachmentOrderValue } from "@open-base/core/system/attachment/domain/values/attachment-order.value"
 import { expect, test } from "vitest"
 
 test("証拠の入力を変更せず、添付IDの順で固定する。ハッシュが異なる同じIDも重複と扱う", () => {
@@ -7,14 +7,14 @@ test("証拠の入力を変更せず、添付IDの順で固定する。ハッシ
       Object.freeze({ attachmentId, sha256: "a".repeat(64) }),
     ),
   )
-  expect(WorkEvidenceOrderValue.hasDistinctAttachments(items)).toBe(true)
+  expect(AttachmentOrderValue.hasDistinctAttachments(items)).toBe(true)
   expect(
-    WorkEvidenceOrderValue.hasDistinctAttachments([
+    AttachmentOrderValue.hasDistinctAttachments([
       ...items,
       { attachmentId: "B", sha256: "b".repeat(64) },
     ]),
   ).toBe(false)
-  const actual = new WorkEvidenceOrderValue({ items }).ordered
+  const actual = new AttachmentOrderValue({ items }).ordered
   expect(actual.map((item) => item.attachmentId)).toEqual(["10", "2", "B", "x"])
   expect(Object.isFrozen(actual)).toBe(true)
   expect(items[0]?.attachmentId).toBe("x")

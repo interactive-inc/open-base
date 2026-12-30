@@ -4,8 +4,8 @@ type Item = Readonly<{ attachmentId: string; sha256: string }>
 
 type Props = Readonly<{ items: readonly Item[] }>
 
-/** 作業の証拠。添付を識別子順にそろえ、同じ集合なら入力順にかかわらず同じ要約値になるようにする。 */
-export class WorkEvidenceOrderValue {
+/** 添付を識別子順にそろえる。要約値を計算する入力を、渡された順序に左右されない形にする。 */
+export class AttachmentOrderValue {
   readonly ordered: readonly Item[]
 
   constructor(props: Props) {
