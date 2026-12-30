@@ -1,4 +1,3 @@
-import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type { CompanyGovernanceAuthorityResolution } from "@open-base/core/company/organization/domain/values/company-governance-authority-resolution.value"
 import type { CompanyGovernanceScope } from "@open-base/core/company/organization/domain/values/company-governance-scope.value"
@@ -9,12 +8,21 @@ type CompanyGovernanceAuthorityCriterion = Readonly<{
   scope: CompanyGovernanceScope | null
 }>
 
-type CompanyGovernanceAuthorityProjection = Readonly<{
-  asOf: CalendarDate
+/** 判断資格の照合で読む会社の記録。原本の保存の仕方や書き込みの操作には依存しない。 */
+type AuthorityResource = Readonly<{
+  type: string
+  id: string
+  revision: number
+  state: "active" | "void"
+  attributes: Readonly<Record<string, unknown>>
+}>
+
+type CompanyGovernanceAuthorityProjection<Day extends string> = Readonly<{
+  asOf: Day
   organizationRevision: number
   subjectEmployeeId: string | null
   criteria: ReadonlyArray<CompanyGovernanceAuthorityCriterion>
-  resources: ReadonlyArray<ResourceRevisionValue>
+  resources: ReadonlyArray<AuthorityResource & { readonly contains: (day: Day) => boolean }>
   activeAccountIds: ReadonlySet<string>
 }>
 
@@ -29,11 +37,12 @@ type CandidateAccumulator = {
   qualifications: Qualification[]
 }
 
-export class CompanyGovernanceAuthorityService {
+/** 判定日、各記録の有効期間の照合、結果の根拠には、呼び出し元が検証した同じ暦日の型を使う。 */
+export class CompanyGovernanceAuthorityService<Day extends string = CalendarDate> {
   /** Company v1の責務・scope・Office・合議体を同一時点で解決し、Account候補を返す。 */
   resolve(
-    projection: CompanyGovernanceAuthorityProjection,
-  ): CompanyGovernanceAuthorityResolution | CompanyGovernanceAuthorityError {
+    projection: CompanyGovernanceAuthorityProjection<Day>,
+  ): CompanyGovernanceAuthorityResolution<Day> | CompanyGovernanceAuthorityError {
     if (
       !Number.isSafeInteger(projection.organizationRevision) ||
       projection.organizationRevision < 0 ||
@@ -42,7 +51,7 @@ export class CompanyGovernanceAuthorityService {
       return this.error("governance_authority_snapshot_invalid")
     }
 
-    const resources = new Map<string, ResourceRevisionValue>()
+    const resources = new Map<string, AuthorityResource>()
 
     for (const resource of projection.resources) {
       const key = this.resourceKey(resource.type, resource.id)
@@ -62,7 +71,7 @@ export class CompanyGovernanceAuthorityService {
       (resource) => resource.type === "account-employee-link",
     )
 
-    const linksByEmployee = new Map<string, ResourceRevisionValue>()
+    const linksByEmployee = new Map<string, AuthorityResource>()
     const linkedAccountIds = new Set<string>()
 
     for (const link of accountLinks) {
@@ -82,7 +91,7 @@ export class CompanyGovernanceAuthorityService {
       linkedAccountIds.add(accountId)
     }
 
-    const responsibilitiesByCode = new Map<string, ResourceRevisionValue>()
+    const responsibilitiesByCode = new Map<string, AuthorityResource>()
 
     for (const responsibility of projection.resources.filter(
       (resource) => resource.type === "responsibility",
@@ -225,11 +234,11 @@ export class CompanyGovernanceAuthorityService {
   }
 
   private resolveScope(
-    assignment: ResourceRevisionValue,
+    assignment: AuthorityResource,
     criterion: CompanyGovernanceScope | null,
-    resources: ReadonlyMap<string, ResourceRevisionValue>,
+    resources: ReadonlyMap<string, AuthorityResource>,
   ):
-    | Readonly<{ matched: boolean; resource: ResourceRevisionValue | null }>
+    | Readonly<{ matched: boolean; resource: AuthorityResource | null }>
     | CompanyGovernanceAuthorityError {
     const scopeId = this.nullableText(assignment, "authorityScopeId")
 
@@ -323,9 +332,9 @@ export class CompanyGovernanceAuthorityService {
   }
 
   private expandHolders(
-    assignment: ResourceRevisionValue,
-    allResources: ReadonlyArray<ResourceRevisionValue>,
-    resources: ReadonlyMap<string, ResourceRevisionValue>,
+    assignment: AuthorityResource,
+    allResources: ReadonlyArray<AuthorityResource>,
+    resources: ReadonlyMap<string, AuthorityResource>,
   ):
     | ReadonlyArray<{
         employeeId: string
@@ -443,9 +452,9 @@ export class CompanyGovernanceAuthorityService {
 
   private findEligibleEmployment(
     employeeId: string,
-    allResources: ReadonlyArray<ResourceRevisionValue>,
-    resources: ReadonlyMap<string, ResourceRevisionValue>,
-  ): ResourceRevisionValue | null | CompanyGovernanceAuthorityError {
+    allResources: ReadonlyArray<AuthorityResource>,
+    resources: ReadonlyMap<string, AuthorityResource>,
+  ): AuthorityResource | null | CompanyGovernanceAuthorityError {
     if (!resources.has(this.resourceKey("employee", employeeId))) {
       return this.error("governance_authority_reference_missing")
     }
@@ -473,13 +482,13 @@ export class CompanyGovernanceAuthorityService {
     return `${type}\u0000${id}`
   }
 
-  private text(resource: ResourceRevisionValue, key: string): string | null {
+  private text(resource: AuthorityResource, key: string): string | null {
     const value = resource.attributes[key]
 
     return typeof value === "string" && value.length > 0 ? value : null
   }
 
-  private nullableText(resource: ResourceRevisionValue, key: string): string | null | undefined {
+  private nullableText(resource: AuthorityResource, key: string): string | null | undefined {
     const value = resource.attributes[key]
 
     return value === null || value === undefined
@@ -489,19 +498,19 @@ export class CompanyGovernanceAuthorityService {
         : undefined
   }
 
-  private boolean(resource: ResourceRevisionValue, key: string): boolean | null {
+  private boolean(resource: AuthorityResource, key: string): boolean | null {
     const value = resource.attributes[key]
 
     return typeof value === "boolean" ? value : null
   }
 
-  private number(resource: ResourceRevisionValue, key: string): number | null {
+  private number(resource: AuthorityResource, key: string): number | null {
     const value = resource.attributes[key]
 
     return typeof value === "number" && Number.isFinite(value) ? value : null
   }
 
-  private nullableNumber(resource: ResourceRevisionValue, key: string): number | null | undefined {
+  private nullableNumber(resource: AuthorityResource, key: string): number | null | undefined {
     const value = resource.attributes[key]
 
     return value === null || value === undefined
