@@ -1,9 +1,12 @@
+import { AccountRoleGrantsService } from "@open-base/core/system/authorization/domain/services/account-role-grants.service"
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
+
+const grants = new AccountRoleGrantsService()
 
 type SystemAuthorizationGraph = Readonly<{
   roles: ReadonlyArray<IamRoleEntity>
@@ -90,91 +93,11 @@ export class SystemD1AuthorizationAdapter {
   restoreForAccount(
     result: D1Result<Record<string, unknown>> | undefined,
   ): SystemAuthorizationGraph | null | Error {
-    try {
-      if (result === undefined) {
-        return new Error("System IAM authorization rows are missing")
-      }
-
-      if (result.results[0]?.account_status !== "active") {
-        return null
-      }
-
-      const rows = {
-        results: result.results.filter((row) => row.binding_id !== null && row.role_id !== null),
-      }
-
-      const roleRows = new Map<string, { row: Record<string, unknown>; permissions: Set<string> }>()
-      const bindingRows = new Map<string, Record<string, unknown>>()
-
-      for (const row of rows.results) {
-        if (typeof row.role_id !== "string" || typeof row.binding_id !== "string") {
-          return new Error("System IAM authorization row is invalid")
-        }
-
-        const entry = roleRows.get(row.role_id) ?? { row, permissions: new Set<string>() }
-
-        if (typeof row.permission_key === "string") {
-          entry.permissions.add(row.permission_key)
-        }
-
-        roleRows.set(row.role_id, entry)
-        bindingRows.set(row.binding_id, row)
-      }
-
-      const roles = [...roleRows.values()].map((item) =>
-        IamRoleEntity.create({
-          id: item.row.role_id,
-          key: item.row.role_key,
-          kind: item.row.role_kind,
-          resourceType: item.row.role_resource_type,
-          name: item.row.role_name,
-          permissionKeys: [...item.permissions].sort(),
-          createdAt: toStoredDate(item.row.role_created_at),
-          updatedAt: toStoredDate(item.row.role_updated_at),
-        }),
-      )
-
-      const bindings = [...bindingRows.values()].map((row) =>
-        RoleBindingEntity.create({
-          id: row.binding_id,
-          accountId: row.account_id,
-          roleId: row.role_id,
-          resource:
-            row.resource_type === null && row.resource_id === null
-              ? null
-              : { type: row.resource_type, id: row.resource_id },
-          createdAt: toStoredDate(row.binding_created_at),
-          revokedAt: row.revoked_at === null ? null : toStoredDate(row.revoked_at),
-        }),
-      )
-
-      const invalid = [...roles, ...bindings].find((value) => value instanceof Error)
-
-      if (invalid instanceof Error) {
-        return invalid
-      }
-
-      const restoredRoles = roles as Array<IamRoleEntity>
-      const restoredBindings = bindings as Array<RoleBindingEntity>
-      const rolesById = new Map(restoredRoles.map((role) => [role.id, role]))
-
-      if (
-        restoredBindings.some((binding) => {
-          const role = rolesById.get(binding.roleId)
-
-          return !role?.acceptsBindingResource(binding.resource?.type ?? null)
-        })
-      ) {
-        return new Error("System IAM role binding resource is invalid")
-      }
-
-      return Object.freeze({
-        roles: Object.freeze(restoredRoles),
-        bindings: Object.freeze(restoredBindings),
-      })
-    } catch (caught) {
-      return caught instanceof Error ? caught : new Error("failed to resolve System authorization")
-    }
+    return grants.restore<IamRoleEntity, RoleBindingEntity>(
+      result?.results,
+      IamRoleEntity,
+      RoleBindingEntity,
+    )
   }
 
   async resolveForAccount(command: {
@@ -194,78 +117,6 @@ export class SystemD1AuthorizationAdapter {
     graph: SystemAuthorizationGraph | null | Error,
     command: Readonly<{ resource: Readonly<{ type: string; id: string }> | null; at: Date }>,
   ): ResolvedSystemAuthorization | null | Error {
-    if (!Number.isSafeInteger(command.at.getTime())) {
-      return new Error("System authorization time is invalid")
-    }
-
-    if (graph === null || graph instanceof Error) {
-      return graph
-    }
-
-    const rolesById = new Map(graph.roles.map((role) => [role.id, role]))
-    const activeBindings = graph.bindings.filter((binding) => binding.isActiveAt(command.at))
-
-    const effectiveRoles = new Map(
-      activeBindings.flatMap((binding) => {
-        if (!binding.appliesTo(command.resource)) {
-          return []
-        }
-
-        const role = rolesById.get(binding.roleId)
-
-        return role === undefined ? [] : [[role.id, role] as const]
-      }),
-    ).values()
-
-    const roles = [...effectiveRoles]
-    const scopedPermissionKeys = new Map<string, Set<string>>()
-
-    for (const binding of activeBindings) {
-      if (binding.resource === null) {
-        continue
-      }
-
-      const role = rolesById.get(binding.roleId)
-
-      if (role === undefined) {
-        continue
-      }
-
-      const key = binding.resource.scopeKey
-      const permissions = scopedPermissionKeys.get(key) ?? new Set<string>()
-
-      for (const permission of role.permissionKeys) {
-        permissions.add(permission)
-      }
-
-      scopedPermissionKeys.set(key, permissions)
-    }
-
-    return Object.freeze({
-      permissionKeys: new Set(roles.flatMap((role) => role.permissionKeys)),
-      scopedPermissionKeys: new Map(
-        [...scopedPermissionKeys].map((entry) => [entry[0], new Set(entry[1])]),
-      ),
-      roleKeys: Object.freeze(roles.map((role) => role.key).sort()),
-    })
+    return grants.resolve(graph, command)
   }
-}
-
-/**
- * 保存された日時（数値の epoch ミリ秒、または UTC の日時文字列）を Date へ戻す。
- * 2 月 30 日のような存在しない暦日は Date が翌月へ繰り上げてしまうので、暦日が往復しない文字列は
- * そのまま返し、Entity の検証で拒否させる。
- */
-function toStoredDate(value: unknown): unknown {
-  if (typeof value === "number") {
-    return new Date(value)
-  }
-  if (typeof value !== "string") {
-    return value
-  }
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return value
-  }
-  return date.toISOString().slice(0, 10) === value.slice(0, 10) ? date : value
 }

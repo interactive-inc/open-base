@@ -2,10 +2,12 @@ import type { HonoEnv } from "@/bindings"
 import { UnauthorizedError } from "@/lib/errors"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { ResolveBearerPrincipal } from "@open-base/core/system/authorization/interface/queries/resolve-bearer-principal"
-import { readBearerAuthorization } from "@/api/http/system/bearer-authorization"
+import { BearerAuthorizationService } from "@open-base/core/system/authorization/domain/services/bearer-authorization.service"
 import { SystemServiceBindingAccountChannel } from "@/api/http/system/system-service-binding-account-channel"
 import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
 import type { Context } from "hono"
+
+const bearer = new BearerAuthorizationService()
 
 const INVALID_TOKEN_MESSAGE = "invalid token"
 
@@ -27,7 +29,7 @@ async function resolvePrincipal(
     return await principals.execute({ env: c.env, credential: { signedInSession }, now })
   }
 
-  const authorization = readBearerAuthorization(c.req.header("authorization"))
+  const authorization = bearer.read(c.req.header("authorization"))
   if (authorization.kind !== "token") {
     throw new UnauthorizedError(INVALID_TOKEN_MESSAGE)
   }
