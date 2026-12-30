@@ -2,7 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WorkflowApproverMatch } from "@open-base/core/company/procedure/domain/values/company-procedure-approver.value"
 import type { CompanyProcedureStep } from "@open-base/core/company/procedure/domain/values/company-procedure-step.value"
 import type { ProcedureAuthoritySubject } from "@open-base/core/company/procedure/domain/values/procedure-authority-subject.value"
-import type { ProcedureAuthorityCriterion } from "@open-base/core/company/organization/domain/values/procedure-authority-criterion.value"
+import { CompanyProcedureWorkflowValue } from "@open-base/core/company/procedure/domain/values/company-procedure-workflow.value"
 import { ReadOrganizationalAuthorityCandidates } from "@open-base/core/company/organization/interface/queries/read-organizational-authority-candidates"
 
 type Selector = CompanyProcedureStep["approvers"][number]
@@ -22,7 +22,7 @@ export class ResolveCompanyProcedureApproverMatchesAdapter {
   async execute(props: Props): Promise<ReadonlyArray<WorkflowApproverMatch> | Error> {
     const resolution = await new ReadOrganizationalAuthorityCandidates(this.c).execute({
       subjectEmployeeId: props.authoritySubject.employeeId,
-      criteria: props.selectors.map((selector) => this.toCriterion(selector)),
+      criteria: props.selectors.map(CompanyProcedureWorkflowValue.criterionFor),
       resolvedAt: props.resolvedAt,
       targetDepartmentCode: props.authoritySubject.departmentCode,
     })
@@ -61,21 +61,5 @@ export class ResolveCompanyProcedureApproverMatchesAdapter {
     }
 
     return matches
-  }
-
-  private toCriterion(selector: Selector): ProcedureAuthorityCriterion {
-    if (selector.type === "employee") {
-      return { kind: "employee", employeeCode: selector.employee_code }
-    }
-
-    if (selector.type === "responsibility") {
-      return {
-        kind: "responsibility",
-        responsibilityType: selector.responsibility_type,
-        organizationUnitCode: selector.organization_unit_code,
-      }
-    }
-
-    return { kind: selector.type }
   }
 }

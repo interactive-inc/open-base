@@ -1,3 +1,4 @@
+import { EmailValue } from "@open-base/core/system/identity/domain/values/email.value"
 import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
@@ -96,14 +97,7 @@ export class ExternalIdentityImportEntity {
 
   /** DBで未登録と判定された新規Account候補だけを検証し、既存identityの更新を含めない。 */
   validateNewAccountEmails(emails: ReadonlyArray<string>): Error | null {
-    // SQLiteのlower()と同じくASCIIの大小文字だけを揃える。
-    const normalized = emails.map((email) =>
-      email.replace(/[A-Z]/g, (character) => character.toLowerCase()),
-    )
-
-    return new Set(normalized).size === normalized.length
-      ? null
-      : new Error("duplicate new Account email")
+    return EmailValue.areDistinctAccounts(emails) ? null : new Error("duplicate new Account email")
   }
 
   async fingerprint(actorAccountId: string): Promise<string | Error> {

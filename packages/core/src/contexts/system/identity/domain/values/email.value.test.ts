@@ -17,3 +17,9 @@ describe("EmailValue", () => {
     expect(EmailValue.create("   ")).toBeInstanceOf(Error)
   })
 })
+
+test("複数の登録先の重複はASCIIの大小だけを区別せずに判定する", () => {
+  expect(EmailValue.areDistinctAccounts(["Upper", "UPPER"])).toBe(false)
+  expect(EmailValue.areDistinctAccounts(["Ä", "ä"])).toBe(true)
+  expect(EmailValue.areDistinctAccounts(["a", " a"])).toBe(true)
+})

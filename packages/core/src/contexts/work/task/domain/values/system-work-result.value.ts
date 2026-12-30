@@ -1,4 +1,4 @@
-import { hasUniqueKeys } from "@open-base/core/lib/utils"
+import { WorkEvidenceOrderValue } from "@open-base/core/work/task/domain/values/work-evidence-order.value"
 import { z } from "zod"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkActorValue } from "@open-base/core/work/task/domain/values/system-work-actor.value"
@@ -20,16 +20,8 @@ const schema = z.object({
         })
         .readonly(),
     )
-    .refine((items) => hasUniqueKeys(items, (item) => item.attachmentId))
-    .transform((items) =>
-      items.toSorted((left, right) =>
-        left.attachmentId < right.attachmentId
-          ? -1
-          : left.attachmentId > right.attachmentId
-            ? 1
-            : 0,
-      ),
-    )
+    .refine(WorkEvidenceOrderValue.hasDistinctAttachments)
+    .transform((items) => new WorkEvidenceOrderValue({ items }).ordered)
     .readonly(),
   id: z.uuid().lowercase(),
   digest: z.string().regex(/^[0-9a-f]{64}$/),

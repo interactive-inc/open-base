@@ -1,3 +1,4 @@
+import { IamRoleRevisionValue } from "@open-base/core/system/authorization/domain/values/iam-role-revision.value"
 import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { InvalidIamRoleError } from "@open-base/core/system/authorization/domain/errors"
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
@@ -66,12 +67,10 @@ export class IamRoleEntity {
       return new InvalidIamRoleError("update_before_creation")
     }
 
-    if (new Set(parsed.data.permissionKeys).size !== parsed.data.permissionKeys.length) {
-      return new InvalidIamRoleError("duplicate_permissions")
-    }
+    const issue = IamRoleRevisionValue.permissionIssue(parsed.data.permissionKeys)
 
-    if (!IamRoleEntity.arePermissionsSorted(parsed.data.permissionKeys)) {
-      return new InvalidIamRoleError("permissions_not_sorted")
+    if (issue !== null) {
+      return new InvalidIamRoleError(issue)
     }
 
     return new IamRoleEntity(parsed.data)
@@ -95,24 +94,17 @@ export class IamRoleEntity {
   }
 
   revise(revision: Revision): IamRoleEntity | InvalidIamRoleError {
-    if (this.kind === "managed") {
-      return new InvalidIamRoleError("managed_role_mutation")
-    }
+    const decision = new IamRoleRevisionValue(revision).decide(
+      this,
+      this.#updatedAtEpochMilliseconds,
+    )
 
-    if (!Number.isFinite(revision.at.getTime())) {
-      return new InvalidIamRoleError("invalid_shape")
-    }
-
-    if (revision.at.getTime() < this.#updatedAtEpochMilliseconds) {
-      return new InvalidIamRoleError("update_before_last_update")
-    }
-
-    if (
-      revision.name === this.name &&
-      revision.description === this.description &&
-      this.hasSamePermissions(revision.permissionKeys)
-    ) {
+    if (decision === "unchanged") {
       return this
+    }
+
+    if (decision !== "changed") {
+      return new InvalidIamRoleError(decision)
     }
 
     return IamRoleEntity.create({
@@ -122,19 +114,6 @@ export class IamRoleEntity {
       permissionKeys: [...revision.permissionKeys],
       updatedAt: revision.at,
     })
-  }
-
-  private static arePermissionsSorted(permissionKeys: ReadonlyArray<string>): boolean {
-    return permissionKeys.every(
-      (permissionKey, index) => index === 0 || permissionKeys[index - 1]! < permissionKey,
-    )
-  }
-
-  private hasSamePermissions(permissionKeys: ReadonlyArray<string>): boolean {
-    return (
-      permissionKeys.length === this.permissionKeys.length &&
-      permissionKeys.every((permissionKey, index) => this.permissionKeys[index] === permissionKey)
-    )
   }
 
   private toProps(): Props {

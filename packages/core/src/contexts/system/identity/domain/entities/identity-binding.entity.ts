@@ -1,3 +1,4 @@
+import { IdentityBindingPeriodValue } from "@open-base/core/system/identity/domain/values/identity-binding-period.value"
 import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
@@ -17,8 +18,8 @@ const propsSchema = z
   })
   .strict()
 
-type Props = Omit<z.output<typeof propsSchema>, "subject"> &
-  Readonly<{ subject: IdentitySubjectValue["value"] }>
+type Props = Pick<z.output<typeof propsSchema>, "id" | "accountId" | "provider"> &
+  Readonly<{ subject: IdentitySubjectValue["value"]; period: IdentityBindingPeriodValue }>
 
 type IdentityBindingState = "active" | "pending" | "revoked"
 
@@ -31,18 +32,14 @@ export class IdentityBindingEntity {
   readonly accountId: AccountIdValue["value"]
   readonly provider: Props["provider"]
   readonly subject: Props["subject"]
-  readonly #createdAtEpochMilliseconds: number
-  readonly #activatedAtEpochMilliseconds: number | null
-  readonly #revokedAtEpochMilliseconds: number | null
+  readonly #period: IdentityBindingPeriodValue
 
   private constructor(props: Props) {
     this.id = props.id
     this.accountId = props.accountId
     this.provider = props.provider
     this.subject = props.subject
-    this.#createdAtEpochMilliseconds = props.createdAt.getTime()
-    this.#activatedAtEpochMilliseconds = props.activatedAt?.getTime() ?? null
-    this.#revokedAtEpochMilliseconds = props.revokedAt?.getTime() ?? null
+    this.#period = props.period
     Object.freeze(this)
   }
 
@@ -59,58 +56,39 @@ export class IdentityBindingEntity {
       return new InvalidIdentityBindingError("invalid_shape", subject)
     }
 
-    const createdAt = parsed.data.createdAt
-    const activatedAt = parsed.data.activatedAt
-    const revokedAt = parsed.data.revokedAt
+    const period = new IdentityBindingPeriodValue(parsed.data)
+    const issue = period.chronologyIssue()
 
-    if (activatedAt !== null && activatedAt.getTime() < createdAt.getTime()) {
-      return new InvalidIdentityBindingError("activation_before_creation")
+    if (issue !== null) {
+      return new InvalidIdentityBindingError(issue)
     }
 
-    if (revokedAt !== null && revokedAt.getTime() < createdAt.getTime()) {
-      return new InvalidIdentityBindingError("revocation_before_creation")
-    }
-
-    if (activatedAt !== null && revokedAt !== null && revokedAt.getTime() < activatedAt.getTime()) {
-      return new InvalidIdentityBindingError("revocation_before_activation")
-    }
-
-    return new IdentityBindingEntity({ ...parsed.data, subject: subject.value })
+    return new IdentityBindingEntity({
+      id: parsed.data.id,
+      accountId: parsed.data.accountId,
+      provider: parsed.data.provider,
+      subject: subject.value,
+      period,
+    })
   }
 
   get state(): IdentityBindingState {
-    if (this.#revokedAtEpochMilliseconds !== null) {
-      return "revoked"
-    }
-
-    return this.#activatedAtEpochMilliseconds === null ? "pending" : "active"
+    return this.#period.state
   }
 
   get createdAt(): Date {
-    return new Date(this.#createdAtEpochMilliseconds)
+    return new Date(this.#period.createdAtMs)
   }
 
   get activatedAt(): Date | null {
-    return this.#activatedAtEpochMilliseconds === null
-      ? null
-      : new Date(this.#activatedAtEpochMilliseconds)
+    return this.#period.activatedAtMs === null ? null : new Date(this.#period.activatedAtMs)
   }
 
   get revokedAt(): Date | null {
-    return this.#revokedAtEpochMilliseconds === null
-      ? null
-      : new Date(this.#revokedAtEpochMilliseconds)
+    return this.#period.revokedAtMs === null ? null : new Date(this.#period.revokedAtMs)
   }
 
   wasActiveAt(at: Date): boolean {
-    const atEpochMilliseconds = at.getTime()
-
-    return (
-      Number.isFinite(atEpochMilliseconds) &&
-      this.#activatedAtEpochMilliseconds !== null &&
-      atEpochMilliseconds >= this.#activatedAtEpochMilliseconds &&
-      (this.#revokedAtEpochMilliseconds === null ||
-        atEpochMilliseconds < this.#revokedAtEpochMilliseconds)
-    )
+    return this.#period.contains(at)
   }
 }
