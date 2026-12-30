@@ -29,8 +29,12 @@ export class RoleBindingResourceValue {
   }
 
   /** 種類と識別子を衝突しない一つの文字列にする。範囲ごとの権限の表を引く鍵に使う。 */
+  static scopeKeyFor(resource: Props): string {
+    return JSON.stringify([resource.type, resource.id])
+  }
+
   get scopeKey(): string {
-    return JSON.stringify([this.type, this.id])
+    return RoleBindingResourceValue.scopeKeyFor(this)
   }
 
   /** 大文字小文字も含めて完全に一致する対象か。 */

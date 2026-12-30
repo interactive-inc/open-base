@@ -1,3 +1,4 @@
+import { RoleBindingAssignmentService } from "@open-base/core/system/authorization/domain/services/role-binding-assignment.service"
 import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
@@ -106,10 +107,9 @@ export class SystemAccountProvisioning {
       return false
     }
 
-    return (
-      authorization.permissionKeys.has("system:admin") ||
-      (authorization.permissionKeys.has("iam:write") &&
-        role.permissionKeys.every((permission) => authorization.permissionKeys.has(permission)))
+    return new RoleBindingAssignmentService().coversInitialPermissions(
+      authorization.permissionKeys,
+      role.permissionKeys,
     )
   }
 

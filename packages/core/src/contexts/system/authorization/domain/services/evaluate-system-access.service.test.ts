@@ -70,3 +70,44 @@ describe("EvaluateSystemAccessService.evaluate", () => {
     ).toBe("authority_required")
   })
 })
+
+test("対象なしの有無の確認と、指定した対象での操作を混同しない", () => {
+  const check = {
+    ...baseInput,
+    permissionKeys: new Set<string>(),
+    scopedPermissionKeys: new Map([
+      ["scope:1", new Set(["record:write"])],
+      ["scope:2", new Set(["system:admin"])],
+    ]),
+  }
+  expect(evaluateSystemAccessService.permissionDecision({ ...check, resourceScope: null })).toBe(
+    "allowed",
+  )
+  expect(evaluateSystemAccessService.permissionDecision(check)).toBe("allowed")
+  expect(
+    evaluateSystemAccessService.permissionDecision({ ...check, resourceScope: "scope:2" }),
+  ).toBe("scope_denied")
+  expect(
+    evaluateSystemAccessService.permissionDecision({
+      ...check,
+      requiredPermission: "record:delete",
+    }),
+  ).toBe("permission_denied")
+  expect(evaluateSystemAccessService.evaluate({ ...check, field: "private" }).reason).toBe(
+    "field_denied",
+  )
+  expect(
+    evaluateSystemAccessService.evaluate({
+      ...check,
+      evaluatedAt: new Date(NaN),
+      permissionKeys: new Set(["system:admin"]),
+    }).reason,
+  ).toBe("invalid_context")
+  expect(
+    evaluateSystemAccessService.evaluate({
+      ...check,
+      permissionKeys: new Set(["system:admin"]),
+      authorityEvidence: null,
+    }).reason,
+  ).toBe("authority_required")
+})

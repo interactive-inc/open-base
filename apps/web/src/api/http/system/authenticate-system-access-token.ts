@@ -3,9 +3,11 @@ import { ResolveBearerPrincipal } from "@open-base/core/system/authorization/int
 import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
 import { SystemInvalidSessionError, SystemSessionUnavailableError } from "@/api/http/system/errors"
 import { systemFactory } from "@/api/http/system/system-factory"
-import { readBearerAuthorization } from "@/api/http/system/bearer-authorization"
+import { BearerAuthorizationService } from "@open-base/core/system/authorization/domain/services/bearer-authorization.service"
 import { SystemServiceBindingAccountChannel } from "@/api/http/system/system-service-binding-account-channel"
 import type { Context } from "hono"
+
+const bearer = new BearerAuthorizationService()
 
 /**
  * Service Binding RPCが検証済みの主体を渡したときは、Authorization headerを読まずにそれを使う。
@@ -26,7 +28,7 @@ async function authenticate(
     return await principals.execute({ env: c.env, credential: { signedInSession }, now })
   }
 
-  const authorization = readBearerAuthorization(c.req.header("authorization"))
+  const authorization = bearer.read(c.req.header("authorization"))
   if (authorization.kind !== "token") {
     throw new SystemInvalidSessionError()
   }

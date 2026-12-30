@@ -1,6 +1,9 @@
+import { AccountLifecycleService } from "@open-base/core/system/identity/domain/services/account-lifecycle.service"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidAccountError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
+
+const lifecycle = new AccountLifecycleService()
 
 const propsSchema = z
   .object({
@@ -49,17 +52,10 @@ export class AccountEntity {
       return new InvalidAccountError("invalid_shape", parsed.error)
     }
 
-    if (parsed.data.updatedAt.getTime() < parsed.data.createdAt.getTime()) {
-      return new InvalidAccountError("update_before_creation")
-    }
+    const rejected = lifecycle.rejection(parsed.data)
 
-    if (
-      parsed.data.closedAt !== null &&
-      (parsed.data.status !== "suspended" ||
-        parsed.data.closedAt.getTime() < parsed.data.createdAt.getTime() ||
-        parsed.data.closedAt.getTime() !== parsed.data.updatedAt.getTime())
-    ) {
-      return new InvalidAccountError("invalid_closed_state")
+    if (rejected !== null) {
+      return new InvalidAccountError(rejected)
     }
 
     return new AccountEntity(parsed.data)
@@ -97,73 +93,33 @@ export class AccountEntity {
   }
 
   lock(at: Date): AccountEntity | InvalidAccountError {
-    if (this.status === "suspended") {
-      return this.withSameState(at)
-    }
-
     return this.withStatus("locked", at)
   }
 
-  private withStatus(status: Props["status"], at: Date): AccountEntity | InvalidAccountError {
-    if (status === this.status) {
-      return this.withSameState(at)
+  private withStatus(change: Props["status"], at: Date): AccountEntity | InvalidAccountError {
+    const decision = lifecycle.decide({
+      status: this.status,
+      tokenVersion: this.tokenVersion,
+      closed: this.#closedAtEpochMilliseconds !== null,
+      updatedAtMs: this.#updatedAtEpochMilliseconds,
+      change,
+      at,
+    })
+
+    if (decision === "unchanged") {
+      return this
     }
 
-    return this.withSecurityChange(status, at)
-  }
-
-  private withSameState(at: Date): AccountEntity | InvalidAccountError {
-    const timeError = this.getTransitionTimeError(at)
-
-    return timeError ?? this
-  }
-
-  private withSecurityChange(
-    status: Props["status"],
-    at: Date,
-  ): AccountEntity | InvalidAccountError {
-    const timeError = this.getTransitionTimeError(at)
-
-    if (timeError !== null) {
-      return timeError
-    }
-
-    if (this.tokenVersion === Number.MAX_SAFE_INTEGER) {
-      return new InvalidAccountError("token_version_exhausted")
+    if (typeof decision === "string") {
+      return new InvalidAccountError(decision)
     }
 
     return AccountEntity.create({
-      ...this.toProps(),
-      status,
-      tokenVersion: this.tokenVersion + 1,
+      id: this.id,
+      createdAt: this.createdAt,
+      closedAt: this.closedAt,
+      ...decision,
       updatedAt: at,
     })
-  }
-
-  private getTransitionTimeError(at: Date): InvalidAccountError | null {
-    if (this.#closedAtEpochMilliseconds !== null) {
-      return new InvalidAccountError("account_closed")
-    }
-
-    if (!Number.isFinite(at.getTime())) {
-      return new InvalidAccountError("invalid_shape")
-    }
-
-    if (at.getTime() < this.#updatedAtEpochMilliseconds) {
-      return new InvalidAccountError("transition_before_last_update")
-    }
-
-    return null
-  }
-
-  private toProps(): Props {
-    return {
-      id: this.id,
-      status: this.status,
-      tokenVersion: this.tokenVersion,
-      closedAt: this.closedAt,
-      createdAt: this.createdAt,
-      updatedAt: this.updatedAt,
-    }
   }
 }

@@ -1,3 +1,4 @@
+import { DelegatedRequestPolicyService } from "@open-base/core/system/authorization/domain/services/delegated-request-policy.service"
 import type { Bindings } from "@/bindings"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { ResolveServiceBindingAccount } from "@open-base/core/system/identity/interface/queries/resolve-service-binding-account"
@@ -33,20 +34,7 @@ type Props = Readonly<{
   input: unknown
 }>
 
-const MAX_PATH_LENGTH = 2_048
-const MAX_QUERY_ENTRIES = 100
-const MAX_REQUEST_BODY_BYTES = 1_000_000
-const MAX_RESPONSE_BODY_BYTES = 1_000_000
-
-/**
- * 認証済み主体から別の資格情報を発行する経路。RPCで受理したtokenを、
- * HTTPやブラウザで使える長命の資格情報へ変えさせないため、RPCからは呼ばせない。
- */
-const CREDENTIAL_ISSUING_PATHS: ReadonlySet<string> = new Set([
-  "/system/browser-login-codes",
-  "/system/oauth/authorizations",
-  "/system/oauth/mcp-grants",
-])
+const policy = new DelegatedRequestPolicyService()
 
 const rejected: ServiceBindingRequestResult = Object.freeze({ ok: false, reason: "rejected" })
 const unavailable: ServiceBindingRequestResult = Object.freeze({
@@ -56,50 +44,18 @@ const unavailable: ServiceBindingRequestResult = Object.freeze({
 
 const inputSchema = z.strictObject({
   method: z.enum(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]),
-  path: z.string().min(1).max(MAX_PATH_LENGTH),
-  query: z.record(z.string().min(1).max(200), z.string().max(2_000)).optional(),
+  path: z.string().min(1).max(DelegatedRequestPolicyService.maxPathLength),
+  query: z
+    .record(
+      z.string().min(1).max(DelegatedRequestPolicyService.maxQueryKeyLength),
+      z.string().max(DelegatedRequestPolicyService.maxQueryValueLength),
+    )
+    .optional(),
   body: z.unknown().optional(),
   idempotencyKey: z.uuid().lowercase().optional(),
 })
 
 type Input = z.output<typeof inputSchema>
-
-/** 先頭が `/` の絶対pathで、scheme・host・`.`/`..`・query・fragment・制御文字を含まないか。 */
-function isSafePath(path: string): boolean {
-  if (!path.startsWith("/") || path.startsWith("//")) {
-    return false
-  }
-  if (/[\\?#\s\p{Cc}]/u.test(path)) {
-    return false
-  }
-  for (const segment of path.split("/")) {
-    const decoded = decodePathSegment(segment)
-    if (decoded === null || decoded === "." || decoded === ".." || decoded.includes("/")) {
-      return false
-    }
-  }
-  return new URL(path, "http://localhost").pathname === path
-}
-
-function decodePathSegment(segment: string): string | null {
-  try {
-    return decodeURIComponent(segment)
-  } catch {
-    return null
-  }
-}
-
-/**
- * routerは百分率符号化を戻してから経路を選ぶため、戻した綴りで比べる。
- * 大文字小文字と末尾の `/` の違いも同じ経路として扱う。
- */
-function isCredentialIssuingPath(path: string): boolean {
-  const decoded = path
-    .split("/")
-    .map((segment) => decodePathSegment(segment) ?? segment)
-    .join("/")
-  return CREDENTIAL_ISSUING_PATHS.has(decoded.replace(/\/+$/u, "").toLowerCase())
-}
 
 /** queryの件数を、各項目を検証する前に数える。 */
 function hasTooManyQueryEntries(input: unknown): boolean {
@@ -109,7 +65,7 @@ function hasTooManyQueryEntries(input: unknown): boolean {
   return (
     typeof input.query === "object" &&
     input.query !== null &&
-    Object.keys(input.query).length > MAX_QUERY_ENTRIES
+    Object.keys(input.query).length > DelegatedRequestPolicyService.maxQueryEntries
   )
 }
 
@@ -126,7 +82,10 @@ function toRequestBody(input: Input): string | null | Error {
     if (serialized === undefined) {
       return new Error("body is not serializable")
     }
-    if (new TextEncoder().encode(serialized).byteLength > MAX_REQUEST_BODY_BYTES) {
+    if (
+      new TextEncoder().encode(serialized).byteLength >
+      DelegatedRequestPolicyService.maxRequestBodyBytes
+    ) {
       return new Error("body is too large")
     }
     return serialized
@@ -171,7 +130,7 @@ async function readLimitedBody(
     if (chunk.done) {
       break
     }
-    const remaining = MAX_RESPONSE_BODY_BYTES - total.bytes
+    const remaining = DelegatedRequestPolicyService.maxResponseBodyBytes - total.bytes
     if (chunk.value.byteLength > remaining) {
       chunks.push(chunk.value.subarray(0, remaining))
       total.bytes += remaining
@@ -264,7 +223,7 @@ export async function executeServiceBindingRequest(
   if (!input.success) {
     return rejected
   }
-  if (!isSafePath(input.data.path) || isCredentialIssuingPath(input.data.path)) {
+  if (!policy.allowsPath(input.data.path)) {
     return rejected
   }
   const body = toRequestBody(input.data)

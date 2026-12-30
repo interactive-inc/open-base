@@ -5,22 +5,26 @@ type SystemAuthorityEvidence = Readonly<{
   version: string
 }>
 
-type SystemAccessPolicyInput = Readonly<{
+type PermissionCheck = Readonly<{
   permissionKeys: ReadonlySet<string>
   scopedPermissionKeys: ReadonlyMap<string, ReadonlySet<string>>
   requiredPermission: string
   resourceScope: string | null
-  field: string | null
-  allowedFields: ReadonlySet<string> | null
-  purpose: string | null
-  allowedPurposes: ReadonlySet<string> | null
-  validFrom: Date | null
-  validUntil: Date | null
-  evaluatedAt: Date
-  authorityEvidence: SystemAuthorityEvidence | null
-  authorityRequired: boolean
-  separationOfDutiesSatisfied: boolean
 }>
+
+type SystemAccessPolicyInput = PermissionCheck &
+  Readonly<{
+    field: string | null
+    allowedFields: ReadonlySet<string> | null
+    purpose: string | null
+    allowedPurposes: ReadonlySet<string> | null
+    validFrom: Date | null
+    validUntil: Date | null
+    evaluatedAt: Date
+    authorityEvidence: SystemAuthorityEvidence | null
+    authorityRequired: boolean
+    separationOfDutiesSatisfied: boolean
+  }>
 
 type SystemAccessPolicyReason =
   | "allowed"
@@ -48,24 +52,24 @@ export class EvaluateSystemAccessService {
     return Object.freeze({ allowed, reason, authorityEvidence })
   }
 
-  private hasTechnicalPermission(input: SystemAccessPolicyInput): boolean {
-    return (
-      input.permissionKeys.has("system:admin") || input.permissionKeys.has(input.requiredPermission)
-    )
-  }
-
-  private hasAnyPermission(input: SystemAccessPolicyInput): boolean {
-    if (this.hasTechnicalPermission(input)) {
-      return true
+  /** 対象を指定しないときは、いずれかの対象に権限があるかを調べる。全体への付与には変えない。 */
+  permissionDecision(input: PermissionCheck): "allowed" | "permission_denied" | "scope_denied" {
+    if (
+      input.permissionKeys.has("system:admin") ||
+      input.permissionKeys.has(input.requiredPermission) ||
+      (input.resourceScope !== null &&
+        input.scopedPermissionKeys.get(input.resourceScope)?.has(input.requiredPermission))
+    ) {
+      return "allowed"
     }
 
     for (const permissions of input.scopedPermissionKeys.values()) {
       if (permissions.has(input.requiredPermission)) {
-        return true
+        return input.resourceScope === null ? "allowed" : "scope_denied"
       }
     }
 
-    return false
+    return "permission_denied"
   }
 
   /** 技術権限・scope・条件・authority evidenceを一つのfail-closed判定へ統合する。 */
@@ -78,16 +82,10 @@ export class EvaluateSystemAccessService {
       return this.decision(false, "invalid_context", null)
     }
 
-    if (!this.hasAnyPermission(input)) {
-      return this.decision(false, "permission_denied", null)
-    }
+    const permission = this.permissionDecision(input)
 
-    if (
-      !this.hasTechnicalPermission(input) &&
-      input.resourceScope !== null &&
-      !input.scopedPermissionKeys.get(input.resourceScope)?.has(input.requiredPermission)
-    ) {
-      return this.decision(false, "scope_denied", null)
+    if (permission !== "allowed") {
+      return this.decision(false, permission, null)
     }
 
     if (
