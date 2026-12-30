@@ -50,6 +50,7 @@ type ValidationState = {
 }
 
 type AuditJsonWriter = {
+  readonly maxBytes: number
   byteLength: number
   chunks: string[]
 }
@@ -336,7 +337,7 @@ export class StableSystemAuditJsonValue {
   }
 
   private static remainingAuditJsonBytes(writer: AuditJsonWriter): number {
-    return maximumAuditJsonBytes - writer.byteLength
+    return writer.maxBytes - writer.byteLength
   }
 
   private static writeAuditJsonChunk(writer: AuditJsonWriter, chunk: string): void {
@@ -477,9 +478,19 @@ export class StableSystemAuditJsonValue {
     Object.freeze(this)
   }
 
-  static create(value: unknown): StableSystemAuditJsonValue | null | SystemAuditJsonError {
+  /** 保存先に合わせて、伏せ字にした後の UTF-8 の上限をこの呼び出しだけ小さくできる。 */
+  static create(
+    value: unknown,
+    options?: Readonly<{ maxBytes: number }>,
+  ): StableSystemAuditJsonValue | null | SystemAuditJsonError {
     if (value === null) {
       return null
+    }
+
+    const maxBytes = options === undefined ? maximumAuditJsonBytes : options.maxBytes
+
+    if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) {
+      return StableSystemAuditJsonValue.payloadTooLarge()
     }
 
     try {
@@ -492,7 +503,11 @@ export class StableSystemAuditJsonValue {
 
       StableSystemAuditJsonValue.validateValue(value, 0, state)
 
-      const writer: AuditJsonWriter = { byteLength: 0, chunks: [] }
+      const writer: AuditJsonWriter = {
+        maxBytes: Math.min(maxBytes, maximumAuditJsonBytes),
+        byteLength: 0,
+        chunks: [],
+      }
 
       StableSystemAuditJsonValue.serializeValue(value, state, writer)
 
