@@ -61,10 +61,9 @@ export class ConsolidateCompanyProcedureCandidatesService {
     type Evidence = Props<Person, Account>["matches"][number]["provenance"]
 
     const byEmployee = new Map<Person, Map<Account, Evidence[]>>()
-    const offset = props.step.approvers.length
 
     for (const match of props.matches) {
-      const primary = match.provenance.selector_index < offset
+      const primary = match.provenance.selector_index < props.step.approvers.length
 
       if (primary !== (source === "primary") || props.excludedEmployeeIds?.has(match.employeeId)) {
         continue
@@ -78,7 +77,7 @@ export class ConsolidateCompanyProcedureCandidatesService {
           ? match.provenance
           : {
               ...match.provenance,
-              selector_index: match.provenance.selector_index - offset,
+              selector_index: match.provenance.selector_index - props.step.approvers.length,
             },
       )
 
