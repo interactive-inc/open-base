@@ -1,3 +1,4 @@
+import { splitPage } from "@open-base/core/lib/utils"
 import { UnavailableError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { DefinitionImpactService } from "@open-base/core/app/collection/domain/services/definition-impact.service"
@@ -76,10 +77,10 @@ export class InspectApplication {
       )
 
       const batch = await database.batch<HistoryRow>([...props.guards, history, ...audit])
-      const rows = batch[props.guards.length]!.results
+      const page = splitPage(batch[props.guards.length]!.results, props.query.limit)
 
       return {
-        history: rows.slice(0, props.query.limit).map((row) => ({
+        history: page.items.map((row) => ({
           sequence: row.sequence,
           commandId: row.command_id,
           actor: JSON.parse(row.actor_json),
@@ -89,7 +90,7 @@ export class InspectApplication {
           effectiveAt: row.effective_at,
           snapshot: JSON.parse(row.snapshot_json),
         })),
-        before: rows.length > props.query.limit ? rows[props.query.limit - 1]!.sequence : null,
+        before: page.nextAfter?.sequence ?? null,
       }
     }
 
@@ -143,7 +144,9 @@ export class InspectApplication {
       }
     }
 
-    const apps = rows.slice(0, props.query.limit).flatMap((row) => {
+    const page = splitPage(rows, props.query.limit)
+
+    const apps = page.items.flatMap((row) => {
       const app = AppDefinitionValue.restore(row.definition_json)
 
       const collections = app.collections
@@ -168,7 +171,7 @@ export class InspectApplication {
 
     return {
       apps,
-      after: rows.length > props.query.limit ? rows[props.query.limit - 1]!.app_id : null,
+      after: page.nextAfter?.app_id ?? null,
     }
   }
 }

@@ -7,6 +7,7 @@ import {
   omitKeys,
   parentMapHasCycle,
   sameJson,
+  splitPage,
 } from "@open-base/core/lib/utils"
 
 test("指定のキーだけを除いて、残したキーの順序と値を保つ", () => {
@@ -113,4 +114,33 @@ test("開始は含み、終了・取消は含まない", () => {
   expect(isEffectiveAt(15, 5, 15, null)).toBe(false)
   expect(isEffectiveAt(7, 5, 15, 7)).toBe(false)
   expect(isEffectiveAt(NaN, 5, null, null)).toBe(false)
+})
+
+test("先読みした行は次のページに残し、最後のページには起点を返さない", () => {
+  const rows = Object.freeze([{ id: 1 }, { id: 2 }, { id: 3 }])
+  for (const limit of [1, 2, 3, 4]) {
+    const page = splitPage(rows, limit)
+    expect(page.items).toEqual(rows.slice(0, limit))
+    expect(page.nextAfter).toBe(limit < rows.length ? rows[limit - 1] : null)
+    if (limit >= rows.length) {
+      expect(page.items).toBe(rows)
+    }
+  }
+  expect(splitPage([], 2)).toEqual({ items: [], nextAfter: null })
+  expect(rows).toHaveLength(3)
+})
+
+test("ミリ秒の入力でも日付境界は同じで、ゼロや負の時刻も扱える", () => {
+  for (const timestamp of [
+    -1,
+    0,
+    Date.parse("2028-02-29T14:59:59.999Z"),
+    Date.parse("2028-02-29T15:00:00Z"),
+  ]) {
+    for (const zone of ["Asia/Tokyo", { offsetMinutes: 540 }, { offsetMinutes: -30 }]) {
+      expect(calendarDate(timestamp, zone)).toBe(
+        calendarDate(new Date(timestamp).toISOString(), zone),
+      )
+    }
+  }
 })

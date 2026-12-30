@@ -1,3 +1,4 @@
+import { splitPage } from "@open-base/core/lib/utils"
 import { UnavailableError, ApplicationError, NotFoundError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompileRecordSearch } from "@open-base/core/app/collection/interface/queries/compile-record-search"
@@ -106,7 +107,7 @@ export class SearchRecords {
     const statement = toD1Statement(this.c.env.DB, search)
     const batch = await this.c.env.DB.batch<Row>([...props.guards, statement])
     const source = batch[props.guards.length]!
-    const rows = source.results
+    const page = splitPage(source.results, props.query.limit)
 
     props.observeSearch?.({
       rowsRead: source.meta.rows_read,
@@ -117,8 +118,8 @@ export class SearchRecords {
     const result = {
       version: publication.version,
       fields: [...prepared.fields.values()],
-      nextOffset: rows.length > props.query.limit ? props.query.offset + props.query.limit : null,
-      records: rows.slice(0, props.query.limit).map((row) => ({
+      nextOffset: page.nextAfter !== null ? props.query.offset + props.query.limit : null,
+      records: page.items.map((row) => ({
         recordId: row.record_id,
         ...(row.standard ? { standard: JSON.parse(row.standard) } : {}),
         ...(props.query.references ? { references: JSON.parse(row.expanded) } : {}),
@@ -142,7 +143,9 @@ export class SearchRecords {
       records: result.records.map((item, index) => ({
         recordId: item.recordId,
         revision: item.revision,
-        ...(props.extensionSource ? { standardRevision: rows[index]!.standard_revision! } : {}),
+        ...(props.extensionSource
+          ? { standardRevision: page.items[index]!.standard_revision! }
+          : {}),
       })),
     })
 
