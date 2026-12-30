@@ -18,7 +18,7 @@ export class ResolutionArticlesValue {
     .date()
     .refine((value) => value >= "1900-01-01", "date out of range")
 
-  /** Systemの添付の識別子と、受け取った内容のハッシュ。添付の実在と内容は確かめずに受け取ったまま残す。 */
+  /** Systemの添付の識別子と、内容のハッシュ。保存のときに、記録する人が預けた添付として確かめて紐付ける。 */
   private static readonly attachmentSchema = z.strictObject({
     attachment_id: z.uuid().lowercase(),
     sha256: z.string().regex(/^[0-9a-f]{64}$/u),

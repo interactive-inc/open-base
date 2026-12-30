@@ -1,4 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
@@ -111,7 +113,23 @@ export class CommitteeMeetingRepository {
     return row ? this.restore(row.snapshot_json) : null
   }
 
-  save(meeting: CommitteeMeetingEntity, key: string) {
+  /** 版を足し、前の版に無い議事録の原本を、記録する本人の添付として確かめて同じバッチで紐付ける。 */
+  async save(meeting: CommitteeMeetingEntity, key: string) {
+    const previous = await this.c.var.revisions.snapshot(
+      meetings,
+      { id: meeting.id, revision: meeting.baseRevision },
+      (stored) => this.restore(JSON.stringify(stored)),
+    )
+
+    const references = await new SystemAttachmentLinks(this.c).prepare({
+      attachments: [meeting.minutes],
+      kept: [previous?.minutes],
+    })
+
+    if (references instanceof ApplicationError) {
+      return references
+    }
+
     const command = {
       id: meeting.id,
       expected_revision: meeting.baseRevision,
@@ -127,7 +145,7 @@ export class CommitteeMeetingRepository {
       reason: meeting.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key })
+    return this.c.var.revisions.save(storage, { command, key, references })
   }
 
   /** 保存した版を読み戻す。 */

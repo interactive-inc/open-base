@@ -23,21 +23,32 @@ const querySchema = z
       .enum(["true", "false"])
       .default("false")
       .transform((value) => value === "true"),
+    /** 指定された本人が、権限なしで自分の指定だけを読む。 */
+    mine: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
     offset: z.coerce.number().int().min(0).default(0),
     limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .refine((query) => !query.history || query.id !== undefined)
 
-// @authorization permission - 在籍と指定の参照権限を検査し、指定の版を記録した人と時刻とともに返し、案の版には申請に回す本文を添え、通報の中身は含めない
+// @authorization permission - 在籍と指定の参照権限を検査し、`mine` のときは権限ではなく指定された本人の指定だけに絞り、指定の版を記録した人と時刻とともに返し、案の版には申請に回す本文を添え、通報の中身は含めない
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await requireWhistleblowingManager(c, "whistleblowing:designation:read")
+    const { mine, ...query } = c.req.valid("query")
+    const actor = await requireWhistleblowingManager(
+      c,
+      mine ? "designee" : "whistleblowing:designation:read",
+    )
     const context = withRevisionAccess(c, actor)
-    const query = c.req.valid("query")
     const whistleblowingDesignationRepository = new WhistleblowingDesignationRepository(context)
-    const data = await whistleblowingDesignationRepository.list(query)
+    const data = await whistleblowingDesignationRepository.list({
+      ...query,
+      ...(mine ? { employee_id: actor.employeeId ?? "" } : {}),
+    })
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -57,7 +68,7 @@ export const POST = factory.createHandlers(
     }
     const actor = await requireWhistleblowingManager(
       c,
-      command.change.type === "acknowledged" ? "acknowledge" : "whistleblowing:designation:write",
+      command.change.type === "acknowledged" ? "designee" : "whistleblowing:designation:write",
     )
     const context = withRevisionAccess(c, actor)
     const designationsRepository = new WhistleblowingDesignationRepository(context)

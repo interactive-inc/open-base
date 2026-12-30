@@ -4,6 +4,7 @@ import type { HealthRecordValue } from "@open-base/core/safety/health/domain/val
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
+import { attachFile } from "@tests/attach-file"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { RecordHealthRecord } from "@open-base/core/safety/health/application/record-health-record"
 import {
@@ -41,6 +42,13 @@ async function setup(keys = keysOf(1)) {
     )
     .bind(accountId)
     .run()
+  const attach = (file?: ReturnType<typeof checkupOf>["result"]) =>
+    attachFile(db, { accountId, at: new Date("2027-04-10T00:00:00Z") }, file)
+  // 架空の原本を、記録する担当者が預けた添付にする。
+  await attach(checkupOf().result)
+  await attach(interviewOf().result)
+  await attach(resultOf().result)
+  await attach(resultOf().consent.evidence)
   const audited: string[] = []
   /** 主体、資格を確かめる文、要求を持つ実行環境。Systemの監査を求められたら記録する。 */
   const c = withRevisionAccess(createContext(db), {
@@ -116,7 +124,7 @@ async function setup(keys = keysOf(1)) {
         snapshotJson,
       )
       .run()
-  return { c, db, accountId, audited, handler, all, record, rows, insert, insertRaw }
+  return { c, db, accountId, attach, audited, handler, all, record, rows, insert, insertRaw }
 }
 
 test("記録と読み取りを閲覧の記録に識別子と版だけで残し、中身と原本を写さない", async () => {
@@ -342,9 +350,13 @@ test("保存した版は理由、所見、意見、措置を平文で持たず�
 })
 
 test("ほかの行の封筒を移した版は開けず、読み取りも書き込みも断る", async () => {
-  const { c, record, all, db, accountId } = await setup()
+  const { c, record, all, db, accountId, attach } = await setup()
   const first = checkupOf({ abnormal_finding: true })
-  const second = checkupOf({ id: crypto.randomUUID(), employee_id: crypto.randomUUID() })
+  const second = checkupOf({
+    id: crypto.randomUUID(),
+    employee_id: crypto.randomUUID(),
+    result: await attach(),
+  })
   await record(first)
   await record(second)
   const [source] = (
@@ -382,7 +394,7 @@ test("ほかの行の封筒を移した版は開けず、読み取りも書き�
 })
 
 test("鍵が無いか違えば、書き込みを断り、読み取りは平文を返さず失敗を返す", async () => {
-  const { c, record, handler, rows } = await setup()
+  const { c, record, handler, rows, attach } = await setup()
   const checkup = checkupOf({ abnormal_finding: true })
   await record(checkup)
   const before = await rows("SELECT count(*) AS total FROM health_access_events")
@@ -407,7 +419,7 @@ test("鍵が無いか違えば、書き込みを断り、読み取りは平文�
   // 鍵が無ければ、新しい記録も書かない。形の正しい別の鍵は今の鍵と見分けられないので、新しい記録はその鍵で書かれる。
   expect(
     await record(
-      checkupOf({ id: crypto.randomUUID() }),
+      checkupOf({ id: crypto.randomUUID(), result: await attach() }),
       handler(["checkup"], JsonSealer.fromEnv(undefined, "HEALTH_RECORD_KEYS")),
     ),
   ).toMatchObject({ constructor: UnavailableError, code: "health_record_content_unavailable" })

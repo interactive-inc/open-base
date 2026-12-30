@@ -1,4 +1,5 @@
-import { UnavailableError } from "@open-base/core/lib/errors"
+import { ApplicationError, UnavailableError } from "@open-base/core/lib/errors"
+import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { hasUniqueKeys, omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
@@ -434,8 +435,31 @@ export class HealthRecordRepository {
   /**
    * 版を足し、同じバッチで閲覧の記録に識別子と版を残す。Systemの監査には残さない。
    * 理由、異常の所見の有無、意見、措置を暗号化できなければ書かずに `health_record_content_unavailable` を返す。
+   * 前の版に無い原本は、記録する担当者の添付として確かめて同じバッチで紐付ける。意見の原本は封筒の中にあるので、
+   * 前の版を開いて比べる。
    */
   async save(record: HealthRecordEntity, key: string, contents: JsonSealer) {
+    const stored = await this.c.var.revisions.snapshot(
+      records,
+      { id: record.id, revision: record.baseRevision },
+      (snapshot) => ({ revision: record.baseRevision, snapshot_json: JSON.stringify(snapshot) }),
+    )
+
+    const previous = stored && (await this.restore(contents, stored))
+
+    if (previous instanceof ApplicationError) {
+      return previous
+    }
+
+    const references = await new SystemAttachmentLinks(this.c).prepare({
+      attachments: record.documents,
+      kept: previous?.documents,
+    })
+
+    if (references instanceof ApplicationError) {
+      return references
+    }
+
     // 項目の順序は形の宣言の順に揃える。再送の比べ合わせは、開いた版と文字列で比べる。
     const snapshot = rowSchema.parse({
       id: record.id,
@@ -448,14 +472,14 @@ export class HealthRecordRepository {
 
     const plain = Object.keys(snapshot).filter((name) => !SEALED.includes(name))
 
-    const stored = await contents.sealRecord(
+    const sealed = await contents.sealRecord(
       snapshot,
       plain,
       this.bindingOf(record.id, record.revision),
     )
 
-    if (stored instanceof Error) {
-      return this.contentUnavailable(stored)
+    if (sealed instanceof Error) {
+      return this.contentUnavailable(sealed)
     }
 
     const expected = JSON.stringify(snapshot)
@@ -476,8 +500,9 @@ export class HealthRecordRepository {
       .save(
         { table: records, target: "health_record" },
         {
-          command: stored as { id: string; expected_revision: number },
+          command: sealed as { id: string; expected_revision: number },
           key,
+          references,
           same: async (prior) => {
             const opened = await this.open(contents, prior)
 

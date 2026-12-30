@@ -1,4 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -64,8 +66,27 @@ export class ResolutionArticlesRepository {
     }
   }
 
-  save(record: ResolutionArticlesEntity, key: string) {
-    return this.c.var.revisions.save(storage, { command: this.toRow(record), key })
+  /** 版を足し、前の版に無い定款の写しを、記録する本人の添付として確かめて同じバッチで紐付ける。 */
+  async save(record: ResolutionArticlesEntity, key: string) {
+    const previous = await this.c.var.revisions.snapshot(
+      articles,
+      {
+        id: ResolutionArticlesValue.RESOLUTION_ARTICLES_ID,
+        revision: record.version.expected_revision,
+      },
+      (stored) => this.restore(stored),
+    )
+
+    const references = await new SystemAttachmentLinks(this.c).prepare({
+      attachments: [record.version.document],
+      kept: [previous?.version.document],
+    })
+
+    if (references instanceof ApplicationError) {
+      return references
+    }
+
+    return this.c.var.revisions.save(storage, { command: this.toRow(record), key, references })
   }
 
   private toRow(record: ResolutionArticlesEntity): z.infer<typeof rowSchema> {

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { attachFile } from "@tests/attach-file"
 import { employedApiFixture } from "@tests/employed-api"
 import { requestChannel } from "@/lib/request-channel"
 import { createCompanyAssignmentResourceTestContext } from "@tests/company/company-assignment-resource.test-support"
@@ -18,7 +19,6 @@ const everything = [
   "shareholder:read",
   "shareholder:write",
 ]
-const sha256 = "c".repeat(64)
 
 type Json = Record<string, unknown>
 
@@ -35,6 +35,10 @@ async function setup(permissions = everything, features = "resolution,shareholde
   }
   const company = { writeRevision }
   const { call, db, fixture } = api
+  const owner = { accountId: api.person.accountId, at: fixture.at }
+  // 議事録の原本と、全員が署名した一つの書類。同じ会議の版と署名は、同じ書類を指せる。
+  const original = await attachFile(db, owner)
+  const signed = await attachFile(db, owner)
   type Options = { key?: string; enabled?: string }
   const send = (path: string, body?: unknown, options: Options = {}) =>
     call(path, body, options.key, options.enabled)
@@ -227,7 +231,7 @@ async function setup(permissions = everything, features = "resolution,shareholde
     statements: null,
     author_attendee_id: meeting.attendees[0]!.id,
     notes: null,
-    original: { attachment_id: "0190005f-0000-7000-8000-00000000a001", sha256 },
+    original,
     correction_reason: null,
     ...extra,
   })
@@ -244,8 +248,7 @@ async function setup(permissions = everything, features = "resolution,shareholde
     attendee_id: attendeeId,
     method: "electronic_signature",
     verification: {
-      attachment_id: crypto.randomUUID(),
-      sha256,
+      ...signed,
       outcome: "verified",
       verifier: "Example signature service",
       verified_at: "2026-06-26T09:00:00+09:00",
@@ -279,6 +282,7 @@ async function setup(permissions = everything, features = "resolution,shareholde
   }
   return {
     ...api,
+    signed,
     company,
     person,
     term,
@@ -722,7 +726,7 @@ test("議題の結果は人の本人だけが開催した会議の議題に記�
 })
 
 test("取締役会の決議の省略は定款の定めを求め、全員の同意で最後に届いた同意の日時を決議の日時にする", async () => {
-  const { ok, failure, send, db } = await setup()
+  const { ok, failure, send, db, signed } = await setup()
   const proposal = {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -774,7 +778,7 @@ test("取締役会の決議の省略は定款の定めを求め、全員の同�
     kind: "consent",
     declared_at: declaredAt,
     form: "electronic",
-    document: { attachment_id: crypto.randomUUID(), sha256 },
+    document: signed,
     note: null,
     ...extra,
   })
@@ -818,6 +822,33 @@ test("取締役会の決議の省略は定款の定めを求め、全員の同�
   await expect(
     db.prepare("UPDATE resolution_written_consents SET snapshot_json = '{}'").run(),
   ).rejects.toThrow()
+})
+
+test("議事録の原本と、全員が署名した書類は会議に紐付き、別の会議の議事録と署名には使えない", async () => {
+  const { ok, failure, db, signed, minutesOf, signatureOf, heldWithResults } = await setup()
+  const [meeting, other] = [await heldWithResults(), await heldWithResults()]
+  const draft = minutesOf(meeting)
+  await ok(`${meetings}/${meeting.id}/minutes`, draft)
+  for (const attendee of meeting.attendees) {
+    await ok(`${meetings}/${meeting.id}/signatures`, signatureOf(meeting, String(attendee.id), 1))
+  }
+  const unlinked = await db
+    .prepare("SELECT count(*) AS total FROM system_attachments WHERE status <> 'linked'")
+    .first<number>("total")
+  expect(unlinked).toBe(0)
+  const refused = { status: 409, message: "record_attachment_invalid" }
+  expect(await failure(`${meetings}/${other.id}/minutes`, minutesOf(other))).toEqual(refused)
+  await ok(`${meetings}/${other.id}/minutes`, minutesOf(other, { original: null }))
+  const signature = signatureOf(other, String(other.attendees[0]!.id), 1)
+  expect(await failure(`${meetings}/${other.id}/signatures`, signature)).toEqual(refused)
+  // 前の署名と同じファイルでも、ハッシュが違えば受け付けない。
+  const altered = { ...signature.verification, ...signed, sha256: "0".repeat(64) }
+  expect(
+    await failure(`${meetings}/${meeting.id}/signatures`, {
+      ...signatureOf(meeting, String(meeting.attendees[0]!.id), 1),
+      verification: altered,
+    }),
+  ).toEqual(refused)
 })
 
 test("監査役の異議があれば決議にせず、意思表示のある提案は内容を変えずに取り下げるだけ", async () => {

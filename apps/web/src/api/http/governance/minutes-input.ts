@@ -6,7 +6,7 @@ const revisionSchema = z.number().int().min(0).max(2147483646)
 
 const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/u)
 
-/** Systemの添付の識別子と、受け取った内容のハッシュ。添付の実在と内容は確かめずに受け取ったまま残す。 */
+/** Systemの添付の識別子と、内容のハッシュ。保存のときに、記録する人が預けた添付として確かめて紐付ける。 */
 const attachmentSchema = z.strictObject({ attachment_id: idSchema, sha256: sha256Schema })
 
 const text = (max: number) => z.string().trim().min(1).max(max)

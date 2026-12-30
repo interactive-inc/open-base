@@ -143,6 +143,19 @@ export class HealthRecordEntity {
     }).retainUntil
   }
 
+  /** 原本の添付。結果、医師の意見、集団分析、同意の書類。 */
+  get documents() {
+    switch (this.details.type) {
+      case "checkup":
+      case "interview":
+        return [this.details.result, this.details.opinion?.document]
+      case "stress_check_round":
+        return [this.details.group_analysis]
+      case "stress_check_result":
+        return [this.details.consent.evidence, this.details.result]
+    }
+  }
+
   /** 同じ内容の要求か。冪等キーの再送を見分けるために使う。 */
   isSameAs(command: HealthRecordValue) {
     return sameJson(this, HealthRecordEntity.from(command))

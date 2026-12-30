@@ -1,6 +1,8 @@
 import { z } from "zod"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
 import { sql } from "drizzle-orm"
 import { incidentReports as reports } from "@open-base/core/database/schema/compliance/incident"
 import { IncidentReportChange } from "@open-base/core/compliance/incident/domain/values/incident-report-change.value"
@@ -118,8 +120,22 @@ export class IncidentReportRepository {
     }
   }
 
-  /** `incidentRevision` は記録の前に読んだ事故の版。その版が最新のままであることを、保存と同じバッチで確かめる。 */
-  save(report: IncidentReportEntity, key: string, incidentRevision: number) {
+  /**
+   * `incidentRevision` は記録の前に読んだ事故の版。その版が最新のままであることを、保存と同じバッチで確かめる。
+   * 送った書類の添付も同じバッチで紐付け、訂正の記録は、訂正する記録の書類をもう一度指せる。
+   */
+  async save(report: IncidentReportEntity, key: string, incidentRevision: number) {
+    const correction = report.correctsId ? await this.readCorrected(report.correctsId) : null
+
+    const links = await new SystemAttachmentLinks(this.c).prepare({
+      attachments: [report.content].filter((content) => content.type === "attachment"),
+      shared: [correction?.corrected?.content].filter((content) => content?.type === "attachment"),
+    })
+
+    if (links instanceof ApplicationError) {
+      return links
+    }
+
     const command = {
       id: report.id,
       expected_revision: 0 as const,
@@ -137,6 +153,7 @@ export class IncidentReportRepository {
       key,
       references: [
         new IncidentRepository(this.c).requireRevision(report.incidentId, incidentRevision),
+        ...links,
       ],
     })
   }

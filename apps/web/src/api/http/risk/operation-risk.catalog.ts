@@ -136,6 +136,7 @@ export const operationRiskCatalog = {
     level: "medium",
     variants: [{ match: { action: ["apply"] }, level: "high", approval: true }],
   },
+  "GET /attendance/totals": { feature: "attendance-shifts", level: "medium" },
   "GET /attendance/shifts": { feature: "attendance-shifts", level: "medium" },
   "POST /attendance/shifts": {
     feature: "attendance-shifts",

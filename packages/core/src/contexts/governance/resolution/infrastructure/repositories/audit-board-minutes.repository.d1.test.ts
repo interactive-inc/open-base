@@ -1,6 +1,7 @@
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { beforeAll, expect, test } from "vitest"
+import { attachFile } from "@tests/attach-file"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import { MeetingResolutionEntity } from "@open-base/core/governance/resolution/domain/entities/meeting-resolution.entity"
@@ -16,7 +17,7 @@ import {
   now,
   resolutionOf,
   saved,
-  signatureOf,
+  signatureOf as signatureFieldsOf,
   today,
 } from "@open-base/core/governance/resolution/test/resolution.test-support"
 import { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
@@ -79,7 +80,14 @@ test("監査役会の議事録は、出席した監査役の全員の検証で�
     revision: result.revision,
   }))
   expect(recordedResults).toHaveLength(2)
-  const draftCommand = minutesOf(command, { author_attendee_id: null })
+  // 原本と、監査役の全員が署名した一つの書類。
+  const original = await attachFile(db, { accountId, at: now })
+  const signed = await attachFile(db, { accountId, at: now })
+  const signatureOf = (attendeeId: string) => {
+    const fields = signatureFieldsOf(command, attendeeId, 1)
+    return { ...fields, verification: { ...fields.verification!, ...signed } }
+  }
+  const draftCommand = minutesOf(command, { author_attendee_id: null, original })
   const draft = saved(
     changeMinutes(null, draftCommand, {
       meeting: version,
@@ -93,21 +101,18 @@ test("監査役会の議事録は、出席した監査役の全員の検証で�
   const auditors = command.attendees.filter((attendee) => attendee.kind === "auditor")
   for (const auditor of auditors.slice(0, 2)) {
     const signature = saved(
-      MinutesSignatureEntity.record(
-        new MinutesSignatureValue(signatureOf(command, auditor.id, 1)),
-        {
-          minutes: draft,
-          meeting: version,
-          now,
-        },
-      ),
+      MinutesSignatureEntity.record(new MinutesSignatureValue(signatureOf(auditor.id)), {
+        minutes: draft,
+        meeting: version,
+        now,
+      }),
     )
     expect(await signatures.save(signature, crypto.randomUUID())).toMatchObject({ revision: 1 })
   }
 
   // 報告のために出席した台帳の外の人の署名は、データベースも受け付けない。
   const reporter = command.attendees.find((attendee) => attendee.kind === "other")!
-  const outsider = signatureOf(command, reporter.id, 1)
+  const outsider = signatureOf(reporter.id)
   await expect(
     db
       .prepare(
@@ -137,14 +142,11 @@ test("監査役会の議事録は、出席した監査役の全員の検証で�
   await expect(insertMinutes()).rejects.toThrow(/resolution_minutes_signatures_missing/)
 
   const last = saved(
-    MinutesSignatureEntity.record(
-      new MinutesSignatureValue(signatureOf(command, auditors[2]!.id, 1)),
-      {
-        minutes: draft,
-        meeting: version,
-        now,
-      },
-    ),
+    MinutesSignatureEntity.record(new MinutesSignatureValue(signatureOf(auditors[2]!.id)), {
+      minutes: draft,
+      meeting: version,
+      now,
+    }),
   )
   await signatures.save(last, crypto.randomUUID())
   const recorded = await signatures.readFor(command.id)

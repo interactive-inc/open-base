@@ -10,14 +10,17 @@ import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { shiftInputSchema } from "@/api/http/attendance/shift-input"
 import { ShiftRepository } from "@open-base/core/attendance/shift/infrastructure/repositories/shift.repository"
-import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
+import { attendanceRecordsQuerySchema } from "@/api/http/attendance/attendance-records-query"
 
-// @authorization permission - 在籍と勤務実績台帳の参照権限を検査する
+// @authorization permission - 在籍と勤務実績台帳の参照権限を検査し、全員の記録は全員を読む権限も持つ人だけに、ほかの人には本人の記録だけを返す
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", catalogQuerySchema),
+  zValidator("query", attendanceRecordsQuerySchema),
   async (c) => {
-    const actor = await c.var.requireEmployedActor("shift:read")
+    const { employee_id: employeeId, ...query } = c.req.valid("query")
+    const actor = await (query.everyone
+      ? c.var.requireEmployedActor("shift:read:all", "shift:read")
+      : c.var.requireEmployedActor("shift:read"))
     const zone = c.env.COMPANY_TIME_ZONE
     if (!zone) {
       throw new HTTPException(503, { message: "company_time_zone_unavailable" })
@@ -26,8 +29,7 @@ export const GET = factory.createHandlers(
 
     const context = withRevisionAccess(c, actor)
     const repository = new ShiftRepository(context)
-    const query = c.req.valid("query")
-    const data = await repository.list(query)
+    const data = await repository.list({ ...query, employeeId })
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,

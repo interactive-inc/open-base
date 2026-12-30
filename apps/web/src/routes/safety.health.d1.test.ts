@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { attachFile } from "@tests/attach-file"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
@@ -17,10 +18,6 @@ const procedure = "health_review@1"
 const designations = "safety/health/designations"
 const records = "safety/health/records"
 const accessEvents = "safety/health/access-events"
-const document = (seed: string) => ({
-  attachment_id: crypto.randomUUID(),
-  sha256: seed.repeat(64),
-})
 
 /** 試験のたびに作る、暗号化の鍵の一覧。実際の鍵をリポジトリに置かない。 */
 const recordKeys = () =>
@@ -104,6 +101,8 @@ async function setup(keys: string | undefined = recordKeys()) {
     }
     return { designated, acknowledged }
   }
+  /** 担当者が預けた原本。 */
+  const file = await attachFile(db, { accountId: designee.accountId, at: now })
   const checkup = (employee: unknown): Json => ({
     type: "checkup",
     id: crypto.randomUUID(),
@@ -115,7 +114,7 @@ async function setup(keys: string | undefined = recordKeys()) {
     kind: "periodic",
     examined_on: "2024-03-01",
     submitted_on: null,
-    result: document("a"),
+    result: file,
     abnormal_finding: true,
     opinion: null,
     measure: null,
@@ -126,7 +125,19 @@ async function setup(keys: string | undefined = recordKeys()) {
         "SELECT count(*) AS total FROM health_access_events WHERE outcome = 'denied' AND records_json = '[]'",
       )
       .first<number>("total"))!
-  return { ...api, today, proposer, designee, send, review, proposal, designate, checkup, denied }
+  return {
+    ...api,
+    file,
+    today,
+    proposer,
+    designee,
+    send,
+    review,
+    proposal,
+    designate,
+    checkup,
+    denied,
+  }
 }
 
 test("承認と本人の受諾を経た担当者だけが、受け持つ範囲の健康の記録を読み書きする", async () => {
@@ -139,6 +150,13 @@ test("承認と本人の受諾を経た担当者だけが、受け持つ範囲�
   })
   expect(await denied()).toBe(1)
   const { acknowledged } = await designate(["checkup"])
+  // 引き受ける前から、指定された本人は自分の指定だけを読める。ほかの人には何も返さない。
+  const mine = `${designations}?mine=true`
+  expect(await send(mine, undefined, { as: designee })).toMatchObject({
+    status: 200,
+    json: { data: [{ id: acknowledged.id, status: "designated", acknowledged_on: null }] },
+  })
+  expect((await send(mine)).json.data).toEqual([])
   // 受諾の前と、本人でない人の受諾は通さない。
   expect((await send(records, record, { as: designee })).status).toBe(403)
   expect((await send(designations, acknowledged)).status).toBe(403)
@@ -184,7 +202,7 @@ test("承認と本人の受諾を経た担当者だけが、受け持つ範囲�
 })
 
 test("受け持たない範囲の記録は書けず、面接指導が指す勤務は本人のものだけにする", async () => {
-  const { send, designate, designee, proposer, checkup, today, call, grant } = await setup()
+  const { send, designate, designee, proposer, checkup, today, call, grant, file } = await setup()
   const { acknowledged } = await designate(["interview"])
   expect((await send(designations, acknowledged, { as: designee })).status).toBe(200)
   // 受け持たない範囲の記録は、無い記録と同じに見せる。
@@ -215,7 +233,7 @@ test("受け持たない範囲の記録は書けず、面接指導が指す勤�
       period_to: "2024-03-31",
       record_ids: [shift.id],
     },
-    result: document("b"),
+    result: file,
     opinion: null,
     measure: null,
   }

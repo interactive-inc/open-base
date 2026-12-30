@@ -166,6 +166,11 @@ test("担当者の指定は案、承認、本人の受諾で決まり、解除�
     status: 403,
     message: "whistleblowing_handler_required",
   })
+  // 引き受ける前から、指定された本人は自分の指定だけを読める。ほかの人には何も返さない。
+  expect(await ok(`${designations}?mine=true`, undefined, { as: designee })).toMatchObject({
+    data: [{ id: designation.id, status: "designated", acknowledged_on: null }],
+  })
+  expect(await ok(`${designations}?mine=true`)).toMatchObject({ data: [] })
   // 受諾は指定された本人だけが行う。
   expect(
     await failure(

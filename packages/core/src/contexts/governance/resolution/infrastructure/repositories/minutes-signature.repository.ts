@@ -1,5 +1,7 @@
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { asc, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -106,8 +108,22 @@ export class MinutesSignatureRepository {
     }
   }
 
-  save(signature: MinutesSignatureEntity, key: string) {
-    return this.c.var.revisions.save(storage, { command: this.toRow(signature), key })
+  /**
+   * 署名を足し、検証した書類を同じバッチで紐付ける。全員が署名した一つの書類を、同じ会議の署名ごとに指せる。
+   */
+  async save(signature: MinutesSignatureEntity, key: string) {
+    const recorded = await this.readFor(signature.version.meeting_id)
+
+    const references = await new SystemAttachmentLinks(this.c).prepare({
+      attachments: [signature.version.verification],
+      shared: recorded.map((item) => item.version.verification),
+    })
+
+    if (references instanceof ApplicationError) {
+      return references
+    }
+
+    return this.c.var.revisions.save(storage, { command: this.toRow(signature), key, references })
   }
 
   private toRow(signature: MinutesSignatureEntity): z.infer<typeof rowSchema> {

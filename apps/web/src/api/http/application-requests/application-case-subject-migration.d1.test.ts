@@ -164,9 +164,7 @@ test("申請の案件だけを同じ形の対象へ書き直し、ほかの列�
     { subject_id: f.personnel.proposal.seriesId, subject_version: "1" },
   ].map((subject) => ({ subject_context: "company", subject_kind: "application", ...subject }))
   expect(rows).toHaveLength(6)
-  expect(await cases(f.db)).toEqual(
-    rows.map((row, index) => ({ ...row, ...(subjects[index] ?? {}) })),
-  )
+  expect(await cases(f.db)).toEqual(rows.map((row, index) => ({ ...row, ...subjects[index] })))
   expect(await triggers(f.db)).toEqual(constraints)
   expect((await f.db.prepare("PRAGMA foreign_key_check").all()).results).toEqual([])
   await expect(execSql(f.db, "UPDATE system_cases SET subject_version='9'")).rejects.toThrow(
