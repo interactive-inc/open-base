@@ -12,6 +12,25 @@ core内もpackage名で自分のファイルを参照する。配布する型定
 
 webとscriptsの `@/` はwebのsrcだけを指す。webの型定義を作る `apps/web/tsconfig.build.json` だけは、coreのファイルも出力するためにpackage名をcoreのsrcへ写すpathsを持つ。
 
+### 分割転送を再開する
+
+大きな添付を分けて送る場合は、最初に決めた全体のバイト数と分割サイズを再開時にも使います。番号は 1 から、位置は 0 から始まります。
+
+```ts
+import { AttachmentPartsValue } from "@open-base/core/system/attachment/domain/values/attachment-parts.value"
+
+const parts = new AttachmentPartsValue({ byteSize: 15, partByteSize: 4 })
+const receipts = [{ partNumber: 1 }, { partNumber: 3 }, { partNumber: 4 }]
+for (const number of parts.missing(receipts)) {
+  const range = parts.range(number)
+  // 2 番だけが対象。range は { offset: 4, length: 4 }
+}
+```
+
+`count` は分割数です。空のファイルも長さ 0 の 1 回分として扱います。`range` は範囲外の番号に `null` を返します。`missing` は受信順や重複に左右されず、未受信の番号を小さい順に返します。先頭の数件だけ必要なときは途中で読み取りを止められます。
+
+送信を許可する人、サイズや分割数の上限、受領記録の保存は呼び出し側で決めます。同じ転送で確認した受領記録だけを渡し、保存先で組み立てる前に番号・サイズ・内容を検証してください。添付の保存 API や保存形式に変更はありません。
+
 ## 配布物
 
 npmに配布するのは `dist`、`migrations`、`LICENSE`、`README.md` だけで、srcとテストは含めない。`vp pack` が `vite.config.ts` の `pack` の設定でsrcの構造のまま `dist` へJSと型定義を出す。`*.test.ts` と `*.test-support.ts` は出力しない。自己参照のimportはpackage名のまま残り、配布物の exports がdistの同じ経路へ解決する。

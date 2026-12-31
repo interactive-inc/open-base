@@ -4,6 +4,8 @@
 
 ## 未リリース
 
+- Core の `AttachmentPartsValue` で、分割して送る添付の各部分の位置・長さと、再送が必要な番号を求められるようにした。
+
 - 互換性のない変更。全員の工数を読む権限を、`project:read:all` に分けた。`project:read` だけを持つ人は、案件は全件、工数は自分の分だけを読む（`.docs/features/work/client-project.md`）。更新の前に、名前が `project_status_and_effort_readers` で終わるmigrationを当てる。`project:read` を持つロールに `project:read:all` も付けるので、前からの見え方は変わらない。自分の分だけにしたいロールから外す。
   - 工数の一覧（`GET /api/work/projects?kind=effort`、`project_records`）は、だれの分か（`scope`。`own` か `everyone`）を返す。権限の無い人がほかの従業員を指定すると、403の `project_effort_reader_required` で断る。
 - 案件の一覧（`GET /api/work/projects?kind=project`、`project_records`）を、状態（`status`。繰り返せる）で絞れるようにした。上のmigrationが索引を足す。
