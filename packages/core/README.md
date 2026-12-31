@@ -31,6 +31,12 @@ for (const number of parts.missing(receipts)) {
 
 送信を許可する人、サイズや分割数の上限、受領記録の保存は呼び出し側で決めます。同じ転送で確認した受領記録だけを渡し、保存先で組み立てる前に番号・サイズ・内容を検証してください。添付の保存 API や保存形式に変更はありません。
 
+### 操作した人と代理実行を区別する
+
+`@open-base/core/system/authorization/domain/values/operation-principal.value` の `OperationPrincipalValue` に認証済みの情報を渡します。通常は `accountKind`（`human`、`ai`、未認証なら `null`）と `delegated`（代理実行か）です。`kind` は人の本人のときだけ `human` になります。人の代理は `delegated_agent`、AI のアカウントは `autonomous_agent`、未認証は `anonymous` です。
+
+機械用の資格情報であれば、関連するアカウントがあっても `machineKind` を指定します。`service` と `connector` は `service`、`agent` と種類が不明な `null` は `autonomous_agent` です。資格情報を検証する処理、代理実行かを判別する入口、操作の可否を決める処理は利用側に置きます。
+
 ### 端末とエージェントの稼働を調べる
 
 `@open-base/core/system/identity/domain/values/agent-heartbeat-policy.value` の `AgentHeartbeatPolicyValue` に、予定からの猶予 `scheduledGraceMs`、最短の有効期間 `minimumWindowMs`、報告間隔の何回分を待つかを示す `intervals`、その追加の猶予 `heartbeatGraceMs` を渡します。時刻は同じ時計に合わせた ISO 形式の文字列を使います。

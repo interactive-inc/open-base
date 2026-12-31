@@ -1,3 +1,4 @@
+import type { OperationPrincipalValue } from "@open-base/core/system/authorization/domain/values/operation-principal.value"
 import { RiskLevelValue } from "@open-base/core/system/authorization/domain/values/risk-level.value"
 
 type Props = Readonly<{
@@ -32,7 +33,7 @@ type Request = Readonly<{
    * - `autonomous_agent` は機械用資格情報で動くAIエージェント。
    * - `service` は機械用資格情報で動くサービスと外部接続で、AIとして扱わない。
    */
-  principal: "anonymous" | "human" | "delegated_agent" | "autonomous_agent" | "service"
+  principal: OperationPrincipalValue["kind"]
   /** 操作の入口の認証。route の `@authorization` の宣言から決まる。 */
   entry: "session" | "public" | "machine"
 }>
