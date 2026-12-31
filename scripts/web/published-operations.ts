@@ -4,6 +4,10 @@
  */
 export const publishedOperations: ReadonlyMap<string, string> = new Map([
   [
+    "packages/core/src/contexts/system/attachment/domain/services/attachment-integrity.service.ts",
+    "添付の受け取り、復元後の検査とバックアップで照合結果を判定する。使い方は Core の README にある",
+  ],
+  [
     "packages/core/src/contexts/commerce/order/domain/values/order-progress.value.ts",
     "受注と会計の集計を別々に管理するアプリが残額を求める。使い方は Core の README にある",
   ],

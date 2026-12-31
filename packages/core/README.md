@@ -66,6 +66,12 @@ PDF と CSV の添付に対象を絞り、未対応の添付も上限に数え�
 
 標準の受注、売上、請求、入金の台帳は個別に採用できる。固有の台帳で管理する場合は、そこから承認と訂正を反映した累計を渡す。累計を保存し直す必要はない。見積の確定版、請求の明細、消込先の識別子や固有の項目は元の台帳で管理する。
 
+### 原本と複製の照合を分ける
+
+`@open-base/core/system/attachment/domain/services/attachment-integrity.service` の `AttachmentIntegrityService` を使う。`matchesRepresentation` は、同一の原本と確認した後で、保存時の圧縮方式、長さ、ダイジェストが同じかを調べる。`originalVerified` では、無変換（`identity`）の場合に限り、保存した内容全体の照合（`stored_verified`）を原本の証拠に使える。変換した場合は、元に戻して照合した日時を渡す。
+
+`copyEvidence` には保存した内容のバイト数と SHA-256（小文字の 16 進表記）、複製先の情報を渡す。`check_generation` が返った場合だけ、期待する SHA-256 に対応した照合記録を読み、照合時の世代か記録なしの `null` を第 3 引数にして再び呼ぶ。照合記録は全体の検査後に限り作る。世代の識別子だけで内容の正しさを判断しない。
+
 ## 配布物
 
 npmに配布するのは `dist`、`migrations`、`LICENSE`、`README.md` だけで、srcとテストは含めない。`vp pack` が `vite.config.ts` の `pack` の設定でsrcの構造のまま `dist` へJSと型定義を出す。`*.test.ts` と `*.test-support.ts` は出力しない。自己参照のimportはpackage名のまま残り、配布物の exports がdistの同じ経路へ解決する。
