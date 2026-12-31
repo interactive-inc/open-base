@@ -4,6 +4,10 @@
  */
 export const publishedOperations: ReadonlyMap<string, string> = new Map([
   [
+    "packages/core/src/contexts/company/procedure/domain/services/company-permission-check.service.ts",
+    "組織別に権限を点検する導入先が、現在と変更案に同じ検査を適用する。使い方は Core の README にある",
+  ],
+  [
     "packages/core/src/contexts/system/identity/domain/values/agent-heartbeat-policy.value.ts",
     "端末やエージェントの稼働を監視する導入先が、報告期限と読み取り期間を同じ条件で求める。使い方は Core の README にある",
   ],

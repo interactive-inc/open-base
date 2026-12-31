@@ -4,6 +4,7 @@
 
 ## 未リリース
 
+- `CompanyPermissionCheckService` を追加した。権限や承認に期待する条件を、同じ時点の組織と任命で変更前後に照合し、不一致と未確認を区別する。
 - 端末とエージェントの報告予定、報告間隔、停止記録から応答期限と稼働状態を判定する `AgentHeartbeatPolicyValue` を追加した。
 - Core の `AttachmentPartsValue` で、分割して送る添付の各部分の位置・長さと、再送が必要な番号を求められるようにした。
 
