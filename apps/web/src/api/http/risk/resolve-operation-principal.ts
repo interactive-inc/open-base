@@ -1,3 +1,4 @@
+import { OperationPrincipalValue } from "@open-base/core/system/authorization/domain/values/operation-principal.value"
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
 import { requestChannel } from "@/lib/request-channel"
@@ -15,12 +16,13 @@ export function resolveOperationPrincipal(c: Context<HonoEnv>) {
   const machineCredentialId =
     authentication?.machineCredentialId ?? c.get("systemAccessToken")?.machineCredentialId ?? null
   if (machineCredentialId !== null) {
-    const kind = authentication?.machinePrincipalKind
-    return kind === "service" || kind === "connector" ? "service" : "autonomous_agent"
-  }
-  if ((c.get("userId") as string | undefined) === undefined) {
-    return "anonymous"
+    return new OperationPrincipalValue({
+      machineKind: authentication?.machinePrincipalKind ?? null,
+    }).kind
   }
   const channel = requestChannel.getStore()
-  return channel === "mcp" || channel === "connector" ? "delegated_agent" : "human"
+  return new OperationPrincipalValue({
+    accountKind: (c.get("userId") as string | undefined) === undefined ? null : "human",
+    delegated: channel === "mcp" || channel === "connector",
+  }).kind
 }
