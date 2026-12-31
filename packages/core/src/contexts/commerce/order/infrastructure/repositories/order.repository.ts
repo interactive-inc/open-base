@@ -122,7 +122,7 @@ export class OrderRepository {
       quotationId: row.quotation_id,
       quotationRevision: row.quotation_revision,
       applicationNumber: row.application_number,
-      contract: row.contract,
+      contract: row.contract ?? null,
       confirmationReference: row.confirmation_reference,
       status: row.status,
       reason: row.reason,

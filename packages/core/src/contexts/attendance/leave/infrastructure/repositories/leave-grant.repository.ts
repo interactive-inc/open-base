@@ -54,6 +54,7 @@ export class LeaveGrantRepository {
 
     // 消化を読むバッチで一覧の各付与が今も最新かを確認する。残高が正でも、別の版の実績は混ぜない。
     const versions = JSON.stringify(rows.map((row) => [row.id, row.revision]))
+
     const changed = toD1Statement(
       this.c.env.DB,
       sql`SELECT 1 FROM json_each(${versions}) expected

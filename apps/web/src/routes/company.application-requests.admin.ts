@@ -79,10 +79,11 @@ export const GET = factory.createHandlers(
       const encoder = new TextEncoder()
       for (const proposal of result.proposals) {
         bytes += encoder.encode(proposal.bodyJson).byteLength
-        if (bytes > maxPageBytes)
+        if (bytes > maxPageBytes) {
           throw toHttpException(
             new PayloadTooLargeError("application_page_too_large", "application_page_too_large"),
           )
+        }
       }
     }
     const participants = await resolveCompanyAccountParticipants(

@@ -182,7 +182,9 @@ test.each([false, true])(
         organizationId: CompanyOrganizationIdValue.DEFAULT,
         types: ["organization-unit"],
       })
-      if (!units.ok) throw units.cause
+      if (!units.ok) {
+        throw units.cause
+      }
       const unit = units.resources.find((item) => item.readText("code") === "COMPANY")!
       await f.fixture.write([
         {
@@ -199,7 +201,9 @@ test.each([false, true])(
     }
     const decided = await f.approve(second)
     expect(decided.status, await decided.clone().text()).toBe(changed ? 409 : 200)
-    if (changed) expect(await decided.text()).toContain("personnel_action_stale")
+    if (changed) {
+      expect(await decided.text()).toContain("personnel_action_stale")
+    }
     expect(await f.audits("employee.lifecycle.applied")).toHaveLength(changed ? 1 : 2)
   },
 )

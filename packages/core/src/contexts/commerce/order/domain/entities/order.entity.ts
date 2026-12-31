@@ -9,7 +9,7 @@ type Props = Readonly<{
   quotationRevision: number
   /** 見積の承認の申請番号。値引きも単価の引き下げも無い見積を、承認を省いて受注したなら null。 */
   applicationNumber: number | null
-  contract?: OrderChangeValue["contract"] | undefined
+  contract?: OrderChangeValue["contract"]
   confirmationReference: string
   status: "confirmed" | "cancelled"
   reason: string
