@@ -72,6 +72,12 @@ PDF と CSV の添付に対象を絞り、未対応の添付も上限に数え�
 
 `copyEvidence` には保存した内容のバイト数と SHA-256（小文字の 16 進表記）、複製先の情報を渡す。`check_generation` が返った場合だけ、期待する SHA-256 に対応した照合記録を読み、照合時の世代か記録なしの `null` を第 3 引数にして再び呼ぶ。照合記録は全体の検査後に限り作る。世代の識別子だけで内容の正しさを判断しない。
 
+### 日次と週次のバックアップを点検する
+
+`@open-base/core/system/audit/domain/values/backup-policy.value` の `BackupPolicyValue` に固定の時差（分）、現地の午前 0 時から締切までの分数、週次の曜日（日曜を 0 とする）を指定する。夏時間で時差が変化する地域には使えない。`dueDates` は現在時刻をミリ秒で受け取り、現地の今日と直近の締切を過ぎた日次・週次の対象日を返す。
+
+`capturedOn` で実際の取得時刻を対象日と照合する。`covers` には取得時点で必要だった対象の集合、その時点に存在した対象の集合、対象ごとのページ一覧を渡す。これで確認できるのは対象の網羅性まで。各ページの内容、ファイルの照合、実際の復元は別途検査する。
+
 ## 配布物
 
 npmに配布するのは `dist`、`migrations`、`LICENSE`、`README.md` だけで、srcとテストは含めない。`vp pack` が `vite.config.ts` の `pack` の設定でsrcの構造のまま `dist` へJSと型定義を出す。`*.test.ts` と `*.test-support.ts` は出力しない。自己参照のimportはpackage名のまま残り、配布物の exports がdistの同じ経路へ解決する。
