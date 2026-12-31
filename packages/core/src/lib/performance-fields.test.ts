@@ -1,4 +1,4 @@
-import { PerformanceFieldsService } from "@open-base/core/system/audit/domain/services/performance-fields.service"
+import { PerformanceFieldsService } from "@open-base/core/lib/performance-fields"
 import { expect, test } from "vitest"
 
 const fields = new PerformanceFieldsService()
