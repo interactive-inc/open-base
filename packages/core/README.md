@@ -45,6 +45,12 @@ for (const number of parts.missing(receipts)) {
 
 `evaluate(check)` に識別子、版、開始・終了時刻、使用中かどうかと `PermissionExpectation` を指定します。期待値は承認を省略する設定、部署の非公開設定、権限の有無、管理者の最低人数、付与結果の5種類です。結果は一致、不一致、未確認、対象外を区別します。変更を止める条件、保存してよい情報、検査自体の実行権限は導入先で管理します。検査はロールや権限を変更しません。
 
+### 受信したレポートを検査する
+
+`@open-base/core/system/notification/domain/values/inbound-report-policy.value` の `InboundReportPolicyValue` に、受信するドメイン、アドレスの長さ、メールのバイト数、添付数と合計バイト数、件名の文字数の上限を渡す。`recipient` が返した封筒宛先は、受け取りを許可した登録簿と必ず照合する。`acceptsSize` で転送量を確かめてから MIME を復号し、`read` に渡す。本文と件名は表示用の文字列、HTML は本文の代わりに存在だけを返す。
+
+PDF と CSV の添付に対象を絞り、未対応の添付も上限に数える。戻り値の `skipped` は保存しなかった数。形式の簡易検査で内容の安全性は保証できない。バイト列は元の領域を参照することがあるので、呼び出し側で書き換えずに扱う。送信者の認証や重複の検査、保存は呼び出す側で行う。
+
 ## 配布物
 
 npmに配布するのは `dist`、`migrations`、`LICENSE`、`README.md` だけで、srcとテストは含めない。`vp pack` が `vite.config.ts` の `pack` の設定でsrcの構造のまま `dist` へJSと型定義を出す。`*.test.ts` と `*.test-support.ts` は出力しない。自己参照のimportはpackage名のまま残り、配布物の exports がdistの同じ経路へ解決する。
