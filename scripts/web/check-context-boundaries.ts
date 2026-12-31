@@ -40,6 +40,8 @@ const LIB_ROOT_FILES = new Set([
   "half-open-period.test.ts",
   "utils.ts",
   "utils.test.ts",
+  "worker-error-reporting.ts",
+  "worker-error-reporting.test.ts",
 ])
 type ContextBoundaryViolation = Readonly<{
   file: string
