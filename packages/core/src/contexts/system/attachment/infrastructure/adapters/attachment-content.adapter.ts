@@ -1,5 +1,6 @@
 import { toHex } from "@open-base/core/lib/crypto/to-hex"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { releaseOwnedBytes } from "@open-base/core/lib/release-owned-bytes"
 import type { AttachmentEntity } from "@open-base/core/system/attachment/domain/entities/attachment.entity"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachment-bytes.value"
@@ -174,7 +175,7 @@ export class AttachmentContentAdapter {
 
         for (const part of await props.cipher.seal(index, chunk)) {
           await writer.write(part)
-          this.release(part)
+          releaseOwnedBytes(part)
         }
 
         index += 1
@@ -241,7 +242,7 @@ export class AttachmentContentAdapter {
 
       // 前の形は本体の全部が一つなので、返し終えるまで暗号文も持つと、二つ分がメモリに残る。
       if (index === props.last) {
-        this.release(stored)
+        releaseOwnedBytes(stored)
       }
 
       if (props.range.length === props.range.byteSize) {
@@ -289,15 +290,6 @@ export class AttachmentContentAdapter {
       }
     } finally {
       await reader.cancel()
-    }
-  }
-
-  /**
-   * 渡し終えた列を、ごみ集めを待たずに手放す。待つと、数十MBがたまるまで片付かない。手放す操作はES2024からなので、ある時だけ使う。
-   */
-  private release(bytes: AttachmentBytes): void {
-    if ("transfer" in bytes.buffer && typeof bytes.buffer.transfer === "function") {
-      bytes.buffer.transfer(0)
     }
   }
 

@@ -88,6 +88,10 @@ URL、SQL、リクエスト、任意の属性は移さない。元のイベン�
 
 `@open-base/core/lib/worker-error-reporting` の `WorkerErrorReporting` は、例外の報告に使う収集制限と呼び出し位置の抽出を提供する。`options` は Sentry の Worker 向け SDK で利用できる設定を毎回作る。送信先と例外の分類は含めない。`frames` はファイル名・関数名・行・列・アプリ内かどうかだけを新しい値に写す。タグと例外文を含め、送信前に利用側でも出力を限定する。
 
+### 添付のバイト列を順に書き出す
+
+`@open-base/core/lib/write-owned-bytes` の `writeOwnedBytes` は、読み取った順に書き込み、失敗した場合は理由を呼び出し側へ返す。バッファの切り離しに対応した環境では、バッファ全体を使う入力を書き込みの完了後に切り離す。入力元が同じバッファを再利用する場合や、出力先が完了後もバイト列を参照する場合には使えない。部分ビューの場合は残りを切り離さない。
+
 ## 配布物
 
 npmに配布するのは `dist`、`migrations`、`LICENSE`、`README.md` だけで、srcとテストは含めない。`vp pack` が `vite.config.ts` の `pack` の設定でsrcの構造のまま `dist` へJSと型定義を出す。`*.test.ts` と `*.test-support.ts` は出力しない。自己参照のimportはpackage名のまま残り、配布物の exports がdistの同じ経路へ解決する。
