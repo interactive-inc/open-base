@@ -4,6 +4,10 @@
  */
 export const publishedOperations: ReadonlyMap<string, string> = new Map([
   [
+    "packages/core/src/contexts/system/audit/domain/values/backup-policy.value.ts",
+    "バックアップの監視が日付と取得対象を照合する。使い方は Core の README にある",
+  ],
+  [
     "packages/core/src/contexts/system/attachment/domain/services/attachment-integrity.service.ts",
     "添付の受け取り、復元後の検査とバックアップで照合結果を判定する。使い方は Core の README にある",
   ],
