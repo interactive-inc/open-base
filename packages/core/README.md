@@ -80,6 +80,14 @@ PDF と CSV の添付に対象を絞り、未対応の添付も上限に数え�
 
 どちらも保存や送金は行わない。保存時には利用側で同じ明細の同時更新を検査する。
 
+### 勤務先、所属と権限範囲の記録を調べる
+
+`@open-base/core/company/revision/domain/values/company-structure-definition.value` の `CompanyStructureDefinitionValue.isType(type)` で対象か調べ、`forType(type)` で定義を得る。`definition.fields` に項目名と省略可否があり、`definition.accepts(attributes)` は定義に合う場合だけ `true` を返す。値を書き換えず、保存も行わない。実際の権限や決裁資格は利用側が確かめる。
+
+権限範囲（`authority-scope`）は部署・法人・拠点・職場、地域、金額で項目が変わるため、共通の項目一覧は空になる。金額の上限は正の数、下限は0以上で、それぞれ `null` を指定できる。両方あるときは下限が上限以下ならよい。
+
+保存先の条件に合わせる場合は `accepts` の第2引数に、部署IDの長さの上限 `unitIdLength`、名称などの先頭の NUL を認めない `rejectLeadingNul`、順位の整数の扱い `rank` を指定できる。順位の既定は `"safe-integer"` で、すでに大きな順位を扱う記録には `"integer"` を指定できる。これらはサーバーで決め、記録の内容から選ばない。
+
 ### 作業依頼の状態を判定する
 
 既に作業依頼を独自に保存している場合は、`@open-base/core/work/task/domain/values/work-item-lifecycle.value` の `WorkItemLifecycleValue` だけを使える。書式を確かめた版を渡し、`isConsistent()` で履歴の整合性を調べる。
