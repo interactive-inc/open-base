@@ -31,6 +31,20 @@ export class WorkItemLifecycleValue {
     Object.freeze(this)
   }
 
+  /** 同じ参加者を指すにはアカウント、主体、種類のすべてが一致する必要がある。 */
+  static sameActor(left: Actor, right: Actor): boolean {
+    return (
+      left.accountId === right.accountId &&
+      left.principalId === right.principalId &&
+      left.kind === right.kind
+    )
+  }
+
+  /** 自己承認の照合では種類を問わず、アカウントか主体の片方の一致でも拒む。 */
+  static overlap(left: Actor, right: Actor): boolean {
+    return left.accountId === right.accountId || left.principalId === right.principalId
+  }
+
   /** 履歴の1版を読み直す。前の版が必要な照合は変更を受け付ける時に行う。 */
   isConsistent(): boolean {
     const v = this.item
@@ -54,7 +68,7 @@ export class WorkItemLifecycleValue {
 
     if (
       v.result !== null &&
-      (!this.same(v.result.submittedBy, v.assignee) ||
+      (!WorkItemLifecycleValue.sameActor(v.result.submittedBy, v.assignee) ||
         Date.parse(v.result.submittedAt) < start ||
         Date.parse(v.result.submittedAt) > recorded)
     ) {
@@ -63,7 +77,7 @@ export class WorkItemLifecycleValue {
 
     if (
       v.handover !== null &&
-      (this.same(v.handover.to, v.accountable) ||
+      (WorkItemLifecycleValue.sameActor(v.handover.to, v.accountable) ||
         Date.parse(v.handover.requestedAt) < start ||
         Date.parse(v.handover.requestedAt) > recorded)
     ) {
@@ -77,8 +91,8 @@ export class WorkItemLifecycleValue {
           v.result === null &&
           v.handover === null &&
           v.createdAt === v.recordedAt &&
-          this.same(v.actor, v.createdBy) &&
-          this.same(v.accountable, v.createdBy) &&
+          WorkItemLifecycleValue.sameActor(v.actor, v.createdBy) &&
+          WorkItemLifecycleValue.sameActor(v.actor, v.accountable) &&
           v.previousRevisionId !== v.commandId
         )
       case "accept":
@@ -86,7 +100,7 @@ export class WorkItemLifecycleValue {
           v.state === "active" &&
           v.result === null &&
           v.handover === null &&
-          this.same(v.actor, v.assignee)
+          WorkItemLifecycleValue.sameActor(v.actor, v.assignee)
         )
       case "submit":
         return (
@@ -94,34 +108,38 @@ export class WorkItemLifecycleValue {
           v.result?.id === v.commandId &&
           v.result.submittedAt === v.recordedAt &&
           v.handover === null &&
-          this.same(v.actor, v.assignee)
+          WorkItemLifecycleValue.sameActor(v.actor, v.assignee)
         )
       case "return":
         return (
           v.state === "active" &&
           v.result !== null &&
           v.handover === null &&
-          this.same(v.actor, v.accountable)
+          WorkItemLifecycleValue.sameActor(v.actor, v.accountable)
         )
       case "request_handover":
         return (
           v.handover?.id === v.commandId &&
           v.handover.requestedAt === v.recordedAt &&
-          this.same(v.actor, v.handover.requestedBy) &&
-          (v.recovery || this.same(v.actor, v.accountable))
+          WorkItemLifecycleValue.sameActor(v.actor, v.handover.requestedBy) &&
+          (v.recovery || WorkItemLifecycleValue.sameActor(v.actor, v.accountable))
         )
       case "accept_handover":
-        return v.handover === null && this.same(v.actor, v.accountable)
+        return v.handover === null && WorkItemLifecycleValue.sameActor(v.actor, v.accountable)
       case "decline_handover":
-        return v.handover === null && v.actor.kind === "human" && !this.same(v.actor, v.accountable)
+        return (
+          v.handover === null &&
+          v.actor.kind === "human" &&
+          !WorkItemLifecycleValue.sameActor(v.actor, v.accountable)
+        )
       case "cancel":
-        return this.same(v.actor, v.accountable)
+        return WorkItemLifecycleValue.sameActor(v.actor, v.accountable)
       case "approve":
         return (
           v.state !== "completed" ||
-          (this.same(v.actor, v.accountable) &&
-            v.actor.principalId !== v.result?.submittedBy.principalId &&
-            v.actor.accountId !== v.result?.submittedBy.accountId)
+          (WorkItemLifecycleValue.sameActor(v.actor, v.accountable) &&
+            v.result !== null &&
+            !WorkItemLifecycleValue.overlap(v.actor, v.result.submittedBy))
         )
     }
   }
@@ -146,7 +164,35 @@ export class WorkItemLifecycleValue {
     )
   }
 
-  /** 版と時刻を確かめた後に使う。成果の一致と提出者の照合は保存した成果と本人確認の結果から求める。 */
+  /** 確認した成果が一致する場合も、同じ主体か同じアカウントの承認は認めない。 */
+  submittedBy(actor: Actor): boolean {
+    return (
+      this.item.result !== null &&
+      WorkItemLifecycleValue.overlap(actor, this.item.result.submittedBy)
+    )
+  }
+
+  /** 申し出の許可を確かめた後、受取人を照合し、責任者の不在や引継ぎのやり直しを記録する。 */
+  handoverTo(
+    toAccountId: string,
+    recipient: Actor,
+    requestedBy: Actor,
+  ): "invalid" | "regular" | "recovery" {
+    if (
+      recipient.kind !== "human" ||
+      recipient.accountId !== toAccountId ||
+      WorkItemLifecycleValue.sameActor(recipient, this.item.accountable)
+    ) {
+      return "invalid"
+    }
+
+    return this.item.handover !== null ||
+      !WorkItemLifecycleValue.sameActor(requestedBy, this.item.accountable)
+      ? "recovery"
+      : "regular"
+  }
+
+  /** 版と時刻を確かめた後に使う。提出者の照合には、呼び出し元とこの版の両方の情報を使う。 */
   next(action: Action, actor: Actor, recovery: boolean): State | "forbidden" | "conflict" {
     if (
       this.item.state === "completed" ||
@@ -159,7 +205,7 @@ export class WorkItemLifecycleValue {
     switch (action.kind) {
       case "accept":
       case "submit":
-        if (!this.same(actor, this.item.assignee)) {
+        if (!WorkItemLifecycleValue.sameActor(actor, this.item.assignee)) {
           return "forbidden"
         }
 
@@ -170,7 +216,7 @@ export class WorkItemLifecycleValue {
         return this.item.state === "active" ? "review_pending" : "conflict"
       case "approve":
       case "return":
-        if (!this.same(actor, this.item.accountable)) {
+        if (!WorkItemLifecycleValue.sameActor(actor, this.item.accountable)) {
           return "forbidden"
         }
 
@@ -182,30 +228,32 @@ export class WorkItemLifecycleValue {
           return "conflict"
         }
 
-        if (action.kind === "approve" && action.bySubmitter !== false) {
+        if (
+          action.kind === "approve" &&
+          (action.bySubmitter !== false ||
+            WorkItemLifecycleValue.overlap(actor, this.item.result.submittedBy))
+        ) {
           return "forbidden"
         }
 
         return action.kind === "approve" ? "completed" : "active"
       case "request_handover":
-        return this.same(actor, this.item.accountable) || recovery ? this.item.state : "forbidden"
+        return WorkItemLifecycleValue.sameActor(actor, this.item.accountable) || recovery
+          ? this.item.state
+          : "forbidden"
       case "accept_handover":
       case "decline_handover":
         if (this.item.handover === null || this.item.handover.id !== action.handoverId) {
           return "conflict"
         }
 
-        return this.same(actor, this.item.handover.to) ? this.item.state : "forbidden"
+        return WorkItemLifecycleValue.sameActor(actor, this.item.handover.to)
+          ? this.item.state
+          : "forbidden"
       case "cancel":
-        return this.same(actor, this.item.accountable) ? "cancelled" : "forbidden"
+        return WorkItemLifecycleValue.sameActor(actor, this.item.accountable)
+          ? "cancelled"
+          : "forbidden"
     }
-  }
-
-  private same(left: Actor, right: Actor): boolean {
-    return (
-      left.accountId === right.accountId &&
-      left.principalId === right.principalId &&
-      left.kind === right.kind
-    )
   }
 }
