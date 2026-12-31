@@ -51,6 +51,21 @@ for (const number of parts.missing(receipts)) {
 
 PDF と CSV の添付に対象を絞り、未対応の添付も上限に数える。戻り値の `skipped` は保存しなかった数。形式の簡易検査で内容の安全性は保証できない。バイト列は元の領域を参照することがあるので、呼び出し側で書き換えずに扱う。送信者の認証や重複の検査、保存は呼び出す側で行う。
 
+### 受注から入金までを照合する
+
+`@open-base/core/commerce/order/domain/values/order-progress.value` の `OrderProgressValue` は、同じ対象と基準日時で読んだ累計を通貨の最小単位で受け取る。`currency` は英大文字 3 文字、`taxBasis` は `exclusive`（税抜）か `inclusive`（税込）。対象や通貨、税の扱いが異なるときは分けて集計する。
+
+| 累計              | 対象                                                       |
+| ----------------- | ---------------------------------------------------------- |
+| `orderedMinor`    | 顧客が確定した受注額。見積の承認や仕入先への発注は含めない |
+| `recognizedMinor` | 計上済みの売上額                                           |
+| `invoicedMinor`   | 請求した額。請求予定は含めない                             |
+| `receivedMinor`   | 同じ対象に割り当てた入金額                                 |
+
+`backlogMinor` は受注額から計上済みの売上額を、`uncollectedMinor` は請求額から入金額を引いた値。過入金などの負の残額をそのまま返す。未取得の累計には `null`、確認して金額がない場合は `0` を渡す。
+
+標準の受注、売上、請求、入金の台帳は個別に採用できる。固有の台帳で管理する場合は、そこから承認と訂正を反映した累計を渡す。累計を保存し直す必要はない。見積の確定版、請求の明細、消込先の識別子や固有の項目は元の台帳で管理する。
+
 ## 配布物
 
 npmに配布するのは `dist`、`migrations`、`LICENSE`、`README.md` だけで、srcとテストは含めない。`vp pack` が `vite.config.ts` の `pack` の設定でsrcの構造のまま `dist` へJSと型定義を出す。`*.test.ts` と `*.test-support.ts` は出力しない。自己参照のimportはpackage名のまま残り、配布物の exports がdistの同じ経路へ解決する。
