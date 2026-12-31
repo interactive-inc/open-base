@@ -77,7 +77,7 @@ export class McpEventService {
     return typeof value === "object" && value !== null && !Array.isArray(value)
   }
 
-  private static canonical(value: unknown): unknown {
+  private static canonical(this: void, value: unknown): unknown {
     return Array.isArray(value)
       ? value.map(McpEventService.canonical)
       : McpEventService.record(value)
