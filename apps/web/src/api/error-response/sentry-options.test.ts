@@ -3,6 +3,7 @@ import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import { withSentry } from "@sentry/cloudflare"
 import { Hono } from "hono"
 import { handleApiError } from "@/api/error-response/handle-api-error"
+import { toReportedEvent } from "@/api/error-response/to-reported-event"
 import { sentryOptions } from "@/api/error-response/sentry-options"
 
 afterEach(() => {
@@ -69,7 +70,12 @@ test("5xxの場所と識別子と原因を送り、本文、入力値、要求�
   expect(response.status).toBe(503)
   expect(sent).toHaveLength(1)
   const event = JSON.parse(sent[0]?.trim().split("\n").at(-1) ?? "")
-  expect(event.tags).toMatchObject({ route: "/orders/:id", method: "POST", status: 503 })
+  expect(event.tags).toMatchObject({
+    route: "/orders/:id",
+    method: "POST",
+    status: 503,
+    d1_failure: "unique_constraint",
+  })
   expect(event.exception.values).toMatchObject([
     { type: "Error", value: "UNIQUE constraint failed: people.email" },
     { value: "order_unavailable" },
@@ -103,4 +109,17 @@ test("同じ失敗が続いても、要求ごとに送る", async () => {
   expect((await run({ SENTRY_DSN: DSN }, error())).sent).toHaveLength(1)
   vi.restoreAllMocks()
   expect((await run({ SENTRY_DSN: DSN }, error())).sent).toHaveLength(1)
+})
+
+test("データベースの失敗には原因から求めた区分だけを付ける", () => {
+  const event = { type: undefined, tags: { d1_failure: "private-value" } }
+  const failure = new Error("Failed query: select ?\nparams: private-input", {
+    cause: new Error("D1 DB is overloaded"),
+  })
+  const reported = toReportedEvent(event, { originalException: failure })
+  expect(reported.tags).toEqual({ d1_failure: "overloaded" })
+  expect(JSON.stringify(reported)).not.toMatch(/private-|select|params|D1 DB/)
+  expect(
+    toReportedEvent(event, { originalException: new Error("Network connection lost") }).tags,
+  ).toEqual({})
 })
