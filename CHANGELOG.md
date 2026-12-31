@@ -4,6 +4,23 @@
 
 ## 未リリース
 
+## v2026.12.31 - 2026-12-31
+
+更新前に `packages/core/migrations` の 0139 から 0143 を番号順に適用する。新着メールの送信と外部アプリからの照会は、どちらも設定した場合にだけ有効になる。
+
+- 互換性のない変更。全員の工数を読む権限を、`project:read:all` に分けた。`project:read` だけを持つ人は、案件は全件、工数は自分の分だけを読む（`.docs/features/work/client-project.md`）。更新の前に、名前が `project_status_and_effort_readers` で終わるmigrationを当てる。`project:read` を持つロールに `project:read:all` も付けるので、前からの見え方は変わらない。自分の分だけにしたいロールから外す。
+  - 工数の一覧（`GET /api/work/projects?kind=effort`、`project_records`）は、だれの分か（`scope`。`own` か `everyone`）を返す。権限の無い人がほかの従業員を指定すると、403の `project_effort_reader_required` で断る。
+- 案件の一覧（`GET /api/work/projects?kind=project`、`project_records`）を、状態（`status`。繰り返せる）で絞れるようにした。上のmigrationが索引を足す。
+- 案件と工数、取引先（`/api/external/counterparties`、`counterparty_records`）、商品・サービス（`/api/catalog/offerings`、`offering_records`）を、社外の組織と同じく、識別子の並び（`ids`。繰り返せる）で読めるようにした。ほかの記録が指す名前を、台帳を全件読まずに引ける。Coreの台帳の一覧（`CatalogQuery`）も `ids` を受ける。
+- 受信箱から個別にメッセージを送り、会話ごとに読み、返信できるようにした。MCP では `messages_send`、`messages_list`、`messages_reply` を使う。新着をメールでも知らせる場合は、送信サービスを接続し、差出人と配信開始日時を指定する。確認済みの宛先に定型文だけを送る。0139 は送信記録の表と未読を探す索引を追加する。
+- 勤務の一覧と従業員ごとの月次集計を追加した。他の従業員の勤務を読むには `shift:read` と `shift:read:all` の両方が必要。
+- 契約や規程の原本、経費や仕訳の証憑を、対象の記録と版を指定して取り出せるようにした。閲覧資格をその業務で確かめる。申請様式から承認に使う手続きの版も確認できる。
+- ロールの有効期間と適用範囲の判定、代理承認ができる期間の確認、順番に承認する人の選択を Core にまとめた。
+- 見積と受注で明細の金額計算を共通化した。値引きは数量と単価を掛けた後に 1 行につき 1 回だけ適用し、桁あふれと小計を超える値引きを検出する。
+- 受注の取り消しと案件への割り当てや請求書の保存が重なっても、矛盾する記録を残さないようにした。0142 は書き込み時に照合するトリガーを追加する。0140 は顧客ごとに商談を検索する索引を追加する。
+- 管理者が許可した外部アプリから、本人とそのアプリに対する本人の権限を確認できるようにした。0143 はアプリの表に `access_json` を追加する。未設定のアプリからは照会できない。
+- 受信箱の最終ページでのページ送り、添付ファイル名の扱い、CLI の入力エラーや通信エラーの表示を修正した。複数の通知をまとめて保存し、会社の履歴を照合する際の読み直しも減らした。
+- Core から通知メールの表を個別に読み込む場合は `@open-base/core/database/schema/system/notification/email` を使う。
 - 分割請求での月末補正と端数の扱い、複数案件で同じ明細を計上する際の残額の計算を追加した。
 - 性能計測の項目選択を `@open-base/core/lib/performance-fields` に置き、画面からも監査の実装に依存せず使えるようにした。
 - アカウント、本人確認、ロールの更新で、同時変更による中断を同じ基準で識別するようにした。
@@ -20,11 +37,6 @@
 - `CompanyPermissionCheckService` を追加した。権限や承認に期待する条件を、同じ時点の組織と任命で変更前後に照合し、不一致と未確認を区別する。
 - 端末とエージェントの報告予定、報告間隔、停止記録から応答期限と稼働状態を判定する `AgentHeartbeatPolicyValue` を追加した。
 - Core の `AttachmentPartsValue` で、分割して送る添付の各部分の位置・長さと、再送が必要な番号を求められるようにした。
-
-- 互換性のない変更。全員の工数を読む権限を、`project:read:all` に分けた。`project:read` だけを持つ人は、案件は全件、工数は自分の分だけを読む（`.docs/features/work/client-project.md`）。更新の前に、名前が `project_status_and_effort_readers` で終わるmigrationを当てる。`project:read` を持つロールに `project:read:all` も付けるので、前からの見え方は変わらない。自分の分だけにしたいロールから外す。
-  - 工数の一覧（`GET /api/work/projects?kind=effort`、`project_records`）は、だれの分か（`scope`。`own` か `everyone`）を返す。権限の無い人がほかの従業員を指定すると、403の `project_effort_reader_required` で断る。
-- 案件の一覧（`GET /api/work/projects?kind=project`、`project_records`）を、状態（`status`。繰り返せる）で絞れるようにした。上のmigrationが索引を足す。
-- 案件と工数、取引先（`/api/external/counterparties`、`counterparty_records`）、商品・サービス（`/api/catalog/offerings`、`offering_records`）を、社外の組織と同じく、識別子の並び（`ids`。繰り返せる）で読めるようにした。ほかの記録が指す名前を、台帳を全件読まずに引ける。Coreの台帳の一覧（`CatalogQuery`）も `ids` を受ける。
 
 ## v2026.12.28 - 2026-12-28
 
