@@ -86,7 +86,7 @@ PDF と CSV の添付に対象を絞り、未対応の添付も上限に数え�
 
 ### 性能の計測項目を絞る
 
-`@open-base/core/system/audit/domain/services/performance-fields.service` の `PerformanceFieldsService` を使う。`span` は Cloudflare D1 の実行時間と読み書きした行数、または HTTP 通信の区分だけを返す。対象外は `null`。`browserMeasurements` は画面表示の指標 FCP、LCP、TTFB、CLS を数値と所定の単位に写す。
+`@open-base/core/lib/performance-fields` の `PerformanceFieldsService` を使う。`span` は Cloudflare D1 の実行時間と読み書きした行数、または HTTP 通信の区分だけを返す。対象外は `null`。`browserMeasurements` は画面表示の指標 FCP、LCP、TTFB、CLS を数値と所定の単位に写す。
 
 URL、SQL、リクエスト、任意の属性は移さない。元のイベントは送信用の値に展開しない。測定の頻度、送信先、時刻と相関用の識別子は利用側で管理し、処理名は事前に決めた候補に限定する。
 

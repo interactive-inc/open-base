@@ -41,6 +41,8 @@ const LIB_ROOT_FILES = new Set([
   "utils.ts",
   "utils.test.ts",
   "release-owned-bytes.ts",
+  "performance-fields.ts",
+  "performance-fields.test.ts",
   "worker-error-reporting.ts",
   "worker-error-reporting.test.ts",
   "write-owned-bytes.ts",
