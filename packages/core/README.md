@@ -31,6 +31,14 @@ for (const number of parts.missing(receipts)) {
 
 送信を許可する人、サイズや分割数の上限、受領記録の保存は呼び出し側で決めます。同じ転送で確認した受領記録だけを渡し、保存先で組み立てる前に番号・サイズ・内容を検証してください。添付の保存 API や保存形式に変更はありません。
 
+### 端末とエージェントの稼働を調べる
+
+`@open-base/core/system/identity/domain/values/agent-heartbeat-policy.value` の `AgentHeartbeatPolicyValue` に、予定からの猶予 `scheduledGraceMs`、最短の有効期間 `minimumWindowMs`、報告間隔の何回分を待つかを示す `intervals`、その追加の猶予 `heartbeatGraceMs` を渡します。時刻は同じ時計に合わせた ISO 形式の文字列を使います。
+
+`evaluate(report, now)` は期限 `aliveUntil` と、その時点で応答があるとみなすかを示す `isAlive` を返します。次の予定 `nextReportAt` があれば予定を優先し、ない場合は `null` と最終時刻 `lastHeartbeatAt`、報告間隔 `heartbeatIntervalSeconds`（不明なら `null`）を渡します。停止記録 `stoppedAt` がある場合と期限に達した場合は応答なしです。`maximumWindowMs` には受け付ける予定と間隔の上限を渡して、一覧で読む期間を決めます。
+
+端末と各エージェントを個別に評価します。実行者の本人確認、権限の検査、仕事を受けられる状態かの確認は呼び出し側で行います。
+
 ## 配布物
 
 npmに配布するのは `dist`、`migrations`、`LICENSE`、`README.md` だけで、srcとテストは含めない。`vp pack` が `vite.config.ts` の `pack` の設定でsrcの構造のまま `dist` へJSと型定義を出す。`*.test.ts` と `*.test-support.ts` は出力しない。自己参照のimportはpackage名のまま残り、配布物の exports がdistの同じ経路へ解決する。
