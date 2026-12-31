@@ -1,3 +1,4 @@
+import { CompanyProcedureConditionsValue } from "@open-base/core/company/procedure/domain/values/company-procedure-conditions.value"
 import { CompanyProcedureQuorumValue } from "@open-base/core/company/procedure/domain/values/company-procedure-quorum.value"
 import { CompanyProcedureWorkflowValue } from "@open-base/core/company/procedure/domain/values/company-procedure-workflow.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
@@ -127,6 +128,11 @@ type Sources = Readonly<Record<Condition["source"], unknown>>
 
 /** Companyの判断方針。承認経路の形と、申請ごとにどの段階を通るかを決める。 */
 export class CompanyProcedureDecisionValue {
+  private static readonly conditions = new CompanyProcedureConditionsValue({
+    arrayAccess: "numeric_property",
+    equals: CompanyProcedureDecisionValue.isSameJson,
+  })
+
   readonly schemaVersion: Props["schemaVersion"]
   readonly qualificationContext: Props["qualificationContext"]
   readonly approverRoles: Props["approverRoles"]
@@ -193,16 +199,14 @@ export class CompanyProcedureDecisionValue {
 
     for (const step of this.workflow?.steps ?? []) {
       const answers = step.conditions.map((condition) => this.answer(condition, props))
-      const isAny = step.condition_mode === "any"
-      const applies = isAny ? answers.includes(true) : !answers.includes(false)
+      const applies = CompanyProcedureDecisionValue.conditions.applies(step.condition_mode, answers)
       const undecided = step.conditions[answers.indexOf(null)]
 
-      // all は成り立たない条件が一つ、any は成り立つ条件が一つあれば、残りを決められなくても答えは変わらない。
-      if (undecided !== undefined && applies !== isAny) {
+      if (applies === null && undecided !== undefined) {
         return new UndecidableWorkflowStepError(step.key, undecided.field)
       }
 
-      if (applies || step.conditions.length === 0) {
+      if (applies) {
         steps.push(step)
       }
     }
@@ -242,88 +246,28 @@ export class CompanyProcedureDecisionValue {
       return null
     }
 
-    if (condition.operator === "exists") {
-      return actual !== undefined && actual !== null
-    }
-
     // 役職の無い人もいるので、申請者の属性の null は、ほかの値と同じように比べる。
-    if (condition.source === "payload" && (actual === undefined || actual === null)) {
+    if (
+      condition.source === "payload" &&
+      condition.operator !== "exists" &&
+      (actual === undefined || actual === null)
+    ) {
       return null
     }
 
-    return this.compare(actual, condition.operator, condition.value)
+    return CompanyProcedureDecisionValue.conditions.compare(
+      actual,
+      condition.operator,
+      condition.value,
+    )
   }
 
   private read(condition: Condition, sources: Sources): unknown {
-    return this.readPath(sources[condition.source], condition.field)
-  }
-
-  /** `.` で区切った名前を順にたどる。配列は添字だけでたどる。 */
-  private readPath(value: unknown, path: string): unknown {
-    let current = value
-
-    for (const segment of path.split(".")) {
-      if (
-        typeof current !== "object" ||
-        current === null ||
-        (Array.isArray(current) && !/^\d+$/.test(segment))
-      ) {
-        return undefined
-      }
-
-      const descriptor = Object.getOwnPropertyDescriptor(current, segment)
-
-      if (descriptor === undefined || !("value" in descriptor)) {
-        return undefined
-      }
-
-      current = descriptor.value
-    }
-
-    return current
-  }
-
-  /** 値の組が条件に合うか。数の大小を数でない値で、`in` を配列でない値で比べたときは null を返す。 */
-  private compare(
-    actual: unknown,
-    operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "in",
-    expected: unknown,
-  ): boolean | null {
-    if (operator === "eq") {
-      return this.isSameJson(actual, expected)
-    }
-
-    if (operator === "neq") {
-      return !this.isSameJson(actual, expected)
-    }
-
-    if (operator === "in") {
-      return Array.isArray(expected)
-        ? expected.some((candidate) => this.isSameJson(actual, candidate))
-        : null
-    }
-
-    if (typeof actual !== "number" || typeof expected !== "number") {
-      return null
-    }
-
-    if (operator === "gt") {
-      return actual > expected
-    }
-
-    if (operator === "gte") {
-      return actual >= expected
-    }
-
-    if (operator === "lt") {
-      return actual < expected
-    }
-
-    return actual <= expected
+    return CompanyProcedureDecisionValue.conditions.read(sources[condition.source], condition.field)
   }
 
   /** JSONの形で同じ値か。本文は配列や入れ子も持つので、キーの順をそろえて比べる。無い値は null と同じに扱う。 */
-  private isSameJson(left: unknown, right: unknown): boolean {
+  private static isSameJson(this: void, left: unknown, right: unknown): boolean {
     const canonicalLeft = CanonicalSystemJsonValue.create(left ?? null)
     const canonicalRight = CanonicalSystemJsonValue.create(right ?? null)
 
