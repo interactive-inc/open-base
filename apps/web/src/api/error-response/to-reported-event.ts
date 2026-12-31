@@ -1,5 +1,8 @@
+import { WorkerErrorReporting } from "@open-base/core/lib/worker-error-reporting"
 import { describeError } from "@/api/error-response/describe-error"
 import type { ErrorEvent, EventHint } from "@sentry/cloudflare"
+
+const reporting = new WorkerErrorReporting()
 
 /** 記録に付ける札。どれも経路のひな形、識別子、番号で、利用者の値を持たない。 */
 const TAGS = ["kind", "operation", "method", "route", "status", "request_id", "schedule"] as const
@@ -39,13 +42,7 @@ export function toReportedEvent(event: ErrorEvent, hint: EventHint): ErrorEvent 
             handled: exception.mechanism.handled,
           },
           stacktrace: {
-            frames: exception.stacktrace?.frames?.map((frame) => ({
-              filename: frame.filename,
-              function: frame.function,
-              lineno: frame.lineno,
-              colno: frame.colno,
-              in_app: frame.in_app,
-            })),
+            frames: reporting.frames(exception.stacktrace?.frames),
           },
         }
       }),

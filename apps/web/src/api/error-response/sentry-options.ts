@@ -1,3 +1,4 @@
+import { WorkerErrorReporting } from "@open-base/core/lib/worker-error-reporting"
 import { toReportedEvent } from "@/api/error-response/to-reported-event"
 import type { Bindings } from "@/bindings"
 import { type CloudflareOptions, linkedErrorsIntegration } from "@sentry/cloudflare"
@@ -9,23 +10,9 @@ import { type CloudflareOptions, linkedErrorsIntegration } from "@sentry/cloudfl
 export function sentryOptions(env: Pick<Bindings, "SENTRY_DSN">): CloudflareOptions {
   return {
     dsn: env.SENTRY_DSN,
-    defaultIntegrations: false,
+    ...new WorkerErrorReporting().options(),
     // 同じ例外が続いても要求ごとに引けるように、重複の除去は入れない。
     integrations: [linkedErrorsIntegration()],
-    dataCollection: {
-      userInfo: false,
-      cookies: false,
-      httpHeaders: false,
-      httpBodies: [],
-      urlQueryParams: false,
-      databaseQueryData: false,
-      stackFrameVariables: false,
-      frameContextLines: 0,
-    },
-    maxBreadcrumbs: 0,
-    sendClientReports: false,
-    traceLifecycle: "static",
-    beforeSendTransaction: () => null,
     beforeSend: toReportedEvent,
   }
 }
