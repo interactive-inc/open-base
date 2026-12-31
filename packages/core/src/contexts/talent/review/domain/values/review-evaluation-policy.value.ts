@@ -1,3 +1,4 @@
+import { ReviewWeightingValue } from "@open-base/core/talent/review/domain/values/review-weighting.value"
 import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { UnprocessableError } from "@open-base/core/lib/errors"
 import { z } from "zod"
@@ -69,11 +70,13 @@ type Assessment = Readonly<{ goal_id: string; score: number }>
 
 /** 期間に固定した区分・配分・評価尺度。点数の集計だけを行い、処遇を判断しない。 */
 export class ReviewEvaluationPolicyValue {
+  readonly #weighting
   readonly version
   readonly scale
   readonly sections
 
   private constructor(props: Props) {
+    this.#weighting = new ReviewWeightingValue(props)
     this.version = props.version
     this.scale = props.scale
     this.sections = props.sections
@@ -104,33 +107,9 @@ export class ReviewEvaluationPolicyValue {
 
   /** 目標の配分と区分を確かめる。問題が無ければ null。 */
   validateGoals(goals: ReadonlyArray<Goal>, submitted: boolean): UnprocessableError | null {
-    if (!hasUniqueKeys(goals, (goal) => goal.id)) {
-      return new UnprocessableError("duplicate_goal")
-    }
+    const code = this.#weighting.goalError(goals, submitted)
 
-    if (
-      goals.some((goal) => !Number.isInteger(goal.weight) || goal.weight < 1 || goal.weight > 100)
-    ) {
-      return new UnprocessableError("invalid_goal_weights")
-    }
-
-    if (goals.some((goal) => !this.sections.some((section) => section.key === goal.section_key))) {
-      return new UnprocessableError("unknown_evaluation_section")
-    }
-
-    if (
-      submitted &&
-      this.sections.some(
-        (section) =>
-          goals
-            .filter((goal) => goal.section_key === section.key)
-            .reduce((sum, goal) => sum + goal.weight, 0) !== 100,
-      )
-    ) {
-      return new UnprocessableError("goal_weights_must_total_100")
-    }
-
-    return null
+    return code ? new UnprocessableError(code) : null
   }
 
   /** 点数が評価尺度にあるかを確かめる。問題が無ければ null。 */
@@ -147,11 +126,9 @@ export class ReviewEvaluationPolicyValue {
       return refused
     }
 
-    if (
-      new Set(assessments.map((assessment) => assessment.goal_id)).size !== goals.length ||
-      assessments.length !== goals.length ||
-      goals.some((goal) => !assessments.some((assessment) => assessment.goal_id === goal.id))
-    ) {
+    const scores = this.#weighting.scoresByGoal(goals, assessments)
+
+    if (!scores) {
       return new UnprocessableError("assessments_must_cover_each_goal")
     }
 
@@ -163,33 +140,6 @@ export class ReviewEvaluationPolicyValue {
       }
     }
 
-    // 点数も、目標と区分の百分率も整数なので、割らずに足して最後に割る。途中で割ると、丸めの境目の値が誤差で動く。
-    const points = this.sections.map((section) =>
-      goals
-        .filter((goal) => goal.section_key === section.key)
-        .reduce(
-          (sum, goal) =>
-            sum +
-            assessments.find((assessment) => assessment.goal_id === goal.id)!.score * goal.weight,
-          0,
-        ),
-    )
-
-    const total = this.sections.reduce(
-      (sum, section, index) => sum + points[index]! * section.weight,
-      0,
-    )
-
-    const minimum = this.scale[0]!.value
-    const maximum = this.scale.at(-1)!.value
-
-    return {
-      weighted_score: total / 10000,
-      normalized_score: Math.round((total - minimum * 10000) / (maximum - minimum)) / 100,
-      sections: this.sections.map((section, index) => ({
-        ...section,
-        weighted_score: points[index]! / 100,
-      })),
-    }
+    return this.#weighting.summarize(goals, scores)
   }
 }
