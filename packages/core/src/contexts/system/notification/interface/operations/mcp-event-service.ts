@@ -61,25 +61,6 @@ type Row = {
 type Stored = { url: string; secret: string; args: Args; authentication: SystemReadAuthentication }
 const table = "system_mcp_event_subscriptions"
 const encoder = new TextEncoder()
-const record = (value: unknown): value is Args =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-const canonical = (value: unknown): unknown =>
-  Array.isArray(value)
-    ? value.map(canonical)
-    : record(value)
-      ? Object.fromEntries(
-          Object.keys(value)
-            .sort()
-            .map((key) => [key, canonical(value[key])]),
-        )
-      : value
-const keyBytes = (secret: string) => {
-  if (!secret.startsWith("whsec_")) {
-    return null
-  }
-  const bytes = decodeBase64(secret.slice(6))
-  return bytes && bytes.length >= 24 && bytes.length <= 64 ? bytes : null
-}
 
 /** MCP Events の webhook 購読と配信。業務の種類、認証方式、許可する宛先は組み立て側が渡す。 */
 export class McpEventService {
@@ -90,6 +71,32 @@ export class McpEventService {
     private readonly options: Options,
   ) {
     this.sealer = JsonSealer.fromEnv(options.keys, "MCP_EVENT_KEYS")
+  }
+
+  private static record(value: unknown): value is Args {
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+  }
+
+  private static canonical(value: unknown): unknown {
+    return Array.isArray(value)
+      ? value.map(McpEventService.canonical)
+      : McpEventService.record(value)
+        ? Object.fromEntries(
+            Object.keys(value)
+              .sort()
+              .map((key) => [key, McpEventService.canonical(value[key])]),
+          )
+        : value
+  }
+
+  private static keyBytes(secret: string) {
+    if (!secret.startsWith("whsec_")) {
+      return null
+    }
+
+    const bytes = decodeBase64(secret.slice(6))
+
+    return bytes && bytes.length >= 24 && bytes.length <= 64 ? bytes : null
   }
 
   private statement(query: SQL) {
@@ -127,7 +134,7 @@ export class McpEventService {
       new Uint8Array(
         await crypto.subtle.digest(
           "SHA-256",
-          encoder.encode(JSON.stringify([owner, name, canonical(args), url])),
+          encoder.encode(JSON.stringify([owner, name, McpEventService.canonical(args), url])),
         ),
       ),
     )
@@ -138,7 +145,7 @@ export class McpEventService {
       throw new Error("callback_not_allowed")
     }
 
-    const bytes = keyBytes(stored.secret)
+    const bytes = McpEventService.keyBytes(stored.secret)
 
     if (!bytes) {
       throw new Error("secret_invalid")
@@ -242,7 +249,7 @@ export class McpEventService {
     authentication: SystemReadAuthentication,
   ): Promise<Response | null> {
     if (
-      !record(message) ||
+      !McpEventService.record(message) ||
       typeof message.method !== "string" ||
       !message.method.startsWith("events/")
     ) {
@@ -268,13 +275,13 @@ export class McpEventService {
     if (message.method === "events/list") {
       return result({
         events: Object.entries(this.options.sources)
-          .filter(([, source]) => source.allowed(proof.permissionKeys))
-          .map(([name, source]) => ({
-            name,
-            description: source.description,
+          .filter((entry) => entry[1].allowed(proof.permissionKeys))
+          .map((entry) => ({
+            name: entry[0],
+            description: entry[1].description,
             delivery: ["webhook"],
-            inputSchema: source.inputSchema,
-            payloadSchema: source.payloadSchema,
+            inputSchema: entry[1].inputSchema,
+            payloadSchema: entry[1].payloadSchema,
           })),
       })
     }
@@ -284,13 +291,13 @@ export class McpEventService {
     }
 
     const raw = message.params
-    const p = record(raw) ? { ...raw, arguments: raw.arguments ?? {} } : raw
+    const p = McpEventService.record(raw) ? { ...raw, arguments: raw.arguments ?? {} } : raw
 
     if (
-      !record(p) ||
+      !McpEventService.record(p) ||
       typeof p.name !== "string" ||
-      !record(p.arguments) ||
-      !record(p.delivery) ||
+      !McpEventService.record(p.arguments) ||
+      !McpEventService.record(p.delivery) ||
       p.delivery.mode !== "webhook"
     ) {
       return error(-32602, "Invalid subscription")
@@ -319,7 +326,7 @@ export class McpEventService {
     if (
       !source.allowed(proof.permissionKeys) ||
       typeof p.delivery.secret !== "string" ||
-      !keyBytes(p.delivery.secret) ||
+      !McpEventService.keyBytes(p.delivery.secret) ||
       (p.cursor !== undefined && p.cursor !== null)
     ) {
       return error(-32602, "Invalid subscription")
@@ -390,7 +397,11 @@ export class McpEventService {
       .json()
       .catch(() => null)
 
-    if (!record(value) || !record(value.result) || !record(value.result.capabilities)) {
+    if (
+      !McpEventService.record(value) ||
+      !McpEventService.record(value.result) ||
+      !McpEventService.record(value.result.capabilities)
+    ) {
       return response
     }
 
@@ -412,12 +423,12 @@ export class McpEventService {
       ORDER BY next_at,id LIMIT 20`).all<{ id: string }>()
 
     await Promise.all(
-      due.results.map(async ({ id }) => {
+      due.results.map(async (subscription) => {
         const lease = crypto.randomUUID()
 
         const row =
           await this.statement(sql`UPDATE system_mcp_event_subscriptions SET lease=${lease},lease_until=${now + 60000}
-        WHERE id=${id} AND status='active' AND next_at<=${now} AND (lease_until IS NULL OR lease_until<=${now})
+        WHERE id=${subscription.id} AND status='active' AND next_at<=${now} AND (lease_until IS NULL OR lease_until<=${now})
         RETURNING *`).first<Row>()
 
         if (!row) {
@@ -455,7 +466,7 @@ export class McpEventService {
             revision: 1,
           })
 
-          if (opened instanceof Error || !record(opened)) {
+          if (opened instanceof Error || !McpEventService.record(opened)) {
             await stop()
 
             return
