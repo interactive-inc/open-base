@@ -1,3 +1,4 @@
+import { CompanyResourceJsonValue } from "@open-base/core/company/revision/domain/values/company-resource-json.value"
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import { CompanyLocaleValue } from "@open-base/core/company/kernel/domain/values/company-locale.value"
@@ -349,7 +350,7 @@ export class CompanyResourceAttributesValue {
     accepted: Readonly<Record<ResourceRevisionValue["type"], z.ZodType>>,
   ): CompanyResourceAttributesValue | CompanyResourceValidationError {
     if (
-      !CompanyResourceAttributesValue.isJson(props.fields) ||
+      !new CompanyResourceJsonValue({ value: props.fields }).isValid ||
       !CompanyResourceAttributesValue.isJsonObject(props.fields)
     ) {
       return new CompanyResourceValidationError("invalid_attributes")
@@ -362,45 +363,7 @@ export class CompanyResourceAttributesValue {
     return new CompanyResourceAttributesValue({ type: props.type, fields: props.fields })
   }
 
-  /** 深さと件数を限った JSON か。後で正規化して署名の元にするので、有限でない数も断る。 */
-  private static isJson(value: unknown, depth = 0): value is CompanyJson {
-    if (depth > 20) {
-      return false
-    }
-
-    if (value === null || typeof value === "boolean" || typeof value === "string") {
-      return true
-    }
-
-    if (typeof value === "number") {
-      return Number.isFinite(value)
-    }
-
-    if (Array.isArray(value)) {
-      return (
-        value.length <= 1_000 &&
-        value.every((item) => CompanyResourceAttributesValue.isJson(item, depth + 1))
-      )
-    }
-
-    if (typeof value !== "object") {
-      return false
-    }
-
-    const entries = Object.entries(value)
-
-    return (
-      entries.length <= 1_000 &&
-      entries.every(
-        (entry) =>
-          entry[0].length >= 1 &&
-          entry[0].length <= 255 &&
-          CompanyResourceAttributesValue.isJson(entry[1], depth + 1),
-      )
-    )
-  }
-
-  private static isJsonObject(value: CompanyJson): value is CompanyJsonObject {
+  private static isJsonObject(value: unknown): value is CompanyJsonObject {
     return value !== null && typeof value === "object" && !Array.isArray(value)
   }
 
