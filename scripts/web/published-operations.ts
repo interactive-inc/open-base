@@ -4,6 +4,10 @@
  */
 export const publishedOperations: ReadonlyMap<string, string> = new Map([
   [
+    "packages/core/src/contexts/system/notification/domain/values/inbound-report-policy.value.ts",
+    "メールの受け口が、添付付きレポートを保存する前に呼ぶ。使い方は Core の README にある",
+  ],
+  [
     "packages/core/src/contexts/company/procedure/domain/services/company-permission-check.service.ts",
     "組織別に権限を点検する導入先が、現在と変更案に同じ検査を適用する。使い方は Core の README にある",
   ],
