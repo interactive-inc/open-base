@@ -1,3 +1,4 @@
+import { isProcedureRevisionConflict } from "@open-base/core/database/schema/system/workflow/is-procedure-revision-conflict"
 import {
   systemProcedureDefinitionRevisions as revisions,
   systemProcedureDefinitions as definitions,
@@ -164,7 +165,7 @@ export class SystemProcedureRepository {
 
       return true
     } catch (cause) {
-      if (isAbortedByGuard(cause, "revision_conflict") || this.isConstraintConflict(cause)) {
+      if (isAbortedByGuard(cause, "revision_conflict") || isProcedureRevisionConflict(cause)) {
         return new ConflictError("revision_conflict", undefined, { cause })
       }
 
@@ -292,13 +293,5 @@ export class SystemProcedureRepository {
     } catch (cause) {
       return new InvalidSystemProposalError("invalid_json", { cause })
     }
-  }
-
-  private isConstraintConflict(cause: unknown): boolean {
-    return (
-      cause instanceof Error &&
-      (cause.message.includes("UNIQUE constraint failed") ||
-        cause.message.includes("invalid system procedure revision"))
-    )
   }
 }
