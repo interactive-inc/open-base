@@ -80,6 +80,12 @@ PDF と CSV の添付に対象を絞り、未対応の添付も上限に数え�
 
 どちらも保存や送金は行わない。保存時には利用側で同じ明細の同時更新を検査する。
 
+### 作業依頼の状態を判定する
+
+既に作業依頼を独自に保存している場合は、`@open-base/core/work/task/domain/values/work-item-lifecycle.value` の `WorkItemLifecycleValue` だけを使える。書式を確かめた版を渡し、`isConsistent()` で履歴の整合性を調べる。
+
+変更時は本人と権限、対象と版の一致、`canAdvanceAt(now)` を確かめ、`next(action, actor, recovery)` で次の状態か拒否理由を得る。確認した成果の ID と要約値が保存したものに合うかを `matchesResult` に、提出者と同じアカウントまたは主体かを `bySubmitter` に渡す。これらと復旧の許可はサーバーで求める。受取人の確認や監査、保存直前の版の再検査も呼び出し側が行う。
+
 ### 目標ごとの配点と得点を集計する
 
 `@open-base/core/talent/review/domain/values/review-weighting.value` の `ReviewWeightingValue` は、検査済みの区分と尺度を受け取ります。通常は各区分の目標を合計100にし、区分の重みを掛けます。`weight_mode: "overall"` の場合は、全体で合計100にして各目標の重みをそのまま使います。`requires_score: false` の区分は提出時の配点に含めますが、採点しません。
