@@ -9,6 +9,16 @@ export class CompanyResourceJsonValue {
     Object.freeze(this)
   }
 
+  /** 記録の文字列は空文字と前後の空白を認めない。読み取りで書き換えず、無効な値は返さない。 */
+  static readText(value: unknown): string | null {
+    return typeof value === "string" && value.length > 0 && value.trim() === value ? value : null
+  }
+
+  /** 消去を表す null は、欠落や無効な値と区別する。 */
+  static readNullableText(value: unknown): string | null | undefined {
+    return value === null ? null : (CompanyResourceJsonValue.readText(value) ?? undefined)
+  }
+
   /** 深さと件数を限った JSON か。後で正規化して署名の元にするので、有限でない数も断る。 */
   private withinLimits(value: unknown, depth: number): boolean {
     if (depth > 20) {

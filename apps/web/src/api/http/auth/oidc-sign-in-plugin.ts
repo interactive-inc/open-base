@@ -1,4 +1,4 @@
-import { bytesToBase64Url } from "@open-base/core/lib/utils"
+import { toPkceS256Challenge } from "@open-base/core/lib/crypto/to-pkce-s256-challenge"
 import { createSignInToken } from "./create-sign-in-token.ts"
 import type { BetterAuthPlugin } from "better-auth"
 import { createAuthEndpoint } from "better-auth/api"
@@ -90,7 +90,7 @@ export function oidcSignIn(options: Options) {
           url.searchParams.set("scope", "openid email profile")
           url.searchParams.set("state", state)
           url.searchParams.set("nonce", nonce)
-          url.searchParams.set("code_challenge", await codeChallenge(codeVerifier))
+          url.searchParams.set("code_challenge", await toPkceS256Challenge(codeVerifier))
           url.searchParams.set("code_challenge_method", "S256")
           // 対応していない発行者へ送ると認可が失敗するので、宣言があるときだけ送る。
           if (ctx.query.prompt === "login") {
@@ -225,9 +225,4 @@ function callbackUrl(baseURL: string): string {
 
 function signInErrorUrl(reason: string): string {
   return `/sign-in?error=${reason}`
-}
-
-async function codeChallenge(verifier: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))
-  return bytesToBase64Url(new Uint8Array(digest))
 }

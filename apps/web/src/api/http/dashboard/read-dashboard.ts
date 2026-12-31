@@ -1,3 +1,4 @@
+import { SystemCaseTrendPeriodValue } from "@open-base/core/system/workflow/domain/values/system-case-trend-period.value"
 import { ReadCanonicalOrganizationState } from "@open-base/core/company/organization/interface/queries/read-canonical-organization-state"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CountPendingSystemCasesAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/count-pending-system-cases.adapter"
@@ -8,12 +9,13 @@ import { ListSystemCaseMonthlyCountsAdapter } from "@open-base/core/system/workf
  * 目標とアンケートは集計しないため、応答の形を保って0を返す。
  */
 export async function readDashboard(context: Context, now: string) {
-  const monthLabels = buildDashboardMonthLabels(now)
+  const period = new SystemCaseTrendPeriodValue({ now: new Date(now) })
+  const monthLabels = period.labels
   const firstMonth = monthLabels[0]
   if (firstMonth === undefined) {
     return new Error("dashboard month window is empty")
   }
-  const windowStartDate = new Date(`${firstMonth}-01T00:00:00Z`)
+  const windowStartDate = period.start
 
   const pendingCases = new CountPendingSystemCasesAdapter(context)
   const monthlyCases = new ListSystemCaseMonthlyCountsAdapter(context)
@@ -59,19 +61,4 @@ export async function readDashboard(context: Context, now: string) {
       count: trendByMonth.get(month) ?? 0,
     })),
   }
-}
-
-/** 指定時刻を含む直近6か月のYYYY-MMを古い順に返す。 */
-function buildDashboardMonthLabels(now: string): ReadonlyArray<string> {
-  const date = new Date(now)
-  const labels: string[] = []
-
-  for (let offset = 5; offset >= 0; offset -= 1) {
-    const month = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - offset, 1))
-    labels.push(
-      `${String(month.getUTCFullYear())}-${String(month.getUTCMonth() + 1).padStart(2, "0")}`,
-    )
-  }
-
-  return labels
 }
