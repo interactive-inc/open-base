@@ -1,3 +1,5 @@
+import { bytesToBase64Url } from "@open-base/core/lib/utils"
+import { createSignInToken } from "./create-sign-in-token.ts"
 import type { BetterAuthPlugin } from "better-auth"
 import { createAuthEndpoint } from "better-auth/api"
 import { expireCookie, setSessionCookie } from "better-auth/cookies"
@@ -62,9 +64,9 @@ export function oidcSignIn(options: Options) {
             throw ctx.redirect(signInErrorUrl("unavailable"))
           }
 
-          const state = randomToken()
-          const nonce = randomToken()
-          const codeVerifier = randomToken()
+          const state = createSignInToken()
+          const nonce = createSignInToken()
+          const codeVerifier = createSignInToken()
           await ctx.context.internalAdapter.createVerificationValue({
             identifier: `${VERIFICATION_PREFIX}${state}`,
             value: JSON.stringify({
@@ -225,20 +227,7 @@ function signInErrorUrl(reason: string): string {
   return `/sign-in?error=${reason}`
 }
 
-function randomToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32))
-  return base64Url(bytes)
-}
-
 async function codeChallenge(verifier: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))
-  return base64Url(new Uint8Array(digest))
-}
-
-function base64Url(bytes: Uint8Array): string {
-  let binary = ""
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte)
-  }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+  return bytesToBase64Url(new Uint8Array(digest))
 }

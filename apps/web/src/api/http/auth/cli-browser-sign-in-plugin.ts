@@ -1,3 +1,4 @@
+import { createSignInToken } from "./create-sign-in-token.ts"
 import type { BetterAuthPlugin } from "better-auth"
 import { APIError, createAuthEndpoint } from "better-auth/api"
 import { setSessionCookie } from "better-auth/cookies"
@@ -76,7 +77,7 @@ export function cliBrowserSignIn(options: Options) {
             throw APIError.from("UNAUTHORIZED", invalidToken)
           }
 
-          const code = randomToken()
+          const code = createSignInToken()
           await ctx.context.internalAdapter.createVerificationValue({
             identifier: `${VERIFICATION_PREFIX}${code}`,
             value: JSON.stringify({ accountId: account.accountId, email: account.email }),
@@ -155,15 +156,6 @@ function text(value: unknown): string | null {
 
 function signInErrorUrl(reason: string): string {
   return `/sign-in?error=${reason}`
-}
-
-function randomToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32))
-  let binary = ""
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte)
-  }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 }
 
 const invalidToken = { code: "INVALID_CLI_TOKEN", message: "sign in with the CLI again" }

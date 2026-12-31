@@ -63,4 +63,31 @@ describe("SQL migrationの文境界", () => {
     expect(() => migrate()).toThrow()
     expect(database.prepare("SELECT * FROM items").all()).toEqual([])
   })
+
+  test("複数のコメントを挟んだトリガーと本体の CASE の終わりを区別する", () => {
+    using database = new DatabaseSync(":memory:")
+    const statements = splitSqlStatements(`
+      CREATE TABLE events (value TEXT);
+      CREATE TABLE results (value TEXT);
+      -- 先頭のコメント ;
+        /* END; */
+      -- 二つ目の行
+      CREATE /* 区切り */ TEMP TRIGGER record AFTER INSERT ON events BEGIN
+        INSERT INTO results SELECT CASE WHEN NEW.value IS NULL THEN '-' ELSE NEW.value END;
+        INSERT INTO results VALUES ('-- 追加; /* */');
+        /* コメントの END; */
+      END /* ; */ ;
+      INSERT INTO events VALUES ('確認');
+      -- 末尾
+        /* 追記 */
+    `)
+    expect(statements).toHaveLength(4)
+    for (const statement of statements) {
+      database.prepare(statement).run()
+    }
+    expect(database.prepare("SELECT value FROM results ORDER BY rowid").all()).toEqual([
+      { value: "確認" },
+      { value: "-- 追加; /* */" },
+    ])
+  })
 })

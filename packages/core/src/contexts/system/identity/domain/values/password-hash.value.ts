@@ -1,3 +1,6 @@
+import { decodeBase64 } from "@open-base/core/lib/crypto/decode-base64"
+import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
+
 type Props = Readonly<{ value: string }>
 
 type HashParameters = Readonly<{
@@ -45,7 +48,7 @@ export class PasswordHashValue {
     })
 
     return new PasswordHashValue({
-      value: `pbkdf2$sha256$${PasswordHashValue.ITERATIONS}$${PasswordHashValue.encode(salt)}$${PasswordHashValue.encode(hash)}`,
+      value: `pbkdf2$sha256$${PasswordHashValue.ITERATIONS}$${toBase64(salt)}$${toBase64(hash)}`,
     })
   }
 
@@ -90,18 +93,6 @@ export class PasswordHashValue {
     )
   }
 
-  private static encode(bytes: Uint8Array<ArrayBuffer>): string {
-    return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""))
-  }
-
-  private static decode(encoded: string): Uint8Array<ArrayBuffer> | null {
-    try {
-      return Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0))
-    } catch {
-      return null
-    }
-  }
-
   /** 保存済みの値が現行parameterで再hashを要するか。読めない形も作り直す。 */
   get needsRehash(): boolean {
     const parameters = this.parameters()
@@ -144,8 +135,8 @@ export class PasswordHashValue {
       return null
     }
 
-    const salt = PasswordHashValue.decode(parts[3] ?? "")
-    const hash = PasswordHashValue.decode(parts[4] ?? "")
+    const salt = decodeBase64(parts[3] ?? "")
+    const hash = decodeBase64(parts[4] ?? "")
 
     if (
       salt === null ||

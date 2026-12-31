@@ -1,3 +1,5 @@
+import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
+
 /**
  * 入力の順と重複を保ち、指定件数ずつ取り出す。使う分だけをコピーし、途中でやめたら残りを読まない。
  * 件数は呼ぶ側が文の引数や送信量に合わせて決める。
@@ -125,12 +127,7 @@ export function calendarDate(timestamp: string | number, zone: string | { offset
 
 /** URLへそのまま置けるbase64の文字列にする。末尾の埋め草は付けない。 */
 export function bytesToBase64Url(bytes: Uint8Array): string {
-  let binary = ""
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte)
-  }
-
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "")
+  return toBase64(bytes).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "")
 }
 
 /** ミリ秒の半開区間で判定する。終了または取消の早い方で効力を失う。 */

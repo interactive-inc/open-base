@@ -21,4 +21,26 @@ describe("isAbortedByGuard", () => {
     expect(isAbortedByGuard(new Error("D1_ERROR: malformed JSON"), "example_changed")).toBe(false)
     expect(isAbortedByGuard("bad JSON path: 'example_changed'", "example_changed")).toBe(false)
   })
+
+  test("直接の失敗と、包まれた理由の識別を分ける", () => {
+    const cause = new Error("bad JSON path: 'other' / JSON path error near \"EXAMPLE_CHANGED\"")
+    const outer = new Error("batch failed", { cause })
+    expect(isAbortedByGuard(outer, "example_changed")).toBe(false)
+    expect(isAbortedByGuard(outer, "example_changed", "causes")).toBe(true)
+    expect(isAbortedByGuard(outer, "example.changed", "causes")).toBe(false)
+    expect(isAbortedByGuard(outer, "example", "causes")).toBe(false)
+    expect(isAbortedByGuard(outer, undefined, "causes")).toBe(false)
+    expect(
+      isAbortedByGuard(new Error("failed", { cause: "bad JSON path: 'other'" }), "other", "causes"),
+    ).toBe(false)
+  })
+
+  test("原因が循環しても、無関係な障害を競合と見なさない", () => {
+    const first = new Error("failed")
+    const second = new Error("malformed JSON", { cause: first })
+    first.cause = second
+    expect(isAbortedByGuard(first, "example", "causes")).toBe(false)
+    expect(isAbortedByGuard(first)).toBe(false)
+    expect(isAbortedByGuard(first, undefined, "causes")).toBe(true)
+  })
 })
