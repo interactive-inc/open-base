@@ -4,6 +4,10 @@
  */
 export const publishedOperations: ReadonlyMap<string, string> = new Map([
   [
+    "packages/core/src/contexts/system/audit/domain/services/performance-fields.service.ts",
+    "性能イベントを送るアダプターが自由記述や送信対象外の属性を除く。使い方は Core の README にある",
+  ],
+  [
     "packages/core/src/contexts/system/audit/domain/values/backup-policy.value.ts",
     "バックアップの監視が日付と取得対象を照合する。使い方は Core の README にある",
   ],
