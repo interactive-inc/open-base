@@ -4,6 +4,10 @@
  */
 export const publishedOperations: ReadonlyMap<string, string> = new Map([
   [
+    "packages/core/src/contexts/system/attachment/domain/values/attachment-parts.value.ts",
+    "分割転送を受け付ける導入先が、受領記録から再送する範囲を求める。使い方は Core の README にある",
+  ],
+  [
     "packages/core/src/contexts/system/authorization/interface/queries/authorize-delegated-role-change.ts",
     "ロール管理の委任を持つ導入先が、変更の前と保存のバッチで本人、所属、委任範囲を確かめる",
   ],
