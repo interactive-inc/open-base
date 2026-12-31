@@ -1,3 +1,4 @@
+import { toUuidV8 } from "@open-base/core/lib/crypto/to-uuid-v8"
 import { toHex } from "@open-base/core/lib/crypto/to-hex"
 
 type Props = Readonly<{ kind: string; parts: ReadonlyArray<string | number> }>
@@ -26,9 +27,7 @@ export class CompanyIdValue {
 
     const hex = toHex(CompanyIdValue.sha256(new TextEncoder().encode(source)).subarray(0, 16))
 
-    const variant = ((Number.parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16)
-
-    this.id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+    this.id = toUuidV8(hex)
     Object.freeze(this)
   }
 

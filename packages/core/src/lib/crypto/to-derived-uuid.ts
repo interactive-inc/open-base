@@ -1,3 +1,4 @@
+import { toUuidV8 } from "@open-base/core/lib/crypto/to-uuid-v8"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 
 /**
@@ -11,8 +12,7 @@ export async function toDerivedUuid(
 ): Promise<string> {
   for (let number = 0; ; number += 1) {
     const hex = await toSha256Hex(JSON.stringify([...parts, number]))
-    const variant = ((Number.parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16)
-    const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+    const id = toUuidV8(hex)
 
     if (!taken.includes(id)) {
       return id
