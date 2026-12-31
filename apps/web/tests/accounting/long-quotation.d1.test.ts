@@ -249,6 +249,39 @@ async function issue(api: Prepared, draft: ReturnType<typeof invoiceOf>) {
   )
 }
 
+test("受注明細の一部を交付でき、値引きは全量で一致し、重なる範囲の再請求は断る", async () => {
+  const api = await setup()
+  const quote = draftOf(api, 1, "Split")
+  quote.lines[0]!.quantity = 3
+  quote.lines[0]!.discount_minor = 100
+  quote.total_minor = 2900
+  const order = await takeOrder(api, quote)
+  function portion(start: number, discount: number) {
+    const draft = invoiceOf(api, quote, order.id, 1)
+    return {
+      ...draft,
+      lines: [
+        {
+          ...draft.lines[0]!,
+          order_start: start,
+          quantity: 1,
+          discount_minor: discount,
+          amount_minor: 1000 - discount,
+        },
+      ],
+    }
+  }
+  for (const invalid of [portion(4, 33), portion(1, 34)]) {
+    expect((await api.call("accounting/invoices", invalid)).status).toBe(409)
+  }
+  expect((await issue(api, portion(3, 34))).status).toBe(200)
+  expect((await issue(api, portion(1, 33))).status).toBe(200)
+  const overlap = await issue(api, portion(1, 33))
+  expect(overlap.status).toBe(409)
+  expect(await overlap.text()).toContain("invoice_order_line_billed")
+  expect((await issue(api, portion(2, 33))).status).toBe(200)
+})
+
 const projectOf = (api: Prepared, orderId: string, line: number) => ({
   id: crypto.randomUUID(),
   kind: "project",

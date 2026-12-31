@@ -1,4 +1,6 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-receivable.adapter"
 import type { InvoicePaymentRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice-payment.repository"
 import { sameJson } from "@open-base/core/lib/utils"
@@ -22,8 +24,27 @@ type Props = Readonly<{
   reference: string | null
   allocations: { invoice_id: string; amount_minor: number }[]
   status: "active" | "voided"
-  change: { type: "recorded" } | { type: "reallocated" } | { type: "voided" }
+  refunds?:
+    | {
+        id: string
+        refunded_on: string
+        amount_minor: number
+        method: "bank_transfer" | "cash" | "other"
+        reference: string | null
+        status: "active" | "voided"
+      }[]
+    | undefined
+  approval?: { type: "approved"; application_number: number } | undefined
+  change:
+    | { type: "recorded" }
+    | { type: "reallocated" }
+    | { type: "voided" }
+    | { type: "refunded" }
+    | { type: "refund_voided"; refund_id: string }
   reason: string
+  accountId: string
+  procedure: string | undefined
+  submission: SubmissionEvidence | ApplicationError | null
   key: string
   /** 記録の版で、入金した取引先の名称と版が最新か。 */
   isPayerCurrent: boolean
@@ -56,6 +77,8 @@ export class RecordInvoicePayment {
       method: props.method,
       reference: props.reference,
       allocations: props.allocations,
+      refunds: props.refunds,
+      approval: props.approval,
       status: props.status,
       change: props.change,
       reason: props.reason,
@@ -71,6 +94,34 @@ export class RecordInvoicePayment {
 
     if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("invoice_payment_revision_conflict")
+    }
+
+    if (props.procedure !== undefined || command.approval) {
+      if (!command.approval) {
+        return new ConflictError("invoice_payment_approval_required")
+      }
+
+      const approval = ApprovedSubmission.verify({
+        submission: props.submission,
+        procedure: props.procedure,
+        author: props.accountId,
+        submittedAt: loaded.recordedAt ?? "1970-01-01T00:00:00.000Z",
+      })
+
+      if (approval instanceof UnavailableError) {
+        return new UnavailableError("invoice_payment_approval_unavailable", undefined, {
+          cause: approval,
+        })
+      }
+
+      if (
+        approval instanceof ApplicationError ||
+        !approval.matches(command.approval.application_number, command.approvalPayload)
+      ) {
+        return new ConflictError("invoice_payment_approval_invalid", undefined, {
+          cause: approval instanceof ApplicationError ? approval : undefined,
+        })
+      }
     }
 
     const targets = await this.deps.invoiceReceivableAdapter.findTargets(
@@ -91,7 +142,7 @@ export class RecordInvoicePayment {
     }
 
     const entry =
-      payment.version.change.type === "recorded" && props.journal
+      payment.version.change.type !== "reallocated" && props.journal
         ? new InvoiceJournal().payment(payment, props.journal.accounts, props.journal.entryId)
         : null
 

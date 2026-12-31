@@ -67,6 +67,7 @@ export const PUT = factory.createHandlers(
       category: z.string().min(1).max(200),
       description: z.string().max(3_000).nullable().optional(),
       schema_json: jsonPayloadSchema,
+      completion_operation_key: z.literal("company.personnel-action.apply").optional(),
       approver_roles: z.array(z.string().max(100)).max(20).optional(),
     }),
   ),
@@ -100,6 +101,17 @@ export const PUT = factory.createHandlers(
       throw new InternalError("invalid template data")
     }
     const body = c.req.valid("json")
+    if (
+      body.completion_operation_key !== undefined &&
+      (code !== "personnel_action_request" ||
+        (current.completionOperationKey !== null &&
+          current.completionOperationKey !== body.completion_operation_key) ||
+        currentPolicy.workflow?.steps.some((step) => step.rejection_behavior === "return"))
+    ) {
+      throw toHttpException(
+        new UnprocessableError("invalid personnel procedure", "invalid_personnel_procedure"),
+      )
+    }
     const approverRoles = body.approver_roles ?? []
     const unknownRoles = await findUnknownCompanyApproverRoles(c.env.DB, approverRoles)
     if (unknownRoles instanceof Error) {
@@ -152,7 +164,7 @@ export const PUT = factory.createHandlers(
       description: body.description ?? null,
       schemaJson,
       policy,
-      completionOperationKey: current.completionOperationKey,
+      completionOperationKey: body.completion_operation_key ?? current.completionOperationKey,
     })
     if (updated instanceof ApplicationConflictError) {
       throw toHttpException(

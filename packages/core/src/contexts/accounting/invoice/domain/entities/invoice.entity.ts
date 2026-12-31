@@ -113,6 +113,7 @@ export class InvoiceEntity {
       invoice_record_revision: this.revision,
       invoice_terms: JSON.stringify({
         kind: this.version.kind,
+        qualified: this.taxing.issuer.registration_number === null ? false : undefined,
         number: this.version.number,
         billing_plan: this.version.billing_plan,
         counterparty: this.version.counterparty.name,

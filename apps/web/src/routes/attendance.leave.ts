@@ -1,6 +1,7 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { LeaveGrantRepository } from "@open-base/core/attendance/leave/infrastructure/repositories/leave-grant.repository"
 import { RecordLeave } from "@open-base/core/attendance/leave/application/record-leave"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -53,7 +54,11 @@ export const POST = factory.createHandlers(
 
     const context = withRevisionAccess(c, actor)
     const repository = new LeaveRepository(context)
-    const recordLeave = new RecordLeave(context, { leaveRepository: repository })
+    const grants = new LeaveGrantRepository(context)
+    const recordLeave = new RecordLeave(context, {
+      leaveRepository: repository,
+      grants,
+    })
     const result = await recordLeave.execute({
       ...command,
       key: key.data,

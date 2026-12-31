@@ -12,6 +12,8 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 type InvoiceReceivableQuery = Readonly<{
   counterparty_id?: string
   overdue_on?: string
+  as_of?: string
+  recorded_through?: string
   offset: number
   limit: number
 }>
@@ -38,23 +40,32 @@ type TargetRow = {
   outstanding_minor: number
 }
 
+type Cutoff = Pick<InvoiceReceivableQuery, "as_of" | "recorded_through">
+
+/** 対象とする取引日と、その事実を知っていた時刻を別々に扱う。 */
+const known = (recordedAt: SQL, cutoff?: Cutoff) =>
+  cutoff?.recorded_through ? sql`AND ${recordedAt} <= ${cutoff.recorded_through}` : sql``
+
 /** 各請求書の最新の版。 */
-const latestOf = (record: SQL) =>
-  sql`(SELECT max(latest.revision) FROM ${invoices} latest WHERE latest.record_id = ${record})`
+const latestOf = (record: SQL, cutoff?: Cutoff) =>
+  sql`(SELECT max(latest.revision) FROM ${invoices} latest WHERE latest.record_id = ${record} ${known(sql`latest.recorded_at`, cutoff)})`
 
 /** 請求書ごとの、今の消し込みの合計。入金ごとに最新の版の消し込みだけを数える。 */
-const allocatedOf = (invoice: SQL, excluding: string | null) =>
+const allocatedOf = (invoice: SQL, excluding: string | null, cutoff?: Cutoff) =>
   sql`(SELECT coalesce(sum(a.amount_minor), 0) FROM ${allocations} a
     WHERE a.invoice_id = ${invoice}
       ${excluding === null ? sql`` : sql`AND a.payment_id != ${excluding}`}
-      AND a.revision = (SELECT max(p.revision) FROM ${payments} p WHERE p.record_id = a.payment_id))`
+      AND a.revision = (SELECT max(p.revision) FROM ${payments} p WHERE p.record_id = a.payment_id
+        ${known(sql`p.recorded_at`, cutoff)}
+        ${cutoff?.as_of ? sql`AND json_extract(p.snapshot_json, '$.received_on') <= ${cutoff.as_of}` : sql``}))`
 
 /** 請求書ごとの、交付して取り消していない返還の請求書の税込の額の合計。 */
-const returnedOf = (invoice: SQL) =>
+const returnedOf = (invoice: SQL, cutoff?: Cutoff) =>
   sql`(SELECT coalesce(sum(r.total_minor), 0) FROM ${issues} r
     WHERE r.original_invoice_id = ${invoice} AND r.kind = 'return'
+      ${cutoff?.as_of ? sql`AND r.issued_on <= ${cutoff.as_of}` : sql``}
       AND (SELECT json_extract(v.snapshot_json, '$.status') FROM ${invoices} v
-        WHERE v.record_id = r.invoice_id ORDER BY v.revision DESC LIMIT 1) = 'issued')`
+        WHERE v.record_id = r.invoice_id ${known(sql`v.recorded_at`, cutoff)} ORDER BY v.revision DESC LIMIT 1) = 'issued')`
 
 /**
  * 交付した請求書の残り。税込の額から、交付した返還の請求書と、入金の今の消し込みを引く。返品が
@@ -75,12 +86,13 @@ export class InvoiceReceivableAdapter {
           i.counterparty_id AS counterparty_id,
           json_extract(current.snapshot_json, '$.counterparty.name') AS counterparty_name,
           i.issued_on AS issued_on, i.due_on AS due_on, i.total_minor AS total_minor,
-          ${returnedOf(sql`i.invoice_id`)} AS returned_minor,
-          ${allocatedOf(sql`i.invoice_id`, null)} AS allocated_minor
+          ${returnedOf(sql`i.invoice_id`, query)} AS returned_minor,
+          ${allocatedOf(sql`i.invoice_id`, null, query)} AS allocated_minor
         FROM ${issues} i
         JOIN ${invoices} current ON current.record_id = i.invoice_id
-          AND current.revision = ${latestOf(sql`i.invoice_id`)}
+          AND current.revision = ${latestOf(sql`i.invoice_id`, query)}
         WHERE i.kind = 'invoice' AND json_extract(current.snapshot_json, '$.status') = 'issued'
+          ${query.as_of ? sql`AND i.issued_on <= ${query.as_of}` : sql``}
           ${query.counterparty_id === undefined ? sql`` : sql`AND i.counterparty_id = ${query.counterparty_id}`}
       ) receivable
       WHERE total_minor - returned_minor - allocated_minor != 0

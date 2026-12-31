@@ -91,6 +91,10 @@ export class PurchaseTransitionService {
         next.negotiations.map((item) => item.responded_on === null),
       ) &&
       (previous.payment === null) === (next.payment === null) &&
+      (previous.payment?.parts?.length ?? 0) === (next.payment?.parts?.length ?? 0) &&
+      (!previous.payment?.parts ||
+        (previous.payment.amount_minor === previous.total_minor) ===
+          (next.payment?.amount_minor === next.total_minor)) &&
       previous.notice?.ordered_on === next.notice?.ordered_on
     )
   }
@@ -188,8 +192,14 @@ export class PurchaseTransitionService {
       case "paid":
         return (
           active &&
-          previous.payment === null &&
           next.payment !== null &&
+          (previous.payment === null
+            ? (next.payment.parts?.length ?? 1) === 1
+            : Boolean(
+                previous.payment.parts &&
+                next.payment.parts &&
+                PurchaseTransitionService.appendsOne(previous.payment.parts, next.payment.parts),
+              )) &&
           this.sameTerms(previous, next, ["payment"])
         )
       case "corrected":

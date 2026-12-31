@@ -24,6 +24,7 @@ type Props = Readonly<{
   currency: string
   amount_minor: number
   issued_on: string
+  installments?: { due_on: string; amount_minor: number }[] | undefined
   due_on: string
   method:
     | "bank_transfer"
@@ -92,6 +93,7 @@ export class RecordPaymentRequest {
       amount_minor: props.amount_minor,
       issued_on: props.issued_on,
       due_on: props.due_on,
+      installments: props.installments,
       method: props.method,
       bank_account: props.bank_account,
       purchase_ids: props.purchase_ids,

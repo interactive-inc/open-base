@@ -9,6 +9,7 @@ export type RevisionAccess = Readonly<{
   disclose: (
     target: string,
     records: ReadonlyArray<{ id: string; revision: number }>,
+    guards?: readonly D1PreparedStatement[],
   ) => Promise<void>
   /**
    * 変更を監査に残す文を返す。書き込みを組み立てるときだけ呼び、返した文を書き込みと同じバッチに並べる。監査を残すと

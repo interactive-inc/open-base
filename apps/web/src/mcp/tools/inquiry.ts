@@ -24,6 +24,13 @@ const page = { id: z.uuid().lowercase().optional(), history: z.boolean().optiona
  */
 export function registerInquiryTools(server: McpServer) {
   server.tool(
+    "support_inquiry_assignees",
+    "List human and agent principals for inquiry assignments. Use an active id as assignee_id. Names can be null. Requires inquiry:read and inquiry:write.",
+    { id: z.uuid().lowercase().optional(), ...range },
+    toolAnnotations.readOnly,
+    async (query) => jsonResult(await apiRequest(root + "/assignees", { query })),
+  )
+  server.tool(
     "support_inquiry_records",
     "List inquiries in the order they were received: oldest first when filtered by a status other than closed, so the next one to handle comes first, and newest first otherwise. Each has a subject, body (empty when nothing was written), channel, received time, requester (an external person with an optional contact channel, organization, counterparty, employee, or an unknown requester whose name, company, title, email, phone and address are kept as given; a field missing from an older record means null), consumer or business, assignee principal, the lead and opportunity that came out of it (lead_id, opportunity_id) and status (new, in_progress, waiting_on_customer, resolved, closed, reopened). Filter by requester, assignee, lead, opportunity or status; search matches the subject and the unknown requester's name, company, email or phone, ignoring symbols in phone numbers. Inquiries with an escalated harassment case are hidden unless you hold inquiry:escalated:read. Reads record the inquiry IDs and revisions in the audit.",
     {

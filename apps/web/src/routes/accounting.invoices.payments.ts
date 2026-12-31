@@ -1,3 +1,5 @@
+import { readRequestSubmission } from "@/api/http/read-request-submission"
+import { PaymentChangeValue } from "@open-base/core/accounting/invoice/domain/values/payment-change.value"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -44,14 +46,20 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と入金の記録の権限を検査し、請求書の残りを超える消し込みと同時の消し込みの競合をデータベースでも拒否する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", invoicePaymentInputSchema),
+  zValidator(
+    "json",
+    z.union([invoicePaymentInputSchema, z.strictObject({ preview: invoicePaymentInputSchema })]),
+  ),
   async (c) => {
     const command = c.req.valid("json")
+    const actor = await c.var.requireEmployedActor("invoice:payment", "invoice:read")
+    if ("preview" in command) {
+      return c.json({ approval_payload: new PaymentChangeValue(command.preview).approvalPayload })
+    }
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) {
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
-    const actor = await c.var.requireEmployedActor("invoice:payment", "invoice:read")
     const recording = command.change.type === "recorded"
     if (recording) {
       requireReadableFeature(c, actor, {
@@ -69,6 +77,12 @@ export const POST = factory.createHandlers(
     const result = await recordInvoicePayment.execute({
       ...command,
       key: key.data,
+      accountId: actor.accountId,
+      procedure: c.env.INVOICE_PAYMENT_APPROVAL_PROCEDURE,
+      submission: await readRequestSubmission(c, {
+        number: command.approval?.application_number ?? null,
+        procedure: c.env.INVOICE_PAYMENT_APPROVAL_PROCEDURE,
+      }),
       isPayerCurrent:
         recording &&
         (await new IsCustomerVersionCurrent(context).execute({
@@ -76,7 +90,7 @@ export const POST = factory.createHandlers(
           revision: command.counterparty.revision,
           name: command.counterparty.name,
         })),
-      journal: recording ? readInvoiceJournal(c) : null,
+      journal: command.change.type !== "reallocated" ? readInvoiceJournal(c) : null,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -56,6 +56,7 @@ type Props = Readonly<{
       transitional: Record<string, string> | null
     }
     order_line: number | null
+    order_start?: number | undefined
   }[]
   note: string | null
   status: "draft" | "voided" | "issued" | "discarded"
@@ -198,7 +199,7 @@ export class RecordInvoice {
     }
 
     const entry =
-      invoice.version.status === "issued" && props.journal
+      (invoice.version.status === "issued" || invoice.version.status === "voided") && props.journal
         ? new InvoiceJournal().invoice(invoice, props.journal.accounts, props.journal.entryId)
         : null
 

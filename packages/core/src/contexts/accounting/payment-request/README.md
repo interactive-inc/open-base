@@ -11,6 +11,8 @@
 - 新しい証憑は、`PaymentRequestEvidenceAdapter` がSystemの添付として確かめ、版と同じバッチで結ぶ。
 - 数が少ないので、最新の版の表は持たず、版の最大と比べる。
 
+分割して払う場合も、一つの購買を指す有効な依頼は一つに限る。`installments` は依頼の版と承認の本文に含める。初回の期日は `due_on`、全ての回を対象とする検索は `due_scope=any` と最後の期日の索引を使う。
+
 ## 承認
 
 `PaymentRequestEntity.approvalPayload` が申請の本文を作り、ユースケースがSystemの `ApprovedSubmission` で、申請した人以外の承認を保存の前に確かめる。手続きは `PAYMENT_REQUEST_APPROVAL_PROCEDURE` で、入口が値として渡す。

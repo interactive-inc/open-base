@@ -8,7 +8,15 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { JournalBookAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-book.adapter"
 
 const querySchema = z
-  .strictObject({ from: z.iso.date(), to: z.iso.date() })
+  .strictObject({
+    from: z.iso.date(),
+    to: z.iso.date(),
+    statements: z.literal("1").optional(),
+    transfer_to: z
+      .string()
+      .regex(/^[0-9A-Za-z][0-9A-Za-z_.-]{0,19}$/)
+      .optional(),
+  })
   .refine((query) => query.from <= query.to)
 
 // @authorization permission - 在籍と仕訳の参照権限を検査し、計上した仕訳だけを集計して、読んだ科目の版を監査に残す

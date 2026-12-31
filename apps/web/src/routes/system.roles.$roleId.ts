@@ -1,4 +1,5 @@
 /** /system/roles/:roleId */
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
@@ -36,6 +37,7 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   if (role instanceof Error) {
     throw new SystemIAMUnavailableError()
   }
+  await new SystemOperationGuard(context).check("iam:read")
   if (role === null) {
     throw new SystemRoleNotFoundError()
   }
@@ -116,6 +118,7 @@ export const PATCH = systemFactory.createHandlers(
       revised.permissionKeys.filter((key) => !current.permissionKeys.includes(key)),
     )
     if (revised === current) {
+      await new SystemOperationGuard(context).check("iam:write")
       return context.json(
         {
           id: current.id,
@@ -162,7 +165,15 @@ export const PATCH = systemFactory.createHandlers(
     }
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
-    const update = await repository.update(context.var.userId, current, revised, auditStatements)
+    const guards = await new SystemOperationGuard(context).roleChange(revised)
+    const update = await repository.update(
+      context.var.userId,
+      current,
+      revised,
+      auditStatements,
+      guards.before,
+      guards.after,
+    )
     if (update instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
@@ -252,7 +263,12 @@ export const DELETE = systemFactory.createHandlers(
     }
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
-    const deletion = await repository.delete(context.var.userId, role, auditStatements)
+    const deletion = await repository.delete(
+      context.var.userId,
+      role,
+      auditStatements,
+      await new SystemOperationGuard(context).prepare("iam:write"),
+    )
     if (deletion instanceof Error) {
       throw new SystemIAMUnavailableError()
     }

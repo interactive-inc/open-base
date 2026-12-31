@@ -221,7 +221,7 @@ test("ファイルの多い記録でも、並べ直さずに索引で一頁だ�
     .prepare(
       `${numbered} INSERT INTO file_revisions(record_id,revision,actor_account_id,request_id,idempotency_key,recorded_at,snapshot_json)
        SELECT id, 1, ?1, 'request', id, '2027-04-01T00:00:00.000Z',
-         json_object('id', id, 'expected_revision', 0, 'name', 'File ' || n) FROM file`,
+         json_object('id', id, 'expected_revision', 0, 'name', 'File ' || n, 'folder', '営業/配付') FROM file`,
     )
     .bind(accountId)
     .run()
@@ -267,6 +267,14 @@ test("ファイルの多い記録でも、並べ直さずに索引で一頁だ�
     // 一頁がそろった後は、残りの版を調べない。
     expect(result.read).toBeLessThan(500)
   }
+
+  const folder = await measure(() => files.list({ ...page, folder: "営業/見積", limit: 20 }))
+  expect(folder.plan).toContain("file_revisions_folder")
+  expect(folder.read).toBeLessThan(100)
+  const full = await measure(() => files.list({ ...page, folder: "営業/配付", limit: 20 }))
+  expect(full.rows).toBe(20)
+  expect(full.read).toBeLessThan(500)
+  expect(list.plan).toContain("file_revisions_restricted")
 
   const missing = await measure(() => files.list({ ...page, search: "missing", limit: 20 }))
   expect(missing.rows).toBe(0)

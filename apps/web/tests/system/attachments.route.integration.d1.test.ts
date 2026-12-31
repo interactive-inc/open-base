@@ -267,6 +267,41 @@ describe("POST /attachments", () => {
     expect(new TextDecoder().decode(stored)).not.toContain("領収書")
   })
 
+  test.each(["INSERT", "UPDATE"] as const)(
+    "予約または確定の %s 中に資格が変わったら書き戻しを取り消す",
+    async (event) => {
+      const fixture = await createFixture()
+      const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+      await execSql(
+        fixture.db,
+        `CREATE TRIGGER revoke_during_upload AFTER ${event} ON system_attachments
+       BEGIN UPDATE system_accounts SET token_version = token_version + 1; END;`,
+      )
+      const response = await fixture.upload({ authorization: `Bearer ${token}` })
+      expect(response.status).toBe(401)
+      expect(
+        await fixture.db.prepare("SELECT status FROM system_attachments").first("status"),
+      ).toBe(event === "INSERT" ? null : "uploading")
+      expect(fixture.bucket.size()).toBe(event === "INSERT" ? 0 : 1)
+    },
+  )
+
+  test("本体を書き終えた直後にログアウトすると予約を確定できない", async () => {
+    const fixture = await createFixture()
+    const session = await fixture.sessionOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const original = fixture.bucket.put.bind(fixture.bucket)
+    fixture.bucket.put = async (...args) => {
+      const stored = await original(...args)
+      await fixture.logout(session.rawToken)
+      return stored
+    }
+    const response = await fixture.upload({ authorization: `Bearer ${session.accessToken}` })
+    expect(response.status).toBe(401)
+    expect(await fixture.db.prepare("SELECT status FROM system_attachments").first("status")).toBe(
+      "uploading",
+    )
+  })
+
   test("未認証は拒否する", async () => {
     const fixture = await createFixture()
 

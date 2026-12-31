@@ -31,6 +31,7 @@ export const GET = systemFactory.createHandlers(
     const proof = await authorization.execute({
       accountId: context.var.userId,
       tokenVersion: context.var.accountTokenVersion,
+      authentication: context.var.bearerReadAuthentication,
       sessionFamilyId: context.var.accountSessionFamilyId ?? null,
       now: context.var.now(),
       stepUpToken: null,
@@ -67,6 +68,7 @@ export const POST = systemFactory.createHandlers(
     const proof = await authorization.execute({
       accountId: context.var.userId,
       tokenVersion: context.var.accountTokenVersion,
+      authentication: context.var.bearerReadAuthentication,
       sessionFamilyId: context.var.accountSessionFamilyId ?? null,
       now,
       stepUpToken: context.req.header("x-system-step-up") ?? "",

@@ -104,7 +104,8 @@ export class PersonnelActionCompletionAdapter {
 
     const employeeId = props.employeeId ?? WorkforceIdValue.restore("employee", this.c.var.uuid())
 
-    const ledger = await new EmployeeLedgerAdapter(this.c).read({ employeeId, on: businessDate })
+    const employees = new EmployeeLedgerAdapter(this.c)
+    const ledger = await employees.read({ employeeId, on: businessDate })
 
     if (ledger instanceof CompanyOperationError) {
       return ledger
@@ -112,6 +113,47 @@ export class PersonnelActionCompletionAdapter {
 
     if (ledger.revisions.employeeRevision !== props.expectedEmployeeRevision) {
       return this.stale("従業員の人事情報が更新されています")
+    }
+
+    // 直接の発令の版、申請時の指紋、役職の参照根拠は変更しない。
+    const recheck =
+      props.sourceApplicationId !== null &&
+      props.expectedCompanyRevision !== undefined &&
+      props.expectedCompanyRevision < ledger.revisions.companyRevision
+
+    if (props.sourceApplicationId !== null && props.expectedCompanyRevision !== undefined) {
+      if (props.expectedCompanyRevision > ledger.revisions.companyRevision) {
+        return this.stale("会社の版が一致しません")
+      }
+
+      if (recheck) {
+        const managerCode =
+          "managerEmployeeCode" in input.effective
+            ? (input.effective.managerEmployeeCode ?? null)
+            : null
+
+        const manager = ledger.references.findEmployeeId(managerCode)
+
+        if (
+          manager instanceof Error ||
+          (await employees.referencesChanged({
+            base: props.expectedCompanyRevision,
+            current: ledger.revisions.companyRevision,
+            employeeId,
+            employeeCode: input.effective.employeeCode,
+            managerCode,
+            managerId: manager,
+            departmentCode:
+              "departmentCode" in input.effective ? (input.effective.departmentCode ?? null) : null,
+            positionId:
+              "positionReference" in input.effective
+                ? (input.effective.positionReference?.resourceId ?? null)
+                : null,
+          }))
+        ) {
+          return this.stale("発令が参照する記録が更新されています")
+        }
+      }
     }
 
     const references =
@@ -177,6 +219,7 @@ export class PersonnelActionCompletionAdapter {
     }
 
     if (
+      !recheck &&
       change?.affectsOrganization === true &&
       props.expectedOrganizationRevision !== ledger.revisions.organizationRevision
     ) {

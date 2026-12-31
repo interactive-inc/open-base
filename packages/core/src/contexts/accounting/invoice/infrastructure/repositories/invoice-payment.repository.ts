@@ -24,11 +24,28 @@ const rowSchema = z.strictObject({
   method: z.enum(["bank_transfer", "cash", "other"]),
   reference: z.string().nullable(),
   allocations: z.array(z.strictObject({ invoice_id: z.string(), amount_minor: z.number() })),
+  refunds: z
+    .array(
+      z.strictObject({
+        id: z.uuid().lowercase(),
+        refunded_on: z.string(),
+        amount_minor: z.number(),
+        method: z.enum(["bank_transfer", "cash", "other"]),
+        reference: z.string().nullable(),
+        status: z.enum(["active", "voided"]),
+      }),
+    )
+    .optional(),
+  approval: z
+    .strictObject({ type: z.literal("approved"), application_number: z.number().int().positive() })
+    .optional(),
   status: z.enum(["active", "voided"]),
   change: z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("recorded") }),
     z.strictObject({ type: z.literal("reallocated") }),
     z.strictObject({ type: z.literal("voided") }),
+    z.strictObject({ type: z.literal("refunded") }),
+    z.strictObject({ type: z.literal("refund_voided"), refund_id: z.uuid().lowercase() }),
   ]),
   reason: z.string(),
   allocated_minor: z.number(),
@@ -93,6 +110,7 @@ export class InvoicePaymentRepository {
 
     return {
       replay: loaded.replay ? this.parse(loaded.replay) : null,
+      recordedAt: loaded.current?.recorded_at ?? null,
       latest: loaded.current ? this.parse(loaded.current) : null,
     }
   }
@@ -107,7 +125,15 @@ export class InvoicePaymentRepository {
     const access = this.c.var.revisions.access
     const write = { destination: storage, key }
     const command = this.toRow(entity)
-    const prepared = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
+
+    const prepared = journal?.reverses
+      ? await new JournalDrafts(this.c).prepareReversal(
+          { ...journal, reverses: journal.reverses },
+          key,
+        )
+      : journal
+        ? await new JournalDrafts(this.c).prepare(journal, key)
+        : null
 
     if (prepared instanceof ApplicationError) {
       return (
@@ -166,6 +192,8 @@ export class InvoicePaymentRepository {
       method: entity.version.method,
       reference: entity.version.reference,
       allocations: entity.version.allocations,
+      refunds: entity.version.refunds,
+      approval: entity.version.approval,
       status: entity.version.status,
       change: entity.version.change,
       reason: entity.version.reason,

@@ -36,7 +36,7 @@ type Ledger = Readonly<{
 }>
 
 const rowSchema = z.object({
-  resource_type: z.string().refine(ResourceRevisionValue.isType),
+  resource_type: z.string().refine((value) => ResourceRevisionValue.isType(value)),
   resource_id: z.string(),
   revision: z.number().int().positive(),
   state: z.enum(["active", "void"]),
@@ -116,6 +116,51 @@ export class EmployeeLedgerAdapter {
     } catch (cause) {
       return new CompanyUnexpectedError("従業員ライフサイクルの読み取りに失敗しました", { cause })
     }
+  }
+
+  /**
+   * 申請から台帳を読み直した版までに、発令が依存する記録が変わったか。変更後に
+   * 対象や符号が差し替わっている場合も拾うため、変更された記録だけを履歴に結ぶ。
+   */
+  async referencesChanged(
+    props: Readonly<{
+      base: number
+      current: number
+      employeeId: string
+      employeeCode: string
+      departmentCode: string | null
+      managerCode: string | null
+      managerId: string | null
+      positionId: string | null
+    }>,
+  ) {
+    const ids = JSON.stringify([props.employeeId, props.managerId].filter(Boolean))
+
+    return (
+      (await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT EXISTS (
+      SELECT 1 FROM company_resource_revisions delta
+      WHERE delta.organization_id = ${CompanyOrganizationIdValue.DEFAULT}
+        AND delta.organization_revision > ${props.base} AND delta.organization_revision <= ${props.current}
+        AND EXISTS (
+          SELECT 1 FROM company_resource_revisions fact
+          WHERE fact.organization_id = delta.organization_id AND fact.resource_type = delta.resource_type
+            AND fact.resource_id = delta.resource_id
+            AND (fact.revision = delta.revision OR fact.revision = delta.revision - 1 OR fact.revision = delta.corrects_revision)
+            AND (
+              (fact.resource_type='employee' AND (fact.resource_id IN (SELECT value FROM json_each(${ids}))
+                OR json_extract(fact.attributes_json,'$.employeeCode') IN (${props.employeeCode},${props.managerCode})))
+              OR (fact.resource_type IN ('employment','assignment','reporting-relation','grade-assignment','office-assignment','organizational-authority','collective-body-membership')
+                AND json_extract(fact.attributes_json,'$.employeeId') IN (SELECT value FROM json_each(${ids})))
+              OR (fact.resource_type = 'responsibility-assignment' AND json_extract(fact.attributes_json,'$.holderId') IN (SELECT value FROM json_each(${ids})))
+              OR (fact.resource_type = 'organization-unit' AND json_extract(fact.attributes_json,'$.code') = ${props.departmentCode})
+              OR (fact.resource_type = 'position' AND fact.resource_id = ${props.positionId})
+            )
+        )
+    ) AS changed`,
+      ).first<number>("changed")) !== 0
+    )
   }
 
   /** この従業員のものか、この従業員を上長や責任者とする記録の、全ての版。 */

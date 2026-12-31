@@ -1,6 +1,7 @@
 import { inspectTableReferences } from "./check-table-ownership-isolation"
 import {
   inspectDependencies,
+  inspectDependencyCoverage,
   inspectDomainPlacement,
   inspectOwnerIndex,
 } from "./check-domain-boundaries"
@@ -319,4 +320,24 @@ test("所有者一覧の廃止、重複、記載漏れを検出する", () => {
   const owners = ["example/order", "example/file"]
   expect(inspectOwnerIndex("- example。file、order。説明", owners)).toEqual([])
   expect(inspectOwnerIndex("- example。order、old、order。説明", owners)).toHaveLength(3)
+})
+
+test("型参照と他の所有者が用意した文も依存に数え、重複と未使用の許可を検出する", () => {
+  const used = new Set<string>()
+  const file = "company/organization/infrastructure/adapters/example.adapter.ts"
+  const source = `import type { Employee } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+  import "@open-base/core/database/statements/company/profile"
+  import "@open-base/core/database/statements/company/organization"`
+  expect(inspectDependencies(file, source, used)).toEqual([])
+  const actual = ["company/kernel", "database/statements/company/profile"]
+  expect(inspectDependencyCoverage({ "company/organization": actual }, used)).toEqual([])
+  expect(
+    inspectDependencyCoverage(
+      { "company/organization": [...actual, "company/kernel", "system/audit"] },
+      used,
+    ),
+  ).toEqual([
+    "重複した依存 company/organization → company/kernel",
+    "未使用の依存 company/organization → system/audit",
+  ])
 })

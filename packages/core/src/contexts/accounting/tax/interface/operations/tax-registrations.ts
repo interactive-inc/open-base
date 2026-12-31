@@ -26,7 +26,7 @@ export class TaxRegistrations {
 
   /**
    * 自社がその日に適格請求書を交付できるか。発行者の名称、その日に効力のある登録番号、請求書の
-   * 端数処理を返す。登録情報が無ければnull、その日に効力のある登録が無ければ `registration` がnull。
+   * 端数処理を返す。登録情報が無ければnull、その日に効力のある登録が無ければ `registration_number` がnull。
    */
   async issuerOn(on: string) {
     const found = await this.repository.findCurrent("self")
@@ -39,6 +39,8 @@ export class TaxRegistrations {
       profile: { id: found.id, revision: found.revision },
       name: found.version.name,
       registration_number: found.version.registrationOn(on)?.number ?? null,
+      exemptWithoutRegistrations:
+        found.version.taxable === "exempt" && found.version.registrations.length === 0,
       invoice_rounding: found.version.invoice_rounding,
     }
   }

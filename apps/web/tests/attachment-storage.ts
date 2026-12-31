@@ -14,13 +14,19 @@ export function createAttachmentStorage() {
   /** 本体ごと預け、記録に結ぶときの形で返す。 */
   const store = async (
     db: D1Database,
-    props: { ownerAccountId: string; name: string; content: string; at: Date },
+    props: {
+      ownerAccountId: string
+      name: string
+      content: string
+      at: Date
+      contentType?: string
+    },
   ) => {
     const stored = await storeTestAttachment(createContext(db), {
       storage: { env: { ...env, ATTACHMENT_SCAN_NOT_CONFIGURED: "true" } },
       ownerAccountId: props.ownerAccountId,
       fileName: props.name,
-      contentType: "application/pdf",
+      contentType: props.contentType ?? "application/pdf",
       content: new TextEncoder().encode(props.content),
       now: props.at,
     })

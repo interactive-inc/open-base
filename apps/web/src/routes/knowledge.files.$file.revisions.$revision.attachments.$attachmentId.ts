@@ -26,6 +26,7 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
     revision: c.req.valid("param").revision,
     attachmentId: c.req.valid("param").attachmentId,
     storage: c,
+    visibleTypes: types.visible,
     range: c.req.header("range"),
   })
   if (read instanceof Error) {

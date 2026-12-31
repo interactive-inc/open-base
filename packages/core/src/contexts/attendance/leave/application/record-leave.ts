@@ -1,3 +1,4 @@
+import type { LeaveGrantRepository } from "@open-base/core/attendance/leave/infrastructure/repositories/leave-grant.repository"
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { LeaveRepository } from "@open-base/core/attendance/leave/infrastructure/repositories/leave.repository"
 import { sameJson } from "@open-base/core/lib/utils"
@@ -7,6 +8,7 @@ import { LeaveChangeValue } from "@open-base/core/attendance/leave/domain/values
 
 type Deps = Readonly<{
   leaveRepository: LeaveRepository
+  grants?: LeaveGrantRepository
 }>
 
 type Props = Readonly<{
@@ -18,6 +20,12 @@ type Props = Readonly<{
   ends_at: string
   category: "other" | "annual" | "special"
   reference?: string | undefined
+  deduction?: Readonly<{
+    grant_id: string
+    grant_revision: number
+    unit: "day" | "hour"
+    amount: number
+  }>
   key: string
   employeeId: string
   now: Date
@@ -42,6 +50,7 @@ export class RecordLeave {
       ends_at: props.ends_at,
       category: props.category,
       reference: props.reference,
+      deduction: props.deduction,
     })
 
     const loaded = await this.deps.leaveRepository.load(props.id, props.key)
@@ -60,8 +69,18 @@ export class RecordLeave {
       ? loaded.latest.change(command, { employeeId: props.employeeId, now: props.now })
       : LeaveEntity.open(command, { employeeId: props.employeeId, zone: props.zone })
 
-    return leave
-      ? this.deps.leaveRepository.save(leave, props.key)
-      : new ConflictError("invalid_leave_transition")
+    if (!leave) {
+      return new ConflictError("invalid_leave_transition")
+    }
+
+    if (!leave.version.deduction) {
+      return this.deps.leaveRepository.save(leave, props.key)
+    }
+
+    const guard = await this.deps.grants?.prepareDeduction(leave)
+
+    return guard
+      ? this.deps.leaveRepository.save(leave, props.key, [guard])
+      : new ConflictError("leave_grant_unavailable")
   }
 }

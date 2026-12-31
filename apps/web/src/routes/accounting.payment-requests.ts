@@ -25,6 +25,7 @@ const querySchema = catalogQuerySchema
     counterparty_id: z.uuid().lowercase().optional(),
     purchase_id: z.uuid().lowercase().optional(),
     status: z.enum(["draft", "approved", "voided", "discarded"]).optional(),
+    due_scope: z.literal("any").optional(),
     due_from: z.iso.date().optional(),
     due_by: z.iso.date().optional(),
     from: z.iso.date().optional(),

@@ -6,6 +6,8 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   name: string
+  folder?: string | null
+  visibility?: "any" | "all"
   attachment_id: string
   sha256: string
   file_name: string
@@ -22,6 +24,13 @@ const schema = z
     expected_revision: z.number().int().min(0).max(2147483646),
     /** 一覧に一行で出し、ファイル名をそのまま題名にもできる長さにする。 */
     name: z.string().trim().min(1).max(255),
+    folder: z
+      .string()
+      .normalize()
+      .refine((folder) => FileChangeValue.isFolder(folder))
+      .nullable()
+      .optional(),
+    visibility: z.enum(["any", "all"]).optional(),
     attachment_id: id,
     sha256: z.string().regex(/^[a-f0-9]{64}$/),
     file_name: z.string().min(1).max(255),
@@ -39,6 +48,8 @@ export class FileChangeValue {
   readonly id
   readonly expected_revision
   readonly name
+  readonly folder
+  readonly visibility
   readonly attachment_id
   readonly sha256
   readonly file_name
@@ -52,6 +63,8 @@ export class FileChangeValue {
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name
+    this.folder = value.folder
+    this.visibility = value.visibility
     this.attachment_id = value.attachment_id
     this.sha256 = value.sha256
     this.file_name = value.file_name
@@ -59,6 +72,24 @@ export class FileChangeValue {
     this.byte_size = value.byte_size
     this.links = value.links.map((link) => new FileLinkValue(link))
     Object.freeze(this)
+  }
+
+  /** 保管先の鍵とは無関係な分類名。空の区切りや相対参照を許さない。 */
+  static isFolder(this: void, folder: string) {
+    return (
+      folder.length <= 255 &&
+      folder
+        .split("/")
+        .every(
+          (part) =>
+            part.length > 0 &&
+            part === part.trim() &&
+            part !== "." &&
+            part !== ".." &&
+            !part.includes("\\") &&
+            !/\p{Cc}/u.test(part),
+        )
+    )
   }
 
   /** この版を足した後の版の番号。 */

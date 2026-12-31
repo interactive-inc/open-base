@@ -61,6 +61,15 @@ export const journalEntryInputSchema = z
   .strictObject({
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
+    fiscal_transfer: z
+      .strictObject({
+        from: date,
+        to: date,
+        equity_code: code,
+        last_posting_number: z.number().int().nonnegative(),
+      })
+      .optional(),
+    organization_id: z.uuid().lowercase().optional(),
     entry_date: date,
     description: text,
     counterparty: z
@@ -70,7 +79,7 @@ export const journalEntryInputSchema = z
         name: text,
       })
       .nullable(),
-    lines: z.array(line).min(2).max(1000),
+    lines: z.array(line).min(2).max(EntryChangeValue.MAX_LINES),
     tax: z
       .strictObject({
         price_basis: z.enum(["exclusive", "inclusive"]),

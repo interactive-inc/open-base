@@ -4,6 +4,10 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadLinkedAttachment } from "@open-base/core/system/attachment/interface/queries/read-linked-attachment"
 import { AuthorizeSubmissionDecider } from "@open-base/core/system/workflow/interface/queries/authorize-submission-decider"
 
+type Reference = Pick<Props, "expenseId" | "revision" | "applicationNumber" | "procedure"> & {
+  version?: number
+}
+
 type Props = Readonly<{
   expenseId: string
   revision: number
@@ -27,6 +31,33 @@ type Props = Readonly<{
 export class ReadExpenseEvidence {
   constructor(private readonly c: Context) {
     Object.freeze(this)
+  }
+
+  /** 判断者に限り、申請と一致する版の証憑の書誌情報を、開示の監査と同じ時点で確かめて返す。 */
+  async describe(props: Reference & { version: number }) {
+    const expense = await new ExpenseRepository(this.c).find(props.expenseId, props.revision)
+
+    if (!expense) {
+      return null
+    }
+
+    const guard = await this.authorizeDecider(expense, props)
+
+    if (!guard || guard instanceof Error) {
+      return guard
+    }
+
+    await this.c.var.revisions.access.disclose(
+      "expense",
+      [{ id: props.expenseId, revision: props.revision }],
+      [guard],
+    )
+
+    return expense.version.evidence.map((item) => ({
+      attachment_id: item.attachment_id,
+      file_name: item.file_name,
+      content_type: item.content_type,
+    }))
   }
 
   async execute(props: Props) {
@@ -61,7 +92,7 @@ export class ReadExpenseEvidence {
   }
 
   /** 版の承認か取消の申請を判断する人か。承認の申請は、版を記録した本人が出したものに限る。 */
-  private async authorizeDecider(expense: ExpenseEntity | null, props: Props) {
+  private async authorizeDecider(expense: ExpenseEntity | null, props: Reference) {
     const payload = expense?.approvalPayload
 
     if (!expense || !payload || props.applicationNumber === undefined) {
@@ -70,6 +101,7 @@ export class ReadExpenseEvidence {
 
     return new AuthorizeSubmissionDecider(this.c).execute({
       number: props.applicationNumber,
+      ...(props.version === undefined ? {} : { version: props.version }),
       procedure: props.procedure,
       payload,
       author: expense.version.isDraft ? expense.preparedBy : null,

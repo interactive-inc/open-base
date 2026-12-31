@@ -30,7 +30,8 @@ function button(label,fn){const btn=add("button",label);btn.onclick=async()=>{
  try{await fn()}catch{out.textContent="処理できませんでした。入力内容とサインイン状態を確認してください。"}finally{btn.disabled=false}
 }}
 async function api(url,body,headers={}){
- const r=await fetch("/api"+url,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)})
+ const init=body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)}
+ const r=await fetch("/api"+url,{...init,redirect:"error"})
  if(!r.ok)throw Error()
  return r.status===204?null:r.json()
 }

@@ -46,11 +46,17 @@ export class PersonnelActionPersistenceAdapter {
       return statements
     }
 
+    // 承認後は、参照先を検査し直した台帳の版を固定する。直接の発令では入力の版を守る。
+    const confirmed =
+      props.action.sourceType === "application"
+        ? props.revisions.companyRevision
+        : props.command.expectedCompanyRevision
+
     return [
       toD1Statement(
         this.c.env.DB,
         sql`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM company_organizations WHERE id = ${CompanyOrganizationIdValue.DEFAULT} AND revision = ${props.command.expectedCompanyRevision}
+          SELECT 1 FROM company_organizations WHERE id = ${CompanyOrganizationIdValue.DEFAULT} AND revision = ${confirmed}
         ) THEN 1 ELSE json_extract('', '$') END`,
       ),
       ...statements,

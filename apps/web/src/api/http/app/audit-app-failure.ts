@@ -56,12 +56,28 @@ export const auditAppFailure = factory.createMiddleware(async (c, next) => {
     occurredAt: c.var.now(),
   })
   if (event instanceof Error) {
-    return c.json({ error: "unavailable" }, 503)
+    console.error(
+      JSON.stringify({
+        event: "app_audit_unavailable",
+        requestId: c.var.auditContext.requestId,
+        cause: "invalid_event",
+      }),
+    )
+    c.res = c.json({ error: "unavailable" }, 503)
+    return
   }
   const database = c.env.DB
   try {
     await database.batch([...new AuditArchiveAdapter(c).prepare(event)])
-  } catch {
-    return c.json({ error: "unavailable" }, 503)
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        event: "app_audit_unavailable",
+        requestId: c.var.auditContext.requestId,
+        cause: error instanceof Error ? error.name : "storage_error",
+      }),
+    )
+    c.res = c.json({ error: "unavailable" }, 503)
+    return
   }
 })

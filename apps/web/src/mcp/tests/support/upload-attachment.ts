@@ -1,3 +1,4 @@
+import { z } from "zod"
 import { existsSync, openAsBlob } from "node:fs"
 import { basename, extname } from "node:path"
 import { ensureAuth } from "./local-client"
@@ -35,6 +36,7 @@ export async function uploadAttachment(path: string): Promise<string> {
 
   const response = await fetch(url, {
     method: "POST",
+    redirect: "error",
     headers,
     body: await openAsBlob(path, { type: CONTENT_TYPES[extname(path).toLowerCase()] ?? "" }),
   })
@@ -43,11 +45,12 @@ export async function uploadAttachment(path: string): Promise<string> {
     throw new Error(`添付のアップロードに失敗しました (${response.status})`)
   }
 
-  const body: unknown = await response.json()
+  const body: unknown = await response.json().catch(() => null)
 
-  if (typeof body !== "object" || body === null || !("id" in body)) {
-    throw new Error("添付の応答に id がありません")
+  const parsed = z.object({ id: z.uuid().lowercase() }).safeParse(body)
+  if (!parsed.success) {
+    throw new Error("添付の応答に有効な ID がありません")
   }
 
-  return String(body.id)
+  return parsed.data.id
 }

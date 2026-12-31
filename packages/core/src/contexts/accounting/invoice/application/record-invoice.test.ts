@@ -15,6 +15,7 @@ import type { PaymentChangeValue } from "@open-base/core/accounting/invoice/doma
 import {
   approvalFor,
   changed,
+  contextOf,
   submissionFor,
   approver,
   customer,
@@ -119,7 +120,7 @@ function preparation(
   return { prepare, calls }
 }
 
-function issuing(draft: InvoiceEntity): Fields {
+function issuing(draft: Readonly<{ version: Fields }>): Fields {
   return {
     ...draft.version,
     expected_revision: 1,
@@ -212,13 +213,14 @@ test("発行者を登録していない、端数処理を決めていない、�
 })
 
 test("再送は保存せずに同じ版を返し、内容が違えば冪等キーの再利用として拒否する", async () => {
-  const draft = draftEntity()
+  const fields = draftOf()
+  const draft = draftEntity(fields)
   const { store, saved } = fake({ replay: draft, latest: draft })
   const { prepare, calls } = preparation()
   const key = crypto.randomUUID()
   expect(
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
-      ...draft.version,
+      ...fields,
       ...inputs,
       key,
     }),
@@ -226,7 +228,7 @@ test("再送は保存せずに同じ版を返し、内容が違えば冪等キ�
     id: draft.id,
     revision: 1,
   })
-  const other = { ...draft.version, note: "Other" }
+  const other = { ...fields, note: "Other" }
   expect(
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
       ...other,
@@ -238,10 +240,11 @@ test("再送は保存せずに同じ版を返し、内容が違えば冪等キ�
 })
 
 test("古い版を前提にした変更は外部の確認より先に競合として拒否する", async () => {
-  const draft = draftEntity()
+  const fields = draftOf()
+  const draft = draftEntity(fields)
   const { store, saved, reads } = fake({ latest: draft })
   const { prepare, calls } = preparation()
-  const stale = { ...draft.version, change: { type: "revised" as const } }
+  const stale = { ...fields, change: { type: "revised" as const } }
   expect(
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
       ...stale,
@@ -288,6 +291,39 @@ test("交付は下書きを作った人と下書きの時刻で承認を確か�
   expect(outdated.saved).toEqual([])
 })
 
+test("履歴の無い免税の自社では税抜価格の請求でも税込総額を計上し、仮受消費税を分けない", async () => {
+  const fields = draftOf({ price_basis: "exclusive", lines: [lineOf(1000)] })
+  const draft = changed(
+    null,
+    fields,
+    contextOf(fields, {
+      drafting: { issuer: { ...issuer, registration_number: null }, tax: taxOf(fields.lines) },
+    }),
+  )
+  if (draft instanceof ApplicationError) {
+    throw draft
+  }
+  const { store, saved } = fake({ latest: draft })
+  const result = await new RecordInvoice(unitContext, {
+    ...store,
+    ...preparation().prepare,
+  }).execute({
+    ...issuing(draft),
+    ...inputs,
+    submission: submissionFor(draft.approvalPayload!),
+    accountId: approver,
+    key: crypto.randomUUID(),
+  })
+  expect(result).toMatchObject({ id: draft.id, revision: 2 })
+  expect(saved[0]?.entry).toMatchObject({
+    tax: null,
+    lines: [
+      { side: "debit", account_code: journal.accounts.receivable, amount_minor: 1100, tax: null },
+      { side: "credit", account_code: journal.accounts.revenue, amount_minor: 1100, tax: null },
+    ],
+  })
+})
+
 test("仕訳の下書きを保存できない交付は、その理由をそのまま返す", async () => {
   const draft = draftEntity()
   const { store, saved } = fake({
@@ -309,7 +345,8 @@ test("仕訳の下書きを保存できない交付は、その理由をその�
 
 test("取消は取り消す人を申請した人として承認を確かめ、取引先と元の請求書を読まない", async () => {
   const draft = draftEntity()
-  const issued = changed(draft, issuing(draft), {
+  const issue = issuing(draft)
+  const issued = changed(draft, issue, {
     accountId: approver,
     approval: approvalFor(draft.approvalPayload!),
     drafting: null,
@@ -322,7 +359,7 @@ test("取消は取り消す人を申請した人として承認を確かめ、�
   const { store, saved, reads } = fake({ latest: issued })
   const { prepare, calls } = preparation()
   const voiding = {
-    ...issued.version,
+    ...issue,
     expected_revision: 2,
     status: "voided",
     change: { type: "voided", application_number: 9 },
@@ -346,7 +383,10 @@ test("取消は取り消す人を申請した人として承認を確かめ、�
   })
   expect(calls).toEqual([])
   expect(reads).toEqual([])
-  expect(saved[0]?.entry).toBeNull()
+  expect(saved[0]?.entry).toMatchObject({
+    reverses: { context: "invoice", record_id: draft.id, revision: 2 },
+    source: { context: "invoice_void", record_id: draft.id, revision: 3 },
+  })
 })
 
 test("受注から作る請求書は受注の条件と照合し、元の請求書がある請求書は元を読む", async () => {
@@ -453,6 +493,9 @@ test("入金は消し込む先の残りを読んで照合し、取引先の版�
   }
   expect(
     await new RecordInvoicePayment(unitContext, store).execute({
+      accountId: crypto.randomUUID(),
+      procedure: undefined,
+      submission: null,
       ...command,
       isPayerCurrent: true,
       journal,
@@ -467,6 +510,9 @@ test("入金は消し込む先の残りを読んで照合し、取引先の版�
   const over = { ...command, allocations: [{ invoice_id: invoiceId, amount_minor: 1001 }] }
   expect(
     await new RecordInvoicePayment(unitContext, store).execute({
+      accountId: crypto.randomUUID(),
+      procedure: undefined,
+      submission: null,
       ...over,
       isPayerCurrent: true,
       journal,
@@ -476,6 +522,9 @@ test("入金は消し込む先の残りを読んで照合し、取引先の版�
   expect(saved).toHaveLength(1)
   expect(
     await new RecordInvoicePayment(unitContext, store).execute({
+      accountId: crypto.randomUUID(),
+      procedure: undefined,
+      submission: null,
       ...command,
       isPayerCurrent: false,
       journal,

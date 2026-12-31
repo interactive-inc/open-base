@@ -241,6 +241,19 @@ function readFeatures() {
   if (expected.size > 0) {
     throw new Error(`機能一覧に記載がありません ${[...expected].join("\n")}`)
   }
+  const purposes = readFileSync(resolve(ROOT, ".docs/company-operations.md"), "utf8")
+    .split("\n")
+    .filter((line) => line.startsWith("- [["))
+    .join("\n")
+  const remaining = new Set(features.keys())
+  for (const [, slug] of purposes.matchAll(/\[\[([a-z0-9-]+)\|[^\]]+\]\]/g)) {
+    if (!slug || !remaining.delete(slug)) {
+      throw new Error(`会社の業務に重複か未登録の機能があります ${slug}`)
+    }
+  }
+  if (remaining.size) {
+    throw new Error(`会社の業務に機能が載っていません ${[...remaining].join(", ")}`)
+  }
   return { features, lowRiskContexts }
 }
 

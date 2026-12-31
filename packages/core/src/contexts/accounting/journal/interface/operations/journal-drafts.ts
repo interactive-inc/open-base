@@ -18,13 +18,7 @@ export class JournalDrafts {
     Object.freeze(this)
   }
 
-  private async plan(input: unknown, key: string) {
-    const command = EntryChangeValue.draftFrom(input)
-
-    if (command instanceof ApplicationError) {
-      return command
-    }
-
+  private async plan(command: EntryChangeValue, key: string) {
     const loaded = await this.entries.load(command.id, key)
 
     if (loaded.replay) {
@@ -58,7 +52,29 @@ export class JournalDrafts {
    * 一方だけが残ることはない。同じ冪等キーの再送は保存済みの版と空の文を返す。
    */
   async prepare(input: unknown, key: string) {
-    const planned = await this.plan(input, key)
+    const command = EntryChangeValue.draftFrom(input)
+
+    return command instanceof ApplicationError ? command : this.statements(command, key)
+  }
+
+  /** 計上済みの元の仕訳があるときだけ、同じ明細を反転する下書きを作る。未計上の下書きは変更しない。 */
+  async prepareReversal(
+    input: Readonly<{
+      id: string
+      reverses: { context: string; record_id: string; revision: number | null }
+      source: { context: string; record_id: string; revision: number }
+    }>,
+    key: string,
+  ) {
+    const original = await this.entries.findPostedSource(input.reverses)
+
+    return original
+      ? this.statements(original.version.reversalDraft(input.id, input.source), key)
+      : null
+  }
+
+  private async statements(command: EntryChangeValue, key: string) {
+    const planned = await this.plan(command, key)
 
     if (planned instanceof ApplicationError) {
       return planned

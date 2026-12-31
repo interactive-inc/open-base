@@ -19,9 +19,12 @@ type Props = Readonly<{
   quotation_revision: number
   /** 見積の承認の申請番号。承認を省いて受注するなら null。 */
   application_number: number | null
+  contract?: Readonly<{ id: string; revision: number }> | null | undefined
   confirmation_reference: string
   status: "cancelled" | "confirmed"
   reason: string
+  /** 入口で確かめた契約の版と見積の顧客、通貨を保存時にも照合する。 */
+  contractProof?: Parameters<OrderRepository["save"]>[2] | null
   key: string
   procedure: string | undefined
   /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
@@ -61,6 +64,7 @@ export class RecordOrder {
       quotation_id: props.quotation_id,
       quotation_revision: props.quotation_revision,
       application_number: props.application_number,
+      contract: props.contract,
       confirmation_reference: props.confirmation_reference,
       status: props.status,
       reason: props.reason,
@@ -120,6 +124,20 @@ export class RecordOrder {
       return new ConflictError(
         change.applicationNumber === null ? "order_approval_required" : "invalid_order_transition",
       )
+    }
+
+    if (order.contract) {
+      if (
+        !props.contractProof ||
+        order.contract.id !== props.contractProof.id ||
+        order.contract.revision !== props.contractProof.revision ||
+        order.agreement.customer_id !== props.contractProof.customerId ||
+        order.agreement.currency !== props.contractProof.currency
+      ) {
+        return new ConflictError("order_contract_unavailable")
+      }
+
+      return this.deps.orderRepository.save(order, props.key, props.contractProof)
     }
 
     return this.deps.orderRepository.save(order, props.key)

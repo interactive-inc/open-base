@@ -29,7 +29,7 @@ const attachmentPreservationListResponseSchema = z.strictObject({
   next_cursor: z.uuid().nullable(),
 })
 
-const at = new Date("2026-08-21T09:00:00.000Z")
+const at = new Date()
 const old = new Date(at.getTime() - 2 * 24 * 60 * 60 * 1000)
 
 async function responseJson(response: Response): Promise<unknown> {

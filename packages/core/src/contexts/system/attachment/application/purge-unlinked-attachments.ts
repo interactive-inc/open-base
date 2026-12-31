@@ -1,5 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
+import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import { AttachmentPurgeError } from "@open-base/core/system/attachment/application/errors"
 import type { AttachmentEntity } from "@open-base/core/system/attachment/domain/entities/attachment.entity"
 import type { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
@@ -19,6 +20,7 @@ type Deps = Readonly<{
 type Props = Readonly<{
   /** 配備の添付の保存先。 */
   storage: Readonly<{ ATTACHMENTS?: R2Bucket }>
+  actor?: "administrator"
   now: Date
 }>
 
@@ -50,6 +52,10 @@ export class PurgeUnlinkedAttachments {
     for (const attachment of stale) {
       const removed = await this.purge(attachment, props)
 
+      if (removed instanceof ForbiddenError) {
+        return removed
+      }
+
       if (removed instanceof Error) {
         failures.push({ id: attachment.id, cause: removed })
         await this.deps.attachments.postponePurge(attachment.id, props.now)
@@ -74,10 +80,15 @@ export class PurgeUnlinkedAttachments {
    * 触らず false にする。
    */
   private async purge(attachment: AttachmentEntity, props: Props): Promise<boolean | Error> {
+    // 鍵の破棄が確定した後の本体の削除は、前回失敗した後の再試行を含めて続ける。
     const erased =
       attachment.status === "erased"
         ? attachment
-        : await this.deps.attachments.save(attachment, attachment.erase(props.now))
+        : await this.deps.attachments.save(attachment, attachment.erase(props.now), props.actor)
+
+    if (erased instanceof SystemAttachmentError && erased.code === "attachment_access_changed") {
+      return new ForbiddenError("attachment_access_changed", undefined, { cause: erased })
+    }
 
     if (erased instanceof ConflictError) {
       return false

@@ -289,7 +289,9 @@ export class AttachmentContentAdapter {
         next = await reader.readAtLeast(byteSize, new Uint8Array(next.value.buffer))
       }
     } finally {
-      await reader.cancel()
+      // 過剰な入力や中断で閉じない相手を待たず、読み取りの所有権は必ず返す。
+      void reader.cancel().catch(() => undefined)
+      reader.releaseLock()
     }
   }
 

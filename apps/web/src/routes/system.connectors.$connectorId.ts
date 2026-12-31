@@ -1,3 +1,4 @@
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
@@ -86,12 +87,20 @@ export const PATCH = systemFactory.createHandlers(
     }
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(event)
-    const update = await repository.update(changed, body.expected_revision, auditStatements)
+    const update = await repository.update(
+      changed,
+      body.expected_revision,
+      auditStatements,
+      await new SystemOperationGuard(context).prepare("integration:write", { connectorId }),
+    )
     if (update instanceof Error) {
       throw new SystemIntegrationUnavailableError(update)
     }
     if (update === "not_found") {
       throw new SystemIntegrationNotFoundError()
+    }
+    if (update === "forbidden") {
+      throw new SystemForbiddenError()
     }
     if (update === "conflict") {
       throw new SystemIntegrationConflictError()

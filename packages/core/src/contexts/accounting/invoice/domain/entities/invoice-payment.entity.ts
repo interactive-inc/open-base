@@ -34,7 +34,7 @@ export class InvoicePaymentEntity {
       return new ConflictError("invoice_payment_revision_conflict")
     }
 
-    if (command.change.type !== "recorded") {
+    if (command.change.type !== "recorded" || command.refunds?.length) {
       return new ConflictError("invalid_invoice_payment_transition")
     }
 
@@ -70,7 +70,8 @@ export class InvoicePaymentEntity {
     if (
       command.id !== this.id ||
       command.change.type === "recorded" ||
-      !command.hasSameReceipt(this.version)
+      !command.hasSameReceipt(this.version) ||
+      !command.followsRefundHistory(this.version)
     ) {
       return new ConflictError("invalid_invoice_payment_transition")
     }

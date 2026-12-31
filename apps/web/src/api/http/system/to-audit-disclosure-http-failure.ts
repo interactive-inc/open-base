@@ -7,6 +7,7 @@ export function toAuditDisclosureHttpFailure(cause: Error | "forbidden"): System
   if (
     cause === "forbidden" ||
     new AuthorizationRecheckFailureValue({ cause }).rejects("human") ||
+    new AuthorizationRecheckFailureValue({ cause }).rejects("read") ||
     (cause instanceof SystemAuditDisclosureError && cause.kind === "forbidden")
   ) {
     return { status: 403, code: "forbidden", detail: "開示設定を操作する権限がありません", cause }

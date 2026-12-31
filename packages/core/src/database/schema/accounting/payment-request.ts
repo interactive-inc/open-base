@@ -20,6 +20,9 @@ export const paymentRequestRevisions = sqliteTable(
     primaryKey({ columns: [t.recordId, t.revision] }),
     unique().on(t.actorAccountId, t.idempotencyKey),
     index("payment_request_due").on(sql`json_extract(${t.snapshotJson}, '$.due_on')`),
+    index("payment_request_last_due").on(
+      sql`coalesce(json_extract(${t.snapshotJson}, '$.installments[#-1].due_on'),json_extract(${t.snapshotJson}, '$.due_on'))`,
+    ),
     index("payment_request_counterparty").on(
       sql`json_extract(${t.snapshotJson}, '$.payee.counterparty.id')`,
     ),

@@ -73,7 +73,7 @@ export const POST = factory.createHandlers(
         message: "billing_plan_reference_forbidden",
       })
     }
-    const journal = type === "issued" ? readInvoiceJournal(c) : null
+    const journal = type === "issued" || type === "voided" ? readInvoiceJournal(c) : null
     if (type === "drafted" || type === "revised" || journal) {
       requireReadableFeature(c, actor, {
         key: "tax",

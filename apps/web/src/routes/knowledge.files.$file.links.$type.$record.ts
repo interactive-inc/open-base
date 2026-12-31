@@ -1,3 +1,4 @@
+import { FileAccessAdapter } from "@open-base/core/knowledge/file/infrastructure/adapters/file-access.adapter"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -23,8 +24,14 @@ const params = z.strictObject({
 export const PUT = factory.createHandlers(verifyBearer, zValidator("param", params), async (c) => {
   const link = { type: c.req.valid("param").type, id: c.req.valid("param").record }
   const actor = await requireFileLinkAccess(c, "write", [link.type])
-  await readVisibleFileLinkTypes(c, c.req.valid("param").file)
-  const context = withRevisionAccess(c, actor)
+  const types = await readVisibleFileLinkTypes(c, c.req.valid("param").file, actor)
+  const context = withRevisionAccess(c, {
+    ...actor,
+    guards: [
+      ...actor.guards,
+      new FileAccessAdapter(c).writeGuard(c.req.valid("param").file, types.writable, types.visible),
+    ],
+  })
   const fileRepository = new FileRepository(context)
   const linkFile = new LinkFile(context, { fileRepository })
   const result = await linkFile.execute({
@@ -44,8 +51,18 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   async (c) => {
     const actor = await requireFileLinkAccess(c, "write", [c.req.valid("param").type])
-    await readVisibleFileLinkTypes(c, c.req.valid("param").file)
-    const context = withRevisionAccess(c, actor)
+    const types = await readVisibleFileLinkTypes(c, c.req.valid("param").file, actor)
+    const context = withRevisionAccess(c, {
+      ...actor,
+      guards: [
+        ...actor.guards,
+        new FileAccessAdapter(c).writeGuard(
+          c.req.valid("param").file,
+          types.writable,
+          types.visible,
+        ),
+      ],
+    })
     const fileRepository = new FileRepository(context)
     const unlinkFile = new UnlinkFile(context, { fileRepository })
     const result = await unlinkFile.execute({

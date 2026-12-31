@@ -1,3 +1,4 @@
+import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
 import { systemAttachments } from "@open-base/core/database/schema/system/attachment"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
@@ -175,17 +176,21 @@ export class AttachmentRepository {
               ),
             ]
           : this.prepareSave(before, after)),
+        ...this.c.var.revisions.access.guards,
       ],
       after,
     )
   }
 
-  /** 本人の要求ではない、検査と掃除の変更を保存する。 */
+  /** HTTP からの掃除では、鍵の破棄と同時に管理の資格を照合する。定期の掃除と検査は内部で動く。 */
   async save(
     before: AttachmentEntity,
     after: AttachmentEntity,
+    actor?: "administrator",
   ): Promise<AttachmentEntity | ConflictError | SystemAttachmentError> {
-    return this.write(this.prepareSave(before, after), after)
+    const guards = actor === "administrator" ? this.c.var.revisions.access.guards : []
+
+    return this.write([...guards, ...this.prepareSave(before, after), ...guards], after)
   }
 
   /** 消せなかった添付を、次の掃除で後へ回す。 */
@@ -237,6 +242,15 @@ export class AttachmentRepository {
 
       return after
     } catch (cause) {
+      if (new AuthorizationRecheckFailureValue({ cause }).rejects("read")) {
+        return new SystemAttachmentError(
+          "unavailable",
+          "attachment_access_changed",
+          "添付の操作中に資格が変わりました",
+          { cause },
+        )
+      }
+
       const saved = await this.findById(after.id)
 
       if (saved instanceof AttachmentEntity && saved.equals(after)) {

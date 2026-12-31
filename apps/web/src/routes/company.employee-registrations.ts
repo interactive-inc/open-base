@@ -110,7 +110,8 @@ export const POST = factory.createHandlers(
         dept_name: result.departmentName,
         position: result.positionTitle,
         email: result.email,
-        status: "active",
+        status:
+          body.hire_on > context.var.businessDateOf(now.toISOString()) ? "scheduled" : "active",
         role: result.role,
         replayed: result.replayed,
         // 従業員はこの招待でパスキーを登録する。再送の応答には含めない。

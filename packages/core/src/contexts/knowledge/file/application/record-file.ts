@@ -13,6 +13,8 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   name: string
+  folder?: string | null
+  visibility?: "any" | "all"
   attachment_id: string
   sha256: string
   file_name: string
@@ -21,6 +23,7 @@ type Props = Readonly<{
   /** 最初の版で付ける記録。次の版からは空にする。 */
   links: ReadonlyArray<Readonly<{ type: string; id: string }>>
   key: string
+  writableTypes?: ReadonlyArray<string>
   /** 付ける記録が全てあるか。持ち主は別の業務なので、入口が読んで渡す。 */
   areLinkedRecordsKnown: boolean
 }>
@@ -38,7 +41,10 @@ export class RecordFile {
   }
 
   async execute(props: Props) {
-    const command = new FileChangeValue(omitKeys(props, ["key", "areLinkedRecordsKnown"]))
+    const command = new FileChangeValue(
+      omitKeys(props, ["key", "areLinkedRecordsKnown", "writableTypes"]),
+    )
+
     const loaded = await this.deps.fileRepository.load(props.id, props.key)
 
     if (loaded.replay) {
@@ -57,6 +63,6 @@ export class RecordFile {
       return new NotFoundError("file_linked_record_not_found")
     }
 
-    return this.deps.fileRepository.save(file, props.key)
+    return this.deps.fileRepository.save(file, props.key, props.writableTypes)
   }
 }

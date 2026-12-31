@@ -15,7 +15,7 @@ import { SystemSessionTestContext } from "@tests/system/system-session-test-cont
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
 
-const now = new Date("2026-01-01T00:00:00.000Z")
+const now = new Date()
 const rootAccountId = new AccountIdValue({ value: "06b683a4-a91c-4b76-af75-d34d402f0ac6" }).value
 const jwtSecret = "system-session-test-jwt-secret"
 

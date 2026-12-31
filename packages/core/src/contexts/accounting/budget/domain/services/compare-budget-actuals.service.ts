@@ -22,6 +22,7 @@ type BudgetJournalTotal = Readonly<{
 
 /** 照会が仕訳と帳簿の公開操作で一度に読む実績の元。 */
 type BudgetJournalFacts = Readonly<{
+  organization_id?: string
   accounts: readonly BudgetJournalAccount[]
   /** 年度の月のうち、読んだ時点で締めてある月。 */
   closed_months: readonly string[]
@@ -47,7 +48,7 @@ export class CompareBudgetActualsService {
   /**
    * 確定した予算の版と、締めた月の計上した仕訳の実績を比べる。実績は科目が残高を持つ側の、その月の増減（借方の合計と
    * 貸方の合計の差）で、差は実績から予算を引いた額。締めていない月は実績と差を null にし、合計に数えない。明細の無い
-   * 月の予算は0とみなす。仕訳に組織の軸が無いため、会社全体の予算だけを比べる。結果に予算の版、承認の申請番号、仕訳を
+   * 月の予算は0とみなす。予算と実績の組織を照合する。結果に予算の版、承認の申請番号、仕訳を
    * 読んだ範囲と時刻、最後に計上した仕訳の番号を残す。
    */
   compareBudgetActuals(input: BudgetVarianceInput) {
@@ -58,7 +59,10 @@ export class CompareBudgetActualsService {
       return new ConflictError("budget_not_confirmed")
     }
 
-    if (command.scope.kind !== "company") {
+    if (
+      (command.scope.kind === "organization" ? command.scope.organization_id : undefined) !==
+      input.journal.organization_id
+    ) {
       return new ConflictError("budget_actuals_unattributed")
     }
 

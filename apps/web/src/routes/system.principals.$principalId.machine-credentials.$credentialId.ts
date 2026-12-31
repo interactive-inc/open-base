@@ -1,3 +1,4 @@
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
@@ -63,6 +64,7 @@ export const DELETE = systemFactory.createHandlers(
       identifiers.credentialId,
       now,
       auditStatements,
+      await new SystemOperationGuard(context).prepare("iam:write"),
     )
     if (result instanceof Error) {
       throw new SystemPrincipalUnavailableError(result)
@@ -74,6 +76,9 @@ export const DELETE = systemFactory.createHandlers(
       throw new SystemForbiddenError()
     }
 
+    if (result === "unchanged") {
+      await new SystemOperationGuard(context).check("iam:write")
+    }
     return context.body(null, 204)
   },
 )

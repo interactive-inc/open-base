@@ -61,6 +61,7 @@ export class SystemRoleBindingRepository {
     role: IamRoleEntity,
     binding: RoleBindingEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
+    guard?: D1PreparedStatement,
   ): Promise<SystemRoleBindingMutation | Error> {
     if (roleBindingAssignmentService.isSelfAssignment(actorAccountId, binding.accountId)) {
       return "forbidden"
@@ -72,6 +73,7 @@ export class SystemRoleBindingRepository {
 
     try {
       const statements = [
+        ...(guard ? [guard] : []),
         new SystemActorRoleGuardAdapter(this.c).prepare({
           actorAccountId,
           storedRoleId: role.id,
@@ -99,6 +101,7 @@ export class SystemRoleBindingRepository {
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         ...auditStatements,
+        ...(guard ? [guard] : []),
       ]
 
       const executions = await this.c.env.DB.batch(statements)
@@ -109,6 +112,10 @@ export class SystemRoleBindingRepository {
 
       return "created"
     } catch (caught) {
+      if (isAbortedByGuard(caught, "system_read_authorization_changed", "causes")) {
+        return "forbidden"
+      }
+
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
@@ -130,6 +137,7 @@ export class SystemRoleBindingRepository {
     binding: RoleBindingEntity,
     now: Date,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
+    guard?: D1PreparedStatement,
   ): Promise<SystemRoleBindingMutation | Error> {
     if (binding.revokedAt !== null) {
       return "not_found"
@@ -143,6 +151,7 @@ export class SystemRoleBindingRepository {
 
     try {
       const statements = [
+        ...(guard ? [guard] : []),
         new SystemActorRoleGuardAdapter(this.c).prepare({
           actorAccountId,
           storedRoleId: role.id,
@@ -167,6 +176,7 @@ export class SystemRoleBindingRepository {
         ),
         this.prepareLastRootGuard(),
         ...auditStatements,
+        ...(guard ? [guard] : []),
       ]
 
       const executions = await this.c.env.DB.batch(statements)
@@ -177,6 +187,10 @@ export class SystemRoleBindingRepository {
 
       return "revoked"
     } catch (caught) {
+      if (isAbortedByGuard(caught, "system_read_authorization_changed", "causes")) {
+        return "forbidden"
+      }
+
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }

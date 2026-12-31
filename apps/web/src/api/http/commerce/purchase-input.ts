@@ -145,12 +145,13 @@ const negotiation = z
           value.responded_on >= value.requested_on,
     "inconsistent negotiation",
   )
-const payment = z.strictObject({
+const paymentPart = z.strictObject({
   paid_on: date,
   amount_minor: money,
   method: z.enum(PAYMENT_METHODS),
   note: note.nullable(),
 })
+const payment = paymentPart.extend({ parts: z.array(paymentPart).min(1).optional() })
 const change = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("requested") }),
   z.strictObject({ type: z.literal("revised") }),

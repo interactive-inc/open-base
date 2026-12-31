@@ -74,6 +74,10 @@ flowchart BT
 
 `company/change` は記録の変更を検証する。`company/revision` の `CompanyResourceJournal.prepare` は触れる記録と参照先の整合を確かめ、一つの会社版にする。[[decisions/027-keep-todays-company-state-as-a-copy-of-the-ledger|今日の状態]]は履歴から作り直せる。読んだ時点の版が変われば保存を拒否し、同一の依頼を再送しても版を重ねない。
 
+## 会社の業務をつなぐとき
+
+[[company-operations|業務の目的]]、[[contexts|正本を持つ境界]]、[[features/index|有効にする機能]]を別々に選ぶ。担当部署を増やしただけでは台帳を作らない。権限を付ける人が業務を閲覧できるか、手続きの判断者が実行までできるかはそれぞれ検証する。業務をまたぐ読み取りは入口で公開照会を組み合わせ、保存が同時である必要があるときだけ書込みの条件を渡す。[[decisions/046-operational-handoffs|引き渡しの設計]]を参照。
+
 ## コードで検査する境界
 
 - `scripts/web/check-domain-boundaries.ts` は実ディレクトリと登録を照合し、業務判断の依存を循環しない順序に限定する。別の所有者のエンティティ、ユースケース、リポジトリを直接取り込まない。ドメインで共有する値や規則と、外部の処理を呼ぶ公開操作を区別する。

@@ -102,6 +102,16 @@ const rowSchema = z.strictObject({
   ),
   payment: z
     .strictObject({
+      parts: z
+        .array(
+          z.strictObject({
+            paid_on: z.string(),
+            amount_minor: z.number(),
+            method: paymentMethod,
+            note: z.string().nullable(),
+          }),
+        )
+        .optional(),
       paid_on: z.string(),
       amount_minor: z.number(),
       method: paymentMethod,

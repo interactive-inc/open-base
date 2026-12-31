@@ -1,3 +1,5 @@
+import { AuthorizeOrderContract } from "@open-base/core/commerce/contract/interface/queries/authorize-order-contract"
+import { isFeatureReadable } from "@/api/http/features/is-feature-readable"
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { readRequestSubmission } from "@/api/http/read-request-submission"
@@ -32,7 +34,9 @@ export const GET = factory.createHandlers(
     const query = c.req.valid("query")
     const data = await repository.list(query)
     return c.json({
-      data,
+      data: isFeatureReadable(c, actor, "contract")
+        ? data
+        : data.map(({ contract: _contract, ...record }) => record),
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
     })
   },
@@ -65,10 +69,9 @@ export const POST = factory.createHandlers(
       })
     }
     const context = withRevisionAccess(c, actor)
-    const repository = new OrderRepository(context)
-    const recordOrder = new RecordOrder(context, {
-      orderRepository: repository,
-    })
+    if (command.contract) {
+      requireReadableFeature(c, actor, { key: "contract", message: "contract_reference_forbidden" })
+    }
     const quotation =
       command.status === "confirmed"
         ? await new ReadSubmittedQuotation(context).execute({
@@ -76,8 +79,21 @@ export const POST = factory.createHandlers(
             revision: command.quotation_revision,
           })
         : null
+    const authorizeContract = new AuthorizeOrderContract(context)
+    const guard =
+      command.contract && quotation
+        ? await authorizeContract.execute({
+            ...command.contract,
+            customerId: quotation.customerId,
+            currency: quotation.payload.currency,
+            date: c.var.businessDateOf(actor.now.toISOString()),
+          })
+        : null
+    const repository = new OrderRepository(context)
+    const recordOrder = new RecordOrder(context, { orderRepository: repository })
     const result = await recordOrder.execute({
       ...command,
+      contractProof: guard,
       key: key.data,
       procedure: c.env.SALES_QUOTATION_PROCEDURE,
       submission: await readRequestSubmission(c, {

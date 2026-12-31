@@ -7,6 +7,7 @@ type Deps = Readonly<{
 
 type Props = Readonly<{
   recipientAccountId: string
+  guard?: Parameters<NotificationDeliveryRepository["readAll"]>[0]["guard"]
   readAt: Date
   visibleScopes?: ReadonlyArray<Readonly<{ type: string; id: string }>>
 }>

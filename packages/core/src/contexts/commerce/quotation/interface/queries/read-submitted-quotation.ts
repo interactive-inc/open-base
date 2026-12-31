@@ -36,15 +36,15 @@ export class ReadSubmittedQuotation {
       return null
     }
 
-    const payload = new QuotationEntity({
-      version: new QuotationChangeValue(JSON.parse(row.snapshot_json)),
-    }).approvalPayload
+    const version = new QuotationChangeValue(JSON.parse(row.snapshot_json))
+    const payload = new QuotationEntity({ version }).approvalPayload
 
     if (!payload) {
       return null
     }
 
     return {
+      customerId: version.customer_id,
       payload,
       submittedBy: row.actor_account_id,
       submittedAt: row.recorded_at,

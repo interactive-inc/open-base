@@ -1,3 +1,4 @@
+import { FileChangeValue } from "@open-base/core/knowledge/file/domain/values/file-change.value"
 import { fileLinkSchema } from "@/api/http/knowledge/file-link.schema"
 import { z } from "zod"
 
@@ -9,7 +10,10 @@ const page = {
 /** 最新の版の題名かファイル名の一部。 */
 const search = z.string().trim().min(1)
 
-/** 記録を指定しない一覧は、検索語を受け取ったときだけ返す。履歴は一つのファイルに限る。 */
+const folder = z.string().normalize().refine(FileChangeValue.isFolder)
+const content = z.string().trim().min(1).max(255).optional()
+
+/** 本文の検索には付け先か分類が必要。履歴は一つのファイルに限る。 */
 export const fileQuerySchema = z.union([
   z.strictObject({
     /** `種類:ID` の形で書く。 */
@@ -21,8 +25,11 @@ export const fileQuerySchema = z.union([
       })
       .pipe(fileLinkSchema),
     search: search.optional(),
+    folder: folder.optional(),
+    content,
     ...page,
   }),
+  z.strictObject({ folder, search: search.optional(), content, ...page }),
   z.strictObject({ search, ...page }),
   z.strictObject({
     id: z.uuid().lowercase(),

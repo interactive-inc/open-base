@@ -15,7 +15,7 @@ const projection = sql`json_object('id', id, 'attachmentId', attachment_id, 'sha
     'at', strftime('%Y-%m-%dT%H:%M:%fZ', released_at / 1000.0, 'unixepoch'),
     'auditEventId', release_audit_event_id) END) AS snapshot_json`
 
-/** 添付の保全を読み書きする。操作する人の確かめを、どちらも同じバッチの先頭に並べ、書き込みには監査を付ける。 */
+/** 添付の保全を読み書きする。操作する人の確かめを、どちらも同じバッチで行い、書き込みには監査と最後の照合を付ける。 */
 export class AttachmentPreservationRepository {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -103,6 +103,7 @@ export class AttachmentPreservationRepository {
           this.c.env.DB,
           sql`SELECT CASE WHEN changes() = 0 THEN json_extract('{}', 'attachment_preservation_revision_changed') ELSE 1 END AS ok`,
         ),
+        ...access.guards,
       ])
 
       return "written"

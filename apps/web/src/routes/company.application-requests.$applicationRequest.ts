@@ -1,3 +1,4 @@
+import { readApplicationEvidence } from "@/api/http/accounting/read-application-evidence"
 import { WithdrawApplication } from "@open-base/core/company/procedure/application/withdraw-application"
 import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
 import { openApplicationWrite } from "@/api/http/application-requests/open-application-write"
@@ -152,6 +153,10 @@ export const GET = factory.createHandlers(
         status: state.status,
         current_step: state.currentStep,
         payload: payload.value,
+        evidence:
+          canDecide || participant
+            ? await readApplicationEvidence(c, proposal, payload.value)
+            : null,
         created_at: proposal.createdAt.toISOString(),
         approvals:
           policy.workflow === null

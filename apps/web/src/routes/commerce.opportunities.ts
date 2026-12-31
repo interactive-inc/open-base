@@ -26,6 +26,8 @@ const workforceId = z
 
 const querySchema = catalogQuerySchema.safeExtend({
   stage_id: z.uuid().lowercase().optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
   owner_employee_id: workforceId,
   organization_unit_id: workforceId,
   lead_id: z.uuid().lowercase().optional(),

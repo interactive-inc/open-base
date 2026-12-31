@@ -402,6 +402,40 @@ test("受領、検査、協議、支払いを版として足し、支払期日�
   expect((await call(path, { ...cancelled, expected_revision: 3, reason: "Again" })).status).toBe(
     409,
   )
+  const split = await place(crypto.randomUUID(), "2026-07-31")
+  const firstPart = {
+    paid_on: "2026-07-01",
+    amount_minor: 200000,
+    method: "bank_transfer",
+    note: null,
+  }
+  const partial = {
+    ...split,
+    expected_revision: 2,
+    change: { type: "paid" },
+    payment: { ...firstPart, parts: [firstPart] },
+  }
+  expect((await call(path, partial)).status).toBe(200)
+  expect(await due("2026-12-31")).toEqual([split.id])
+  const lastPart = { ...firstPart, paid_on: "2026-07-30", amount_minor: 300000 }
+  const settle = {
+    ...partial,
+    expected_revision: 3,
+    payment: { ...lastPart, amount_minor: 500000, parts: [firstPart, lastPart] },
+  }
+  expect(
+    (await call(path, { ...settle, payment: { ...settle.payment, amount_minor: 499999 } })).status,
+  ).toBe(400)
+  expect(
+    (
+      await call(path, {
+        ...settle,
+        payment: { ...settle.payment, parts: [{ ...firstPart, note: "edited" }, lastPart] },
+      })
+    ).status,
+  ).toBe(409)
+  expect((await call(path, settle)).status).toBe(200)
+  expect(await due("2026-12-31")).toEqual([])
   const history = await listed(call, "?id=" + second.id + "&history=true")
   expect(history.map((item) => item.revision)).toEqual([7, 6, 5, 4, 3, 2, 1])
   expect((await call(path + "?id=" + second.id + "&history=true&due_by=2026-12-31")).status).toBe(

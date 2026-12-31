@@ -132,3 +132,17 @@ test("取り出しを監査に残せなければ、本体を返さない", async
   expect(await response.text()).not.toContain(contents[1])
   expect(await reads()).toEqual([])
 })
+
+test("本体の最初の読み取り後に付け先が変わったら、本文も閲覧記録も残さない", async () => {
+  const { db, open, second, reads } = await setup()
+  await execSql(
+    db,
+    `CREATE TRIGGER change_link AFTER INSERT ON system_audit_events
+    WHEN NEW.action='file.attachment.read'
+    BEGIN UPDATE file_links SET type='person' WHERE file_id=NEW.target_id; END;`,
+  )
+  const response = await open(2, second.attachment_id)
+  expect(response.status).toBe(503)
+  expect(await response.text()).not.toContain(contents[1])
+  expect(await reads()).toEqual([])
+})

@@ -1,4 +1,5 @@
 /** /system/connectors */
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { CreateSystemConnector } from "@open-base/core/system/integration/application/create-system-connector"
@@ -30,6 +31,7 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   if (connectors instanceof Error) {
     throw new SystemIntegrationUnavailableError(connectors)
   }
+  await new SystemOperationGuard(context).check("integration:read")
   return context.json({ connectors: connectors.map(systemConnectorResponse) }, 200)
 })
 
@@ -98,9 +100,16 @@ export const POST = systemFactory.createHandlers(
     const result = await createSystemConnector.execute({
       ...input,
       auditStatements: auditRepository.prepareAppend(event),
+      guard: await new SystemOperationGuard(context).prepare("integration:write"),
     })
     if (result instanceof Error) {
       throw new SystemIntegrationInvalidError(result)
+    }
+    if (result.kind === "forbidden") {
+      throw new SystemForbiddenError()
+    }
+    if (result.kind === "replayed") {
+      await new SystemOperationGuard(context).check("integration:write")
     }
     if (result.kind === "conflict") {
       throw new SystemIntegrationConflictError()

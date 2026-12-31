@@ -1,3 +1,4 @@
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { DirectMessages } from "@open-base/core/system/notification/interface/queries/direct-messages"
@@ -39,6 +40,7 @@ export const GET = systemFactory.createHandlers(
       limit: query.limit + 1,
       offset: query.offset,
     })
+    await new SystemOperationGuard(c).check(null)
     return c.json({
       messages: data.slice(0, query.limit),
       next_offset: data.length > query.limit ? query.offset + query.limit : null,

@@ -9,6 +9,7 @@ type Props = Readonly<{
   currency: string
   amount_minor: number
   issued_on: string
+  installments?: { due_on: string; amount_minor: number }[] | undefined
   due_on: string
   method:
     | "bank_transfer"
@@ -52,6 +53,10 @@ const schema = z
     currency: z.string().regex(/^[A-Z]{3}$/),
     amount_minor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     issued_on: z.iso.date(),
+    installments: z
+      .array(z.strictObject({ due_on: z.iso.date(), amount_minor: z.number().int().positive() }))
+      .min(2)
+      .optional(),
     due_on: z.iso.date(),
     method: z
       .enum([
@@ -100,6 +105,7 @@ export class PaymentRequestChangeValue {
   readonly currency
   readonly amount_minor
   readonly issued_on
+  readonly installments
   readonly due_on
   readonly method
   readonly bank_account
@@ -120,6 +126,7 @@ export class PaymentRequestChangeValue {
     this.currency = value.currency
     this.amount_minor = value.amount_minor
     this.issued_on = value.issued_on
+    this.installments = value.installments
     this.due_on = value.due_on
     this.method = value.method
     this.bank_account = value.bank_account
@@ -151,6 +158,7 @@ export class PaymentRequestChangeValue {
       amount_minor: this.amount_minor,
       issued_on: this.issued_on,
       due_on: this.due_on,
+      installments: this.installments,
       method: this.method,
       bank_account: this.bank_account,
       purchase_ids: this.purchase_ids,
@@ -181,6 +189,20 @@ export class PaymentRequestChangeValue {
   static isConsistent(this: void, request: Props) {
     const ids = request.evidence.map((item) => item.attachment_id)
     const hashes = request.evidence.map((item) => item.sha256)
+
+    const schedule = request.installments
+
+    if (
+      schedule &&
+      (schedule[0]?.due_on !== request.due_on ||
+        schedule.some(
+          (item, index) => index > 0 && item.due_on <= (schedule[index - 1]?.due_on ?? ""),
+        ) ||
+        schedule.reduce((sum, item) => sum + BigInt(item.amount_minor), 0n) !==
+          BigInt(request.amount_minor))
+    ) {
+      return false
+    }
 
     return (
       (request.payee.counterparty !== null ||

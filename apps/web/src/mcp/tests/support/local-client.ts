@@ -74,21 +74,10 @@ function configFile(): string {
   return join(configDir(), "settings.json")
 }
 
-let cachedBaseUrl: string | null = null
-let cachedToken: string | null = null
-
 export async function ensureAuth(): Promise<{ baseUrl: string; token: string | null }> {
-  if (cachedBaseUrl !== null) {
-    return { baseUrl: cachedBaseUrl, token: cachedToken }
-  }
-
-  cachedBaseUrl = resolveBaseUrl()
-
-  const tokens = await readTokens(cachedBaseUrl)
-
-  cachedToken = tokens.token
-
-  return { baseUrl: cachedBaseUrl, token: cachedToken }
+  const baseUrl = resolveBaseUrl()
+  const tokens = await readTokens(baseUrl)
+  return { baseUrl, token: tokens.token }
 }
 
 export const localClient: ToolClient = {
@@ -96,7 +85,7 @@ export const localClient: ToolClient = {
   async send(path, options) {
     const { baseUrl, token } = await ensureAuth()
 
-    return fetch(buildRequest(path, options, baseUrl, token))
+    return fetch(buildRequest(path, options, baseUrl, token), { redirect: "error" })
   },
   async download(res, outputPath) {
     const body = new Uint8Array(await res.arrayBuffer())

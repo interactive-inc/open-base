@@ -24,6 +24,14 @@ const rowSchema = z.strictObject({
     ends_at: z.string(),
     category: z.enum(["annual", "special", "other"]),
     reference: z.string().optional(),
+    deduction: z
+      .strictObject({
+        grant_id: z.uuid().lowercase(),
+        grant_revision: z.number().int().positive(),
+        unit: z.enum(["day", "hour"]),
+        amount: z.number().multipleOf(0.5).positive().max(100000),
+      })
+      .optional(),
   }),
   starts_at: z.iso.datetime(),
   ends_at: z.iso.datetime(),
@@ -57,12 +65,12 @@ export class LeaveRepository {
     return { replay: loaded.replay?.snapshot ?? null, latest: loaded.previous }
   }
 
-  save(leave: LeaveEntity, key: string) {
+  save(leave: LeaveEntity, key: string, references?: ReadonlyArray<D1PreparedStatement>) {
     if (leave.employeeId !== this.c.var.revisions.employeeId) {
       throw new Error("invalid_employee")
     }
 
-    return this.c.var.revisions.save(storage, { command: this.toRow(leave), key })
+    return this.c.var.revisions.save(storage, { command: this.toRow(leave), key, references })
   }
 
   private toRow(leave: LeaveEntity): z.infer<typeof rowSchema> {

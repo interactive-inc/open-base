@@ -89,10 +89,11 @@ export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "application_requests_admin_list",
     description:
-      "List every application request for audit and administration. Requires application:read:all.",
+      "List every application request for audit and administration. Requires application:read:all. Omit include unless the submitted contents are needed. With include=payload use a smaller page if the reply exceeds 900000 bytes.",
     annotations: toolAnnotations.readOnly,
     input: {
       status: z.enum(["pending", "approved", "rejected"]).optional(),
+      include: z.literal("payload").optional(),
       applicant_id: z
         .string()
         .regex(/^\S{1,128}$/)
@@ -170,12 +171,14 @@ export function registerApplicationTools(server: McpServer) {
   })
   registerApiTool(server, {
     name: "application_templates_create",
-    description: `Create an application template. Requires application_template:manage. ${intentNote}`,
+    description: `Create an application template. Pair personnel_action_request with company.personnel-action.apply and configure a rejection-only workflow. Requires application_template:manage. ${intentNote}`,
     annotations: toolAnnotations.write,
     input: {
       code: z.string().min(1).max(200),
       ...templateBody,
-      completion_operation_key: z.literal("system.attachment.erase").optional(),
+      completion_operation_key: z
+        .enum(["system.attachment.erase", "company.personnel-action.apply"])
+        .optional(),
     },
     request: (body) => ({ path: "/company/application-templates", method: "POST", json: body }),
   })
@@ -183,7 +186,11 @@ export function registerApplicationTools(server: McpServer) {
     name: "application_templates_update",
     description: `Replace an application template's name, category, description and field schema. Requires application_template:manage. ${intentNote}`,
     annotations: toolAnnotations.write,
-    input: { code: templateCode, ...templateBody },
+    input: {
+      code: templateCode,
+      ...templateBody,
+      completion_operation_key: z.literal("company.personnel-action.apply").optional(),
+    },
     request: ({ code, ...body }) => ({
       path: `/company/application-templates/${segment(code)}`,
       method: "PUT",

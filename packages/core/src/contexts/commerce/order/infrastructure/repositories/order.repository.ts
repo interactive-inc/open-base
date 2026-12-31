@@ -14,6 +14,13 @@ const rowSchema = z.strictObject({
   quotation_id: z.uuid(),
   quotation_revision: z.number().int().min(2).max(2147483647),
   application_number: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
+  contract: z
+    .strictObject({
+      id: z.uuid().lowercase(),
+      revision: z.number().int().positive().max(2147483647),
+    })
+    .nullable()
+    .optional(),
   confirmation_reference: z.string().trim().min(1).max(300),
   status: z.enum(["confirmed", "cancelled"]),
   reason: z.string().trim().min(1).max(1000),
@@ -48,6 +55,15 @@ const rowSchema = z.strictObject({
   }),
 })
 
+/** 同じ受注条件に対して契約側が確かめた版を、受注と同時に検査する。 */
+type OrderContractProof = Readonly<{
+  id: string
+  revision: number
+  customerId: string
+  currency: string
+  guard: D1PreparedStatement
+}>
+
 const storage = { table: orderCatalogRevisions, target: "order" }
 
 export class OrderRepository {
@@ -78,9 +94,10 @@ export class OrderRepository {
     }
   }
 
-  async save(order: OrderEntity, key: string) {
+  async save(order: OrderEntity, key: string, proof?: OrderContractProof) {
     const saved = await this.c.var.revisions.save(storage, {
       command: this.toRow(order),
+      references: proof ? [proof.guard] : [],
       key,
     })
 
@@ -105,6 +122,7 @@ export class OrderRepository {
       quotationId: row.quotation_id,
       quotationRevision: row.quotation_revision,
       applicationNumber: row.application_number,
+      contract: row.contract,
       confirmationReference: row.confirmation_reference,
       status: row.status,
       reason: row.reason,
@@ -119,6 +137,7 @@ export class OrderRepository {
       quotation_id: order.quotationId,
       quotation_revision: order.quotationRevision,
       application_number: order.applicationNumber,
+      ...(order.contract ? { contract: order.contract } : {}),
       confirmation_reference: order.confirmationReference,
       status: order.status,
       reason: order.reason,

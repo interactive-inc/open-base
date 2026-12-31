@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { sql } from "drizzle-orm"
+import { and, sql } from "drizzle-orm"
 import { equipmentCatalogRevisions } from "@open-base/core/database/schema/asset/equipment"
 import { z } from "zod"
 import { AssetEntity } from "@open-base/core/asset/equipment/domain/entities/asset.entity"
@@ -35,7 +35,8 @@ const rowSchema = z.strictObject({
   reason: z.string().optional(),
 })
 
-type AssetQuery = CatalogQuery & Readonly<{ inspection_result?: "present" | "damaged" | "missing" }>
+type AssetQuery = CatalogQuery &
+  Readonly<{ not_inspected_since?: string; inspection_result?: "present" | "damaged" | "missing" }>
 
 export class AssetRepository {
   constructor(private readonly c: Context) {}
@@ -50,10 +51,16 @@ export class AssetRepository {
         ...storage,
         predicate: (search) =>
           sql`instr(lower(json_extract(snapshot_json,'$.tag')),lower(${search}))>0 OR instr(lower(json_extract(snapshot_json,'$.location')),lower(${search}))>0`,
-        scope:
-          query.inspection_result === undefined
-            ? undefined
-            : sql`json_extract(current.snapshot_json, '$.inspection.result') = ${query.inspection_result} AND json_extract(current.snapshot_json, '$.status') <> 'retired'`,
+        scope: and(
+          query.inspection_result || query.not_inspected_since
+            ? sql`json_extract(current.snapshot_json, '$.status') <> 'retired'`
+            : undefined,
+          query.inspection_result &&
+            sql`json_extract(current.snapshot_json, '$.inspection.result') = ${query.inspection_result}`,
+          query.not_inspected_since
+            ? sql`coalesce(json_extract(current.snapshot_json, '$.inspection.on'), '') < ${query.not_inspected_since}`
+            : undefined,
+        ),
       },
       query,
     )

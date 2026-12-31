@@ -4,6 +4,7 @@ import { z } from "zod"
 /** 全社申請一覧（GET /application-requests/admin）の 1 件。申請者のアカウントに対応する従業員が居なければ applicant_id は null。 */
 const zAppApplicationAdminItem = z.object({
   id: z.number(),
+  payload: z.unknown().optional(),
   template_code: z.string(),
   template_name: z.string(),
   template_category: z.string(),

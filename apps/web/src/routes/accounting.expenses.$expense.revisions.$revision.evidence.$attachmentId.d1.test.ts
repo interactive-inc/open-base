@@ -204,6 +204,18 @@ test("承認する人は、申請の番号を付けると、その申請の版�
   await send(draft)
   await send(other)
   const application = await submit(draft.id)
+  const detail = (as: typeof first) =>
+    f
+      .call(
+        `${review.applications}/${application.id}`,
+        undefined,
+        undefined,
+        undefined,
+        procedure,
+        as,
+      )
+      .then((response) => response.json())
+  expect(await detail(first)).toMatchObject({ evidence: null })
   const asked = { as: first, application: application.id }
   // 経費の参照の権限は、判断する人にも要る。
   expect((await open(draft, asked)).status).toBe(403)
@@ -211,6 +223,18 @@ test("承認する人は、申請の番号を付けると、その申請の版�
     await grantPermissions(db, reader.accountId, ["expense:read"])
   }
   await grantPermissions(db, outsider.accountId, ["expense:read", "application:read:all"])
+  expect(await detail(outsider)).toMatchObject({ evidence: null })
+  expect(await detail(first)).toMatchObject({
+    evidence: [{ file_name: "receipt.pdf", content_type: "application/pdf" }],
+  })
+  expect(
+    await db
+      .prepare(
+        "SELECT json_extract(metadata_json,'$.records[0].revision') AS revision FROM system_audit_events WHERE actor_account_id=? AND target_id=? AND action='expense.records.read'",
+      )
+      .bind(first.accountId, draft.id)
+      .first("revision"),
+  ).toBe(1)
   const opened = await open(draft, asked)
   expect(opened.status).toBe(200)
   expect(await opened.text()).toBe("%PDF-1.7 receipt")

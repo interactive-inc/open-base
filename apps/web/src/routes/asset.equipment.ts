@@ -13,6 +13,7 @@ import { AssetRepository } from "@open-base/core/asset/equipment/infrastructure/
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const querySchema = catalogQuerySchema.safeExtend({
+  not_inspected_since: z.iso.date().optional(),
   inspection_result: z.enum(["present", "damaged", "missing"]).optional(),
 })
 

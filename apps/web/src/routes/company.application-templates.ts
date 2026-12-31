@@ -46,7 +46,9 @@ export const POST = factory.createHandlers(
       description: z.string().max(3_000).nullable().optional(),
       schema_json: jsonPayloadSchema,
       approver_roles: z.array(z.string().max(100)).max(20).optional(),
-      completion_operation_key: z.literal("system.attachment.erase").optional(),
+      completion_operation_key: z
+        .enum(["system.attachment.erase", "company.personnel-action.apply"])
+        .optional(),
     }),
   ),
   async (c) => {
@@ -60,9 +62,20 @@ export const POST = factory.createHandlers(
     }
 
     const body = c.req.valid("json")
+    if (
+      (body.code === "personnel_action_request") !==
+      (body.completion_operation_key === "company.personnel-action.apply")
+    ) {
+      throw toHttpException(
+        new UnprocessableError(
+          "personnel action procedure and operation must be paired",
+          "personnel_operation_mismatch",
+        ),
+      )
+    }
     // 消去申請テンプレートは承認後に鍵を破棄するため、消去権限を持つ人だけが作れる。
     if (
-      body.completion_operation_key !== undefined &&
+      body.completion_operation_key === "system.attachment.erase" &&
       !c.var.permissions.has("personal_data:erase") &&
       !c.var.permissions.has("system:admin")
     ) {

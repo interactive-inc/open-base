@@ -22,18 +22,10 @@ const dependencies: Record<string, readonly string[]> = {
   ],
   "company/kernel": [],
   "company/revision": ["system/workflow", "company/kernel"],
-  "company/audit": [
-    "system/audit",
-    "system/identity",
-    "system/workflow",
-    "company/kernel",
-    "company/revision",
-  ],
+  "company/audit": ["system/audit", "system/identity", "system/workflow", "company/kernel"],
   "company/employment": ["system/workflow", "company/kernel", "company/revision"],
   "company/workforce": [
     "system/identity",
-    "system/authorization",
-    "system/workflow",
     "company/kernel",
     "company/revision",
     "company/employment",
@@ -70,7 +62,6 @@ const dependencies: Record<string, readonly string[]> = {
     "company/organization",
   ],
   "company/personnel": [
-    "system/audit",
     "system/identity",
     "system/authorization",
     "system/workflow",
@@ -95,55 +86,38 @@ const dependencies: Record<string, readonly string[]> = {
   "external/organization": [],
   "external/person": [],
   "external/screening": [],
-  "external/affiliation": ["external/organization", "external/person"],
-  "external/contact": ["external/organization", "external/person", "external/affiliation"],
-  "external/counterparty": ["external/organization", "external/person"],
+  "external/affiliation": [],
+  "external/contact": ["external/affiliation"],
+  "external/counterparty": [],
   "external/bank-account": [],
   "external/credit-limit": ["system/workflow"],
   "catalog/offering": [],
-  "goal/objective": ["company/organization", "company/workforce", "company/kernel"],
+  "goal/objective": [],
   "marketing/lead": [],
   "marketing/campaign": [],
-  "commerce/opportunity": ["external/counterparty"],
+  "commerce/opportunity": [],
   "commerce/quotation": ["external/counterparty", "catalog/offering", "commerce/opportunity"],
   "commerce/order": ["system/workflow", "commerce/quotation"],
-  "commerce/contract": ["system/attachment", "external/counterparty"],
+  "commerce/contract": ["system/attachment"],
   "commerce/activity": [],
-  "commerce/purchase": ["system/workflow", "external/counterparty", "commerce/contract"],
+  "commerce/purchase": ["system/workflow"],
   "commerce/signature": ["system/attachment"],
-  "commerce/inventory": [
-    "system/attachment",
-    "catalog/offering",
-    "commerce/order",
-    "commerce/purchase",
-  ],
-  "commerce/target": ["goal/objective", "commerce/opportunity"],
-  "work/project": [
-    "system/audit",
-    "external/counterparty",
-    "catalog/offering",
-    "goal/objective",
-    "commerce/order",
-  ],
-  "work/plan": ["work/project"],
+  "commerce/inventory": ["system/attachment"],
+  "commerce/target": ["commerce/opportunity"],
+  "work/project": [],
+  "work/plan": [],
   "asset/equipment": [],
-  "asset/booking": ["asset/equipment"],
-  "asset/license": ["external/counterparty", "commerce/contract"],
+  "asset/booking": [],
+  "asset/license": [],
   "asset/vehicle": [],
-  "safety/driving": ["asset/vehicle"],
-  "accounting/tax": ["external/counterparty"],
-  "accounting/journal": [
-    "system/attachment",
-    "system/workflow",
-    "external/counterparty",
-    "accounting/tax",
-  ],
+  "safety/driving": [],
+  "accounting/tax": [],
+  "accounting/journal": ["system/attachment", "system/workflow", "accounting/tax"],
   "accounting/budget": ["system/workflow", "accounting/journal"],
   "accounting/fixed-asset": ["system/workflow", "accounting/journal"],
   "accounting/expense": [
     "system/attachment",
     "system/workflow",
-    "external/counterparty",
     "accounting/tax",
     "accounting/journal",
   ],
@@ -151,22 +125,13 @@ const dependencies: Record<string, readonly string[]> = {
   "accounting/invoice": [
     "accounting/billing",
     "system/workflow",
-    "external/counterparty",
-    "external/contact",
-    "commerce/contract",
-    "commerce/order",
     "accounting/tax",
     "accounting/journal",
   ],
   "accounting/revenue": [],
   "accounting/payment-request": ["system/attachment", "system/workflow", "external/bank-account"],
-  "governance/shareholder": ["system/attachment", "external/organization", "external/person"],
-  "governance/resolution": [
-    "system/attachment",
-    "company/kernel",
-    "company/officer",
-    "governance/shareholder",
-  ],
+  "governance/shareholder": ["system/attachment"],
+  "governance/resolution": ["system/attachment", "company/kernel", "company/officer"],
   "compliance/incident": [
     "system/attachment",
     "system/notification",
@@ -176,26 +141,12 @@ const dependencies: Record<string, readonly string[]> = {
     "system/identity",
   ],
   "support/feedback": [],
-  "support/inquiry": [
-    "system/identity",
-    "system/authorization",
-    "external/organization",
-    "external/person",
-    "external/contact",
-    "external/counterparty",
-    "compliance/incident",
-  ],
-  "compliance/privacy": [
-    "system/workflow",
-    "external/organization",
-    "external/person",
-    "governance/shareholder",
-  ],
+  "support/inquiry": [],
+  "compliance/privacy": ["system/workflow", "governance/shareholder"],
   "talent/review": [
     "system/identity",
     "system/workflow",
     "company/kernel",
-    "company/revision",
     "company/workforce",
     "company/organization",
     "company/procedure",
@@ -218,14 +169,7 @@ const dependencies: Record<string, readonly string[]> = {
   "talent/recognition": [],
   "talent/recruitment": ["system/workflow"],
   "work/task": ["system/identity", "system/workflow", "system/attachment"],
-  "work/routine": [
-    "system/audit",
-    "system/authorization",
-    "system/identity",
-    "company/kernel",
-    "company/organization",
-    "company/workforce",
-  ],
+  "work/routine": ["system/authorization", "system/identity"],
   "governance/regulation": [
     "system/workflow",
     "company/kernel",
@@ -240,8 +184,6 @@ const dependencies: Record<string, readonly string[]> = {
     "company/kernel",
     "company/workforce",
     "company/profile",
-    "company/organization",
-    "system/identity",
   ],
   "safety/health": ["system/attachment", "system/workflow"],
   "safety/committee": ["system/attachment"],
@@ -250,7 +192,6 @@ const dependencies: Record<string, readonly string[]> = {
     "system/audit",
     "system/identity",
     "company/kernel",
-    "company/revision",
     "company/workforce",
     "system/authorization",
     "company/organization",
@@ -307,7 +248,29 @@ function isOwnDefinition(kind: "schema" | "statements", owner: string, path: str
   return path === definition || path.startsWith(`${definition}/`)
 }
 
-export function inspectDependencies(sourcePath: string, source: string) {
+/** 本番コードに残る参照だけを依存の許可表に置く。ほかの所有者が準備した文はパス単位で検査する。 */
+export function inspectDependencyCoverage(
+  registered: Readonly<Record<string, readonly string[]>>,
+  used: ReadonlySet<string>,
+) {
+  const errors: string[] = []
+  for (const [from, targets] of Object.entries(registered)) {
+    const seen = new Set<string>()
+    for (const to of targets) {
+      const edge = from + " → " + to
+      if (seen.has(to)) {
+        errors.push("重複した依存 " + edge)
+      }
+      if (!used.has(edge)) {
+        errors.push("未使用の依存 " + edge)
+      }
+      seen.add(to)
+    }
+  }
+  return errors
+}
+
+export function inspectDependencies(sourcePath: string, source: string, used?: Set<string>) {
   const file = sourcePath.replace(/^contexts\//, "")
   const database = file.startsWith("database/")
   const from = owner(file)
@@ -363,10 +326,11 @@ export function inspectDependencies(sourcePath: string, source: string) {
       if (allowed && isOwnDefinition("schema", from, path)) {
         continue
       }
-      if (
-        allowed &&
-        (isOwnDefinition("statements", from, path) || statements[from]?.includes(path))
-      ) {
+      if (allowed && isOwnDefinition("statements", from, path)) {
+        continue
+      }
+      if (allowed && statements[from]?.includes(path)) {
+        used?.add(from + " → " + path)
         continue
       }
       errors.push(file + " → " + fileName)
@@ -408,6 +372,8 @@ export function inspectDependencies(sourcePath: string, source: string) {
       publicDomain.test(target) || (!current.startsWith("domain/") && publicInterface.test(target))
     if (!published || !dependencies[from]?.includes(to)) {
       errors.push(file + " → " + fileName)
+    } else {
+      used?.add(from + " → " + to)
     }
   }
   return errors
@@ -454,6 +420,7 @@ if (import.meta.main) {
       }
     }
   }
+  const used = new Set<string>()
   for (const file of globSync("**/*.{ts,tsx}", { cwd: root })) {
     if (file.startsWith("contexts/")) {
       errors.push(...inspectDomainPlacement(file))
@@ -461,8 +428,12 @@ if (import.meta.main) {
     if (/\.test(-support)?\.ts$/.test(file)) {
       continue
     }
-    errors.push(...inspectDependencies(file, readFileSync(resolve(root, file), "utf8")))
+    errors.push(...inspectDependencies(file, readFileSync(resolve(root, file), "utf8"), used))
   }
+  errors.push(
+    ...inspectDependencyCoverage(dependencies, used),
+    ...inspectDependencyCoverage(statements, used),
+  )
   if (errors.length) {
     console.error(errors.join("\n"))
     process.exit(1)

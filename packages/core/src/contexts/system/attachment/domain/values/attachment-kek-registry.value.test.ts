@@ -24,6 +24,26 @@ describe("AttachmentKekRegistry", () => {
     expect(registry.resolve(1)).not.toBeInstanceOf(Error)
   })
 
+  test.each(["0", "-1", "0.5", "01", "+1", "1.0", "1e0", "0x1", " 1", "1 ", "9007199254740992"])(
+    "鍵の版に %s を受け付けず、同じ版を別の表記で上書きさせない",
+    (alias) => {
+      const key = JSON.parse(createSystemAttachmentTestKekEnvironment(1))["1"]
+      const registry = AttachmentKekRegistryValue.fromEnv(JSON.stringify({ 1: key, [alias]: key }))
+      expect(registry).toMatchObject({ code: "attachment_kek_invalid" })
+    },
+  )
+
+  test("安全に表せる最大の整数の版も解決できる", () => {
+    const registry = AttachmentKekRegistryValue.fromEnv(
+      createSystemAttachmentTestKekEnvironment(Number.MAX_SAFE_INTEGER),
+    )
+    if (registry instanceof Error) {
+      throw registry
+    }
+    expect(registry.current().version).toBe(Number.MAX_SAFE_INTEGER)
+    expect(registry.resolve(Number.MAX_SAFE_INTEGER)).not.toBeInstanceOf(Error)
+  })
+
   test("設定に無い version は fail-closed で拒否する", () => {
     const registry = AttachmentKekRegistryValue.fromEnv(createSystemAttachmentTestKekEnvironment(1))
 

@@ -74,7 +74,8 @@ test("証憑は依頼した本人と全ての依頼を読める人が開け、�
 })
 
 test("承認する人は、申請の番号を付けると、口座を読む権限が無くても、その申請の版の証憑だけを開ける", async () => {
-  const { db, open, save, submit, requestOf, invoice, transfer, events, people } = await setup()
+  const { db, call, review, open, save, submit, requestOf, invoice, transfer, events, people } =
+    await setup()
   const request = await requestOf(transfer)
   const other = await requestOf({ evidence: [await invoice("%PDF-1.7 another invoice")] })
   await save(request)
@@ -85,6 +86,10 @@ test("承認する人は、申請の番号を付けると、口座を読む権�
   expect((await open(request, { as, application })).status).toBe(403)
   await grantPermissions(db, people.approver.accountId, ["payment_request:request"])
   const before = await events("bank_account.records.read")
+  const detail = await call(`${review.applications}/${application}`, undefined, { as })
+  expect(await detail.json()).toMatchObject({
+    evidence: [{ file_name: "invoice.pdf", content_type: "application/pdf" }],
+  })
   const opened = await open(request, { as, application })
   expect(opened.status).toBe(200)
   expect(await opened.text()).toBe("%PDF-1.7 invoice")

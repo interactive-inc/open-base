@@ -1,4 +1,5 @@
 /** /system/roles */
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import {
@@ -29,6 +30,7 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     throw new SystemIAMUnavailableError()
   }
 
+  await new SystemOperationGuard(context).check("iam:read")
   return context.json(
     {
       roles: roles.map((role) => ({
@@ -134,6 +136,7 @@ export const POST = systemFactory.createHandlers(
       context.var.userId,
       role,
       auditStatements,
+      await new SystemOperationGuard(context).prepare("iam:write"),
     )
     if (creation instanceof Error) {
       throw new SystemIAMUnavailableError()

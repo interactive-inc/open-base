@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 import { catalogHeadTable } from "@open-base/core/lib/d1/catalog-head-table"
@@ -19,6 +20,12 @@ export const fileRevisions = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.recordId, t.revision] }),
     unique().on(t.actorAccountId, t.idempotencyKey),
+    index("file_revisions_folder")
+      .on(sql`json_extract(${t.snapshotJson}, '$.folder')`, t.recordId, t.revision)
+      .where(sql`json_extract(${t.snapshotJson}, '$.folder') IS NOT NULL`),
+    index("file_revisions_restricted")
+      .on(t.recordId, t.revision)
+      .where(sql`json_extract(${t.snapshotJson}, '$.visibility') = 'all'`),
   ],
 )
 

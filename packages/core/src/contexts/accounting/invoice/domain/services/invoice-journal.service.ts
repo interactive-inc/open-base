@@ -35,18 +35,28 @@ const line = (
  */
 export class InvoiceJournal {
   invoice(entity: InvoiceEntity, accounts: InvoiceJournalAccounts, id: string) {
+    if (entity.version.status === "voided") {
+      return {
+        id,
+        reverses: { context: "invoice", record_id: entity.id, revision: entity.revision - 1 },
+        source: { context: "invoice_void", record_id: entity.id, revision: entity.revision },
+      }
+    }
+
     const result = entity.taxing.tax
     const returning = entity.version.kind === "return"
     const revenue = returning ? "debit" : "credit"
     const receivable = returning ? "credit" : "debit"
-    const exclusive = entity.version.price_basis === "exclusive"
+    // 登録の履歴がない免税の自社は請求総額を売上にし、税額を別の科目に分けない。
+    const exempt = entity.taxing.issuer.registration_number === null
+    const exclusive = !exempt && entity.version.price_basis === "exclusive"
 
     const groups = result.groups.flatMap((group) => {
       const amount = exclusive ? group.consideration_minor : group.total_minor
       const first = entity.version.lines[group.lines[0] ?? -1]
 
       return amount > 0 && first
-        ? [line(revenue, accounts.revenue, amount, "amount", first.tax)]
+        ? [line(revenue, accounts.revenue, amount, "amount", exempt ? null : first.tax)]
         : []
     })
 
@@ -66,7 +76,7 @@ export class InvoiceJournal {
         ...groups,
         ...tax,
       ],
-      tax: { price_basis: entity.version.price_basis, rounding: result.rounding },
+      tax: exempt ? null : { price_basis: entity.version.price_basis, rounding: result.rounding },
       source: {
         context: "invoice",
         record_id: entity.id,
@@ -82,23 +92,53 @@ export class InvoiceJournal {
 
   /** 記録した入金の仕訳の下書き。入金の額を借方に、売掛金を貸方に置く。払い過ぎも売掛金の貸方に残す。 */
   payment(entity: InvoicePaymentEntity, accounts: InvoiceJournalAccounts, id: string) {
+    if (entity.version.change.type === "voided" || entity.version.change.type === "refund_voided") {
+      const context = entity.version.change.type === "voided" ? "invoice_payment" : "invoice_refund"
+
+      const recordId =
+        entity.version.change.type === "voided"
+          ? entity.id
+          : entity.id + ":" + entity.version.change.refund_id
+
+      return {
+        id,
+        reverses: {
+          context,
+          record_id: recordId,
+          revision: entity.version.change.type === "voided" ? 1 : null,
+        },
+        source: { context: context + "_void", record_id: recordId, revision: entity.revision },
+      }
+    }
+
+    const refund =
+      entity.version.change.type === "refunded" ? entity.version.refunds?.at(-1) : undefined
+
+    const amount = refund?.amount_minor ?? entity.version.amount_minor
+
     return {
       id,
       expected_revision: 0,
-      entry_date: entity.version.received_on,
-      description: "入金の記録",
+      entry_date: refund?.refunded_on ?? entity.version.received_on,
+      description: refund ? "返金の記録" : "入金の記録",
       counterparty: entity.version.counterparty,
       lines: [
-        line("debit", accounts.cash, entity.version.amount_minor, "amount", null),
-        line("credit", accounts.receivable, entity.version.amount_minor, "amount", null),
+        line(refund ? "credit" : "debit", accounts.cash, amount, "amount", null),
+        line(refund ? "debit" : "credit", accounts.receivable, amount, "amount", null),
       ],
       tax: null,
-      source: { context: "invoice_payment", record_id: entity.id, revision: 1 },
+      source: refund
+        ? {
+            context: "invoice_refund",
+            record_id: entity.id + ":" + refund.id,
+            revision: entity.revision,
+          }
+        : { context: "invoice_payment", record_id: entity.id, revision: 1 },
       corrects: null,
       evidence: [],
       status: "draft",
       change: { type: "drafted" },
-      reason: "入金の記録から起こした下書き",
+      reason: refund ? "返金の記録から起こした下書き" : "入金の記録から起こした下書き",
     }
   }
 }

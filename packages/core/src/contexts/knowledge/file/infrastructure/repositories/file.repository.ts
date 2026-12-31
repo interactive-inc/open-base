@@ -1,3 +1,4 @@
+import { FileAccessAdapter } from "@open-base/core/knowledge/file/infrastructure/adapters/file-access.adapter"
 import { z } from "zod"
 import { and, sql, type SQL } from "drizzle-orm"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -21,6 +22,8 @@ const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
   name: z.string(),
+  folder: z.string().nullable().optional(),
+  visibility: z.enum(["any", "all"]).optional(),
   attachment_id: z.string(),
   sha256: z.string(),
   file_name: z.string(),
@@ -45,6 +48,9 @@ type FileQuery = Readonly<{
   link?: Readonly<{ type: string; id: string }>
   /** 最新の版の題名かファイル名の一部。 */
   search?: string
+  folder?: string
+  /** 読み開く本文の大きさの上限。検索語は保存しない。 */
+  textBytes?: number
   /** この一つのファイル。 */
   id?: string
   /** 一つのファイルの全ての版を返すか。 */
@@ -72,11 +78,16 @@ export class FileRepository {
     const ofRecord =
       query.link && sql`${links.type} = ${query.link.type} AND ${links.recordId} = ${query.link.id}`
 
-    const matching =
+    const matching = and(
+      query.textBytes === undefined
+        ? undefined
+        : sql`json_extract(current.snapshot_json, '$.byte_size') <= ${query.textBytes}
+        AND lower(json_extract(current.snapshot_json, '$.content_type')) LIKE 'text/%'`,
       query.search === undefined
         ? undefined
         : sql`(instr(lower(json_extract(current.snapshot_json, '$.name')), lower(${query.search})) > 0
-        OR instr(lower(json_extract(current.snapshot_json, '$.file_name')), lower(${query.search})) > 0)`
+        OR instr(lower(json_extract(current.snapshot_json, '$.file_name')), lower(${query.search})) > 0)`,
+    )
 
     const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
@@ -84,11 +95,7 @@ export class FileRepository {
         predicate: () => sql`0`,
         scope: ofRecord
           ? this.linkedPage(query, ofRecord, matching)
-          : and(
-              matching,
-              sql`EXISTS (SELECT 1 FROM ${links} INDEXED BY file_links_file
-              WHERE ${links.fileId} = current.record_id AND ${visible})`,
-            ),
+          : this.searchPage(query, visible, matching),
         order:
           ofRecord &&
           sql`(SELECT ${links.linkedAt} FROM ${links} WHERE ${ofRecord} AND ${links.fileId} = current.record_id) DESC,
@@ -97,7 +104,7 @@ export class FileRepository {
       {
         id: query.id,
         history: query.history,
-        offset: ofRecord ? 0 : query.offset,
+        offset: ofRecord || query.folder ? 0 : query.offset,
         limit: query.limit,
       },
     )
@@ -116,17 +123,45 @@ export class FileRepository {
     }))
   }
 
+  /** 分類で絞るときは分類の索引で先に一頁を選び、一致する全件の識別子を並べない。 */
+  private searchPage(query: FileQuery, visible: SQL, matching: SQL | undefined) {
+    const filter = and(
+      matching,
+      new FileAccessAdapter(this.c).allows(sql`current.record_id`, query.visibleTypes),
+      sql`EXISTS (SELECT 1 FROM ${links} INDEXED BY file_links_file
+        WHERE ${links.fileId} = current.record_id AND ${visible})`,
+    )
+
+    if (!query.folder) {
+      return filter
+    }
+
+    return sql`current.record_id IN (
+      SELECT current.record_id FROM ${files} AS current INDEXED BY file_revisions_folder
+      CROSS JOIN ${heads} AS head
+      WHERE json_extract(current.snapshot_json, '$.folder') = ${query.folder}
+        AND head.record_id = current.record_id AND head.revision = current.revision AND ${filter}
+      ORDER BY current.record_id LIMIT ${query.limit} OFFSET ${query.offset})`
+  }
+
   /** 付けた順に最新の版を調べ、一頁がそろえば止まる。検索しないときは付け先の索引だけで選べる。 */
   private linkedPage(query: FileQuery, ofRecord: SQL, matching: SQL | undefined) {
+    const filter = and(
+      matching,
+      query.folder === undefined
+        ? undefined
+        : sql`json_extract(current.snapshot_json, '$.folder') = ${query.folder}`,
+    )
+
     const latest =
-      matching &&
+      filter &&
       sql`EXISTS (
       SELECT 1 FROM ${heads} JOIN ${files} current
         ON current.record_id = ${heads.recordId} AND current.revision = ${heads.revision}
-      WHERE ${heads.recordId} = ${links.fileId} AND ${matching})`
+      WHERE ${heads.recordId} = ${links.fileId} AND ${filter})`
 
     return sql`current.record_id IN (SELECT ${links.fileId} FROM ${links}
-      WHERE ${and(ofRecord, latest)} ORDER BY ${links.linkedAt} DESC, ${links.fileId} DESC
+      WHERE ${and(ofRecord, latest, new FileAccessAdapter(this.c).allows(sql`${links.fileId}`, query.visibleTypes))} ORDER BY ${links.linkedAt} DESC, ${links.fileId} DESC
       LIMIT ${query.limit} OFFSET ${query.offset})`
   }
 
@@ -153,7 +188,7 @@ export class FileRepository {
   }
 
   /** ファイルの版を足し、新しい添付の紐付けと、最初の版の付け先を、同じバッチで残す。 */
-  async save(file: FileEntity, key: string) {
+  async save(file: FileEntity, key: string, writableTypes?: ReadonlyArray<string>) {
     const attachment = file.isAttachmentAdded
       ? await new FileAttachmentAdapter(this.c).prepareLink(file.version)
       : []
@@ -165,7 +200,10 @@ export class FileRepository {
     return this.c.var.revisions.save(storage, {
       command: this.toRow(file),
       key,
-      references: attachment,
+      references:
+        writableTypes && file.revision > 1
+          ? [new FileAccessAdapter(this.c).writeGuard(file.id, writableTypes), ...attachment]
+          : attachment,
       after: [this.insertLinks(file.id, file.version.links)],
     })
   }
@@ -196,13 +234,7 @@ export class FileRepository {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      references: [
-        batchGuard(
-          this.c.env.DB,
-          sql`NOT EXISTS (SELECT 1 FROM ${links} WHERE file_id = ${command.id}
-            AND type NOT IN (SELECT value FROM json_each(${JSON.stringify(writableTypes)})))`,
-        ),
-      ],
+      references: [new FileAccessAdapter(this.c).writeGuard(command.id, writableTypes)],
       dependents: [
         toD1Statement(this.c.env.DB, sql`DELETE FROM ${links} WHERE file_id = ${command.id}`),
       ],
@@ -275,6 +307,8 @@ export class FileRepository {
       id: file.id,
       expected_revision: file.version.expected_revision,
       name: file.version.name,
+      folder: file.version.folder,
+      visibility: file.version.visibility,
       attachment_id: file.version.attachment_id,
       sha256: file.version.sha256,
       file_name: file.version.file_name,

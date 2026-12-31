@@ -12,6 +12,7 @@ import { fileQuerySchema } from "@/api/http/knowledge/file-query"
 import { permittedFileLinkTypes } from "@/api/http/knowledge/permitted-file-link-types"
 import { readVisibleFileLinkTypes } from "@/api/http/knowledge/read-visible-file-link-types"
 import { requireFileLinkAccess } from "@/api/http/knowledge/require-file-link-access"
+import { SearchFileContents } from "@open-base/core/knowledge/file/interface/queries/search-file-contents"
 import { RecordFile } from "@open-base/core/knowledge/file/application/record-file"
 import { FileRepository } from "@open-base/core/knowledge/file/infrastructure/repositories/file.repository"
 
@@ -30,15 +31,33 @@ export const GET = factory.createHandlers(
           ? (await readVisibleFileLinkTypes(c, query.id)).visible
           : permittedFileLinkTypes(c, c.var.permissions, "read"),
     )
-    const fileRepository = new FileRepository(withRevisionAccess(c, actor))
-    const data = await fileRepository.list({
+    const context = withRevisionAccess(c, actor)
+    const fileRepository = new FileRepository(context)
+    const visibleTypes = permittedFileLinkTypes(c, actor.permissionKeys, "read")
+    const term = "content" in query ? query.content : undefined
+    const limit = term ? Math.min(query.limit, SearchFileContents.limit) : query.limit
+    const candidates = await fileRepository.list({
       history: false,
       ...query,
-      visibleTypes: permittedFileLinkTypes(c, actor.permissionKeys, "read"),
+      visibleTypes,
+      limit,
+      textBytes: term ? SearchFileContents.bytes : undefined,
     })
+    const searchContents = new SearchFileContents(context)
+    const matches = term
+      ? await searchContents.execute({
+          term,
+          candidates,
+          visibleTypes,
+          storage: c,
+        })
+      : null
+    if (matches instanceof ApplicationError) {
+      throw toHttpException(matches)
+    }
     return c.json({
-      data,
-      next_offset: data.length === query.limit ? query.offset + query.limit : null,
+      data: matches ? candidates.filter((file) => matches.has(file.id)) : candidates,
+      next_offset: candidates.length === limit ? query.offset + limit : null,
     })
   },
 )
@@ -66,6 +85,7 @@ export const POST = factory.createHandlers(
     const result = await recordFile.execute({
       ...command,
       key: key.data,
+      writableTypes: permittedFileLinkTypes(c, actor.permissionKeys, "write"),
       areLinkedRecordsKnown: await areFileLinksKnown(context, command.links),
     })
     if (result instanceof ApplicationError) {

@@ -27,6 +27,25 @@ const opportunity = {
   expected_revision: 0,
   reason: "Register",
 }
+const conditions = {
+  from: "2026-01-01",
+  to: "2026-12-31",
+  group_by: "employee",
+  outcome: "open",
+  stage_id: stage.id,
+  organization_unit_id: opportunity.organization_unit_id,
+}
+const reportKey = crypto.randomUUID()
+const report = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  name: "担当別の未決商談",
+  description: "今年の見込み",
+  dashboard: "営業の進捗",
+  position: 2,
+  archived: false,
+  conditions,
+}
 const activity = {
   id: crypto.randomUUID(),
   expected_revision: 0,
@@ -181,6 +200,56 @@ export const commerceCases: ToolCase[] = [
     method: "GET",
     path: "/commerce/contracts",
     query: { status: "draft" },
+  },
+  {
+    tool: "opportunity_aggregate",
+    args: conditions,
+    rejectedArgs: [
+      { ...conditions, group_by: "unknown" },
+      { ...conditions, from: "2026-02-30" },
+    ],
+    method: "GET",
+    path: "/commerce/opportunities/aggregate",
+    query: conditions,
+  },
+  {
+    tool: "opportunity_report_records",
+    args: { id: report.id, history: true, limit: 10 },
+    rejectedArgs: [{ id: "invalid" }],
+    method: "GET",
+    path: "/commerce/opportunities/reports",
+    query: { id: report.id, history: "true", limit: "10" },
+  },
+  {
+    tool: "opportunity_report_save",
+    args: { idempotency_key: reportKey, record: report },
+    rejectedArgs: [
+      { record: report },
+      {
+        idempotency_key: reportKey,
+        record: { ...report, conditions: { ...conditions, to: "2027-01-02" } },
+      },
+    ],
+    method: "POST",
+    path: "/commerce/opportunities/reports",
+    headers: { "idempotency-key": reportKey },
+    body: report,
+  },
+  {
+    tool: "opportunity_dashboard",
+    args: { id: report.id, revision: 1 },
+    rejectedArgs: [{ id: report.id, revision: 0 }],
+    method: "GET",
+    path: "/commerce/opportunities/dashboard",
+    query: { id: report.id, revision: "1" },
+  },
+  {
+    tool: "opportunity_dashboard",
+    args: { dashboard: report.dashboard, offset: 8 },
+    rejectedArgs: [{ dashboard: report.dashboard, offset: -1 }],
+    method: "GET",
+    path: "/commerce/opportunities/dashboard",
+    query: { dashboard: report.dashboard, offset: "8" },
   },
   {
     tool: "opportunity_records",

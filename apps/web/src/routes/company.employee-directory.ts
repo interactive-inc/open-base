@@ -66,6 +66,7 @@ export const GET = companyFactory.createHandlers(
       {
         data: page.employees.map((employee) => ({
           id: employee.id,
+          account_id: employee.accountId,
           code: employee.employeeCode,
           name: employee.officialName,
           email: employee.email ?? "",

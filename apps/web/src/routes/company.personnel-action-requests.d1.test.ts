@@ -1,11 +1,9 @@
 import { afterEach, expect, test, vi } from "vitest"
 import { z } from "zod"
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
-import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
 import { PersonnelActionRequestWorkflowAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-request-workflow.adapter"
-import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
-import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
 import { captureMethod } from "@tests/capture-method"
 import { crowdDecisionTask } from "@tests/company/crowd-decision-task.test-support"
 import { startLeave } from "@tests/company/start-leave.test-support"
@@ -20,7 +18,7 @@ async function setup() {
   const api = await employedApiFixture(
     "/",
     "",
-    ["employee:lifecycle:request", "employee:lifecycle:read:all"],
+    ["employee:lifecycle:request", "employee:lifecycle:read:all", "application_template:manage"],
     requester,
   )
   const employees = await new RevisionFixture({ database: api.db }).findMany({
@@ -46,32 +44,45 @@ async function setup() {
     })),
   )
   const { governance_authority: _authority, ...step } = api.fixture.step
-  const policy = CompanyProcedureDecisionValue.create({
-    approverRoles: [],
-    workflow: {
+  const template = {
+    code: "personnel_action_request",
+    name: "Personnel request",
+    category: "company",
+    schema_json: { fields: [] },
+    completion_operation_key: "company.personnel-action.apply",
+  }
+  const path = "company/application-templates"
+  expect((await api.call(path, { ...template, code: "other" })).status).toBe(422)
+  expect((await api.call(path, { ...template, completion_operation_key: undefined })).status).toBe(
+    422,
+  )
+  expect(
+    (
+      await api.call(path, {
+        ...template,
+        code: "erase",
+        completion_operation_key: "system.attachment.erase",
+      })
+    ).status,
+  ).toBe(403)
+  const created = await api.call(path, template)
+  expect(created.status, await created.clone().text()).toBe(201)
+  const configured = await api.call(
+    path + "/personnel_action_request/workflow",
+    {
+      expected_revision: 0,
       version: 1,
       steps: [{ ...step, approvers: [{ type: "employee", employee_code: `W${approver + 1}` }] }],
     },
-  })
-  if (policy instanceof Error) {
-    throw policy
-  }
-  const definition = ProcedureDefinitionEntity.create({
-    key: "personnel_action_request",
-    revision: 1,
-    title: "Personnel request",
-    category: "company",
-    description: null,
-    inputSchema: { fields: [] },
-    decisionPolicy: { ...policy },
-    completionOperationKey: "company.personnel-action.apply",
-    createdByAccountId: api.fixture.creator.accountId,
-    createdAt: api.fixture.at,
-  })
-  if (definition instanceof Error) {
-    throw definition
-  }
-  expect(await new SystemProcedureRepository(api.fixture.context).publish(definition)).toBe(true)
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {},
+    "PUT",
+  )
+  expect(configured.status, await configured.clone().text()).toBe(200)
 
   const first = (sql: string, ...values: string[]) =>
     api.db
@@ -79,20 +90,33 @@ async function setup() {
       .bind(...values)
       .first<number>("value")
   /** 今の会社を見て、対象の人の休職を申請する。 */
-  const request = async (key?: string) =>
+  const request = async (key?: string, subject = target, assign = false) =>
     api.call(
       "company/personnel-action-requests",
       {
-        action: leave,
+        action: assign
+          ? {
+              kind: "primary_assignment_started",
+              employeeCode: `W${subject + 1}`,
+              eventOn: leave.eventOn,
+              departmentCode: "COMPANY",
+              positionCode: null,
+              managerEmployeeCode: null,
+            }
+          : { ...leave, employeeCode: `W${subject + 1}` },
         base_company_revision: await first(
           "SELECT revision AS value FROM company_organizations WHERE id = ?",
           CompanyOrganizationIdValue.DEFAULT,
         ),
         base_employee_revision: await first(
           "SELECT revision AS value FROM company_employee_lifecycle_revisions WHERE employee_id = ?",
-          api.fixture.people[target]!.employeeId,
+          api.fixture.people[subject]!.employeeId,
         ),
-        base_organization_revision: null,
+        base_organization_revision: assign
+          ? await first(
+              "SELECT revision AS value FROM company_organization_lifecycle_states WHERE id=1",
+            )
+          : null,
       },
       key,
     )
@@ -136,9 +160,74 @@ async function setup() {
 
 const createdSchema = z.object({ application_id: z.number() })
 
+test.each([false, true])(
+  "別人の所属を続けて確定でき、発令先自体の変更は検出する（部署変更 %s）",
+  async (changed) => {
+    const f = await setup()
+    await publishCompanyRoot(f.db, {
+      actorAccountId: f.fixture.creator.accountId,
+      recordedAt: f.fixture.at.getTime(),
+    })
+    const assign = async (who: number) => {
+      const response = await f.request(undefined, who, true)
+      expect(response.status, await response.clone().text()).toBe(201)
+      return createdSchema.parse(await response.json()).application_id
+    }
+    const first = await assign(target)
+    const second = await assign(2)
+    const accepted = await f.approve(first)
+    expect(accepted.status, await accepted.clone().text()).toBe(200)
+    if (changed) {
+      const units = await new RevisionFixture({ database: f.db }).findMany({
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
+        types: ["organization-unit"],
+      })
+      if (!units.ok) throw units.cause
+      const unit = units.resources.find((item) => item.readText("code") === "COMPANY")!
+      await f.fixture.write([
+        {
+          organizationId: unit.organizationId,
+          type: unit.type,
+          id: unit.id,
+          state: unit.state,
+          effectiveFrom: unit.effectiveFrom,
+          effectiveTo: unit.effectiveTo,
+          revision: unit.revision + 1,
+          attributes: { ...unit.attributes, officialName: "Renamed" },
+        },
+      ])
+    }
+    const decided = await f.approve(second)
+    expect(decided.status, await decided.clone().text()).toBe(changed ? 409 : 200)
+    if (changed) expect(await decided.text()).toContain("personnel_action_stale")
+    expect(await f.audits("employee.lifecycle.applied")).toHaveLength(changed ? 1 : 2)
+  },
+)
+
 afterEach(() => {
   vi.restoreAllMocks()
 })
+
+test.each([false, true])(
+  "別の人の発令が先でも同じ人への二重反映を防ぐ（同時承認 %s）",
+  async (parallel) => {
+    const f = await setup()
+    const first = createdSchema.parse(await (await f.request()).json()).application_id
+    const another = createdSchema.parse(await (await f.request(undefined, 2)).json()).application_id
+    const same = createdSchema.parse(await (await f.request()).json()).application_id
+    const results = parallel
+      ? await Promise.all([f.approve(first), f.approve(another)])
+      : [await f.approve(first), await f.approve(another)]
+    for (const result of results) {
+      expect(result.status, await result.clone().text()).toBe(200)
+    }
+    const refused = await f.approve(same)
+    expect(refused.status).toBe(409)
+    expect(await refused.text()).toContain("personnel_action_stale")
+    expect(await f.actions()).toHaveLength(1)
+    expect(await f.audits("employee.lifecycle.applied")).toHaveLength(2)
+  },
+)
 
 test("申請と承認後の発令を、それぞれの保存と同じバッチで監査に残し、発令には申請の内容を残す", async () => {
   const f = await setup()

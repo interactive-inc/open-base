@@ -72,6 +72,32 @@ describe("device login", () => {
     })
   })
 
+  test.each([
+    null,
+    {},
+    { access_token: 1 },
+    { access_token: "" },
+    { access_token: "   " },
+    { access_token: "private\r\nvalue" },
+  ])("不正なセッション応答を保存用に返さない %#", async (body) => {
+    const seen: Array<{ url: string; body: unknown }> = []
+    replyWith([{ status: 200, body }], seen)
+    await expect(
+      waitForDeviceLogin(
+        baseUrl,
+        {
+          deviceCode: "device-1",
+          userCode: "code",
+          verificationUrl: baseUrl,
+          expiresAt: Date.now() + 60_000,
+          intervalMilliseconds: 1,
+        },
+        async () => {},
+      ),
+    ).rejects.toThrow("有効なセッションがありません")
+    expect(seen).toHaveLength(1)
+  })
+
   test("拒否されたログインはtokenを返さない", async () => {
     replyWith([{ status: 400, body: { error: "access_denied" } }], [])
 

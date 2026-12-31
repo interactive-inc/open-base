@@ -1,3 +1,4 @@
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -7,6 +8,7 @@ type SystemConnectorWriteResult =
   | Readonly<{ kind: "created"; connector: SystemConnectorEntity }>
   | Readonly<{ kind: "replayed"; connector: SystemConnectorEntity }>
   | Readonly<{ kind: "conflict" }>
+  | Readonly<{ kind: "forbidden" }>
   | Readonly<{ kind: "unavailable"; cause: unknown }>
 
 type ConnectorRow = Readonly<Record<string, unknown>>
@@ -46,9 +48,11 @@ export class SystemConnectorRepository {
   async write(
     connector: SystemConnectorEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement> = [],
+    guard?: D1PreparedStatement,
   ): Promise<SystemConnectorWriteResult> {
     try {
       const statements = [
+        ...(guard ? [guard] : []),
         toD1Statement(
           this.c.env.DB,
           sql`INSERT INTO system_connectors
@@ -56,6 +60,7 @@ export class SystemConnectorRepository {
            VALUES (${connector.id}, ${connector.key}, ${connector.name}, ${connector.direction}, ${connector.transport}, ${connector.status}, ${connector.revision}, ${connector.createdAt.getTime()}, ${connector.updatedAt.getTime()})`,
         ),
         ...auditStatements,
+        ...(guard ? [guard] : []),
       ]
 
       const results = await this.c.env.DB.batch(statements)
@@ -66,6 +71,10 @@ export class SystemConnectorRepository {
 
       return { kind: "created", connector }
     } catch (cause) {
+      if (isAbortedByGuard(cause, "system_read_authorization_changed", "causes")) {
+        return { kind: "forbidden" }
+      }
+
       const existing = await this.findByKey(connector.key)
 
       if (existing instanceof Error) {
@@ -100,7 +109,8 @@ export class SystemConnectorRepository {
     connector: SystemConnectorEntity,
     expectedRevision: number,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
-  ): Promise<"updated" | "conflict" | "not_found" | Error> {
+    guard?: D1PreparedStatement,
+  ): Promise<"updated" | "conflict" | "not_found" | "forbidden" | Error> {
     const current = await this.find(connector.id)
 
     if (current === null) {
@@ -117,6 +127,7 @@ export class SystemConnectorRepository {
 
     try {
       const statements = [
+        ...(guard ? [guard] : []),
         toD1Statement(
           this.c.env.DB,
           sql`UPDATE system_connectors
@@ -128,6 +139,7 @@ export class SystemConnectorRepository {
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
         ),
         ...auditStatements,
+        ...(guard ? [guard] : []),
       ]
 
       const results = await this.c.env.DB.batch(statements)
@@ -138,6 +150,10 @@ export class SystemConnectorRepository {
 
       return "updated"
     } catch (caught) {
+      if (isAbortedByGuard(caught, "system_read_authorization_changed", "causes")) {
+        return "forbidden"
+      }
+
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "conflict"
       }

@@ -96,6 +96,7 @@ export class SystemAuditDisclosurePolicyRepository {
         VALUES (${this.c.var.uuid()}, ${entity.scope}, ${entity.revision}, ${entity.commandId}, ${entity.enabled ? 1 : 0}, ${JSON.stringify(entity.allowedFields)}, ${entity.allowedTargetTypes === null ? null : JSON.stringify(entity.allowedTargetTypes)}, ${entity.allowedPurposes === null ? null : JSON.stringify(entity.allowedPurposes)}, ${entity.expiresAt === null ? null : Date.parse(entity.expiresAt)}, ${entity.reason}, ${entity.actorAccountId}, ${Date.parse(entity.recordedAt)}, ${entity.auditEventId})`,
         ),
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
+        ...authorization.assertions,
       ]
 
       const results = await this.c.env.DB.batch(statements)

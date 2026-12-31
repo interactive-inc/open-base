@@ -382,8 +382,9 @@ test("確定していない予算だけを取り消し、取り消した予算�
   ).rejects.toThrow(/budget_fixed/)
 })
 
-test("組織の単位の予算は確定する日の組織の単位の版を固定し、仕訳に組織が無いので予実を返さない", async () => {
-  const { send, register, confirm, listed, db, read, call, fixture } = await setup()
+test("組織の単位の予算は確定する日の組織の単位の版を固定し、その単位に帰属する仕訳だけを集計する", async () => {
+  const { send, register, confirm, listed, db, read, call, fixture, post, close, ledger } =
+    await setup()
   await register()
   const { organizationUnitId: unit } = await publishCompanyRoot(db, {
     actorAccountId: fixture.creator.accountId,
@@ -412,6 +413,15 @@ test("組織の単位の予算は確定する日の組織の単位の版を固�
   const variance = await call(`${budgets}/${draft.id}/variance`)
   expect(variance.status).toBe(409)
   expect(await variance.text()).toContain("budget_actuals_unattributed")
+  const sale = { ...entry("2027-04-10", cash.code, sales.code, 300), organization_id: unit }
+  expect((await ledger("entries", { ...sale, organization_id: crypto.randomUUID() })).status).toBe(
+    409,
+  )
+  await post(sale)
+  await post(entry("2027-04-12", cash.code, sales.code, 800))
+  await close("2027-04")
+  const compared = await read<{ accounts: Json[] }>(`${budgets}/${draft.id}/variance`)
+  expect(compared.accounts[0]).toMatchObject({ actual_yen: 300 })
   expect((await read<{ data: Json[] }>(`${budgets}?scope=organization`)).data).toHaveLength(1)
 })
 

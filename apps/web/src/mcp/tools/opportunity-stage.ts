@@ -1,3 +1,5 @@
+import { opportunityConditions } from "@/api/http/commerce/opportunity-conditions"
+import { opportunityReport } from "@/api/http/commerce/opportunity-report"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { toolAnnotations } from "@/mcp/lib/tool-annotations"
@@ -8,6 +10,52 @@ import { opportunityStageInputSchema } from "@/api/http/commerce/opportunity-sta
 
 /** 会社が決める商談の段階。商談は `catalogs.ts` の `opportunity` で扱う。 */
 export function registerOpportunityStageTools(server: McpServer) {
+  server.tool(
+    "opportunity_aggregate",
+    "Count active opportunities and total priced yen by stage, owner, department or close month. Up to 366 calendar days and 100 groups.",
+    opportunityConditions.shape,
+    toolAnnotations.readOnly,
+    async (query) => jsonResult(await apiRequest("/commerce/opportunities/aggregate", { query })),
+  )
+  server.tool(
+    "opportunity_report_records",
+    "Read your own report definitions. Use history with one ID.",
+    {
+      id: z.uuid().lowercase().optional(),
+      history: z.boolean().optional(),
+      search: z.string().optional(),
+      offset: z.number().int().optional(),
+      limit: z.number().int().optional(),
+    },
+    toolAnnotations.readOnly,
+    async (query) => jsonResult(await apiRequest("/commerce/opportunities/reports", { query })),
+  )
+  server.tool(
+    "opportunity_report_save",
+    "Save or archive a private report definition only with explicit user intent. The dashboard name and position place it on a personal dashboard. Retry with the same key and body.",
+    { idempotency_key: z.uuid().lowercase(), record: opportunityReport },
+    { ...toolAnnotations.write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/commerce/opportunities/reports", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "opportunity_dashboard",
+    "Run a saved report by id and optional revision, or a dashboard by name and optional offset. Returns up to eight current reports in order.",
+    {
+      id: z.uuid().lowercase().optional(),
+      revision: z.number().int().positive().optional(),
+      dashboard: z.string().optional(),
+      offset: z.number().int().nonnegative().optional(),
+    },
+    toolAnnotations.readOnly,
+    async (query) => jsonResult(await apiRequest("/commerce/opportunities/dashboard", { query })),
+  )
   server.tool(
     "opportunity_stage_records",
     "List the stages this company defined for its sales opportunities, in their order. Each stage has an outcome (open, won or lost), a probability in whole percent that weights the sales target forecast, a position and a status. Read this before opportunity_save, which needs a stage_id. An empty list means no stage has been registered yet, and an opportunity cannot be recorded until one is. Set history with an ID to read every version.",

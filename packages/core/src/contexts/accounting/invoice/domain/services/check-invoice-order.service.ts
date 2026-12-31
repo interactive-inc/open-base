@@ -17,8 +17,8 @@ type Agreement = Readonly<{
 
 export class CheckInvoiceOrderService {
   /**
-   * 受注から作る請求書は、受注の顧客に円で請求し、受注の明細を指す行は合意した商品名、数量、単価、値引きを
-   * そのまま写す。受注の明細を分けて請求しない。指していない行（送料など）は足せる。
+   * 合意した商品名と単価を保つ。開始位置を省いた行は明細の全量、指定した行は範囲内の数量だけを写す。
+   * 値引きの累計を開始の直前と末尾で切り捨てて差を取ると、請求の順序によらず全量の合計が合う。
    */
   checkInvoiceOrder(invoice: InvoiceChangeValue, order: Agreement | null) {
     if (invoice.basis?.type !== "order") {
@@ -36,12 +36,26 @@ export class CheckInvoiceOrderService {
 
       const agreed = order.lines[line.order_line - 1]
 
+      if (
+        !agreed ||
+        agreed.offering_name !== line.description ||
+        agreed.unit_minor !== line.unit_minor
+      ) {
+        return false
+      }
+
+      if (line.order_start === undefined) {
+        return agreed.quantity === line.quantity && agreed.discount_minor === line.discount_minor
+      }
+
+      const before = BigInt(line.order_start) - 1n
+      const through = before + BigInt(line.quantity)
+      const total = BigInt(agreed.quantity)
+      const discount = BigInt(agreed.discount_minor)
+
       return (
-        agreed !== undefined &&
-        agreed.offering_name === line.description &&
-        agreed.quantity === line.quantity &&
-        agreed.unit_minor === line.unit_minor &&
-        agreed.discount_minor === line.discount_minor
+        through <= total &&
+        (discount * through) / total - (discount * before) / total === BigInt(line.discount_minor)
       )
     })
 

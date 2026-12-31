@@ -11,7 +11,11 @@ export type ConfirmedPersonnelAction = Readonly<{
   projection: PersonnelActionProjection
   references: PersonnelReferencesValue
   businessDate: string
-  revisions: Readonly<{ employeeRevision: number; organizationRevision: number }>
+  revisions: Readonly<{
+    companyRevision: number
+    employeeRevision: number
+    organizationRevision: number
+  }>
   /** 会社の台帳に足す変更。台帳を変えない発令では null。 */
   change: CompanyChangeValue | null
 }>

@@ -34,11 +34,14 @@ export async function exchangeOidcCode(
     }
     const response = await fetcher(input.provider.tokenEndpoint, {
       method: "POST",
+      // 認可コードと本人確認の秘密は、指定された交換先だけに渡す。
+      redirect: "manual",
       headers,
       body,
       signal: AbortSignal.timeout(10_000),
     })
     if (!response.ok) {
+      void response.body?.cancel().catch(() => {})
       return new Error("OIDC code exchange failed")
     }
     const parsed = z

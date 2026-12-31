@@ -14,7 +14,17 @@ export const leaveInputSchema = z
     ends_at: instant,
     category: z.enum(["annual", "special", "other"]),
     reference: z.string().trim().min(1).max(200).optional(),
+    deduction: z
+      .strictObject({
+        grant_id: z.uuid().lowercase(),
+        grant_revision: z.number().int().positive(),
+        unit: z.enum(["day", "hour"]),
+        amount: z.number().multipleOf(0.5).positive().max(100000),
+      })
+      .optional(),
   })
   .refine(
-    (c) => c.ends_at > c.starts_at && (!["take", "correct"].includes(c.action) || !!c.reference),
+    (c) =>
+      c.ends_at > c.starts_at &&
+      (["take", "correct"].includes(c.action) ? !!c.reference : c.deduction === undefined),
   )

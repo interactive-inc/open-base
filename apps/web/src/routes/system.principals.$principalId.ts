@@ -1,3 +1,4 @@
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
@@ -35,6 +36,7 @@ export const GET = systemFactory.createHandlers(
     if (principal instanceof Error) {
       throw new SystemPrincipalUnavailableError(principal)
     }
+    await new SystemOperationGuard(context).check("iam:read")
     if (principal === null) {
       throw new SystemPrincipalNotFoundError()
     }
@@ -110,6 +112,7 @@ export const PATCH = systemFactory.createHandlers(
       changed,
       body.expected_revision,
       auditStatements,
+      await new SystemOperationGuard(context).prepare("iam:write"),
     )
     if (update instanceof Error) {
       throw new SystemPrincipalUnavailableError(update)

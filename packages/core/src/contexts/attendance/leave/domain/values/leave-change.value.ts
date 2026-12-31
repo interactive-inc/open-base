@@ -9,6 +9,12 @@ type Props = Readonly<{
   ends_at: string
   category: "other" | "annual" | "special"
   reference?: string | undefined
+  deduction?: Readonly<{
+    grant_id: string
+    grant_revision: number
+    unit: "day" | "hour"
+    amount: number
+  }>
 }>
 
 /** 利用者が送る休暇の一つの版。届出、日程変更、取得、訂正、取消を `action` で区別する。 */
@@ -28,9 +34,19 @@ export class LeaveChangeValue {
       ends_at: LeaveChangeValue.instant,
       category: z.enum(["annual", "special", "other"]),
       reference: z.string().trim().min(1).max(200).optional(),
+      deduction: z
+        .strictObject({
+          grant_id: z.uuid().lowercase(),
+          grant_revision: z.number().int().positive(),
+          unit: z.enum(["day", "hour"]),
+          amount: z.number().multipleOf(0.5).positive().max(100000),
+        })
+        .optional(),
     })
     .refine(
-      (c) => c.ends_at > c.starts_at && (!["take", "correct"].includes(c.action) || !!c.reference),
+      (c) =>
+        c.ends_at > c.starts_at &&
+        (["take", "correct"].includes(c.action) ? !!c.reference : c.deduction === undefined),
     )
 
   readonly id
@@ -41,6 +57,7 @@ export class LeaveChangeValue {
   readonly ends_at
   readonly category
   readonly reference?
+  readonly deduction?
 
   constructor(props: Props) {
     const change = LeaveChangeValue.schema.parse(props)
@@ -53,6 +70,7 @@ export class LeaveChangeValue {
     this.ends_at = change.ends_at
     this.category = change.category
     this.reference = change.reference
+    this.deduction = change.deduction
     Object.freeze(this)
   }
 

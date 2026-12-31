@@ -35,6 +35,15 @@ export class FileEntity {
 
   /** 次の版。添付が前の版と同じなら、題名だけの直しとして扱う。 */
   change(command: FileChangeValue) {
+    // 以前の入力形式で上書きしても、分類や閲覧の制限を誤って解除しない。
+    if (this.version.visibility === "all" && command.visibility === undefined) {
+      return new ConflictError("file_visibility_required")
+    }
+
+    if (this.version.folder && command.folder === undefined) {
+      return new ConflictError("file_folder_required")
+    }
+
     return command.expected_revision === this.revision
       ? new FileEntity({
           version: command,

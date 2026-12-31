@@ -86,6 +86,7 @@
 
 ## 開発と検証
 
+- 業務の追加は [.docs/company-operations.md](.docs/company-operations.md) で入口と引き渡し先を確認し、目的を一つ選ぶ。機能の状態、権限と設定は各機能の Front Matter だけで管理する。集計、通知、承認から業務の状態を復元しない。根拠の識別子と版、本人・代理の範囲、取消・競合時に守る事実を試験する。
 - 実装と同じ変更で機能文書と一覧を更新し、古い記載を削る。製品ごとに行う作業は「対象外」に分ける。所有者と受け渡す事実は [.docs/contexts.md](.docs/contexts.md)、判断の理由は `.docs/decisions/` に残す。
 - 依存は import、機能の有効化、保存に必要な表・ビュー・トリガーを別々に検査する。SQL の参照を増やすときは [保存先の依存](.docs/decisions/045-sql-dependencies.md) を確認する。
 

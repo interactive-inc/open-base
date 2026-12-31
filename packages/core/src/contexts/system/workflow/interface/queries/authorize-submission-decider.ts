@@ -12,6 +12,7 @@ import { sql, type SQL } from "drizzle-orm"
 type Props = Readonly<{
   /** 申請番号。 */
   number: number
+  version?: number
   /** 手続き（`<key>@<revision>`）。設定していない業務には、当てはまる申請が無い。 */
   procedure: string | undefined
   /** 業務の版から作った、申請の本文。 */
@@ -45,6 +46,7 @@ export class AuthorizeSubmissionDecider {
 
     if (
       proposal === null ||
+      (props.version !== undefined && props.version !== proposal.version) ||
       props.procedure !== `${proposal.procedureKey}@${proposal.procedureRevision}` ||
       (props.author !== null && props.author !== proposal.createdByAccountId) ||
       !sameJson(JSON.parse(proposal.bodyJson), props.payload)

@@ -43,18 +43,34 @@ export async function fetchRemoteD1Rows(props: {
     })
   })
 
+  return parseD1ReadResult(
+    props,
+    exitCode,
+    Buffer.concat(stdoutChunks).toString(),
+    Buffer.concat(stderrChunks).toString(),
+  )
+}
+
+/** 初回移行時の履歴表不在だけを区別し、ほかの失敗では移行を続けない。 */
+export function parseD1ReadResult(
+  props: Pick<Parameters<typeof fetchRemoteD1Rows>[0], "binding" | "query" | "allowMissingJournal">,
+  exitCode: number,
+  stdoutText: string,
+  stderrText: string,
+): ReadonlyArray<unknown> | null {
   if (exitCode !== 0) {
     if (
       props.allowMissingJournal &&
       props.query === "SELECT name FROM d1_migrations ORDER BY id" &&
-      /no such table: (?:main\.)?d1_migrations\b/.test(Buffer.concat(stderrChunks).toString())
+      [stdoutText, stderrText].some((message) =>
+        /no such table: (?:main\.)?d1_migrations(?=[:\s"']|$)/.test(message),
+      )
     ) {
       return null
     }
     throw new Error(`D1 query failed for ${props.binding} (exit=${exitCode})`)
   }
 
-  const stdoutText = Buffer.concat(stdoutChunks).toString()
   const jsonStart = stdoutText.indexOf("[")
   if (jsonStart < 0) {
     throw new Error(`D1 query returned no JSON for ${props.binding}`)
