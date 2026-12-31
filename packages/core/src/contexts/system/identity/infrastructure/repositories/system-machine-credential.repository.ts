@@ -1,3 +1,4 @@
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
@@ -303,7 +304,7 @@ export class SystemMachineCredentialRepository {
         return "forbidden"
       }
 
-      if (this.isRevocationConflict(caught)) {
+      if (isAbortedByGuard(caught, "machine_credential_revoke_changed", "causes")) {
         const concurrent = await toD1Statement(
           this.c.env.DB,
           sql`SELECT id FROM system_machine_credentials WHERE id = ${credentialId} AND principal_id = ${principalId} AND status = 'revoked'`,
@@ -320,24 +321,6 @@ export class SystemMachineCredentialRepository {
         ? caught
         : new Error("failed to revoke System machine credential")
     }
-  }
-
-  private isRevocationConflict(cause: unknown): boolean {
-    const visited = new Set<Error>()
-
-    for (let error = cause; error instanceof Error && !visited.has(error); error = error.cause) {
-      if (
-        /(?:bad JSON path:|JSON path error near)\s*['"]machine_credential_revoke_changed['"]/i.test(
-          error.message,
-        )
-      ) {
-        return true
-      }
-
-      visited.add(error)
-    }
-
-    return false
   }
 
   private restore(row: CredentialRow): SystemMachineCredentialEntity | Error {

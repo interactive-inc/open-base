@@ -1,3 +1,5 @@
+import { fromBase64 } from "@open-base/core/lib/crypto/from-base64"
+import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 
 /** 読み違えやすい I、L、O、U を除いた32文字。 */
@@ -13,14 +15,6 @@ async function sealingKey(idempotencyKey: string) {
     new TextEncoder().encode(`whistleblowing-seal:${idempotencyKey}`),
   )
   return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"])
-}
-
-function toBase64(bytes: Uint8Array) {
-  return btoa(String.fromCharCode(...bytes))
-}
-
-function fromBase64(value: string) {
-  return Uint8Array.from(atob(value), (character) => character.charCodeAt(0))
 }
 
 /**

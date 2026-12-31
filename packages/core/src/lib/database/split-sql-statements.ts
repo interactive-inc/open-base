@@ -9,13 +9,10 @@ export function splitSqlStatements(sql: string): string[] {
   let lineComment = false
   let blockComment = false
 
-  const isTrigger = () =>
-    /^\s*(?:(?:--[^\n]*\n)|(?:\/\*[\s\S]*?\*\/))*\s*CREATE\s+TRIGGER\b/i.test(statement)
-  const hasSql = (value: string) =>
-    value
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/^\s*--.*$/gm, "")
-      .trim().length > 0
+  // 区切り記号の判定には、先頭の宣言と、直前の文の後に END だけが続くかを使う。
+  // 引用の中の ; は下の走査で除外する。実際に実行する文のコメントや引用は削らない。
+  let triggerPart = 0
+  const withoutComments = (value: string) => value.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, " ").trim()
 
   for (let index = 0; index < sql.length; index += 1) {
     const character = sql[index] ?? ""
@@ -74,19 +71,27 @@ export function splitSqlStatements(sql: string): string[] {
     if (character !== ";") {
       continue
     }
-    if (isTrigger() && !/\bEND\s*;\s*$/i.test(statement)) {
+
+    const part = withoutComments(statement.slice(triggerPart))
+    const inTrigger =
+      triggerPart > 0
+        ? !/^END\s*;$/i.test(part)
+        : /^CREATE\s+(?:(?:TEMP|TEMPORARY)\s+)?TRIGGER\b/i.test(part)
+
+    if (inTrigger) {
+      triggerPart = statement.length
       continue
     }
 
-    const complete = statement.trim()
-    if (hasSql(complete)) {
-      statements.push(complete)
+    if (part.length > 0) {
+      statements.push(statement.trim())
     }
     statement = ""
+    triggerPart = 0
   }
 
   const trailing = statement.trim()
-  if (hasSql(trailing)) {
+  if (withoutComments(trailing).length > 0) {
     statements.push(trailing)
   }
   return statements

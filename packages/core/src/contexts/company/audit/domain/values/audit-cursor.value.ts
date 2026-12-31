@@ -1,3 +1,4 @@
+import { fromBase64 } from "@open-base/core/lib/crypto/from-base64"
 import { InvalidAuditCursorError } from "@open-base/core/company/audit/domain/errors"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { bytesToBase64Url } from "@open-base/core/lib/utils"
@@ -246,15 +247,8 @@ export class AuditCursorValue {
 
   private static base64UrlToBytes(token: string): Uint8Array {
     const paddingLength = (4 - (token.length % 4)) % 4
-    const base64 = token.replaceAll("-", "+").replaceAll("_", "/") + "=".repeat(paddingLength)
-    const binary = atob(base64)
-    const bytes = new Uint8Array(binary.length)
 
-    for (let index = 0; index < binary.length; index += 1) {
-      bytes[index] = binary.charCodeAt(index)
-    }
-
-    return bytes
+    return fromBase64(token + "=".repeat(paddingLength), "base64url")
   }
 
   private static encodeInteger(value: number): string {
