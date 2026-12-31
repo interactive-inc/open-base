@@ -78,6 +78,12 @@ PDF と CSV の添付に対象を絞り、未対応の添付も上限に数え�
 
 `capturedOn` で実際の取得時刻を対象日と照合する。`covers` には取得時点で必要だった対象の集合、その時点に存在した対象の集合、対象ごとのページ一覧を渡す。これで確認できるのは対象の網羅性まで。各ページの内容、ファイルの照合、実際の復元は別途検査する。
 
+### 性能の計測項目を絞る
+
+`@open-base/core/system/audit/domain/services/performance-fields.service` の `PerformanceFieldsService` を使う。`span` は Cloudflare D1 の実行時間と読み書きした行数、または HTTP 通信の区分だけを返す。対象外は `null`。`browserMeasurements` は画面表示の指標 FCP、LCP、TTFB、CLS を数値と所定の単位に写す。
+
+URL、SQL、リクエスト、任意の属性は移さない。元のイベントは送信用の値に展開しない。測定の頻度、送信先、時刻と相関用の識別子は利用側で管理し、処理名は事前に決めた候補に限定する。
+
 ## 配布物
 
 npmに配布するのは `dist`、`migrations`、`LICENSE`、`README.md` だけで、srcとテストは含めない。`vp pack` が `vite.config.ts` の `pack` の設定でsrcの構造のまま `dist` へJSと型定義を出す。`*.test.ts` と `*.test-support.ts` は出力しない。自己参照のimportはpackage名のまま残り、配布物の exports がdistの同じ経路へ解決する。
