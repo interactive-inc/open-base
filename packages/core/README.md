@@ -72,6 +72,14 @@ PDF と CSV の添付に対象を絞り、未対応の添付も上限に数え�
 
 標準の受注、売上、請求、入金の台帳は個別に採用できる。固有の台帳で管理する場合は、そこから承認と訂正を反映した累計を渡す。累計を保存し直す必要はない。見積の確定版、請求の明細、消込先の識別子や固有の項目は元の台帳で管理する。
 
+### 請求の回数と案件の配分を決める
+
+`@open-base/core/accounting/billing/domain/values/installment-schedule.value` の `InstallmentScheduleValue` に `{ totalMinor: 100, count: 3, intervalMonths: 1, firstBillingOn: "2028-01-31", firstDueOn: null }` を渡すと、`installments` は 1 月末、2 月末、3 月末に 33、33、34 を請求する予定を返す。期日はそれぞれ翌月末。初回の期日を指定すれば、その日を起点にする。単発なら回数を 1、間隔を `null` にする。日付、回数、間隔、額が不正なら結果は `null`。
+
+`@open-base/core/accounting/revenue/domain/values/revenue-allocation.value` の `RevenueAllocationValue` には、値引き後の `line`（`amountMinor` と全数量 `quantity`）、今回の数量 `quantity`、切り捨て単位 `stepMinor`、同じ明細に対するほかの案件 `others`（数量 `quantity` と計上済みかを表す `isPosted`）を渡す。`amountMinor` が今回の計上額となる。正の数量、同じ通貨と税の扱い、同じ単位での計上を前提とし、取り消した案件を含めない。数量がそろい、ほかの全件を計上済みのときだけ、差額を今回に含める。
+
+どちらも保存や送金は行わない。保存時には利用側で同じ明細の同時更新を検査する。
+
 ### 原本と複製の照合を分ける
 
 `@open-base/core/system/attachment/domain/services/attachment-integrity.service` の `AttachmentIntegrityService` を使う。`matchesRepresentation` は、同一の原本と確認した後で、保存時の圧縮方式、長さ、ダイジェストが同じかを調べる。`originalVerified` では、無変換（`identity`）の場合に限り、保存した内容全体の照合（`stored_verified`）を原本の証拠に使える。変換した場合は、元に戻して照合した日時を渡す。

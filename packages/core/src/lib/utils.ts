@@ -145,3 +145,18 @@ export function isEffectiveAt(
     (revoked === null || at < revoked)
   )
 }
+
+/** 指定した暦月の末日。月の移動はタイムゾーンや西暦 0〜99 年の補正に依存させない。 */
+export function lastDayOfMonth(date: string, monthsLater = 0): string {
+  const year = Number(date.slice(0, 4))
+  const month = Number(date.slice(5, 7))
+  const last = new Date(0)
+  last.setUTCFullYear(year, month + monthsLater, 0)
+  return last.toISOString().slice(0, 10)
+}
+
+/** 初日の応当日を返す。その日がない月だけ末日に補正する。入力と結果は YYYY-MM-DD。 */
+export function addMonths(date: string, months: number): string {
+  const last = lastDayOfMonth(date, months)
+  return date.slice(8) > last.slice(8) ? last : `${last.slice(0, 8)}${date.slice(8)}`
+}
