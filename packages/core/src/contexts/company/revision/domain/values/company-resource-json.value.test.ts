@@ -31,3 +31,14 @@ describe("CompanyResourceJsonValue", () => {
     expect(accepted({ ["a".repeat(256)]: 0 })).toBe(false)
   })
 })
+
+test("文字列をそのまま読み、消去を表す null は欠落や無効な値と区別する", () => {
+  for (const value of [undefined, "", " 前", "後　", "\n", 0, false, {}, []]) {
+    expect(CompanyResourceJsonValue.readText(value)).toBeNull()
+    expect(CompanyResourceJsonValue.readNullableText(value)).toBeUndefined()
+  }
+  expect(CompanyResourceJsonValue.readText(null)).toBeNull()
+  expect(CompanyResourceJsonValue.readNullableText(null)).toBeNull()
+  expect(CompanyResourceJsonValue.readText("中 間")).toBe("中 間")
+  expect(CompanyResourceJsonValue.readNullableText("中 間")).toBe("中 間")
+})

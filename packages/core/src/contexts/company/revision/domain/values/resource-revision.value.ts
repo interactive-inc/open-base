@@ -1,3 +1,4 @@
+import { CompanyResourceJsonValue } from "@open-base/core/company/revision/domain/values/company-resource-json.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyResourceAttributesValue } from "@open-base/core/company/revision/domain/values/company-resource-attributes.value"
@@ -154,20 +155,10 @@ export class ResourceRevisionValue {
   }
 
   readText(key: string): string | null {
-    const value = this.attributes[key]
-
-    return typeof value === "string" && value.length > 0 && value.trim() === value ? value : null
+    return CompanyResourceJsonValue.readText(this.attributes[key])
   }
 
   readNullableText(key: string): string | null | undefined {
-    const value = this.attributes[key]
-
-    if (value === null || value === undefined) {
-      return value
-    }
-
-    return typeof value === "string" && value.length > 0 && value.trim() === value
-      ? value
-      : undefined
+    return CompanyResourceJsonValue.readNullableText(this.attributes[key])
   }
 }

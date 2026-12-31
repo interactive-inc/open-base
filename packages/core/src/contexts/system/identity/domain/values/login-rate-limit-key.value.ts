@@ -26,7 +26,7 @@ export class LoginRateLimitKeyValue {
     return this.value
   }
 
-  private static ipPart(ip: string | null): string {
+  static ipPart(ip: string | null): string {
     return ip !== null && ip.length > 0 ? ip : "anonymous"
   }
 }

@@ -1,3 +1,4 @@
+import { LoginAttemptLimitService } from "@open-base/core/system/identity/domain/services/login-attempt-limit.service"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { SystemDatabase } from "@open-base/core/lib/database/system-database"
 import { systemAuthenticationAttempts } from "@open-base/core/database/schema/system/identity/system-core"
@@ -7,7 +8,7 @@ import { and, count, eq, gt, isNull, lte } from "drizzle-orm"
 /**
  * 認証の総当たりを防ぐ試行回数の上限。
  *
- * 試行を D1 の system_authentication_attempts に 1 行 1 件で記録し、直近 WINDOW_MS (15 分) の行数が
+ * 試行を D1 の system_authentication_attempts に 1 行 1 件で記録し、直近15分 の行数が
  * 上限に達したら拒否する。全 isolate が同じ表を見る。入口は三つある。
  *
  * 1. isLimited と record。パスワードの再設定の要求が使う。上限を確かめてから、毎回の要求を 1 件として記録する。
@@ -20,7 +21,7 @@ import { and, count, eq, gt, isNull, lte } from "drizzle-orm"
  *    パスワードを再入力する操作を、Account ごとに数える。
  *
  * 2 と 3 で上限に達した要求は、自分の行を削除して拒否する。拒否が続いても期間は延びず、最後に許可した
- * 試行から WINDOW_MS が過ぎれば回復する。
+ * 試行から15分が過ぎれば回復する。
  *
  * 2 は表に記録できない入力を DB の操作の前に拒否する。identifier の上限 2048 文字と ip の上限 255 文字は、
  * 記録の制約違反を障害として扱わないよう schema の CHECK に揃える。
@@ -30,8 +31,7 @@ import { and, count, eq, gt, isNull, lte } from "drizzle-orm"
  * そのため失敗は Error で返さず、ログに残して続ける。
  */
 
-const WINDOW_MS = 15 * 60 * 1000
-const MAX_ATTEMPTS = 10
+const limits = new LoginAttemptLimitService()
 
 type Db = SystemDatabase
 
@@ -90,15 +90,6 @@ export class LoginRateLimitAdapter {
   }
 }
 
-function toIpPart(ip: string | null): string {
-  return ip !== null && ip.length > 0 ? ip : "anonymous"
-}
-
-/** 試行の表の CHECK (1 文字以上 maxLength 文字以下) に入る値か。NUL を含む値は SQLite の length() で短く数えられる。 */
-function isRecordableAttemptText(value: string, maxLength: number): boolean {
-  return value.length >= 1 && value.length <= maxLength && !value.includes("\u0000")
-}
-
 /**
  * 直近の期間の試行の数が上限に達していれば true (拒否) を返す。行の追加と削除はしない。
  * DB の障害では false を返す。
@@ -111,13 +102,13 @@ async function isLoginRateLimited(db: Db, key: string, now: number): Promise<boo
       .where(
         and(
           eq(systemAuthenticationAttempts.identifier, key),
-          gt(systemAuthenticationAttempts.attemptedAt, new Date(now - WINDOW_MS)),
+          gt(systemAuthenticationAttempts.attemptedAt, limits.windowStart(now)),
         ),
       )
 
     const total = rows[0]?.total ?? 0
 
-    return total >= MAX_ATTEMPTS
+    return limits.limited(total, "before")
   } catch {
     console.error("login rate limit check failed")
 
@@ -146,25 +137,13 @@ async function recordLoginAttempt(
       .where(
         and(
           eq(systemAuthenticationAttempts.identifier, key),
-          lte(systemAuthenticationAttempts.attemptedAt, new Date(now - WINDOW_MS)),
+          lte(systemAuthenticationAttempts.attemptedAt, limits.windowStart(now)),
         ),
       )
   } catch {
     console.error("login rate limit record failed")
   }
 }
-
-/**
- * 識別子だけで数える上限。IP を分散させた一つの Account への総当たりを抑える。複数の拠点から使う本人の
- * 入力の誤りを締め出さないよう、IP と識別子の組の 2 倍にする。
- */
-const MAX_ATTEMPTS_PER_ACCOUNT = MAX_ATTEMPTS * 2
-
-/**
- * IP だけで数える上限。一つの IP から識別子を変えながら試す総当たりを抑える。同じ IP を共有する
- * 複数の利用者が失敗し得るので、ほかの範囲より緩くする。
- */
-const MAX_ATTEMPTS_PER_IP = 50
 
 type LoginRateLimitGateResult = { limited: boolean }
 
@@ -185,13 +164,13 @@ async function recordAndCheckLoginAttempt(
   ip: string | null,
   now: number,
 ): Promise<LoginRateLimitGateResult> {
-  const ipPart = toIpPart(ip)
-  if (!isRecordableAttemptText(identifier, 2048) || !isRecordableAttemptText(ipPart, 255)) {
+  const ipPart = LoginRateLimitKeyValue.ipPart(ip)
+  if (!limits.accepts(identifier, "identifier") || !limits.accepts(ipPart, "ip")) {
     return { limited: true }
   }
   const id = uuid()
   const attemptedAt = new Date(now)
-  const windowStart = new Date(now - WINDOW_MS)
+  const windowStart = limits.windowStart(now)
 
   try {
     const insert = db
@@ -246,10 +225,7 @@ async function recordAndCheckLoginAttempt(
     const accountTotal = accountRows[0]?.total ?? 0
     const ipTotal = ipRows[0]?.total ?? 0
 
-    const limited =
-      pairTotal > MAX_ATTEMPTS ||
-      accountTotal > MAX_ATTEMPTS_PER_ACCOUNT ||
-      ipTotal > MAX_ATTEMPTS_PER_IP
+    const limited = limits.afterLogin(pairTotal, accountTotal, ipTotal) !== null
 
     if (limited) {
       await db.delete(systemAuthenticationAttempts).where(eq(systemAuthenticationAttempts.id, id))
@@ -299,7 +275,7 @@ async function recordAndCheckPasswordReauthenticationAttempt(
   now: number,
 ): Promise<LoginRateLimitGateResult> {
   const id = uuid()
-  const windowStart = new Date(now - WINDOW_MS)
+  const windowStart = limits.windowStart(now)
 
   try {
     const insert = db
@@ -325,7 +301,7 @@ async function recordAndCheckPasswordReauthenticationAttempt(
       )
 
     const accountRows = (await db.batch([insert, accountCount, cleanup]))[1]
-    const limited = (accountRows[0]?.total ?? 0) > MAX_ATTEMPTS
+    const limited = limits.limited(accountRows[0]?.total ?? 0, "after")
 
     if (limited) {
       await db.delete(systemAuthenticationAttempts).where(eq(systemAuthenticationAttempts.id, id))
