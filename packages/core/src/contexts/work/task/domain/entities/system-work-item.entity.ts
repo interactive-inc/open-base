@@ -1,3 +1,4 @@
+import { WorkItemLifecycleValue } from "@open-base/core/work/task/domain/values/work-item-lifecycle.value"
 import { z } from "zod"
 import { SystemWorkChangeValue } from "@open-base/core/work/task/domain/values/system-work-change.value"
 import { SystemWorkActorValue } from "@open-base/core/work/task/domain/values/system-work-actor.value"
@@ -138,118 +139,9 @@ export class SystemWorkItemEntity {
     const value = parsed.data
 
     if (
-      Date.parse(value.createdAt) < 0 ||
-      Date.parse(value.recordedAt) < Date.parse(value.createdAt) ||
-      (value.dueAt !== null && Date.parse(value.dueAt) < Date.parse(value.createdAt)) ||
-      (value.revision === 1) !== (value.action === "create") ||
-      (value.state === "offered" && value.result !== null) ||
-      ((value.state === "review_pending" || value.state === "completed") &&
-        value.result === null) ||
-      (value.state === "completed" && value.action !== "approve") ||
-      (value.state === "cancelled" && value.action !== "cancel") ||
-      ((value.state === "completed" || value.state === "cancelled") && value.handover !== null) ||
       !value.authentication.fits(value.actor) ||
-      (value.recovery && value.action !== "request_handover")
+      !new WorkItemLifecycleValue(value).isConsistent()
     ) {
-      return new SystemWorkItemError("invalid")
-    }
-
-    if (
-      value.result !== null &&
-      (!value.result.submittedBy.equals(value.assignee) ||
-        Date.parse(value.result.submittedAt) < Date.parse(value.createdAt) ||
-        Date.parse(value.result.submittedAt) > Date.parse(value.recordedAt))
-    ) {
-      return new SystemWorkItemError("invalid")
-    }
-
-    if (
-      value.handover !== null &&
-      (value.handover.to.equals(value.accountable) ||
-        Date.parse(value.handover.requestedAt) < Date.parse(value.createdAt) ||
-        Date.parse(value.handover.requestedAt) > Date.parse(value.recordedAt))
-    ) {
-      return new SystemWorkItemError("invalid")
-    }
-
-    if (
-      value.state === "completed" &&
-      (!value.actor.equals(value.accountable) ||
-        value.result === null ||
-        value.actor.overlaps(value.result.submittedBy))
-    ) {
-      return new SystemWorkItemError("invalid")
-    }
-
-    if (
-      value.action === "create" &&
-      (value.state !== "offered" ||
-        value.result !== null ||
-        value.handover !== null ||
-        value.createdAt !== value.recordedAt ||
-        !value.actor.equals(value.createdBy) ||
-        !value.accountable.equals(value.createdBy) ||
-        value.previousRevisionId === value.commandId)
-    ) {
-      return new SystemWorkItemError("invalid")
-    }
-
-    if (
-      value.action === "accept" &&
-      (value.state !== "active" ||
-        value.result !== null ||
-        value.handover !== null ||
-        !value.actor.equals(value.assignee))
-    ) {
-      return new SystemWorkItemError("invalid")
-    }
-
-    if (
-      value.action === "submit" &&
-      (value.state !== "review_pending" ||
-        value.result?.id !== value.commandId ||
-        value.result.submittedAt !== value.recordedAt ||
-        value.handover !== null ||
-        !value.actor.equals(value.assignee))
-    ) {
-      return new SystemWorkItemError("invalid")
-    }
-
-    if (
-      value.action === "return" &&
-      (value.state !== "active" ||
-        value.result === null ||
-        value.handover !== null ||
-        !value.actor.equals(value.accountable))
-    ) {
-      return new SystemWorkItemError("invalid")
-    }
-
-    if (
-      value.action === "request_handover" &&
-      (value.handover?.id !== value.commandId ||
-        value.handover.requestedAt !== value.recordedAt ||
-        !value.actor.equals(value.handover.requestedBy) ||
-        (!value.recovery && !value.actor.equals(value.accountable)))
-    ) {
-      return new SystemWorkItemError("invalid")
-    }
-
-    if (
-      value.action === "accept_handover" &&
-      (value.handover !== null || !value.actor.equals(value.accountable))
-    ) {
-      return new SystemWorkItemError("invalid")
-    }
-
-    if (
-      value.action === "decline_handover" &&
-      (value.handover !== null || !value.actor.isHuman || value.actor.equals(value.accountable))
-    ) {
-      return new SystemWorkItemError("invalid")
-    }
-
-    if (value.action === "cancel" && !value.actor.equals(value.accountable)) {
       return new SystemWorkItemError("invalid")
     }
 
@@ -350,22 +242,12 @@ export class SystemWorkItemEntity {
       return new SystemWorkItemError("invalid")
     }
 
-    if (
-      !command.matchesRevision(this) ||
-      this.revision === Number.MAX_SAFE_INTEGER ||
-      input.now.getTime() < Date.parse(this.recordedAt) ||
-      this.state === "completed" ||
-      this.state === "cancelled"
-    ) {
-      return new SystemWorkItemError("conflict")
-    }
+    const lifecycle = new WorkItemLifecycleValue(this)
 
     if (
-      this.handover !== null &&
-      command.action.kind !== "accept_handover" &&
-      command.action.kind !== "decline_handover" &&
-      command.action.kind !== "cancel" &&
-      !(command.action.kind === "request_handover" && input.recovery === true)
+      !command.matchesRevision(this) ||
+      !lifecycle.canAdvanceAt(input.now) ||
+      lifecycle.blocksDuringHandover(command.action.kind, input.recovery === true)
     ) {
       return new SystemWorkItemError("conflict")
     }
@@ -377,6 +259,22 @@ export class SystemWorkItemEntity {
 
     if (requestDigest instanceof Error) {
       return requestDigest
+    }
+
+    const state = lifecycle.next(
+      "resultId" in command.action
+        ? {
+            kind: command.action.kind,
+            matchesResult: this.result?.isReviewedAs(command.action) ?? false,
+            bySubmitter: this.result !== null && input.actor.overlaps(this.result.submittedBy),
+          }
+        : command.action,
+      input.actor,
+      input.recovery === true,
+    )
+
+    if (state === "conflict" || state === "forbidden") {
+      return new SystemWorkItemError(state)
     }
 
     const next: Props = {
@@ -394,7 +292,7 @@ export class SystemWorkItemEntity {
       createdAt: this.createdAt,
       assignee: this.assignee,
       accountable: this.accountable,
-      state: this.state,
+      state,
       result: this.result,
       handover: this.handover,
       actor: input.actor,
@@ -406,27 +304,7 @@ export class SystemWorkItemEntity {
     }
 
     switch (command.action.kind) {
-      case "accept":
-        if (!input.actor.equals(this.assignee)) {
-          return new SystemWorkItemError("forbidden")
-        }
-
-        if (this.state !== "offered") {
-          return new SystemWorkItemError("conflict")
-        }
-
-        next.state = "active"
-
-        break
       case "submit": {
-        if (!input.actor.equals(this.assignee)) {
-          return new SystemWorkItemError("forbidden")
-        }
-
-        if (this.state !== "active") {
-          return new SystemWorkItemError("conflict")
-        }
-
         const result = await SystemWorkResultValue.submit(this, {
           summary: command.action.result.summary,
           evidence: command.action.result.evidence,
@@ -441,36 +319,9 @@ export class SystemWorkItemEntity {
 
         next.result = result
 
-        next.state = "review_pending"
-
         break
       }
-      case "approve":
-      case "return":
-        if (!input.actor.equals(this.accountable)) {
-          return new SystemWorkItemError("forbidden")
-        }
-
-        if (
-          this.state !== "review_pending" ||
-          this.result === null ||
-          !this.result.isReviewedAs(command.action)
-        ) {
-          return new SystemWorkItemError("conflict")
-        }
-
-        if (command.action.kind === "approve" && input.actor.overlaps(this.result.submittedBy)) {
-          return new SystemWorkItemError("forbidden")
-        }
-
-        next.state = command.action.kind === "approve" ? "completed" : "active"
-
-        break
       case "request_handover": {
-        if (!input.actor.equals(this.accountable) && input.recovery !== true) {
-          return new SystemWorkItemError("forbidden")
-        }
-
         if (
           input.recipient === undefined ||
           !input.recipient.isHuman ||
@@ -499,28 +350,15 @@ export class SystemWorkItemEntity {
         break
       }
       case "accept_handover":
-      case "decline_handover":
-        if (this.handover === null || this.handover.id !== command.action.handoverId) {
-          return new SystemWorkItemError("conflict")
-        }
-
-        if (!input.actor.equals(this.handover.to)) {
-          return new SystemWorkItemError("forbidden")
-        }
-
-        if (command.action.kind === "accept_handover") {
+        if (this.handover !== null) {
           next.accountable = this.handover.to
         }
 
         next.handover = null
 
         break
+      case "decline_handover":
       case "cancel":
-        if (!input.actor.equals(this.accountable)) {
-          return new SystemWorkItemError("forbidden")
-        }
-
-        next.state = "cancelled"
         next.handover = null
 
         break
