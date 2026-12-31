@@ -1,3 +1,4 @@
+import { WorkItemLifecycleValue } from "@open-base/core/work/task/domain/values/work-item-lifecycle.value"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { z } from "zod"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
@@ -44,16 +45,12 @@ export class SystemWorkActorValue {
 
   /** 同じアカウントでも主体や種類が変わっていれば、別の関係者として扱う。 */
   equals(other: SystemWorkActorValue): boolean {
-    return (
-      this.accountId === other.accountId &&
-      this.principalId === other.principalId &&
-      this.kind === other.kind
-    )
+    return WorkItemLifecycleValue.sameActor(this, other)
   }
 
   /** アカウントか主体のどちらかが重なるか。自分の成果を自分で承認させないために使う。 */
   overlaps(other: SystemWorkActorValue): boolean {
-    return this.accountId === other.accountId || this.principalId === other.principalId
+    return WorkItemLifecycleValue.overlap(this, other)
   }
 
   /** 要約値の計算に渡す素の値。 */
