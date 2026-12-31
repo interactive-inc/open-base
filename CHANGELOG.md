@@ -4,6 +4,7 @@
 
 ## 未リリース
 
+- 端末とエージェントの報告予定、報告間隔、停止記録から応答期限と稼働状態を判定する `AgentHeartbeatPolicyValue` を追加した。
 - Core の `AttachmentPartsValue` で、分割して送る添付の各部分の位置・長さと、再送が必要な番号を求められるようにした。
 
 - 互換性のない変更。全員の工数を読む権限を、`project:read:all` に分けた。`project:read` だけを持つ人は、案件は全件、工数は自分の分だけを読む（`.docs/features/work/client-project.md`）。更新の前に、名前が `project_status_and_effort_readers` で終わるmigrationを当てる。`project:read` を持つロールに `project:read:all` も付けるので、前からの見え方は変わらない。自分の分だけにしたいロールから外す。
