@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest"
 import {
+  addMonths,
+  lastDayOfMonth,
   bytesToBase64Url,
   calendarDate,
   chunksOf,
@@ -204,4 +206,14 @@ test("ミリ秒の入力でも日付境界は同じで、ゼロや負の時刻�
       )
     }
   }
+})
+
+test("月の移動は初日を基準にし、うるう年と 100 年未満の年も扱う", () => {
+  expect(lastDayOfMonth("0099-01-01", 1)).toBe("0099-02-28")
+  expect(lastDayOfMonth("0000-02-01")).toBe("0000-02-29")
+  expect(lastDayOfMonth("1899-12-11", 2)).toBe("1900-02-28")
+  expect(addMonths("2000-03-31", -1)).toBe("2000-02-29")
+  expect(addMonths("2027-12-30", 2)).toBe("2028-02-29")
+  expect(addMonths("2027-12-30", 3)).toBe("2028-03-30")
+  expect(addMonths("2026-01-01", 0)).toBe("2026-01-01")
 })

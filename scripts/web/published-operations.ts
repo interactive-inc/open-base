@@ -4,6 +4,14 @@
  */
 export const publishedOperations: ReadonlyMap<string, string> = new Map([
   [
+    "packages/core/src/contexts/accounting/billing/domain/values/installment-schedule.value.ts",
+    "請求の回数と間隔から台帳に渡す前の予定を作る。使い方は Core の README にある",
+  ],
+  [
+    "packages/core/src/contexts/accounting/revenue/domain/values/revenue-allocation.value.ts",
+    "一つの明細を複数の案件に計上する際に残額を求める。使い方は Core の README にある",
+  ],
+  [
     "packages/core/src/lib/performance-fields.ts",
     "性能イベントを送るアダプターが自由記述や送信対象外の属性を除く。使い方は Core の README にある",
   ],
