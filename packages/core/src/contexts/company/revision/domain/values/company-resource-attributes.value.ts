@@ -1,3 +1,4 @@
+import { CompanyStructureDefinitionValue } from "@open-base/core/company/revision/domain/values/company-structure-definition.value"
 import { CompanyResourceJsonValue } from "@open-base/core/company/revision/domain/values/company-resource-json.value"
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
@@ -22,18 +23,10 @@ const code = z.string().trim().min(1).max(255)
 
 const externalAccountName = z.string().regex(/^(?!\s)\P{Cc}{1,200}(?<!\s)$/u)
 
-const placeCode = z.string().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/)
+type OtherType = Exclude<ResourceRevisionValue["type"], CompanyStructureDefinitionValue["type"]>
 
-/** 種別ごとに持てる項目。決めた項目のほかは受け付けない。 */
+/** 会社の構造以外の記録。個人、雇用、プロフィール等の決まりを確かめる。 */
 const schemas = {
-  "legal-entity": z
-    .object({
-      officialName: text,
-      jurisdictionCountryCode: z.string().regex(/^[A-Z]{2}$/),
-      registrationNumber: code.nullable(),
-      defaultCurrencyCode: z.string().regex(/^[A-Z]{3}$/),
-    })
-    .strict(),
   "company-profile": z
     .object({
       displayName: text,
@@ -65,25 +58,6 @@ const schemas = {
       (profile) =>
         new CompanyLocaleValue({ locale: profile.locale, timeZone: profile.timeZone }).isSupported,
     ),
-  site: z
-    .object({
-      code: placeCode,
-      officialName: text,
-      legalEntityId: identifier,
-      kind: z.enum(["physical", "virtual"]),
-      timeZone: z.string().regex(/^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)+)$/),
-      countryCode: z.string().regex(/^[A-Z]{2}$/),
-    })
-    .strict(),
-  workplace: z
-    .object({
-      code: placeCode,
-      officialName: text,
-      siteId: identifier,
-      kind: z.enum(["office", "store", "plant", "warehouse", "remote", "other"]),
-      organizationUnitId: identifier.nullable().optional(),
-    })
-    .strict(),
   person: z
     .object({
       officialName: z
@@ -139,164 +113,6 @@ const schemas = {
       officialName: z.string().trim().min(1).max(200).optional(),
     })
     .strict(),
-  "organization-unit": z
-    .object({
-      organizationUnitId: identifier,
-      code: z.string().trim().min(1).max(64),
-      officialName: z.string().trim().min(1).max(200),
-      kind: z.enum(["COMPANY", "DIVISION", "DEPARTMENT", "TEAM", "OTHER"]),
-      parentOrganizationUnitId: identifier.nullable(),
-    })
-    .strict(),
-  assignment: z
-    .object({
-      employeeId: identifier,
-      employmentId: identifier,
-      organizationUnitId: identifier,
-      assignmentType: z.enum(["PRIMARY", "CONCURRENT"]),
-      positionTitle: z.string().trim().min(1).max(200).nullable().optional(),
-    })
-    .strict(),
-  "reporting-relation": z
-    .object({
-      employeeId: identifier,
-      managerEmployeeId: identifier,
-      organizationUnitId: identifier,
-    })
-    .strict(),
-  job: z
-    .object({
-      code: code,
-      officialName: text,
-    })
-    .strict(),
-  position: z
-    .object({
-      code: code,
-      officialName: text,
-      jobId: identifier.nullable().optional(),
-      rank: z.number().int().nullable().optional(),
-      description: text.nullable().optional(),
-    })
-    .strict(),
-  grade: z
-    .object({
-      code: code,
-      officialName: text,
-      rank: z.number().int().nullable().optional(),
-      description: text.nullable().optional(),
-    })
-    .strict(),
-  "grade-assignment": z
-    .object({
-      employeeId: identifier,
-      employmentId: identifier,
-      gradeId: identifier,
-    })
-    .strict(),
-  "organizational-office": z
-    .object({
-      code: code,
-      officialName: text,
-      organizationUnitId: identifier,
-      positionId: identifier,
-    })
-    .strict(),
-  "office-assignment": z
-    .object({
-      employeeId: identifier,
-      employmentId: identifier,
-      organizationalOfficeId: identifier,
-    })
-    .strict(),
-  responsibility: z
-    .object({
-      code: code,
-      officialName: text,
-    })
-    .strict(),
-  "authority-scope": z.discriminatedUnion("scopeType", [
-    z
-      .object({
-        scopeType: z.literal("organization-unit"),
-        scopeId: identifier,
-      })
-      .strict(),
-    z
-      .object({
-        scopeType: z.literal("legal-entity"),
-        scopeId: identifier,
-      })
-      .strict(),
-    z
-      .object({
-        scopeType: z.literal("site"),
-        scopeId: identifier,
-      })
-      .strict(),
-    z
-      .object({
-        scopeType: z.literal("workplace"),
-        scopeId: identifier,
-      })
-      .strict(),
-    z.object({ scopeType: z.literal("region"), regionCode: code }).strict(),
-    z
-      .object({
-        scopeType: z.literal("amount"),
-        currencyCode: z.string().regex(/^[A-Z]{3}$/),
-        minimumAmount: z.number().finite().nonnegative().nullable(),
-        maximumAmount: z.number().finite().positive().nullable(),
-      })
-      .strict()
-      .refine(
-        (scope) =>
-          scope.minimumAmount === null ||
-          scope.maximumAmount === null ||
-          scope.minimumAmount <= scope.maximumAmount,
-      ),
-  ]),
-  "responsibility-assignment": z
-    .object({
-      responsibilityId: identifier,
-      holderType: z.enum(["employee", "organizational-office", "collective-body"]),
-      holderId: identifier,
-      authorityScopeId: identifier.nullable(),
-      delegationAllowed: z.boolean(),
-    })
-    .strict(),
-  "collective-body": z
-    .object({
-      code: code,
-      officialName: text,
-      quorumType: z.enum(["count", "percentage"]),
-      quorumValue: z.number().int().positive().max(100),
-      decisionRule: z.enum(["unanimity", "majority", "qualified-majority"]),
-    })
-    .strict(),
-  "collective-body-membership": z
-    .object({
-      collectiveBodyId: identifier,
-      employeeId: identifier,
-      role: z.enum(["chair", "member", "secretary"]),
-      voting: z.boolean(),
-    })
-    .strict(),
-  "organizational-authority": z
-    .object({
-      employeeId: identifier,
-      employmentId: identifier,
-      scopeType: z.enum(["organization-unit", "authority-scope"]),
-      scopeId: identifier,
-      authority: code,
-    })
-    .strict(),
-  "account-employee-link": z
-    .object({
-      accountId: identifier,
-      employeeId: identifier,
-    })
-    .strict(),
   "person-external-account": z
     .object({
       personId: identifier,
@@ -312,9 +128,8 @@ const schemas = {
         .optional(),
     })
     .strict(),
-  "personnel-action": z.object({ actionType: code }).strict(),
   officer: z.custom((value) => CompanyOfficerAttributesValue.read(value) !== null),
-} satisfies Readonly<Record<ResourceRevisionValue["type"], z.ZodType>>
+} satisfies Readonly<Record<OtherType, z.ZodType>>
 
 /** 保存済みの版を読む形。取り込んだ古い記録は決まりの外の雇用形態を持つことがあるので、読むときだけ値を問わない。 */
 const storedSchemas = {
@@ -347,7 +162,7 @@ export class CompanyResourceAttributesValue {
 
   private static validate(
     props: Candidate,
-    accepted: Readonly<Record<ResourceRevisionValue["type"], z.ZodType>>,
+    accepted: Readonly<Record<OtherType, z.ZodType>>,
   ): CompanyResourceAttributesValue | CompanyResourceValidationError {
     if (
       !new CompanyResourceJsonValue({ value: props.fields }).isValid ||
@@ -356,7 +171,11 @@ export class CompanyResourceAttributesValue {
       return new CompanyResourceValidationError("invalid_attributes")
     }
 
-    if (!accepted[props.type].safeParse(props.fields).success) {
+    const valid = CompanyStructureDefinitionValue.isType(props.type)
+      ? CompanyStructureDefinitionValue.forType(props.type).accepts(props.fields)
+      : accepted[props.type].safeParse(props.fields).success
+
+    if (!valid) {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
