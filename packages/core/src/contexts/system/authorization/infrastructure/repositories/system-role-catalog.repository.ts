@@ -209,7 +209,7 @@ export class SystemRoleCatalogRepository {
         return "forbidden"
       }
 
-      if (caught instanceof Error && caught.message.includes("malformed JSON")) {
+      if (isAbortedByGuard(caught)) {
         return "conflict"
       }
 
@@ -272,7 +272,7 @@ export class SystemRoleCatalogRepository {
         return "forbidden"
       }
 
-      if (caught instanceof Error && caught.message.includes("malformed JSON")) {
+      if (isAbortedByGuard(caught)) {
         return "role_in_use"
       }
 

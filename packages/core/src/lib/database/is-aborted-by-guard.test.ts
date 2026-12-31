@@ -9,6 +9,20 @@ describe("isAbortedByGuard", () => {
     expect(isAbortedByGuard(null)).toBe(false)
   })
 
+  test("理由のない更新の判定は他の制約や包まれた失敗に広げない", () => {
+    const malformed = new Error("D1_ERROR: malformed JSON")
+    for (const cause of [
+      new Error("UNIQUE constraint failed"),
+      new Error("D1_ERROR: malformed json"),
+      new Error("other", { cause: malformed }),
+      { message: malformed.message },
+      "malformed JSON",
+    ]) {
+      expect(isAbortedByGuard(cause)).toBe(false)
+    }
+    expect(isAbortedByGuard(malformed)).toBe(true)
+  })
+
   test("理由を渡すと、その理由で止まった失敗だけを判定する", () => {
     for (const message of [
       "D1_ERROR: bad JSON path: 'example_changed': SQLITE_ERROR",

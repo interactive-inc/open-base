@@ -1,3 +1,4 @@
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
@@ -186,7 +187,7 @@ export class SystemPrincipalRepository {
         return "forbidden"
       }
 
-      if (caught instanceof Error && caught.message.includes("malformed JSON")) {
+      if (isAbortedByGuard(caught)) {
         return "conflict"
       }
 

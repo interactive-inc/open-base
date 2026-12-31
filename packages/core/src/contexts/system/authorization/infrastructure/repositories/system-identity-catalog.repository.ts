@@ -1,3 +1,4 @@
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import { chunksOf } from "@open-base/core/lib/utils"
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
@@ -253,8 +254,7 @@ export class SystemIdentityCatalogRepository {
 
       if (
         caught instanceof Error &&
-        (caught.message.includes("malformed JSON") ||
-          caught.message.toLowerCase().includes("unique"))
+        (isAbortedByGuard(caught) || caught.message.toLowerCase().includes("unique"))
       ) {
         return "conflict"
       }
@@ -316,7 +316,7 @@ export class SystemIdentityCatalogRepository {
         return "forbidden"
       }
 
-      if (caught instanceof Error && caught.message.includes("malformed JSON")) {
+      if (isAbortedByGuard(caught)) {
         const identities = await this.findMany(props.identity.binding.accountId)
 
         if (identities instanceof Error) {

@@ -1,3 +1,4 @@
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
@@ -114,8 +115,7 @@ export class SystemRoleBindingRepository {
 
       if (
         caught instanceof Error &&
-        (caught.message.includes("malformed JSON") ||
-          caught.message.toLowerCase().includes("unique"))
+        (isAbortedByGuard(caught) || caught.message.toLowerCase().includes("unique"))
       ) {
         return "conflict"
       }
@@ -181,7 +181,7 @@ export class SystemRoleBindingRepository {
         return "forbidden"
       }
 
-      if (caught instanceof Error && caught.message.includes("malformed JSON")) {
+      if (isAbortedByGuard(caught)) {
         const current = await this.find(binding.id)
 
         if (
