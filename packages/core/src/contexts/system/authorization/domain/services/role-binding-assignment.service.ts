@@ -3,8 +3,9 @@ export class RoleBindingAssignmentService {
   isSelfAssignment(actorAccountId: string, targetAccountId: string): boolean {
     return actorAccountId === targetAccountId
   }
-  /** 初期ロールに含まれる権限をすべて渡せるか。ロール自体が初期付与の対象かは呼び出し元で確かめる。 */
-  coversInitialPermissions(
+
+  /** 初期付与と再委任で、対象の権限をすべて渡せるか。付与先やロール自体の適格性は呼び出し元が別に確認する。 */
+  coversRolePermissions(
     actorPermissions: ReadonlySet<string>,
     rolePermissions: readonly string[],
   ): boolean {

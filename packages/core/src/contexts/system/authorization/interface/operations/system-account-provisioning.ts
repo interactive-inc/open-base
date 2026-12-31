@@ -107,7 +107,7 @@ export class SystemAccountProvisioning {
       return false
     }
 
-    return new RoleBindingAssignmentService().coversInitialPermissions(
+    return new RoleBindingAssignmentService().coversRolePermissions(
       authorization.permissionKeys,
       role.permissionKeys,
     )
