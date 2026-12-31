@@ -264,7 +264,12 @@ import {
   companyOrganizationChangeReceipts,
   companyProfileChangeReceipts,
 } from "@open-base/core/database/schema/company/organization/receipts"
-import { tasks, taskRevisions, taskEvidence } from "@open-base/core/database/schema/work/task"
+import {
+  tasks,
+  taskRevisions,
+  taskEvidence,
+  taskMcpEvents,
+} from "@open-base/core/database/schema/work/task"
 import {
   systemAttachments,
   systemAttachmentPreservations,
@@ -315,6 +320,7 @@ import {
   systemNotificationResourceScopes,
   systemNotificationDeliveries,
 } from "@open-base/core/database/schema/system/notification"
+import { systemMcpEventSubscriptions } from "@open-base/core/database/schema/system/notification/mcp-events"
 import { systemNotificationEmails } from "@open-base/core/database/schema/system/notification/email"
 import {
   systemDelegationProcedureScopes,
@@ -572,6 +578,8 @@ export const schema = {
   systemNotificationResourceScopes,
   systemNotificationDeliveries,
   systemNotificationEmails,
+  systemMcpEventSubscriptions,
+  taskMcpEvents,
   systemDelegationProcedureScopes,
   systemDelegationNumbers,
   systemProcedureDefinitions,

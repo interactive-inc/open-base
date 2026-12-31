@@ -9,6 +9,7 @@ import { ApproveSystemWorkResult } from "@open-base/core/work/task/application/a
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
+import { TaskMcpEventSource } from "@open-base/core/work/task/interface/queries/task-mcp-event-source"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
 /** 入口が返す応答の状態。バッチの確かめが断った理由は、失敗の `cause` から読む。 */
@@ -137,6 +138,47 @@ test("依頼、受領、成果、人の承認を監査付きで保存し、参�
     throw history
   }
   expect(history.length).toBe(4)
+  const eventRows = await f.db
+    .prepare("SELECT action,revision FROM task_mcp_events WHERE task_id=? ORDER BY position")
+    .bind(f.command.id)
+    .all()
+  expect(eventRows.results).toEqual([
+    { action: "create", revision: 1 },
+    { action: "accept", revision: 2 },
+    { action: "submit", revision: 3 },
+    { action: "approve", revision: 4 },
+  ])
+  const source = new TaskMcpEventSource(createContext(f.db)).definition({
+    action: "create",
+    recipient: "assignee",
+    description: "New assignment",
+  })
+  const position = await source.start()
+  expect(position).toBeGreaterThan(0)
+  expect(
+    await source.next(
+      f.worker.authorization.actor.accountId,
+      f.worker.authorization.actor.principalId,
+      {},
+      0,
+    ),
+  ).toMatchObject({ data: { task_id: f.command.id, revision: 1 } })
+  expect(
+    await source.next(
+      f.owner.authorization.actor.accountId,
+      f.owner.authorization.actor.principalId,
+      {},
+      0,
+    ),
+  ).toBeNull()
+  expect(
+    await source.next(
+      f.worker.authorization.actor.accountId,
+      f.worker.authorization.actor.principalId,
+      { task_id: crypto.randomUUID() },
+      0,
+    ),
+  ).toBeNull()
   expect(
     await f.db
       .prepare("SELECT count(*) AS total FROM system_audit_events WHERE target_id=?1")
@@ -185,6 +227,9 @@ test("同じ版への競合、保存途中の失権、監査無視は全変更�
       .prepare("SELECT count(*) AS total FROM task_revisions")
       .first<Record<string, unknown>>(),
   ).toEqual({
+    total: 2,
+  })
+  expect(await f.db.prepare("SELECT count(*) AS total FROM task_mcp_events").first()).toEqual({
     total: 2,
   })
   expect(

@@ -4,6 +4,14 @@
  */
 export const publishedOperations: ReadonlyMap<string, string> = new Map([
   [
+    "packages/core/src/contexts/system/notification/interface/operations/mcp-event-service.ts",
+    "導入先の認証済みMCP入口が購読と配信を運用する",
+  ],
+  [
+    "packages/core/src/contexts/work/task/interface/queries/task-mcp-event-source.ts",
+    "導入先のMCP入口が本人宛てタスクイベントを提供する",
+  ],
+  [
     "packages/core/src/contexts/accounting/billing/domain/values/installment-schedule.value.ts",
     "請求の回数と間隔から台帳に渡す前の予定を作る。使い方は Core の README にある",
   ],

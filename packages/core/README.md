@@ -228,3 +228,16 @@ const saved = await new SaveWorkflowCase(c).execute({
 - 誰が判断できるか、次の段階の候補は誰かは、呼ぶ業務が決めて渡す。段階を閉じる条件、次を開く条件、状態の移り方は `WorkflowCaseEntity` だけが決める。
 
 判断の委任は、`CreateDelegation` で作り、`RevokeDelegation` で取り消し、`ListDelegations` で読む。`CreateDelegation` は、効く手続きを `procedureKey`（限らなければ `null`）に、効く案件の対象と版を `subject` に受け取る。`subject` は省ける。このリポジトリのAPIは手続きと期間だけで限り、`subject` を渡さない。一つの記録の判断だけを任せたい利用側が、案件を始めたときと同じ `subject` を渡す。両方を渡した委任は、どちらにも合う判断だけに効く。
+
+### MCP Events を配備する
+
+`@open-base/core/system/notification/interface/operations/mcp-event-service` の
+`McpEventService` を認証済みの HTTP MCP 入口と定期実行に組み込む。配備側から
+公開 HTTPS の許可 origin、暗号化鍵一覧、許可先限定の transport、現在の認証を照合する操作、イベントの定義を渡す。
+`handle` でイベントの JSON-RPC メソッドを扱い、通常の initialize の結果に
+`advertise` で能力を加える。配備側の定期実行で `dispatch` を呼び、停止時は
+配信を中止できるようにする。任意の URL を送信先に許可しない。
+
+`@open-base/core/work/task/interface/queries/task-mcp-event-source` の
+`TaskMcpEventSource` は担当者・責任者本人宛ての確定タスクのイベント源を返す。
+イベント名と役割は導入先で定義する。マイグレーションを適用してから機能を有効にする。

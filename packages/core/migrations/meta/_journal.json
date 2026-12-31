@@ -1002,6 +1002,13 @@
       "when": 1700000142000,
       "tag": "0143_application_access",
       "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "6",
+      "when": 1700000143000,
+      "tag": "0144_mcp_events",
+      "breakpoints": true
     }
   ]
 }

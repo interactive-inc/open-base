@@ -132,3 +132,27 @@ export const taskEvidence = sqliteTable(
     check("system_work_evidence_created_at", sql`${table.createdAt}>=0`),
   ],
 )
+
+/** 業務の確定と同じトランザクションで生成する配信用の索引。本文は持たない。 */
+export const taskMcpEvents = sqliteTable(
+  "task_mcp_events",
+  {
+    position: integer("position").primaryKey({ autoIncrement: true }),
+    taskId: text("task_id").notNull(),
+    revision: integer("revision").notNull(),
+    revisionId: text("revision_id").notNull().unique(),
+    action: text("action").notNull(),
+    accountableAccountId: text("accountable_account_id").notNull(),
+    assigneeAccountId: text("assignee_account_id").notNull(),
+    occurredAt: integer("occurred_at").notNull(),
+  },
+  (table) => [
+    index("task_mcp_events_assignee_idx").on(table.action, table.assigneeAccountId, table.position),
+    index("task_mcp_events_accountable_idx").on(
+      table.action,
+      table.accountableAccountId,
+      table.position,
+    ),
+    index("task_mcp_events_task_idx").on(table.taskId),
+  ],
+)

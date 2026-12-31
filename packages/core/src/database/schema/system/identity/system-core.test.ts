@@ -2,6 +2,7 @@ import * as accessSetup from "@open-base/core/database/schema/system/authorizati
 import { readColumnNames } from "@open-base/core/lib/database/schema.test-support"
 import { openMigratedSqlite } from "@tests/system/start-local-d1.test-support"
 import * as roles from "@open-base/core/database/schema/system/authorization/roles"
+import * as mcpEvents from "@open-base/core/database/schema/system/notification/mcp-events"
 import * as notificationEmails from "@open-base/core/database/schema/system/notification/email"
 import * as notifications from "@open-base/core/database/schema/system/notification"
 import * as batchjobs from "@open-base/core/database/schema/system/delivery/batch-jobs"
@@ -19,6 +20,7 @@ const systemCoreSchema = {
   ...roles,
   ...notifications,
   ...notificationEmails,
+  ...mcpEvents,
   ...batchjobs,
   ...audit,
 }
@@ -66,6 +68,7 @@ describe("canonical System core schema", () => {
       "system_identity_bindings",
       "system_identity_login_tokens",
       "system_identity_profiles",
+      "system_mcp_event_subscriptions",
       "system_notification_deliveries",
       "system_notification_emails",
       "system_notification_messages",
