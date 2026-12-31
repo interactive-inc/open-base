@@ -266,7 +266,7 @@ export class SystemWorkItemEntity {
         ? {
             kind: command.action.kind,
             matchesResult: this.result?.isReviewedAs(command.action) ?? false,
-            bySubmitter: this.result !== null && input.actor.overlaps(this.result.submittedBy),
+            bySubmitter: lifecycle.submittedBy(input.actor),
           }
         : command.action,
       input.actor,
@@ -322,12 +322,13 @@ export class SystemWorkItemEntity {
         break
       }
       case "request_handover": {
-        if (
-          input.recipient === undefined ||
-          !input.recipient.isHuman ||
-          input.recipient.accountId !== command.action.toAccountId ||
-          input.recipient.equals(this.accountable)
-        ) {
+        if (input.recipient === undefined) {
+          return new SystemWorkItemError("invalid")
+        }
+
+        const mode = lifecycle.handoverTo(command.action.toAccountId, input.recipient, input.actor)
+
+        if (mode === "invalid") {
           return new SystemWorkItemError("invalid")
         }
 
@@ -345,7 +346,7 @@ export class SystemWorkItemEntity {
 
         next.handover = handover
 
-        next.recovery = this.handover !== null || !input.actor.equals(this.accountable)
+        next.recovery = mode === "recovery"
 
         break
       }

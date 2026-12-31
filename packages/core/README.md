@@ -92,7 +92,9 @@ PDF と CSV の添付に対象を絞り、未対応の添付も上限に数え�
 
 既に作業依頼を独自に保存している場合は、`@open-base/core/work/task/domain/values/work-item-lifecycle.value` の `WorkItemLifecycleValue` だけを使える。書式を確かめた版を渡し、`isConsistent()` で履歴の整合性を調べる。
 
-変更時は本人と権限、対象と版の一致、`canAdvanceAt(now)` を確かめ、`next(action, actor, recovery)` で次の状態か拒否理由を得る。確認した成果の ID と要約値が保存したものに合うかを `matchesResult` に、提出者と同じアカウントまたは主体かを `bySubmitter` に渡す。これらと復旧の許可はサーバーで求める。受取人の確認や監査、保存直前の版の再検査も呼び出し側が行う。
+変更時は本人と権限、対象と版の一致、`canAdvanceAt(now)` を確かめ、`next(action, actor, recovery)` で次の状態か拒否理由を得る。確認した成果の ID と要約値が保存したものに合うかを `matchesResult` に、`submittedBy(actor)` の結果を `bySubmitter` に渡す。提出者と同じアカウントか同じ主体なら、保存した版からも承認を拒否する。
+
+引き継ぎの申し出を許可した後、`handoverTo(toAccountId, recipient, requestedBy)` で宛先を照合する。宛先が無効なら `invalid`、通常の申し出なら `regular`、責任者に代わる申し出や引き継ぎのやり直しなら `recovery` を返す。復旧の許可、受取人の本人確認、監査、保存直前の版の再検査は呼び出し側が行う。
 
 ### 目標ごとの配点と得点を集計する
 
@@ -121,6 +123,8 @@ URL、SQL、リクエスト、任意の属性は移さない。元のイベン�
 ### Worker の例外だけを報告する
 
 `@open-base/core/lib/worker-error-reporting` の `WorkerErrorReporting` は、例外の報告に使う収集制限と呼び出し位置の抽出を提供する。`options` は Sentry の Worker 向け SDK で利用できる設定を毎回作る。送信先と例外の分類は含めない。`frames` はファイル名・関数名・行・列・アプリ内かどうかだけを新しい値に写す。タグと例外文を含め、送信前に利用側でも出力を限定する。
+
+`@open-base/core/lib/d1/find-database-failure-kind` の `findDatabaseFailureKind(error)` は、原因をたどり、接続断や制約違反などを決まった語で返す。データベースの失敗と分からなければ `null`、原因が未分類なら `unknown` になる。D1 の呼び出しだけを囲んでいる箇所では第 2 引数に `"d1"` を指定できる。問合せや入力値は区分に含まれない。書き込みの再実行が安全かは、操作ごとに別途判断する。
 
 ### 添付のバイト列を順に書き出す
 
