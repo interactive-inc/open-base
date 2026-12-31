@@ -80,6 +80,12 @@ PDF と CSV の添付に対象を絞り、未対応の添付も上限に数え�
 
 どちらも保存や送金は行わない。保存時には利用側で同じ明細の同時更新を検査する。
 
+### 目標ごとの配点と得点を集計する
+
+`@open-base/core/talent/review/domain/values/review-weighting.value` の `ReviewWeightingValue` は、検査済みの区分と尺度を受け取ります。通常は各区分の目標を合計100にし、区分の重みを掛けます。`weight_mode: "overall"` の場合は、全体で合計100にして各目標の重みをそのまま使います。`requires_score: false` の区分は提出時の配点に含めますが、採点しません。
+
+`goalError(goals, true)` が `null` で、点が尺度に含まれることを確かめます。`scoresByGoal(goals, assessments)` は採点対象の不足、重複、対象外の点があれば `null` を返します。そろった場合はその戻り値を `summarize(goals, scores)` に渡します。たとえば全体配点で、配点60の目標が4点、配点20が2点、残り20が記述のみなら、得点は (60×4 + 20×2) ÷ 80 で 3.5 点です。
+
 ### 原本と複製の照合を分ける
 
 `@open-base/core/system/attachment/domain/services/attachment-integrity.service` の `AttachmentIntegrityService` を使う。`matchesRepresentation` は、同一の原本と確認した後で、保存時の圧縮方式、長さ、ダイジェストが同じかを調べる。`originalVerified` では、無変換（`identity`）の場合に限り、保存した内容全体の照合（`stored_verified`）を原本の証拠に使える。変換した場合は、元に戻して照合した日時を渡す。
