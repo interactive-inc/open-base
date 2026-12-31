@@ -9,6 +9,22 @@ type Props =
 export class ReadSystemPrincipal {
   constructor(private readonly c: Context) {}
 
+  async nonHumanAccountIds(
+    accountIds: ReadonlyArray<string>,
+  ): Promise<ReadonlySet<string> | Error> {
+    const principals = await new SystemPrincipalRepository(this.c).findMany({ accountIds })
+
+    if (principals instanceof Error) {
+      return principals
+    }
+
+    return new Set(
+      principals
+        .filter((principal) => principal.kind !== "human")
+        .map((principal) => principal.accountId),
+    )
+  }
+
   execute(props: Props) {
     return new SystemPrincipalRepository(this.c).find(props)
   }

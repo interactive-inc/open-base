@@ -1,3 +1,5 @@
+import { prepareRevision } from "@open-base/core/lib/d1/prepare-revision"
+import { replayRevision } from "@open-base/core/lib/d1/replay-revision"
 import { ExpenseEvidenceAdapter } from "@open-base/core/accounting/expense/infrastructure/adapters/expense-evidence.adapter"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -303,52 +305,6 @@ export class ExpenseRepository {
   }
 
   /**
-   * 版の追記と監査の文。triggerが同じ内容の証憑の
-   * 二重の申請、承認した内容の変更、証憑の取り外し、本人の払い戻しの記録をデータベースでも拒否する。
-   */
-  private statements(entity: ExpenseEntity, key: string, evidence: readonly D1PreparedStatement[]) {
-    const columns = [
-      expenses.recordId,
-      expenses.revision,
-      expenses.actorAccountId,
-      expenses.requestId,
-      expenses.idempotencyKey,
-      expenses.recordedAt,
-      expenses.snapshotJson,
-    ].map((column) => sql.identifier(column.name))
-
-    const values = [
-      entity.id,
-      entity.revision,
-      this.c.var.revisions.access.accountId,
-      this.c.var.revisions.access.requestId,
-      key,
-      this.c.var.revisions.access.now.toISOString(),
-      JSON.stringify(this.toRow(entity)),
-    ]
-
-    const insert = toD1Statement(
-      this.c.env.DB,
-      sql`INSERT INTO ${expenses} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
-        values.map((value) => sql`${value}`),
-        sql`, `,
-      )})`,
-    )
-
-    return [
-      ...this.c.var.revisions.access.guards,
-      ...evidence,
-      insert,
-      ...this.c.var.revisions.access.audit({
-        targetType: storage.target,
-        targetId: entity.id,
-        revision: entity.revision,
-        action: `${storage.target}.record.saved`,
-      }),
-    ]
-  }
-
-  /**
    * 版を一つ足し、証憑の添付を同時に紐付ける。`journal` は同じバッチで作る仕訳の下書き。
    * 下書きを作らない版では null。
    * 同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。
@@ -364,51 +320,43 @@ export class ExpenseRepository {
       return evidence
     }
 
+    const db = this.c.env.DB
+    const access = this.c.var.revisions.access
+    const write = { destination: storage, key }
+    const command = this.toRow(entity)
     const prepared = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
 
     if (prepared instanceof ApplicationError) {
-      return prepared
+      return (
+        (await replayRevision(db, access, {
+          ...write,
+          snapshot: JSON.stringify(command),
+          cause: prepared,
+        })) ?? prepared
+      )
     }
 
+    const revision = prepareRevision(db, access, { ...write, command })
+
     try {
-      await this.c.env.DB.batch([
-        ...this.statements(entity, key, evidence),
+      await db.batch([
+        ...access.guards,
+        ...evidence,
+        revision.insert,
+        ...revision.audit,
         ...(prepared?.statements ?? []),
       ])
 
-      return { id: entity.id, revision: entity.revision }
+      return { id: entity.id, revision: revision.revision }
     } catch (error) {
-      const replay = toD1Statement(
-        this.c.env.DB,
-        new QueryBuilder()
-          .select({
-            record_id: expenses.recordId,
-            revision: expenses.revision,
-            snapshot_json: expenses.snapshotJson,
-          })
-          .from(expenses)
-          .where(
-            and(
-              eq(expenses.actorAccountId, this.c.var.revisions.access.accountId),
-              eq(expenses.idempotencyKey, key),
-            ),
-          ),
-      )
+      const replay = await replayRevision(db, access, {
+        ...write,
+        snapshot: revision.snapshot,
+        cause: error,
+      })
 
-      const result = (
-        await this.c.env.DB.batch<{
-          record_id: string
-          revision: number
-          snapshot_json: string
-        }>([replay, ...this.c.var.revisions.access.guards])
-      )[0]
-
-      const prior = result?.results[0]
-
-      if (prior) {
-        return prior.snapshot_json === JSON.stringify(this.toRow(entity))
-          ? { id: prior.record_id, revision: prior.revision }
-          : new ConflictError("idempotency_key_reused")
+      if (replay) {
+        return replay
       }
 
       const message = error instanceof Error ? error.message : ""

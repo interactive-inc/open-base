@@ -6,6 +6,7 @@ import { relative, resolve } from "node:path"
 import process from "node:process"
 import ts from "typescript"
 import { executeSql } from "./sql-statements"
+import { probeSchemaReferences } from "./probe-schema-references"
 
 function foreignTables(database: DatabaseSync, table: string) {
   return database
@@ -20,9 +21,9 @@ const MIGRATIONS_ROOT = resolve(import.meta.dirname, "../../packages/core/migrat
 
 const MIGRATIONS_FILE = relative(PROJECT_ROOT, MIGRATIONS_ROOT)
 
-/** 表の宣言。最新の版の表は `catalogHeadTable` が `sqliteTable` を包むので、その呼び出しも宣言として読む。 */
+/** 表とビューの宣言。最新の版の表は `catalogHeadTable` が `sqliteTable` を包むので、その呼び出しも宣言として読む。 */
 const TABLE_DECLARATION_PATTERN =
-  /(?:sqliteTable|catalogHeadTable)\(\s*["'`]([a-z][a-z0-9_]*)["'`]/gu
+  /(?:sqliteTable|sqliteView|catalogHeadTable)\(\s*["'`]([a-z][a-z0-9_]*)["'`]/gu
 const TABLE_WRITE_PATTERN =
   /\b(?:insert(?:\s+or\s+\w+)?\s+into|replace\s+into|update(?:\s+or\s+\w+)?|delete\s+from)\s+["\x60[]?([a-z][a-z0-9_]*)/giu
 const TABLE_REFERENCE_PATTERN =
@@ -74,8 +75,12 @@ const AUTH_TABLES: ReadonlySet<string> = new Set([
   "user",
   "verification",
 ])
-/** SQLだけが読み書きし、Drizzleに定義の無い表の所有者。Drizzleに定義を足したら、ここから外す。 */
+/** SQLだけが読み書きし、Drizzleに定義の無い表とビューの所有者。Drizzleに定義を足したら、ここから外す。 */
 const UNDECLARED_TABLE_OWNERS: Readonly<Record<string, readonly string[]>> = {
+  "company/audit": ["company_audit_event_details"],
+  "company/revision": ["company_resource_effective_periods"],
+  "work/project": ["project_current"],
+  "system/authorization": ["system_group_members"],
   "system/delivery": [
     "system_dead_letters",
     "system_inbox_messages",
@@ -244,10 +249,80 @@ function listProductionSources() {
   return sources
 }
 
+/** 決定045。表や所有者どうしを一括で許さず、必要な読み取りと更新列に限る。 */
+const REQUIRED_ACCESSES = new Map([
+  ["project_revisions", ["project_order_confirmed READ order_catalog_revisions"]],
+  ["order_catalog_revisions", ["order_not_allocated READ project_current"]],
+  ["invoice_revisions", ["invoice_order_confirmed READ order_catalog_revisions"]],
+  [
+    "task_revisions",
+    [
+      "task_submit_evidence UPDATE system_attachments.status",
+      "task_submit_evidence UPDATE system_attachments.linked_at",
+    ],
+  ],
+])
+
+const GROUP_MEMBER_TABLES = new Set([
+  "company_units",
+  "company_assignments",
+  "company_employees",
+  "company_unit_members",
+])
+
+export function inspectSchemaReferences(
+  database: DatabaseSync,
+  owners: ReadonlyMap<string, string>,
+) {
+  const violations = new Set<string>()
+  const missing = new Set<string>()
+  for (const [source, accesses] of REQUIRED_ACCESSES) {
+    if (owners.has(source)) {
+      for (const access of accesses) {
+        missing.add(source + " / " + access)
+      }
+    }
+  }
+
+  const errors = probeSchemaReferences(database, (ref) => {
+    const owner = owners.get(ref.source)
+    const target = owners.get(ref.target)
+    if (!owner || !target || owner === target) {
+      return
+    }
+    if (ref.action === "READ") {
+      if (canOwnerReference(owner, target)) {
+        return
+      }
+      // 所属でロールを決めるビューだけが会社の表を読む。above はその中の再帰の共通表式。
+      if (
+        (ref.source === "system_group_members" ||
+          (ref.source === "system_account_role_bindings" && ref.via === "above")) &&
+        GROUP_MEMBER_TABLES.has(ref.target)
+      ) {
+        return
+      }
+    }
+    const column = ref.action === "UPDATE" ? "." + ref.column : ""
+    const access = `${ref.via} ${ref.action} ${ref.target}${column}`
+    const path = ref.source + " / " + access
+    if (REQUIRED_ACCESSES.get(ref.source)?.includes(access)) {
+      missing.delete(path)
+      return
+    }
+    violations.add(`${owner} から ${target} への未登録の参照 ${path}`)
+  })
+  return [
+    ...errors,
+    ...violations,
+    ...Array.from(missing, (path) => "必要な参照がありません " + path),
+  ]
+}
+
 /**
  * 全migrationを適用した構造とproduction sourceのSQLを照合する。
  * import境界の検査はSQL文字列と外部キーによる他contextへの依存を検出できないため、
- * 業務contextの物理除去が他の業務と基盤のtableを壊さないことをここで固定する。
+ * ビューやトリガーを含めて、別の所有者に依存する箇所を検査する。
  */
 function collectTableOwnershipViolations(): TableOwnershipViolation[] {
   using database = new DatabaseSync(":memory:")
@@ -292,7 +367,7 @@ function collectTableOwnershipViolations(): TableOwnershipViolation[] {
 
   const tables = database
     .prepare(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' ORDER BY name",
+      "SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' ORDER BY name",
     )
     .all()
     .map((row) => z.string().parse(row.name))
@@ -323,10 +398,20 @@ function collectTableOwnershipViolations(): TableOwnershipViolation[] {
     owners.set(table, owner)
   }
 
+  for (const reason of inspectSchemaReferences(database, owners)) {
+    violations.push({ file: MIGRATIONS_FILE, reason })
+  }
   for (const [table, owner] of owners) {
     for (const foreignTable of foreignTables(database, table)) {
       const target = owners.get(foreignTable)
-      if (target === undefined || canOwnerReference(owner, target)) {
+      if (!target) {
+        violations.push({
+          file: MIGRATIONS_FILE,
+          reason: `${table} の外部キーが指す表がありません ${foreignTable}`,
+        })
+        continue
+      }
+      if (canOwnerReference(owner, target)) {
         continue
       }
       violations.push({
@@ -365,5 +450,5 @@ if (import.meta.main) {
     process.exit(1)
   }
 
-  console.log("table の所有境界が 業務 -> company -> system の一方向であることを確認しました")
+  console.log("表、ビュー、トリガーの所有境界と登録した依存を確認しました")
 }

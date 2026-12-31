@@ -5,6 +5,7 @@ const invoice = {
   expected_revision: 0,
   kind: "invoice",
   number: "INV-001",
+  billing_plan: { id: crypto.randomUUID(), revision: 1, line: 1 },
   original: null,
   basis: null,
   counterparty: { id: crypto.randomUUID(), revision: 1, name: "Example Customer" },

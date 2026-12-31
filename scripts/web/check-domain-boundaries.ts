@@ -147,7 +147,9 @@ const dependencies: Record<string, readonly string[]> = {
     "accounting/tax",
     "accounting/journal",
   ],
+  "accounting/billing": [],
   "accounting/invoice": [
+    "accounting/billing",
     "system/workflow",
     "external/counterparty",
     "external/contact",
@@ -156,7 +158,6 @@ const dependencies: Record<string, readonly string[]> = {
     "accounting/tax",
     "accounting/journal",
   ],
-  "accounting/billing": [],
   "accounting/revenue": [],
   "accounting/payment-request": ["system/attachment", "system/workflow", "external/bank-account"],
   "governance/shareholder": ["system/attachment", "external/organization", "external/person"],
@@ -412,8 +413,29 @@ export function inspectDependencies(sourcePath: string, source: string) {
   return errors
 }
 
+/** 業務一覧の分類とその直後の所有者を実ディレクトリに照合する。 */
+export function inspectOwnerIndex(source: string, registered: readonly string[]) {
+  const documented = [...source.matchAll(/^- ([a-z-]+)。([a-z-]+(?:、[a-z-]+)*)。/gm)].flatMap(
+    ([, category, list]) => list.split("、").map((key) => category + "/" + key),
+  )
+  const missing = new Set(registered)
+  const errors: string[] = []
+  for (const owner of documented) {
+    if (!missing.delete(owner)) {
+      errors.push(".docs/contexts.md の未登録または重複した所有者 " + owner)
+    }
+  }
+  return [...errors, ...[...missing].map((owner) => ".docs/contexts.md への記載漏れ " + owner)]
+}
+
 if (import.meta.main) {
   const errors: string[] = []
+  errors.push(
+    ...inspectOwnerIndex(
+      readFileSync(resolve(root, "../../../.docs/contexts.md"), "utf8"),
+      directories,
+    ),
+  )
   for (const name of new Set([...directories, ...owners])) {
     if (!directories.includes(name) || !owners.includes(name)) {
       errors.push("所有者の登録不一致 " + name)

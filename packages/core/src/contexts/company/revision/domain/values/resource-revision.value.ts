@@ -9,35 +9,7 @@ type Props = Omit<CompanyResourceDraft, "attributes"> &
 
 /** 会社の資源の、番号の付いた一つの版。種別と有効期間と、種別ごとに決めた属性を持つ。 */
 export class ResourceRevisionValue {
-  /** 台帳に記録できる資源の種別。 */
-  static readonly types = [
-    "legal-entity",
-    "company-profile",
-    "site",
-    "workplace",
-    "person",
-    "employee",
-    "employment",
-    "organization-unit",
-    "assignment",
-    "reporting-relation",
-    "job",
-    "position",
-    "grade",
-    "grade-assignment",
-    "organizational-office",
-    "office-assignment",
-    "responsibility",
-    "authority-scope",
-    "responsibility-assignment",
-    "collective-body",
-    "collective-body-membership",
-    "organizational-authority",
-    "account-employee-link",
-    "person-external-account",
-    "personnel-action",
-    "officer",
-  ] as const
+  static readonly types = CompanyResourceAttributesValue.types
 
   static isIdentifier(value: string): boolean {
     return (

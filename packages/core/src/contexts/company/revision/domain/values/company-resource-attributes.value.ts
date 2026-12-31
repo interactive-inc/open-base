@@ -5,15 +5,20 @@ import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/
 import { CompanyLocaleValue } from "@open-base/core/company/kernel/domain/values/company-locale.value"
 import { CompanyOfficerAttributesValue } from "@open-base/core/company/kernel/domain/values/company-officer-attributes.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { z } from "zod"
 
 type CompanyJson = null | boolean | number | string | ReadonlyArray<CompanyJson> | CompanyJsonObject
 type CompanyJsonObject = { readonly [key: string]: CompanyJson }
 
-type Props = Readonly<{ type: ResourceRevisionValue["type"]; fields: CompanyJsonObject }>
+type Props = Readonly<{
+  type: (typeof CompanyResourceAttributesValue.types)[number]
+  fields: CompanyJsonObject
+}>
 
-type Candidate = Readonly<{ type: ResourceRevisionValue["type"]; fields: unknown }>
+type Candidate = Readonly<{
+  type: (typeof CompanyResourceAttributesValue.types)[number]
+  fields: unknown
+}>
 
 const identifier = z.string().regex(/^\S{1,255}$/)
 
@@ -23,7 +28,10 @@ const code = z.string().trim().min(1).max(255)
 
 const externalAccountName = z.string().regex(/^(?!\s)\P{Cc}{1,200}(?<!\s)$/u)
 
-type OtherType = Exclude<ResourceRevisionValue["type"], CompanyStructureDefinitionValue["type"]>
+type OtherType = Exclude<
+  (typeof CompanyResourceAttributesValue.types)[number],
+  CompanyStructureDefinitionValue["type"]
+>
 
 /** 会社の構造以外の記録。個人、雇用、プロフィール等の決まりを確かめる。 */
 const schemas = {
@@ -139,6 +147,36 @@ const storedSchemas = {
 
 /** 資源の種別ごとに決めた項目だけを持つ、版の属性。保存した後に書き換えられないよう、入れ子まで凍結する。 */
 export class CompanyResourceAttributesValue {
+  /** 台帳に記録できる資源の種別。 */
+  static readonly types = [
+    "legal-entity",
+    "company-profile",
+    "site",
+    "workplace",
+    "person",
+    "employee",
+    "employment",
+    "organization-unit",
+    "assignment",
+    "reporting-relation",
+    "job",
+    "position",
+    "grade",
+    "grade-assignment",
+    "organizational-office",
+    "office-assignment",
+    "responsibility",
+    "authority-scope",
+    "responsibility-assignment",
+    "collective-body",
+    "collective-body-membership",
+    "organizational-authority",
+    "account-employee-link",
+    "person-external-account",
+    "personnel-action",
+    "officer",
+  ] as const
+
   readonly type
   readonly fields
 

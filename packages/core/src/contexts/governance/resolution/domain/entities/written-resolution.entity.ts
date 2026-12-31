@@ -2,7 +2,7 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import type { FrozenReferencesValue } from "@open-base/core/governance/resolution/domain/values/frozen-references.value"
 import type { ResolutionArticlesEntity } from "@open-base/core/governance/resolution/domain/entities/resolution-articles.entity"
 import { RetentionPeriodValue } from "@open-base/core/governance/resolution/domain/values/retention-period.value"
-import type { WrittenConsentEntity } from "@open-base/core/governance/resolution/domain/entities/written-consent.entity"
+import type { WrittenConsentValue } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
 import type { WrittenResolutionValue } from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
 
 type Props = Readonly<{
@@ -13,6 +13,9 @@ type Props = Readonly<{
   /** 提案した日に有効な定款の定めの版。取締役会の提案だけが持つ。 */
   articlesRevision: number | null
 }>
+
+/** 提案の状態を決めるのは、記録済みの意思表示の内容だけ。 */
+type Consents = ReadonlyArray<Readonly<{ version: WrittenConsentValue }>>
 
 /** 提案の版を足すときに読む、会社の今日、固定した版、提案した日に有効な定款の定め。 */
 type WrittenResolutionContext = Readonly<{
@@ -63,7 +66,7 @@ export class WrittenResolutionEntity {
    * 日時にする。`dateOf` は届いた日時を会社の暦日に直す関数で、合成側が会社の時刻の地域で用意する。決議が有効かは判定
    * しない。
    */
-  stateOf(consents: readonly WrittenConsentEntity[], dateOf: (instant: string) => string) {
+  stateOf(consents: Consents, dateOf: (instant: string) => string) {
     if (this.version.status === "withdrawn") {
       return { status: "withdrawn" as const }
     }
@@ -119,7 +122,7 @@ export class WrittenResolutionEntity {
   /** 次の版。意思表示が記録された提案は、内容を変えずに取り下げることだけを許す。 */
   change(
     command: WrittenResolutionValue,
-    context: WrittenResolutionContext & Readonly<{ consents: readonly WrittenConsentEntity[] }>,
+    context: WrittenResolutionContext & Readonly<{ consents: Consents }>,
   ) {
     if (command.expected_revision !== this.revision) {
       return new ConflictError("resolution_written_revision_conflict")

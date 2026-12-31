@@ -6,7 +6,10 @@ const page = {
   limit: z.coerce.number().int().min(1).max(100).default(50),
 }
 
-/** 一つの記録に付いたファイルか、一つのファイルを選ぶ。だれの物かを決めずに、全てのファイルを並べることはしない。 */
+/** 最新の版の題名かファイル名の一部。 */
+const search = z.string().trim().min(1)
+
+/** 記録を指定しない一覧は、検索語を受け取ったときだけ返す。履歴は一つのファイルに限る。 */
 export const fileQuerySchema = z.union([
   z.strictObject({
     /** `種類:ID` の形で書く。 */
@@ -17,8 +20,10 @@ export const fileQuerySchema = z.union([
         return { type: matched?.[1], id: matched?.[2] }
       })
       .pipe(fileLinkSchema),
+    search: search.optional(),
     ...page,
   }),
+  z.strictObject({ search, ...page }),
   z.strictObject({
     id: z.uuid().lowercase(),
     /** 全ての版を返すか。 */

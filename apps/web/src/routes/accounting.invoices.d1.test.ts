@@ -1,3 +1,5 @@
+import { RecordInvoice } from "@open-base/core/accounting/invoice/application/record-invoice"
+import { concurrentRetry } from "@tests/accounting/concurrent-retry.test-support"
 import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
 import { expect, test } from "vitest"
 import { deleteRecord } from "@tests/delete-record"
@@ -1346,4 +1348,158 @@ test("判断の資格を確かめた後でも閲覧の監査までに取り下�
       )
       .first("n"),
   ).toBe(0)
+})
+
+test("予定を指す請求書は権限と承認した版を守り、交付と取消だけが予定を動かす", async () => {
+  const features = "counterparty,organization,tax,invoice,billing"
+  const api = await setup({ features })
+  const record = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Service",
+    basis: null,
+    counterparty,
+    currency: "JPY",
+    price_basis: "exclusive",
+    total_minor: 10000,
+    lines: [
+      {
+        number: 1,
+        billing_on: null,
+        due_on: null,
+        amount_minor: 10000,
+        status: "planned",
+        billed_on: null,
+        reference: null,
+      },
+    ],
+    change: { type: "planned" },
+    reason: "Plan",
+  }
+  const link = { id: record.id, revision: 1, line: 1 }
+  const issuedOn = "2026-04-10"
+  const draft = invoice(
+    [
+      line(10000, "standard", {
+        tax: {
+          category: "standard",
+          taxed_on: issuedOn,
+          date_basis: "delivery",
+          transitional: null,
+        },
+      }),
+    ],
+    {
+      issued_on: issuedOn,
+      due_on: "2026-05-31",
+      billing_plan: link,
+      number: "INV-1",
+    },
+  )
+  const reader = api.fixture.people[3]!
+  await grantPermissions(api.db, reader.accountId, [
+    "invoice:read",
+    "invoice:write",
+    "billing:read",
+    "tax:read",
+    "counterparty:read",
+  ])
+  const plans = "accounting/billing-plans"
+  const currentPlan = async () => (await api.call(`${plans}?id=${record.id}`)).json()
+  const save = (body: Json, key?: string) => api.send("invoices", body, { key })
+  expect((await save(draft)).status).toBe(403)
+  await grantPermissions(api.db, api.person.accountId, ["billing:read", "billing:write"])
+  expect((await api.call(root, draft, undefined, features.replace(",billing", ""))).status).toBe(
+    403,
+  )
+  expect((await save(draft)).status).toBe(409)
+  expect((await api.call(plans, record)).status).toBe(200)
+  expect((await save(draft)).status).toBe(200)
+  const listing = await api.listed(draft.id)
+  expect(JSON.parse(String(listing.approval_payload!.invoice_terms))).toMatchObject({
+    billing_plan: link,
+  })
+  const issued = await api.issuing(draft)
+  expect((await api.call(root, issued, undefined, undefined, procedure, reader)).status).toBe(403)
+  expect((await save({ ...issued, billing_plan: undefined })).status).toBe(409)
+  expect((await save({ ...issued, billing_plan: { ...link, line: 2 } })).status).toBe(409)
+  expect(await currentPlan()).toMatchObject({ data: [{ revision: 1, billed_minor: 0 }] })
+  // 請求書を読み、予定を照合するまでの間に同じ交付が確定しても、その結果を返す。
+  const key = crypto.randomUUID()
+  const first = await concurrentRetry(
+    api.fixture.context.env,
+    RecordInvoice.prototype,
+    /from "billing_plan_revisions"/i,
+    () => save(issued, key),
+  )
+  expect(await first.json()).toMatchObject({ id: draft.id, revision: 2 })
+  expect((await save(issued, key)).status).toBe(200)
+  expect((await save({ ...issued, reason: "Changed" }, key)).status).toBe(409)
+  expect(await currentPlan()).toMatchObject({
+    data: [
+      { revision: 2, fully_billed: true, lines: [{ invoice_id: draft.id, reference: "INV-1" }] },
+    ],
+  })
+  const reopen = await api.call(plans, {
+    ...record,
+    expected_revision: 2,
+    change: { type: "reopened" },
+  })
+  expect(reopen.status).toBe(409)
+  expect(await reopen.text()).toContain("billing_plan_invoice_fixed")
+  const cancel = {
+    ...draft,
+    expected_revision: 2,
+    status: "voided",
+    change: { type: "voided", application_number: await api.approved(draft.id) },
+  }
+  expect((await api.call(root, cancel, undefined, undefined, procedure, reader)).status).toBe(403)
+  const voidKey = crypto.randomUUID()
+  const cancelled = await concurrentRetry(
+    api.fixture.context.env,
+    RecordInvoice.prototype,
+    /from "billing_plan_revisions"/i,
+    () => save(cancel, voidKey),
+  )
+  for (const response of [cancelled, await save(cancel, voidKey)]) {
+    expect(await response.json()).toEqual({ id: draft.id, revision: 3 })
+  }
+  expect(await currentPlan()).toMatchObject({
+    data: [{ revision: 3, fully_billed: false, billed_minor: 0, lines: record.lines }],
+  })
+  const audit = await api.db
+    .prepare(
+      "SELECT count(*) FROM system_audit_events WHERE action='billing_plan.record.saved' AND target_id=?",
+    )
+    .bind(record.id)
+    .first<number>("count(*)")
+  expect(audit).toBe(3)
+  // 予定の変更を交付の保存直前に割り込ませる。請求書の版、交付の番号、予定が片方だけ進まない。
+  const next = {
+    ...draft,
+    id: crypto.randomUUID(),
+    number: "INV-2",
+    billing_plan: { ...link, revision: 3 },
+  }
+  expect((await save(next)).status).toBe(200)
+  const retry = await api.issuing(next)
+  api.fixture.context.env.DB = interruptLocalD1(
+    api.db,
+    /insert into "invoice_revisions"/i,
+    async () => {
+      const changed = await api.call(plans, {
+        ...record,
+        name: "Revised",
+        expected_revision: 3,
+        change: { type: "revised" },
+      })
+      expect(changed.status).toBe(200)
+    },
+  )
+  const conflict = await save(retry)
+  api.fixture.context.env.DB = api.db
+  expect(conflict.status).toBe(409)
+  expect(await conflict.text()).toContain("billing_plan_revision_conflict")
+  expect(await api.listed(next.id)).toMatchObject({ status: "draft", issue: null, revision: 1 })
+  expect(await currentPlan()).toMatchObject({ data: [{ revision: 4, billed_minor: 0 }] })
 })

@@ -1,7 +1,8 @@
+import { prepareRevision } from "@open-base/core/lib/d1/prepare-revision"
+import { replayRevision } from "@open-base/core/lib/d1/replay-revision"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { and, eq, sql, type SQL } from "drizzle-orm"
-import { QueryBuilder } from "drizzle-orm/sqlite-core"
+import { and, sql, type SQL } from "drizzle-orm"
 import { invoicePaymentRevisions as payments } from "@open-base/core/database/schema/accounting/invoice"
 import { z } from "zod"
 import { omitKeys } from "@open-base/core/lib/utils"
@@ -10,7 +11,6 @@ import { PaymentChangeValue } from "@open-base/core/accounting/invoice/domain/va
 import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
 import type { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/services/invoice-journal.service"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
-import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: payments, target: "invoice_payment" }
 
@@ -97,99 +97,48 @@ export class InvoicePaymentRepository {
     }
   }
 
-  /**
-   * 版の追記と監査の文。triggerが消し込みを写し、
-   * 請求書の残りを超える消し込みと、交付していない請求書への消し込みをデータベースでも拒否する。
-   */
-  private statements(entity: InvoicePaymentEntity, key: string) {
-    const columns = [
-      payments.recordId,
-      payments.revision,
-      payments.actorAccountId,
-      payments.requestId,
-      payments.idempotencyKey,
-      payments.recordedAt,
-      payments.snapshotJson,
-    ].map((column) => sql.identifier(column.name))
-
-    const values = [
-      entity.id,
-      entity.revision,
-      this.c.var.revisions.access.accountId,
-      this.c.var.revisions.access.requestId,
-      key,
-      this.c.var.revisions.access.now.toISOString(),
-      JSON.stringify(this.toRow(entity)),
-    ]
-
-    const insert = toD1Statement(
-      this.c.env.DB,
-      sql`INSERT INTO ${payments} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
-        values.map((value) => sql`${value}`),
-        sql`, `,
-      )})`,
-    )
-
-    return [
-      ...this.c.var.revisions.access.guards,
-      insert,
-      ...this.c.var.revisions.access.audit({
-        targetType: storage.target,
-        targetId: entity.id,
-        revision: entity.revision,
-        action: `${storage.target}.record.saved`,
-      }),
-    ]
-  }
-
   /** 版を一つ足す。`journal` は同じバッチで作る仕訳の下書き。作らない版では null。 */
   async save(
     entity: InvoicePaymentEntity,
     key: string,
     journal: ReturnType<InvoiceJournal["payment"]> | null,
   ) {
+    const db = this.c.env.DB
+    const access = this.c.var.revisions.access
+    const write = { destination: storage, key }
+    const command = this.toRow(entity)
     const prepared = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
 
     if (prepared instanceof ApplicationError) {
-      return prepared
+      return (
+        (await replayRevision(db, access, {
+          ...write,
+          snapshot: JSON.stringify(command),
+          cause: prepared,
+        })) ?? prepared
+      )
     }
 
+    const revision = prepareRevision(db, access, { ...write, command })
+
     try {
-      await this.c.env.DB.batch([...this.statements(entity, key), ...(prepared?.statements ?? [])])
+      await db.batch([
+        ...access.guards,
+        revision.insert,
+        ...revision.audit,
+        ...(prepared?.statements ?? []),
+      ])
 
-      return { id: entity.id, revision: entity.revision }
+      return { id: entity.id, revision: revision.revision }
     } catch (error) {
-      const replay = toD1Statement(
-        this.c.env.DB,
-        new QueryBuilder()
-          .select({
-            record_id: payments.recordId,
-            revision: payments.revision,
-            snapshot_json: payments.snapshotJson,
-          })
-          .from(payments)
-          .where(
-            and(
-              eq(payments.actorAccountId, this.c.var.revisions.access.accountId),
-              eq(payments.idempotencyKey, key),
-            ),
-          ),
-      )
+      const replay = await replayRevision(db, access, {
+        ...write,
+        snapshot: revision.snapshot,
+        cause: error,
+      })
 
-      const result = (
-        await this.c.env.DB.batch<{
-          record_id: string
-          revision: number
-          snapshot_json: string
-        }>([replay, ...this.c.var.revisions.access.guards])
-      )[0]
-
-      const prior = result?.results[0]
-
-      if (prior) {
-        return prior.snapshot_json === JSON.stringify(this.toRow(entity))
-          ? { id: prior.record_id, revision: prior.revision }
-          : new ConflictError("idempotency_key_reused")
+      if (replay) {
+        return replay
       }
 
       const message = error instanceof Error ? error.message : ""

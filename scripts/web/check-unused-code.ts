@@ -82,6 +82,38 @@ function toBase(from: string, specifier: string): string | null {
 
 type Module = Readonly<{ file: string; imports: ReadonlySet<string> }>
 
+/** 型の参照も含め、同じファイルに戻る経路を示す。既に読み終えた依存先はたどり直さない。 */
+export function findImportCycles(
+  modules: ReadonlyMap<string, Module>,
+  production: readonly string[],
+) {
+  const pending = new Set(production)
+  const path = new Map<string, number>()
+  const cycles: string[][] = []
+
+  function visit(file: string) {
+    const start = path.get(file)
+    if (start !== undefined) {
+      cycles.push([...Array.from(path.keys()).slice(start), file])
+      return
+    }
+    if (!pending.delete(file)) {
+      return
+    }
+
+    path.set(file, path.size)
+    for (const dependency of modules.get(file)?.imports ?? []) {
+      visit(dependency)
+    }
+    path.delete(file)
+  }
+
+  for (const file of pending) {
+    visit(file)
+  }
+  return cycles
+}
+
 /** 起点からたどれるファイル。 */
 export function reach(
   modules: ReadonlyMap<string, Module>,
@@ -280,6 +312,9 @@ function main(): void {
   const unused = findUnusedDeclarations(program, live).filter((it) => !roots.has(it.file))
 
   const lines = [
+    ...findImportCycles(modules, production).map(
+      (path) => "循環参照 " + path.map((file) => relative(repositoryRoot, file)).join(" → "),
+    ),
     ...dead.map((file) => `${relative(repositoryRoot, file)}: どこからも使われていません`),
     ...deadSupport.map((file) => `${relative(repositoryRoot, file)}: 使う試験がありません`),
     ...unused.map(
@@ -288,10 +323,10 @@ function main(): void {
   ]
   if (lines.length > 0) {
     console.error(lines.toSorted().join("\n"))
-    console.error(`使われていないコードが ${lines.length} 件あります`)
+    console.error(`未使用のコードまたは循環参照が ${lines.length} 件あります`)
     process.exit(1)
   }
-  console.log(`使われていないコードが無いことを ${modules.size} ファイルで確認しました`)
+  console.log(`未使用のコードと循環参照が無いことを ${modules.size} ファイルで確認しました`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {

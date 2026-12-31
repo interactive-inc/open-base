@@ -1,7 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { companyOrganizations } from "@open-base/core/database/schema/company/revision"
-import { sql, type SQL } from "drizzle-orm"
+import {
+  companyOrganizations,
+  companyResourceHeads as heads,
+} from "@open-base/core/database/schema/company/revision"
+import { and, eq, sql, type SQL } from "drizzle-orm"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
@@ -43,6 +46,32 @@ type CompanyResourceRow = Readonly<{
 }>
 export class ReadCompanyResources {
   constructor(private readonly c: Context) {}
+  /** 未来に発効する版や取り消した版も数え、次に書く番号のもとになる最新の版を返す。 */
+  async latestRevisions(
+    query: Readonly<{
+      organizationId: string
+      type: ResourceRevisionValue["type"]
+      ids: ReadonlyArray<string>
+    }>,
+  ): Promise<ReadonlyMap<string, number>> {
+    if (query.ids.length === 0) {
+      return new Map()
+    }
+
+    const rows = await this.c.var.database
+      .select({ id: heads.resourceId, revision: heads.revision })
+      .from(heads)
+      .where(
+        and(
+          eq(heads.organizationId, query.organizationId),
+          eq(heads.resourceType, query.type),
+          sql`${heads.resourceId} IN (SELECT value FROM json_each(${JSON.stringify(query.ids)}))`,
+        ),
+      )
+
+    return new Map(rows.map((row) => [row.id, row.revision]))
+  }
+
   async findMany(query: CompanyResourceQuery): Promise<CompanyResourceReadResult> {
     if (
       query.types.length < 1 ||

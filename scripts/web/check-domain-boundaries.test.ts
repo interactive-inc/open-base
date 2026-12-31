@@ -1,5 +1,9 @@
 import { inspectTableReferences } from "./check-table-ownership-isolation"
-import { inspectDependencies, inspectDomainPlacement } from "./check-domain-boundaries"
+import {
+  inspectDependencies,
+  inspectDomainPlacement,
+  inspectOwnerIndex,
+} from "./check-domain-boundaries"
 import { expect, test } from "vitest"
 
 test("評価は台帳の公開操作を使い、従業員の実体と永続化には触れない", () => {
@@ -309,4 +313,10 @@ test("ユースケースは、どの所有者の interface も読めない", () 
       read("accounting/journal/interface/queries/read-journal-accounts"),
     ),
   ).toEqual([])
+})
+
+test("所有者一覧の廃止、重複、記載漏れを検出する", () => {
+  const owners = ["example/order", "example/file"]
+  expect(inspectOwnerIndex("- example。file、order。説明", owners)).toEqual([])
+  expect(inspectOwnerIndex("- example。order、old、order。説明", owners)).toHaveLength(3)
 })

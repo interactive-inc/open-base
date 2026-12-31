@@ -14,9 +14,10 @@ const file = z.uuid().lowercase().describe("File ID")
 export function registerFileTools(server: McpServer) {
   server.tool(
     "file_records",
-    "List the files put on a business record, such as a proposal on an opportunity, or read one file. Pass link for the latest version of every file on that record, the one linked last first; or pass id for one file, with history to get all its versions. Pass exactly one of link and id. Each version has its title, attachment ID, SHA-256, file name, type, size, who saved it and when. links are the records the file is on now, but only of the kinds you can read. A file you cannot read answers 404 like one that does not exist. The content is not returned: record_attachment_url with kind file gives the URL of a version. Originals of contracts, evidence of expenses and evidence of tasks belong to those records and are not listed here. Reads record only IDs and revisions in the audit.",
+    "Search the latest versions of files on records you can read. Pass search for part of the title or file name, link for one record (most recently linked first), or both. For one file pass only id, optionally with history to read all versions. Each version has its title, attachment ID, SHA-256, file name, type, size, who saved it and when. links are the records the file is on now, but only of the kinds you can read. An inaccessible ID returns 404. Use record_attachment_url with kind file for the URL of a version. Originals of contracts, evidence of expenses and evidence of tasks belong to those records and are not listed here. Reads record only IDs and revisions in the audit.",
     {
       link: fileLinkSchema.optional(),
+      search: z.string().trim().min(1).optional(),
       id: file.optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),

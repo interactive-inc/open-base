@@ -18,6 +18,21 @@ const replacement = { ...file, expected_revision: 1, links: [] }
 export const fileCases: ToolCase[] = [
   {
     tool: "file_records",
+    args: { search: "見積.pdf", limit: 20 },
+    rejectedArgs: [{ search: " " }],
+    method: "GET",
+    path: "/knowledge/files",
+    query: { search: "見積.pdf", limit: "20" },
+  },
+  {
+    tool: "file_records",
+    args: { link, search: "資料" },
+    method: "GET",
+    path: "/knowledge/files",
+    query: { link: `opportunity:${link.id}`, search: "資料" },
+  },
+  {
+    tool: "file_records",
     args: { link, limit: 20 },
     rejectedArgs: [{ link: { type: "expense", id: link.id } }],
     method: "GET",

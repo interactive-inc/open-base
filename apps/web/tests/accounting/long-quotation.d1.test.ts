@@ -1,3 +1,6 @@
+import { RecordInvoicePayment } from "@open-base/core/accounting/invoice/application/record-invoice-payment"
+import { RecordInvoice } from "@open-base/core/accounting/invoice/application/record-invoice"
+import { concurrentRetry } from "@tests/accounting/concurrent-retry.test-support"
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { employedApiFixture } from "@tests/employed-api"
@@ -8,11 +11,11 @@ import { countLocalD1Queries } from "@tests/system/count-local-d1-queries.test-s
 const reviewed = { order: "quotation_review@1:JPY", invoice: "invoice_review@1" }
 
 /** 取引先、価格表、その料金を持つ商品、商談、発行者の登録まで済ませ、問い合わせの回数を数える。 */
-async function setup() {
+async function setup(books = false) {
   let queries = 0
   const api = await employedApiFixture(
     "/",
-    "counterparty,organization,offering,opportunity,activity,quotation,order,contract,project,tax,invoice",
+    "counterparty,organization,offering,opportunity,activity,quotation,order,contract,project,tax,invoice,billing,journal",
     [
       "counterparty:read",
       "counterparty:write",
@@ -31,9 +34,15 @@ async function setup() {
       "tax:write",
       "invoice:read",
       "invoice:write",
+      "invoice:payment",
+      "billing:read",
+      "billing:write",
+      "journal:chart",
+      "journal:read",
+      "journal:write",
     ],
     0,
-    {},
+    books ? { INVOICE_JOURNAL_ACCOUNTS: "receivable=130,revenue=400,tax=240,cash=100" } : {},
     (database) =>
       createGovernanceTaskTestContext(countLocalD1Queries(database, () => (queries += 1)).database),
   )
@@ -312,4 +321,173 @@ test("見積は、行の数、数量、条件の長さで断らず、要求の�
   })
   const oversized = await api.call("commerce/quotations", draftOf(api, 1, "x".repeat(1_000_000)))
   expect(oversized.status).toBe(413)
+})
+
+test("承認した見積の受注を請求予定に結び、交付、消込、仕訳の承認と計上まで同じ取引をたどれる", async () => {
+  const api = await setup(true)
+  const quote = draftOf(api, 1, "One delivery")
+  const order = await takeOrder(api, quote)
+  const planId = crypto.randomUUID()
+  const issuedOn = "2026-04-10"
+  const draft = {
+    ...invoiceOf(api, quote, order.id, 1),
+    issued_on: issuedOn,
+    due_on: "2026-05-31",
+    billing_plan: { id: planId, revision: 1, line: 1 },
+  }
+  draft.lines[0]!.tax.taxed_on = issuedOn
+  await api.post("accounting/billing-plans", {
+    id: planId,
+    expected_revision: 0,
+    name: "Delivery",
+    basis: { type: "order", id: order.id },
+    counterparty: draft.counterparty,
+    currency: "JPY",
+    price_basis: draft.price_basis,
+    total_minor: quote.total_minor,
+    lines: [
+      {
+        number: 1,
+        billing_on: draft.issued_on,
+        due_on: draft.due_on,
+        amount_minor: quote.total_minor,
+        status: "planned",
+        billed_on: null,
+        reference: null,
+      },
+    ],
+    change: { type: "planned" },
+    reason: "Agreed schedule",
+  })
+  const plan = async () => (await api.call(`accounting/billing-plans?id=${planId}`)).json()
+  await api.post("accounting/invoices", draft)
+  const command = {
+    ...draft,
+    expected_revision: 1,
+    status: "issued",
+    change: {
+      type: "issued",
+      application_number: await api.approve(
+        `accounting/invoices?id=${draft.id}`,
+        api.reviews.invoice,
+      ),
+    },
+  }
+  const key = crypto.randomUUID()
+  const send = () => api.call("accounting/invoices", command, key, undefined, reviewed.invoice)
+  // 一部の保存だけで終わらず、勘定科目をそろえてから同じ交付を再試行できる。
+  const failed = await send()
+  expect(failed.status).toBe(409)
+  expect(await failed.text()).toContain("journal_account_invalid")
+  expect(await plan()).toMatchObject({ data: [{ revision: 1, billed_minor: 0 }] })
+  for (const [code, name, category] of [
+    ["100", "Cash", "asset"],
+    ["130", "Receivables", "asset"],
+    ["240", "Tax", "liability"],
+    ["400", "Sales", "revenue"],
+  ]) {
+    await api.post("accounting/journals/accounts", {
+      id: crypto.randomUUID(),
+      expected_revision: 0,
+      code,
+      name,
+      category,
+      valid_from: "2020-01-01",
+      valid_until: null,
+      sub_accounts: [],
+      status: "active",
+      change: { type: "registered" },
+      reason: "Register",
+    })
+  }
+  // 予定を読んだ後、仕訳を読む直前に同じ要求が確定する。仕訳の下書きに別の ID を振っていても一度の交付として返す。
+  const first = await concurrentRetry(
+    api.fixture.context.env,
+    RecordInvoice.prototype,
+    /from "journal_entry_revisions"/i,
+    send,
+  )
+  for (const response of [first, await send()]) {
+    expect(await response.json()).toMatchObject({ id: draft.id, revision: 2 })
+  }
+  expect(await plan()).toMatchObject({
+    data: [
+      {
+        revision: 2,
+        billed_minor: 2000,
+        fully_billed: true,
+        lines: [
+          { status: "billed", billed_on: issuedOn, reference: draft.number, invoice_id: draft.id },
+        ],
+      },
+    ],
+  })
+  const paymentId = crypto.randomUUID()
+  const payment = {
+    id: paymentId,
+    expected_revision: 0,
+    counterparty: draft.counterparty,
+    received_on: "2026-05-10",
+    amount_minor: 2200,
+    method: "bank_transfer",
+    reference: null,
+    allocations: [{ invoice_id: draft.id, amount_minor: 2200 }],
+    status: "active",
+    change: { type: "recorded" },
+    reason: "Received",
+  }
+  const paymentKey = crypto.randomUUID()
+  await concurrentRetry(
+    api.fixture.context.env,
+    RecordInvoicePayment.prototype,
+    /from "journal_entry_revisions"/i,
+    () => api.call("accounting/invoices/payments", payment, paymentKey),
+  )
+  expect(await (await api.call("accounting/invoices/receivables")).json()).toMatchObject({
+    data: [],
+  })
+  const review = await prepareReview(api.fixture, api.call, "journal_review")
+  const path = "accounting/journals/entries"
+  const drafts: {
+    data: { id: string; revision: number; source: { record_id: string }; [key: string]: unknown }[]
+  } = await (await api.call(path + "?status=draft")).json()
+  expect(drafts.data.map((entry) => entry.source.record_id).sort()).toEqual(
+    [draft.id, paymentId].sort(),
+  )
+  for (const entry of drafts.data) {
+    await api.post(
+      path,
+      {
+        id: entry.id,
+        expected_revision: entry.revision,
+        entry_date: entry.entry_date,
+        description: entry.description,
+        counterparty: entry.counterparty,
+        lines: entry.lines,
+        tax: entry.tax,
+        source: entry.source,
+        corrects: entry.corrects,
+        evidence: entry.evidence,
+        status: "posted",
+        change: {
+          type: "posted",
+          application_number: await api.approve(`${path}?id=${entry.id}`, review),
+        },
+        reason: "Approved",
+      },
+      "journal_review@1",
+    )
+  }
+  const balance = await api.call("accounting/journals/trial-balances?from=2026-01-01&to=2026-12-31")
+  expect(await balance.json()).toMatchObject({
+    balanced: true,
+    debit_minor: 4400,
+    credit_minor: 4400,
+    accounts: [
+      { code: "100", closing_minor: 2200 },
+      { code: "130", closing_minor: 0 },
+      { code: "240", closing_minor: 200 },
+      { code: "400", closing_minor: 2000 },
+    ],
+  })
 })

@@ -74,6 +74,14 @@ export const invoiceInputSchema = z
     kind: z.enum(["invoice", "return"]),
     /** 会社が請求書に付ける番号。付けないなら省く。 */
     number: text.optional(),
+    /** 一枚の請求書に対応する予定の版と回。承認の本文に含める。 */
+    billing_plan: z
+      .strictObject({
+        id: z.uuid().lowercase(),
+        revision: z.number().int().min(1).max(2147483646),
+        line: z.number().int().positive(),
+      })
+      .optional(),
     original: z.strictObject({ invoice_id: z.uuid().lowercase() }).nullable(),
     basis: basis.nullable(),
     counterparty: z.strictObject({ id: z.uuid().lowercase(), revision, name: text }),

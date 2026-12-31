@@ -1,16 +1,7 @@
-import { type SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
+import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 
-/** 開示の可否を項目ごとに決められる列。並びは伏せた項目を返す順になる。 */
-const allFields = Object.freeze([
-  "actor_account_id",
-  "target_id",
-  "reason_code",
-  "authorization_json",
-  "before_json",
-  "after_json",
-  "metadata_json",
-] as const)
+const allFields = SystemAuditDisclosurePolicyEntity.fields
 
 type Field = (typeof allFields)[number]
 

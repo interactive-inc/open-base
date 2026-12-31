@@ -1,4 +1,6 @@
-# 業務の設定と配備
+# 業務の設定と新版の公開
+
+Open Base はライブラリとして公開する。Web と CLI は組み合わせて動かせる実装例であり、公開時にサーバーを配備したり、利用者のデータベースを変更したりしない。
 
 ## 業務を有効にする
 
@@ -38,7 +40,7 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,ord
 
 - `tax` と `journal` はそれぞれ単独で有効にできます。仕訳に税区分を付けるには `tax`、仕訳に取引先を付ける場合や取引先の登録情報を保存する場合には `counterparty` も必要です。
 - 請求と入金には `invoice,counterparty,tax`、経費精算には `expense,tax` を指定します。
-- 請求の予定の `billing` と売上の計上の `revenue` には、どちらも `counterparty` が必要です。
+- 請求の予定の `billing` と売上の計上の `revenue` には、どちらも `counterparty` が必要です。請求書から予定を更新する場合は `invoice` と `billing` を併用し、予定の参照・変更権限も付けます。
 - 支払依頼の `payment-request` は単独で有効にできます。取引先、口座、購買を指す依頼には、それぞれ `counterparty`、`bank-account`、`purchase` も必要です。
 - 予算管理の `budget` と固定資産の `fixed-asset` には、どちらも `journal` が必要です。
 
@@ -67,7 +69,9 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,ord
 - [[features/compliance/whistleblowing|通報と相談]]の担当者の指定と解除には `WHISTLEBLOWING_DESIGNATION_APPROVAL_PROCEDURE` を使います。集計で件数を伏せる下限は `WHISTLEBLOWING_SUMMARY_MINIMUM_COUNT` で、既定は 5 件です。匿名の受け付けを始める前に、配備先のログと Cloudflare Access の扱いを決めてください。
 - 規程と労使協定の版の確定には `REGULATION_APPROVAL_PROCEDURE` を使います。株券発行会社で株券番号を記録する場合は `SHAREHOLDER_CERTIFICATES_ISSUED=true` を設定します。
 
-## Cloudflare に配備する
+## 導入先でサーバーを動かす場合
+
+以下は導入先が Web も使う場合の例です。Core の一部を組み込むだけなら、その部品に必要な設定と保存先を確認してください。
 
 ### Worker とデータベース
 
@@ -88,7 +92,7 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,ord
 
 ### マイグレーションと配備
 
-新規環境では、利用する機能にかかわらず番号順にすべてのマイグレーションを適用します。他の製品の稼働中の DB には適用しないでください。従業員などの実データは自動登録されません。
+Web の構成を丸ごと試す場合は空の専用 DB に全移行を順に適用します。既存のアプリに部品を組み込むときは一括適用しません。[[decisions/045-sql-dependencies|保存先の依存]]を確認し、選んだ構成だけで読み書きと競合時の拒否を試してください。機能を無効にしても表は消えません。
 
 `vp run build` はローカルで型と Worker を生成します。リモート DB の変更と Worker の配備は別の操作です。承認された環境で、DB の適用履歴を照合してから順に実行します。
 
@@ -99,7 +103,7 @@ pnpm --dir apps/web run deploy
 
 ## リリース
 
-`main` に変更を入れるたびに `CHANGELOG.md` の「未リリース」に追記します。`release` ブランチは配備先の自動ビルド用です。直接コミットせず、タグへの早送りだけで進めます。
+`main` に変更を入れるたびに `CHANGELOG.md` の「未リリース」に追記します。`release` ブランチは最後に公開した版を示します。公開の手順にビルド先への配備や DB 移行を含めません。直接コミットせず、タグへの早送りだけで進めます。
 
 - タグはリリース日の `vYYYY.MM.DD` です。同日中の 2 回目から末尾に `.2`、`.3` と連番を付けます。
 - `packages/core/package.json` の `version` は日付順に並ぶ SemVer の `YYYY.MMDD.N` です。月日の先頭のゼロを除き、初回は `N` を 0 にします。たとえば `v2026.11.05` は `2026.1105.0`、`v2026.11.05.2` は `2026.1105.2` です。

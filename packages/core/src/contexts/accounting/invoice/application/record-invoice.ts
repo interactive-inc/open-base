@@ -27,6 +27,8 @@ type Props = Readonly<{
   kind: "invoice" | "return"
   /** 会社が請求書に付ける番号。付けないなら省く。 */
   number?: string | undefined
+  /** 一回に一枚だけ請求する。下書きに指定した予定の版と回を交付まで固定する。 */
+  billing_plan?: { id: string; revision: number; line: number } | undefined
   original: { invoice_id: string } | null
   basis:
     | { type: "order"; order_id: string }
@@ -108,6 +110,7 @@ export class RecordInvoice {
       expected_revision: props.expected_revision,
       kind: props.kind,
       number: props.number,
+      billing_plan: props.billing_plan,
       original: props.original,
       basis: props.basis,
       counterparty: props.counterparty,

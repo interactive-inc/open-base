@@ -6,6 +6,7 @@ import { BillingPlanChangeValue } from "@open-base/core/accounting/billing/domai
 import { BillingPlanEntity } from "@open-base/core/accounting/billing/domain/entities/billing-plan.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
+import { prepareRevision } from "@open-base/core/lib/d1/prepare-revision"
 import { omitKeys } from "@open-base/core/lib/utils"
 
 /** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
@@ -29,6 +30,7 @@ const rowSchema = z.strictObject({
       status: z.enum(["planned", "billed", "cancelled"]),
       billed_on: z.string().nullable(),
       reference: z.string().nullable(),
+      invoice_id: z.uuid().optional(),
     }),
   ),
   change: z.strictObject({ type: z.enum(["planned", "revised", "billed", "reopened"]) }),
@@ -124,6 +126,17 @@ export class BillingPlanRepository {
 
   save(plan: BillingPlanEntity, key: string) {
     return this.c.var.revisions.save(storage, { command: this.toRow(plan), key })
+  }
+
+  /** 請求書の版と同じバッチに並べる。 */
+  prepare(plan: BillingPlanEntity, key: string) {
+    const prepared = prepareRevision(this.c.env.DB, this.c.var.revisions.access, {
+      destination: storage,
+      command: this.toRow(plan),
+      key,
+    })
+
+    return [prepared.insert, ...prepared.audit]
   }
 
   /** 版の一つの項目。項目の場所は、束縛した値で渡すと索引が使われないので、文に直に書く。 */

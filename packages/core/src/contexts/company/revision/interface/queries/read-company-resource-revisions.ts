@@ -1,3 +1,5 @@
+import { and, eq, sql } from "drizzle-orm"
+import { companyResourceRevisions as versions } from "@open-base/core/database/schema/company/revision"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
@@ -24,6 +26,39 @@ export class ReadCompanyResourceRevisions {
 
   constructor(private readonly c: Context) {
     Object.freeze(this)
+  }
+
+  /** 同じ会社・同じ種別の記録に限り、履歴を復元するために必要な値を一度に読む。 */
+  async listVersions(
+    query: Readonly<{
+      organizationId: string
+      type: ResourceRevisionValue["type"]
+      ids: readonly string[]
+    }>,
+  ) {
+    if (query.ids.length === 0) {
+      return []
+    }
+
+    return this.c.var.database
+      .select({
+        id: versions.resourceId,
+        revision: versions.revision,
+        state: versions.state,
+        effectiveFrom: versions.effectiveFrom,
+        effectiveTo: versions.effectiveTo,
+        attributesJson: versions.attributesJson,
+        correctsRevision: versions.correctsRevision,
+      })
+      .from(versions)
+      .where(
+        and(
+          eq(versions.organizationId, query.organizationId),
+          eq(versions.resourceType, query.type),
+          sql`${versions.resourceId} IN (SELECT value FROM json_each(${JSON.stringify(query.ids)}))`,
+        ),
+      )
+      .orderBy(versions.resourceId, versions.revision)
   }
 
   async execute(props: Props): Promise<CompanyResourceRevisions | null | Error> {

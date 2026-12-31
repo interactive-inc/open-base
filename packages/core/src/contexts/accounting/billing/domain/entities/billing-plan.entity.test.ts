@@ -235,3 +235,90 @@ test("全部を請求し終えたかは、割り振っていない額と請求�
   expect(isFullyBilled({ lines: [paid], total_minor: 1000001 })).toBe(false)
   expect(isFullyBilled({ lines: [], total_minor: 0 })).toBe(false)
 })
+
+test("請求予定は取引と条件が一致した一回だけを交付でき、取消は同じ請求書だけに許す", () => {
+  const basis = { type: "order", id: crypto.randomUUID() } as const
+  const source = billingPlanOf({ basis })
+  const plan = opened(source)
+  const invoice = {
+    id: crypto.randomUUID(),
+    status: "issued",
+    number: "INV-001",
+    revisionOfPlan: plan.revision,
+    line: 1,
+    basis,
+    counterpartyId: plan.version.counterparty.id,
+    issuedOn: today,
+    dueOn: "2027-05-31",
+    priceBasis: "exclusive",
+    amountMinor: 300000n,
+  } as const
+  expect(plan.afterInvoice({ ...invoice, status: "draft" }, today)).toBeNull()
+  for (const mismatch of [
+    { counterpartyId: crypto.randomUUID() },
+    { basis: null },
+    { basis: { ...basis, id: crypto.randomUUID() } },
+    { basis: { ...basis, type: "contract" as const } },
+    { issuedOn: "2027-04-29" },
+    { dueOn: "2027-06-01" },
+    { priceBasis: "inclusive" as const },
+    { amountMinor: 300001n },
+  ]) {
+    expect(plan.afterInvoice({ ...invoice, ...mismatch }, today)).toMatchObject(
+      refused("billing_plan_invoice_mismatch"),
+    )
+  }
+  expect(opened({ ...source, currency: "USD" }).afterInvoice(invoice, today)).toMatchObject(
+    refused("billing_plan_invoice_mismatch"),
+  )
+  expect(plan.afterInvoice(invoice, "2027-04-29")).toMatchObject(
+    refused("billing_plan_billed_in_future"),
+  )
+  expect(plan.afterInvoice({ ...invoice, line: 4 }, today)).toMatchObject(
+    refused("billing_plan_line_unavailable"),
+  )
+  const posted = plan.afterInvoice(invoice, today)
+  if (!(posted instanceof BillingPlanEntity)) {
+    throw new Error("Expected a billed installment")
+  }
+  expect(posted.billedMinor).toBe(300000)
+  expect(posted.afterInvoice(invoice, today)).toMatchObject(
+    refused("billing_plan_revision_conflict"),
+  )
+  expect(posted.afterInvoice({ ...invoice, revisionOfPlan: posted.revision }, today)).toMatchObject(
+    refused("billing_plan_line_unavailable"),
+  )
+  expect(
+    posted.afterInvoice({ ...invoice, id: crypto.randomUUID(), status: "voided" }, today),
+  ).toMatchObject(refused("billing_plan_line_unavailable"))
+  expect(change(posted, { lines: plan.version.lines, change: { type: "reopened" } })).toMatchObject(
+    refused("billing_plan_invoice_fixed"),
+  )
+  expect(open({ ...source, lines: posted.version.lines })).toMatchObject(
+    refused("billing_plan_invoice_fixed"),
+  )
+  expect(change(plan, { lines: posted.version.lines, change: { type: "billed" } })).toMatchObject(
+    refused("billing_plan_invoice_fixed"),
+  )
+  // 日の決まっていない二回目は当日の請求を受ける。一回目の取消では二回目の記録を変えない。
+  const second = posted.afterInvoice(
+    {
+      ...invoice,
+      id: crypto.randomUUID(),
+      number: null,
+      revisionOfPlan: 2,
+      line: 2,
+      amountMinor: 500000n,
+    },
+    today,
+  )
+  if (!(second instanceof BillingPlanEntity)) {
+    throw new Error("Expected the second installment")
+  }
+  const voided = second.afterInvoice({ ...invoice, status: "voided" }, today)
+  expect(voided).toMatchObject({
+    revision: 4,
+    billedMinor: 500000,
+    version: { lines: [plan.version.lines[0], second.version.lines[1]] },
+  })
+})

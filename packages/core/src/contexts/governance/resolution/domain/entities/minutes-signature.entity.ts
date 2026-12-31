@@ -1,6 +1,6 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import type { MeetingEntity } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
-import type { MinutesEntity } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
+import type { MeetingChangeValue } from "@open-base/core/governance/resolution/domain/values/meeting-change.value"
+import type { MinutesChangeValue } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
 import type { MinutesSignatureValue } from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
 
 type Props = Readonly<{ version: MinutesSignatureValue }>
@@ -21,9 +21,9 @@ export class MinutesSignatureEntity {
   static record(
     command: MinutesSignatureValue,
     context: Readonly<{
-      minutes: MinutesEntity | null
+      minutes: Readonly<{ version: MinutesChangeValue }> | null
       /** 議事録の最新の版が固定した会議の版。 */
-      meeting: MeetingEntity | null
+      meeting: Readonly<{ version: MeetingChangeValue }> | null
       now: Date
     }>,
   ) {
@@ -32,7 +32,7 @@ export class MinutesSignatureEntity {
     }
 
     if (
-      context.minutes.revision !== command.minutes_revision ||
+      context.minutes.version.revision !== command.minutes_revision ||
       context.minutes.version.status !== "draft"
     ) {
       return new ConflictError("resolution_signature_target_invalid")

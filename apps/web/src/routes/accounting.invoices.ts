@@ -50,7 +50,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と請求の変更権限を検査し、交付と取消はSystemの本人以外の承認を求め、送る相手の連絡先を指すときは連絡先の機能と参照権限を求めて取引先の主体の有効な連絡先の最新の版かを保存の前に確かめ、返還の上限と二重の請求をデータベースでも拒否する
+// @authorization permission - 在籍と請求の変更権限を検査し、交付と取消はSystemの本人以外の承認を求め、予定を結ぶときは参照、進めるときと戻すときは変更の権限も求め、送る相手の連絡先を指すときは連絡先の機能と参照権限を求めて取引先の主体の有効な連絡先の最新の版かを保存の前に確かめ、返還の上限と二重の請求をデータベースでも拒否する
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", invoiceInputSchema),
@@ -60,8 +60,19 @@ export const POST = factory.createHandlers(
     if (!key.success) {
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
-    const actor = await c.var.requireEmployedActor("invoice:write", "invoice:read")
     const type = command.change.type
+    const movesPlan = command.billing_plan && (type === "issued" || type === "voided")
+    const actor = await c.var.requireEmployedActor(
+      "invoice:write",
+      "invoice:read",
+      ...(movesPlan ? ["billing:write"] : []),
+    )
+    if (command.billing_plan && type !== "discarded") {
+      requireReadableFeature(c, actor, {
+        key: "billing",
+        message: "billing_plan_reference_forbidden",
+      })
+    }
     const journal = type === "issued" ? readInvoiceJournal(c) : null
     if (type === "drafted" || type === "revised" || journal) {
       requireReadableFeature(c, actor, {
@@ -96,7 +107,12 @@ export const POST = factory.createHandlers(
         })
       }
     }
-    const context = withRevisionAccess(c, actor)
+    const context = withRevisionAccess(
+      c,
+      command.billing_plan
+        ? { ...actor, today: c.var.businessDateOf(actor.now.toISOString()) }
+        : actor,
+    )
     const customer = command.counterparty
     const order =
       basis?.type === "order"

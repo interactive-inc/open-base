@@ -145,6 +145,17 @@ async function setup() {
   }
 }
 
+test("本人が開ける領収書も汎用ファイルの検索には出ない", async () => {
+  const { call, db, person, draftWith, send, open } = await setup()
+  const draft = await draftWith("%PDF-1.7 receipt")
+  await send(draft)
+  expect((await open(draft)).status).toBe(200)
+  await grantPermissions(db, person.accountId, ["organization:read"])
+  const response = await call("knowledge/files?search=receipt.pdf", undefined, undefined, "all")
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ data: [], next_offset: null })
+})
+
 const missing = { error: "attachment not found", code: "attachment_not_found" }
 
 test("証憑は立て替えた本人と全員の経費を見られる人が開け、ほかの従業員には無い経費と同じに答える", async () => {

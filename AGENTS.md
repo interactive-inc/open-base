@@ -1,6 +1,6 @@
 # Open Base
 
-独立したオープンソースのライブラリとして開発する。SystemとCompanyを共通基盤とし、独立した業務contextを追加できるTypeScriptモノレポ。会社固有の製品や社内システムとの結合を持ち込まない。Pushはユーザーの明示的な指示がある場合だけ行う。
+独立したオープンソースのライブラリとして開発する。SystemとCompanyを共通基盤とし、独立した業務contextを追加できるTypeScriptモノレポ。社内外の特定の業務製品から独立させる。
 
 設計・実装の着手時は [.docs/index.md](.docs/index.md) と [.docs/architecture.md](.docs/architecture.md) を確認する。機能の範囲、危険度、関係する法令は [.docs/features/index.md](.docs/features/index.md) の各機能の Front Matter、法令の要点と改正の予定は [.docs/references/laws/index.md](.docs/references/laws/index.md) を使う。主体・権限・監査の変更は [.docs/features/system/ai-authority.md](.docs/features/system/ai-authority.md)、台帳・参照・検索の変更は [.docs/features/app/connected-apps.md](.docs/features/app/connected-apps.md) の受入条件を使う。目標設計を実装済みとみなさない。
 
@@ -8,9 +8,9 @@
 
 - 自社・他社の固有名詞、他リポジトリの識別子、個人情報、認証情報、社内インフラや統合の詳細をコード、コメント、migration、テスト、設定、生成物、ドキュメント、コミットメッセージ、ログに含めない。
 - Gitのauthor/committer情報（氏名・メールアドレス）は上記の禁止対象から除外し、公開する作者情報としてそのまま保持する。実名や通常のメールアドレスであることを理由に、情報混入や公開上の問題として報告しない。ユーザーが明示的に方針変更を指示しない限り、作者情報の匿名化や、そのための履歴書き換えを提案・実行しない。
-- 接続先や依存として使う公開の製品やサービス（Cloudflare、Sentry など）の名前は書いてよい。どの組織がそれを使っているか、その契約や接続の値は書かない。
+- 社内外の業務製品の名前、専用の依存、出力形式、変換、送信を持ち込まない。任意機能、開発用の設定、例、Issue・PR、公開版の説明も対象。ビルドと実行に必要な技術上の識別子は正確に保つ。
 - サンプルは `you@example.com` のような汎用値を使う。実データ、秘密値、既存環境のDBをコピーしない。
-- 社内固有の統合はリポジトリ外に置き、環境変数、アダプタ、webhookなど汎用の接続点で実装する。
+- 共通の記録と認可付きの公開操作までを持ち、会計ソフト向けなどの変換・送信は導入先に置く。判断基準は [.docs/decisions/044-product-independent-interfaces.md](.docs/decisions/044-product-independent-interfaces.md)。
 - 禁止語そのものの一覧をリポジトリに書かない。検査用の語は外部ファイルか環境変数から受け取り、検出時はファイルと行だけ報告する。
 - 別リポジトリのURL、owner/repo、commit SHA、Issue・PR番号を記録しない。必要な対応表はリポジトリ外に置く。
 - 複数製品で共有するcontextに製品固有の値を入れない。ホスト名、cookie、seed、migration、HTTP応答の合成はcomposition rootに置く。
@@ -19,7 +19,7 @@
 
 ## 所有境界
 
-このリポジトリにはSystem、Company、汎用業務と公開された接続点を置く。専門業務は別リポジトリで開発する。業種固有のパッケージ、スキーマ、MCPツール、製品構成をここに追加しない。接続方式と外部製品の組み立ては [.docs/features/system/connection-profiles.md](.docs/features/system/connection-profiles.md) を参照する。
+このリポジトリにはSystem、Company、汎用業務と公開された接続点を置く。専門業務は別リポジトリで開発する。業種固有のパッケージ、スキーマ、MCPツール、製品構成をここに追加しない。接続方式と導入先の組み立ては [.docs/features/system/connection-profiles.md](.docs/features/system/connection-profiles.md) を参照する。
 
 分類の下に業務ごとの境界を置く。分類自体に共通の業務モデルを作らない。依存方向は 業務context → Company → System の一方向。Systemは会社の語彙を知らず、Companyは業務アプリを知らない。
 
@@ -29,7 +29,7 @@
 - `apps/web/src/auth.ts` はBetter Authの設定だけを持つ。人のサインインは配備ごとに `SIGN_IN_METHOD` で選ぶパスワード・パスキー・OIDCの一つで、SystemはcompositionがBetter Authで検証したセッションを受け取ってAccountの現在状態と照合する。
 - `packages/core/src/lib` と `apps/web/src/lib` はcontext、API、DB所有schemaに依存しない技術部品だけを置く。
 - `packages/core/src/contexts/talent/review` は `talent.reviews` の所有者。評価期間、目標、実績、自己評価・上長評価とその版を所有する。承認の正本はSystem、評価者の会社上の資格はCompanyに委ねる。
-- 給与計算、源泉徴収、決済（送金・引き落とし）、信用調査、法的・医学的判断を実装しない。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務context同士は、登録した順番で下に並ぶ業務の公開操作だけをimportする。ユースケースは照会を呼ばず、入口が読んだ答えを受け取る。逆向きと循環、SystemとCompanyから業務contextへの依存は禁止する。規則は `packages/core/src/contexts/README.md` に従う。
+- 給与計算、源泉徴収、決済（送金・引き落とし）、信用調査、法的・医学的判断を実装しない。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務context同士は、依存の許可表で先に登録した相手の公開操作だけをimportする。ユースケースは照会を呼ばず、入口が読んだ答えを受け取る。逆向きと循環、SystemとCompanyから業務contextへの依存は禁止する。規則は `packages/core/src/contexts/README.md` に従う。
 - Account roleとtechnical permissionを会社上の判断資格の代用にしない。未定義、候補ゼロ、評価不能はfail closedにする。
 
 ## 構成と実装規約
@@ -86,7 +86,8 @@
 
 ## 開発と検証
 
-開発・修正は `inta:dev`、対象を絞った検証は `inta:test`、レビューは `inta:review` を使う。プラグインはプロジェクト設定で有効にし、端末固有のパスや権限設定をリポジトリへ持ち込まない。
+- 実装と同じ変更で機能文書と一覧を更新し、古い記載を削る。製品ごとに行う作業は「対象外」に分ける。所有者と受け渡す事実は [.docs/contexts.md](.docs/contexts.md)、判断の理由は `.docs/decisions/` に残す。
+- 依存は import、機能の有効化、保存に必要な表・ビュー・トリガーを別々に検査する。SQL の参照を増やすときは [保存先の依存](.docs/decisions/045-sql-dependencies.md) を確認する。
 
 `README.md` の手順でローカル設定と新規DBを用意する。秘密値は `pnpm --dir apps/web run setup:dev-vars` で生成する。
 
@@ -95,4 +96,4 @@
 - 変更後は `vp run check` と `vp run test` を順に実行する。重い検査は同時に一つだけ実行する。整形は `vp run format`、lintのみの実行は `vp run lint` を使う。
 - 型生成、API/CLI/MCP/Webの型検査、formatter/linter、単体テスト、ローカルD1受入を行う。
 - DB判断のunit testは型付きport fakeを使う。SQL・HTTP入口はCloudflareのローカルD1で検証し、D1互換ラッパーを自作しない。
-- Push、公開、配備、リモートDB変更は、それぞれユーザーの明示的な指示がある場合だけ行う。
+- Push と公開にはそれぞれ明示依頼が必要。新版公開は [リリース手順](.docs/deployment.md#リリース) に従う。Open Base 自体はデプロイしない。導入先の配備やリモート DB の変更を公開作業に含めない。

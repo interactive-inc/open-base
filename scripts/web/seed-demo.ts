@@ -8,7 +8,7 @@ import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domai
  * 通常のセットアップでは使わない。明示的に実行したときだけ、会社、組織、従業員、
  * 申請の例と、閲覧専用roleを持つデモAccountを作る。
  *
- * サインインはパスキーだけなので、このscriptはサインインしない。先に次を済ませる。
+ * このデモはパスキー方式を想定し、スクリプトではサインインしない。先に次を済ませる。
  * 1. `base bootstrap` で初期rootを作り、表示された招待URLでパスキーを登録する。
  * 2. ブラウザでサインインし直し、そのセッションtokenを DEMO_ADMIN_TOKEN、
  *    直後に発行した再認証tokenを DEMO_STEP_UP_TOKEN に設定する（再認証tokenは5分で切れる）。
