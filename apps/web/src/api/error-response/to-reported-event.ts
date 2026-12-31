@@ -1,3 +1,4 @@
+import { findDatabaseFailureKind } from "@open-base/core/lib/d1/find-database-failure-kind"
 import { WorkerErrorReporting } from "@open-base/core/lib/worker-error-reporting"
 import { describeError } from "@/api/error-response/describe-error"
 import type { ErrorEvent, EventHint } from "@sentry/cloudflare"
@@ -13,6 +14,7 @@ const TAGS = ["kind", "operation", "method", "route", "status", "request_id", "s
  */
 export function toReportedEvent(event: ErrorEvent, hint: EventHint): ErrorEvent {
   const original = hint.originalException
+  const failure = findDatabaseFailureKind(original)
   // SDK は原因を先頭に、投げた例外を末尾に並べる。
   const chain = original instanceof Error ? describeError(original).toReversed() : []
   const values = event.exception?.values ?? []
@@ -28,9 +30,12 @@ export function toReportedEvent(event: ErrorEvent, hint: EventHint): ErrorEvent 
     // 指定が無いと、収集先が送信元のIPアドレスを利用者として補う。
     sdk: { ...event.sdk, settings: { infer_ip: "never" } },
     debug_meta: event.debug_meta,
-    tags: Object.fromEntries(
-      TAGS.flatMap((tag) => (event.tags?.[tag] === undefined ? [] : [[tag, event.tags[tag]]])),
-    ),
+    tags: {
+      ...Object.fromEntries(
+        TAGS.flatMap((tag) => (event.tags?.[tag] === undefined ? [] : [[tag, event.tags[tag]]])),
+      ),
+      ...(failure === null ? {} : { d1_failure: failure }),
+    },
     exception: {
       values: values.map((exception, index) => {
         const description = chain[index + offset]
