@@ -1,4 +1,6 @@
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
+import { captureMethod } from "@tests/capture-method"
+import { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import type { z } from "zod"
 import type { fileLinkSchema } from "@/api/http/knowledge/file-link.schema"
 import { campaignOf } from "@open-base/core/marketing/campaign/test/campaign.test-support"
@@ -57,10 +59,11 @@ async function setup(permissions: string[], features = "all") {
     return { status: response.status, ...((await response.json()) as Json) }
   }
 
-  const upload = (content: string, owner = person) =>
+  const upload = (content: string, owner = person, contentType?: string) =>
     storage.store(db, {
       ownerAccountId: owner.accountId,
-      name: "proposal.pdf",
+      name: contentType ? "proposal.txt" : "proposal.pdf",
+      contentType,
       content,
       at: fixture.at,
     })
@@ -270,6 +273,41 @@ test("付いた記録のどれか一つを読める人だけが読め、見え�
     }
   }
 })
+
+test.each(["PUT", "DELETE"] as const)(
+  "ファイルの付け外し %s で本人確認後に元の記録を読む権限が失効したら、見えないファイルとして扱う",
+  async (method) => {
+    const { db, colleague, organizationOf, recordOf, saved, linkTo, list, audits } =
+      await setup(both)
+    const contact = await recordOf("person")
+    const customer = await organizationOf()
+    const file = await saved([contact])
+    const writer = await colleague(2, ["organization:read", "organization:write", "person:read"])
+    const execute = captureMethod(EmployedActorAuthorization.prototype, "execute")
+    const changed = vi
+      .spyOn(EmployedActorAuthorization.prototype, "execute")
+      .mockImplementationOnce(async function (this: EmployedActorAuthorization, props) {
+        await db
+          .prepare(
+            `DELETE FROM system_iam_role_permissions WHERE permission_key = 'person:read'
+             AND role_id IN (SELECT role_id FROM system_role_bindings WHERE account_id = ?)`,
+          )
+          .bind(writer.accountId)
+          .run()
+        return execute(this, props)
+      })
+    try {
+      expect(await linkTo(method, file.id, customer, { as: writer })).toEqual(
+        refused(404, "file_not_found"),
+      )
+    } finally {
+      changed.mockRestore()
+    }
+    expect((await list(`id=${file.id}`))[0]?.links).toMatchObject([contact])
+    expect(await audits("file.link.added")).toEqual([])
+    expect(await audits("file.link.removed")).toEqual([])
+  },
+)
 
 test("差し替えと消去は、付いた記録の全てを直せる人だけができ、付けると外すは、その記録を直せる人ができる", async () => {
   const { organizationOf, recordOf, saved, save, upload, linkTo, remove, colleague, list } =
@@ -613,5 +651,112 @@ test("ファイルが付いた記録は消せず、外すと消せる", async ()
     expect(JSON.stringify(await remove())).toMatch(/_referenced"/)
     expect(await linkTo("DELETE", file.id, link)).toMatchObject({ status: 200 })
     expect({ type, ...(await remove()) }).toMatchObject({ type, status: 200 })
+  }
+})
+
+test("制限を最新の版に付けると、読めない人には前の版と本体も見せず、明示するまで外さない", async () => {
+  const { organizationOf, recordOf, saved, list, answer, linkTo, save, colleague, audits } =
+    await setup(both)
+  const customer = await organizationOf()
+  const contact = await recordOf("person")
+  const file = await saved([customer, contact])
+  const reader = await colleague(2, ["organization:read", "organization:write"])
+  const editor = await colleague(3, ["organization:read", "organization:write", "person:read"])
+  const folder = "営業/見積"
+  const update = { ...file, expected_revision: 1, links: [], folder, visibility: "all" }
+  const key = crypto.randomUUID()
+  for (const request of [update, update]) {
+    expect(await save(request, { key })).toMatchObject({ status: 200, revision: 2 })
+  }
+  expect(await save({ ...update, visibility: "any" }, { key })).toMatchObject({ status: 409 })
+  for (const query of [`folder=${folder}`, "search=Proposal", `link=organization:${customer.id}`]) {
+    expect(await list(query, { as: reader })).toEqual([])
+    expect(await list(query, { as: editor })).toMatchObject([
+      { id: file.id, folder, visibility: "all" },
+    ])
+  }
+  for (const path of [
+    `?id=${file.id}&history=true`,
+    `/${file.id}/revisions/1/attachments/${file.attachment_id}`,
+  ]) {
+    expect(await answer(root + path, undefined, { as: reader })).toMatchObject(
+      refused(404, "file_not_found"),
+    )
+  }
+  expect(await audits("file.attachment.read")).toEqual([])
+  expect(await linkTo("DELETE", file.id, customer, { as: editor })).toMatchObject({ status: 404 })
+  expect(await save({ ...update, expected_revision: 2, visibility: undefined })).toMatchObject({
+    status: 409,
+  })
+  expect(await save({ ...update, expected_revision: 2, folder: undefined })).toMatchObject({
+    status: 409,
+  })
+  expect(
+    await save({ ...update, expected_revision: 2, folder: null, visibility: "any" }),
+  ).toMatchObject({ status: 200 })
+  expect(await list(`folder=${folder}`)).toEqual([])
+  expect(await list(`id=${file.id}&history=true`, { as: reader })).toHaveLength(3)
+})
+
+test("分類と付け先で本文を絞り、対象外は開かず、空の頁からも候補の数だけ先へ進む", async () => {
+  const { organizationOf, recordOf, answer, save, colleague, upload, saved, audits } =
+    await setup(both)
+  const customer = await organizationOf()
+  const contact = await recordOf("person")
+  const reader = await colleague(2, ["organization:read"])
+  const folder = "営業/配付"
+  const body = "Approved 秘密の依頼"
+  const put = async (id: string, content: string, visibility = "any") => {
+    const attachment = await upload(content, undefined, "text/plain; charset=utf-8")
+    const file = {
+      ...attachment,
+      id,
+      expected_revision: 0,
+      name: "配付資料",
+      folder,
+      visibility,
+      links: [customer, contact],
+    }
+    expect(await save(file)).toMatchObject({ status: 200 })
+    return file
+  }
+  const ids = Array.from({ length: 5 }, () => crypto.randomUUID()).sort()
+  await put(ids[0]!, body, "all")
+  await put(ids[1]!, "Other")
+  const hit = await put(ids[2]!, body)
+  await put(ids[3]!, "a".repeat(256 * 1024) + body)
+  await saved([customer], body)
+  const query = `${root}?folder=${folder}&content=approved&limit=1`
+  expect(await answer(query, undefined, { as: reader })).toMatchObject({
+    status: 200,
+    data: [],
+    next_offset: 1,
+  })
+  expect(await answer(query + "&offset=1", undefined, { as: reader })).toMatchObject({
+    status: 200,
+    data: [{ id: hit.id }],
+    next_offset: 2,
+  })
+  expect(await answer(query + "&offset=2", undefined, { as: reader })).toMatchObject({
+    status: 200,
+    data: [],
+    next_offset: null,
+  })
+  expect(
+    await answer(`${root}?link=organization:${customer.id}&content=秘密の依頼`, undefined, {
+      as: reader,
+    }),
+  ).toMatchObject({ status: 200, data: [{ id: hit.id }], next_offset: null })
+  const log = await audits("file.attachment.read")
+  expect(log).toHaveLength(4)
+  expect(JSON.stringify(log)).not.toMatch(/秘密の依頼|approved|配付/i)
+  for (const invalid of [
+    "content=秘密",
+    "folder=営業/../配付",
+    "folder=//",
+    "folder=営業/",
+    "folder=営業&content= ",
+  ]) {
+    expect((await answer(`${root}?${invalid}`)).status).toBe(400)
   }
 })

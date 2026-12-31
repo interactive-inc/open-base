@@ -490,3 +490,39 @@ test("監査には識別子と版だけを残し、残せなければ依頼を�
     await db.prepare("SELECT count(*) AS count FROM payment_request_revisions").first("count"),
   ).toBe(1)
 })
+
+test("分割の支払依頼は各回の期日と金額も承認し、二回目の期日でも絞れる", async () => {
+  const { requestOf, save, approve, submit, list } = await paymentRequestApi()
+  const installments = [
+    { due_on: "2027-10-30", amount_minor: 300 },
+    { due_on: "2027-11-30", amount_minor: 200 },
+  ]
+  const record = { ...(await requestOf()), amount_minor: 500, due_on: "2027-10-30", installments }
+  expect(await save({ ...record, amount_minor: 499 })).toMatchObject({ status: 400 })
+  expect(await save({ ...record, installments: [installments[1], installments[0]] })).toMatchObject(
+    { status: 400 },
+  )
+  expect(await save(record)).toMatchObject({ status: 200 })
+  expect(await list("due_scope=any&due_from=2027-11-01&due_by=2027-11-30")).toMatchObject([
+    { id: record.id, installments },
+  ])
+  expect(await list("due_scope=any&due_from=2027-11-01&due_by=2027-11-29")).toEqual([])
+  const saved = (await list())[0]!
+  expect(JSON.parse(String(saved.approval_payload!.payment_request_terms))).toMatchObject({
+    installments,
+  })
+  const approved = {
+    ...record,
+    expected_revision: 1,
+    status: "approved" as const,
+    application_number: await approve(await submit(record.id)),
+    reason: "Approved",
+  }
+  expect(
+    await save({
+      ...approved,
+      installments: [installments[0], { ...installments[1], due_on: "2027-12-01" }],
+    }),
+  ).toMatchObject({ status: 409 })
+  expect(await save(approved)).toMatchObject({ status: 200 })
+})

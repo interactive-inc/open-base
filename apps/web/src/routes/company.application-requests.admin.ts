@@ -1,3 +1,6 @@
+import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
+import { PayloadTooLargeError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
@@ -11,6 +14,8 @@ import { z } from "zod"
 import { zEmployeeId } from "@/api/http/company/employee-id.schema"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 
+const maxPageBytes = 900_000
+
 // @authorization permission - application:read:all保持者だけに限定する
 export const GET = factory.createHandlers(
   verifyBearer,
@@ -19,6 +24,7 @@ export const GET = factory.createHandlers(
     z.object({
       status: z.enum(["pending", "approved", "rejected"]).optional(),
       applicant_id: zEmployeeId.optional(),
+      include: z.literal("payload").optional(),
       template_code: z.string().optional(),
       from: z.string().optional(),
       to: z.string().optional(),
@@ -68,6 +74,18 @@ export const GET = factory.createHandlers(
     if (result instanceof Error) {
       throw new InternalError("failed to list applications", { cause: result })
     }
+    if (query.include) {
+      let bytes = 0
+      const encoder = new TextEncoder()
+      for (const proposal of result.proposals) {
+        bytes += encoder.encode(proposal.bodyJson).byteLength
+        if (bytes > maxPageBytes) {
+          throw toHttpException(
+            new PayloadTooLargeError("application_page_too_large", "application_page_too_large"),
+          )
+        }
+      }
+    }
     const participants = await resolveCompanyAccountParticipants(
       c,
       result.proposals.map((proposal) => proposal.createdByAccountId),
@@ -78,27 +96,39 @@ export const GET = factory.createHandlers(
     const participantByAccount = new Map(
       participants.map((participant) => [participant.accountId, participant]),
     )
-    return c.json(
-      zAppApplicationAdminList.parse({
-        data: result.proposals.map((proposal) => {
-          const participant = participantByAccount.get(proposal.createdByAccountId)
-          const state = new ApplicationStateValue({ proposal })
-          return {
-            id: proposal.number,
-            template_code: proposal.procedureKey,
-            template_name: proposal.title,
-            template_category: proposal.category,
-            applicant_id: participant?.employeeId ?? null,
-            applicant_name: participant?.employeeName ?? "",
-            applicant_dept_name: participant?.departmentName ?? null,
-            current_step: state.currentStep,
-            status: state.status,
-            created_at: proposal.createdAt.toISOString(),
-          }
-        }),
-        total: result.total,
+    const resultPage = zAppApplicationAdminList.parse({
+      data: result.proposals.map((proposal) => {
+        const participant = participantByAccount.get(proposal.createdByAccountId)
+        const state = new ApplicationStateValue({ proposal })
+        const payload = query.include ? parseJsonValue(proposal.bodyJson) : null
+        if (payload instanceof Error) {
+          throw new InternalError("failed to read application payload", { cause: payload })
+        }
+        return {
+          id: proposal.number,
+          ...(payload ? { payload: payload.value } : {}),
+          template_code: proposal.procedureKey,
+          template_name: proposal.title,
+          template_category: proposal.category,
+          applicant_id: participant?.employeeId ?? null,
+          applicant_name: participant?.employeeName ?? "",
+          applicant_dept_name: participant?.departmentName ?? null,
+          current_step: state.currentStep,
+          status: state.status,
+          created_at: proposal.createdAt.toISOString(),
+        }
       }),
-      200,
-    )
+      total: result.total,
+    })
+    if (query.include) {
+      const json = JSON.stringify(resultPage)
+      if (new TextEncoder().encode(json).length > maxPageBytes) {
+        throw toHttpException(
+          new PayloadTooLargeError("application_page_too_large", "application_page_too_large"),
+        )
+      }
+      return c.body(json, 200, { "Content-Type": "application/json; charset=UTF-8" })
+    }
+    return c.json(resultPage, 200)
   },
 )

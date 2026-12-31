@@ -26,7 +26,7 @@ const auditDisclosureCurrentPolicyResponseSchema = z.strictObject({
   policy: auditDisclosurePolicySchema.nullable(),
 })
 
-const at = new Date("2026-08-21T09:00:00.000Z")
+const at = new Date()
 const eventId = "00000000-0000-4000-8000-000000000010"
 /** role と割当の主キーは UUID のため、操作者ごとに決まった値を使う。 */
 const roleIds: Record<string, string> = {}
@@ -38,9 +38,9 @@ function bindingIdOf(id: string): string {
   return (bindingIds[id] ??= crypto.randomUUID())
 }
 
-async function fixture() {
+async function fixture(requestedAt = at) {
   const db = await createLocalD1Database()
-  const clock = { now: at }
+  const clock = { now: requestedAt }
   for (const id of [
     "282b84eb-787d-4655-a88b-c072960fc970",
     "f43d89f4-ac52-411f-828b-78838556ce92",
@@ -121,7 +121,7 @@ async function fixture() {
       .prepare(
         "INSERT INTO system_step_up_grants (id, account_id, token_hash, method, issued_at, expires_at) VALUES (?1, ?2, ?3, 'password', ?4, ?5)",
       )
-      .bind(crypto.randomUUID(), id, hash, at.getTime(), at.getTime() + 300000)
+      .bind(crypto.randomUUID(), id, hash, requestedAt.getTime(), requestedAt.getTime() + 300000)
       .run()
     return {
       authorization: `Bearer ${session.accessToken}`,
@@ -629,4 +629,37 @@ test("監査開示は別Accountと不在のfamilyを拒否し、sidのない資�
   }
 
   await fixtureContext.db.batch([...proof.assertions])
+})
+
+test("要求開始時に有効な再認証も、保存時点で期限が過ぎていたら設定を確定しない", async () => {
+  const f = await fixture(new Date(Date.now() - 310_000))
+  expect((await f.publish()).status).toBe(403)
+  expect(
+    await f.db
+      .prepare("SELECT count(*) AS count FROM system_audit_disclosure_policy_revisions")
+      .first("count"),
+  ).toBe(0)
+})
+
+test("設定の記録中に失効した場合は設定と成功監査をともに取り消す", async () => {
+  const f = await fixture()
+  await f.db
+    .prepare(`CREATE TRIGGER end_session AFTER INSERT ON system_audit_disclosure_policy_revisions
+    BEGIN UPDATE system_sessions SET revoked_at=created_at; END`)
+    .run()
+  expect((await f.publish()).status).toBe(403)
+  expect(
+    await f.db
+      .prepare("SELECT count(*) AS count FROM system_audit_disclosure_policy_revisions")
+      .first("count"),
+  ).toBe(0)
+  expect(
+    await f.db
+      .prepare(
+        "SELECT count(*) AS count FROM system_audit_events WHERE action='system.audit.disclosure.published'",
+      )
+      .first("count"),
+  ).toBe(0)
+  await f.db.prepare("DROP TRIGGER end_session").run()
+  expect((await f.publish()).status).toBe(201)
 })

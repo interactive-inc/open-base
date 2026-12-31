@@ -133,6 +133,8 @@ export type Bindings = {
   SHAREHOLDER_CERTIFICATES_ISSUED?: string
   // 請求書の交付と取消を判断する申請の手続き（`<key>@<revision>`）。未設定なら交付も取消もしない。
   INVOICE_APPROVAL_PROCEDURE?: string
+  // 設定時は入金、消込変更、返金と取消の各版に、本文を指定した別人の承認を求める。
+  INVOICE_PAYMENT_APPROVAL_PROCEDURE?: string
   // 請求と入金から仕訳の下書きを作るときの勘定科目（例: "receivable=130,revenue=400,tax=240,cash=100"）。
   // 未設定なら下書きを作らない。`journal` の機能が無効でも作らない。
   INVOICE_JOURNAL_ACCOUNTS?: string

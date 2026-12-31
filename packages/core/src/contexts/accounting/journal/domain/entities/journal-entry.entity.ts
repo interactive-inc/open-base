@@ -112,6 +112,8 @@ export class JournalEntryEntity {
       journal_record_revision: this.revision,
       journal_terms: JSON.stringify({
         entry_date: this.version.entry_date,
+        organization_id: this.version.organization_id,
+        fiscal_transfer: this.version.fiscal_transfer,
         description: this.version.description,
         total_minor: this.version.totalMinor,
         line_count: this.version.lines.length,

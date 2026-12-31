@@ -9,6 +9,7 @@ type Deps = Readonly<{
 type Props = Readonly<{
   deliveryId: string
   recipientAccountId: string
+  guard?: Parameters<NotificationDeliveryRepository["save"]>[1]
   dismissedAt: Date
 }>
 
@@ -25,6 +26,7 @@ export class DismissSystemNotification {
     const delivery = await this.deps.deliveryRepository.find(
       props.deliveryId,
       props.recipientAccountId,
+      props.guard,
     )
 
     if (delivery instanceof Error) {
@@ -37,6 +39,8 @@ export class DismissSystemNotification {
 
     const dismissed = delivery.dismiss(props.dismissedAt)
 
-    return dismissed instanceof Error ? dismissed : this.deps.deliveryRepository.save(dismissed)
+    return dismissed instanceof Error
+      ? dismissed
+      : this.deps.deliveryRepository.save(dismissed, props.guard)
   }
 }

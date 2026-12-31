@@ -9,6 +9,7 @@ type Props = Readonly<{
   quotationRevision: number
   /** 見積の承認の申請番号。値引きも単価の引き下げも無い見積を、承認を省いて受注したなら null。 */
   applicationNumber: number | null
+  contract?: OrderChangeValue["contract"]
   confirmationReference: string
   status: "confirmed" | "cancelled"
   reason: string
@@ -22,6 +23,7 @@ export class OrderEntity {
   readonly quotationId
   readonly quotationRevision
   readonly applicationNumber
+  readonly contract
   readonly confirmationReference
   readonly status
   readonly reason
@@ -33,6 +35,7 @@ export class OrderEntity {
     this.quotationId = props.quotationId
     this.quotationRevision = props.quotationRevision
     this.applicationNumber = props.applicationNumber
+    this.contract = props.contract ?? null
     this.confirmationReference = props.confirmationReference
     this.status = props.status
     this.reason = props.reason
@@ -58,6 +61,7 @@ export class OrderEntity {
       quotationId: change.quotationId,
       quotationRevision: change.quotationRevision,
       applicationNumber: change.applicationNumber,
+      contract: change.contract,
       confirmationReference: change.confirmationReference,
       status: "confirmed",
       reason: change.reason,
@@ -82,6 +86,7 @@ export class OrderEntity {
       quotationId: this.quotationId,
       quotationRevision: this.quotationRevision,
       applicationNumber: this.applicationNumber,
+      contract: this.contract,
       confirmationReference: this.confirmationReference,
       status: "cancelled",
       reason: change.reason,
@@ -105,6 +110,8 @@ export class OrderEntity {
       this.quotationId === change.quotationId &&
       this.quotationRevision === change.quotationRevision &&
       this.applicationNumber === change.applicationNumber &&
+      this.contract?.id === change.contract?.id &&
+      this.contract?.revision === change.contract?.revision &&
       this.confirmationReference === change.confirmationReference
     )
   }

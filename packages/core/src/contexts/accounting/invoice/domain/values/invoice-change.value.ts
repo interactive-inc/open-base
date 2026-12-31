@@ -36,6 +36,7 @@ type Props = Readonly<{
       transitional: Record<string, string> | null
     }
     order_line: number | null
+    order_start?: number | undefined
   }[]
   note: string | null
   status: "draft" | "voided" | "issued" | "discarded"
@@ -100,6 +101,7 @@ export class InvoiceChangeValue {
       amount_minor: InvoiceChangeValue.minor,
       tax: InvoiceChangeValue.lineTax,
       order_line: z.number().int().min(1).nullable(),
+      order_start: z.number().int().positive().optional(),
     })
     .refine(
       (line) =>
@@ -246,6 +248,7 @@ export class InvoiceChangeValue {
 
     return (
       kind &&
+      invoice.lines.every((line) => line.order_start === undefined || line.order_line !== null) &&
       (!invoice.billing_plan || invoice.kind === "invoice") &&
       (byOrder ? ordered.length > 0 : ordered.length === 0) &&
       new Set(ordered).size === ordered.length &&

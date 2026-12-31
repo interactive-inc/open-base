@@ -7,7 +7,11 @@ import type { SystemHTTPExceptionProps } from "@/api/http/system/errors"
 export function toAttachmentPreservationHttpFailure(
   cause: Error | "forbidden",
 ): SystemHTTPExceptionProps {
-  if (cause === "forbidden" || new AuthorizationRecheckFailureValue({ cause }).rejects("human")) {
+  if (
+    cause === "forbidden" ||
+    new AuthorizationRecheckFailureValue({ cause }).rejects("human") ||
+    new AuthorizationRecheckFailureValue({ cause }).rejects("read")
+  ) {
     return {
       status: 403,
       code: "forbidden",

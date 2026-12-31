@@ -230,7 +230,7 @@ test("請求は機能と権限を確かめ、取引先、消費税、受注、�
   expect(await order.text()).toContain("order_reference_forbidden")
 })
 
-test("登録番号の無い発行者と端数処理を決めていない発行者の請求書は作らない", async () => {
+test("登録のない課税事業者、期限切れ、端数処理未設定の請求書は作らない", async () => {
   const unregistered = await setup({ profile: { ...selfProfile, registrations: [] } })
   const missing = await unregistered.send("invoices", invoice())
   expect(missing.status).toBe(409)
@@ -250,6 +250,40 @@ test("登録番号の無い発行者と端数処理を決めていない発行�
   const rounding = await unset.send("invoices", invoice())
   expect(rounding.status).toBe(409)
   expect(await rounding.text()).toContain("invoice_tax_rounding_unset")
+})
+
+test("登録の履歴のない免税事業者は番号なしで申請して承認を受け、交付と消し込みができる", async () => {
+  const profile = { ...selfProfile, taxable: "exempt", registrations: [] }
+  const api = await setup({ profile })
+  const draft = invoice()
+  expect((await api.send("invoices", draft)).status).toBe(200)
+  const listed = await api.listed(draft.id)
+  expect(listed).toMatchObject({ issuer: { registration_number: null }, total_minor: 11000 })
+  expect(JSON.parse(String(listed.approval_payload!.invoice_terms))).toMatchObject({
+    qualified: false,
+  })
+  expect((await api.send("invoices", await api.issuing(draft))).status).toBe(200)
+  expect(await api.listed(draft.id)).toMatchObject({
+    status: "issued",
+    issuer: { registration_number: null },
+  })
+  expect(
+    (await api.send("payments", payment(11000, [{ invoice_id: draft.id, amount_minor: 11000 }])))
+      .status,
+  ).toBe(200)
+  expect(await api.receivables()).toEqual([])
+  expect(await api.receivables("?as_of=2027-04-09")).toEqual([])
+  expect(await api.receivables("?as_of=2027-04-10")).toMatchObject([{ outstanding_minor: 11000 }])
+  expect(await api.receivables("?as_of=2027-05-10")).toEqual([])
+  expect(await api.receivables("?recorded_through=2000-01-01T00:00:00.000Z")).toEqual([])
+  const unset = await setup({ profile: { ...profile, invoice_rounding: null } })
+  expect(await (await unset.send("invoices", invoice())).text()).toContain(
+    "invoice_tax_rounding_unset",
+  )
+  const missing = await setup({ profile: null })
+  expect(await (await missing.send("invoices", invoice())).text()).toContain(
+    "invoice_issuer_unregistered",
+  )
 })
 
 test("税率の混在する請求書は税率ごとに一回だけ端数処理し、取引の日付で税率を選び、税額を固定する", async () => {
@@ -494,6 +528,8 @@ test("返還の請求書は交付した元の請求書を指し、税率ごと�
     )
   const first = await issue(returning([line(3000)]))
   expect(first).toMatchObject({ kind: "return", total_minor: 3300, issue: { number: 2 } })
+  expect(await receivables("?as_of=2027-04-19")).toMatchObject([{ outstanding_minor: 16050 }])
+  expect(await receivables("?as_of=2027-04-20")).toMatchObject([{ outstanding_minor: 12750 }])
   const exceeding = await send("invoices", returning([line(7001)]))
   expect(exceeding.status).toBe(409)
   expect(await exceeding.text()).toContain("invoice_return_exceeds")
@@ -587,6 +623,96 @@ test("入金は一部の入金、払い過ぎ、複数の請求書への消し�
     change: { type: "reallocated" },
   }
   expect((await send("payments", changed)).status).toBe(409)
+})
+
+test("過払分だけを返金記録でき、変更や再利用は取消の後に限る", async () => {
+  const { send, read, issue } = await setup()
+  const draft = invoice([line(1000)])
+  await issue(draft)
+  const paid = payment(1200, [{ invoice_id: draft.id, amount_minor: 1100 }])
+  expect((await send("payments", paid)).status).toBe(200)
+  const refund = {
+    id: crypto.randomUUID(),
+    refunded_on: "2027-05-11",
+    amount_minor: 100,
+    method: "bank_transfer",
+    reference: "refund",
+    status: "active",
+  }
+  const payback = { ...paid, expected_revision: 1, change: { type: "refunded" }, refunds: [refund] }
+  expect(
+    (await send("payments", { ...payback, refunds: [{ ...refund, amount_minor: 101 }] })).status,
+  ).toBe(400)
+  expect(
+    (await send("payments", { ...payback, refunds: [{ ...refund, refunded_on: "2027-05-09" }] }))
+      .status,
+  ).toBe(400)
+  expect((await send("payments", { ...payback, allocations: [] })).status).toBe(409)
+  const key = crypto.randomUUID()
+  expect((await send("payments", payback, { key })).status).toBe(200)
+  expect((await send("payments", payback, { key })).status).toBe(200)
+  expect(await read("payments")).toMatchObject({
+    data: [{ unapplied_minor: 0, allocated_minor: 1100, refunds: [refund] }],
+  })
+  expect(
+    (
+      await send("payments", {
+        ...payback,
+        expected_revision: 2,
+        refunds: [],
+        change: { type: "reallocated" },
+      })
+    ).status,
+  ).toBe(409)
+  const cancel = {
+    ...payback,
+    expected_revision: 2,
+    change: { type: "refund_voided", refund_id: refund.id },
+    refunds: [{ ...refund, status: "voided" }],
+  }
+  expect(
+    (
+      await send("payments", {
+        ...cancel,
+        refunds: [{ ...refund, amount_minor: 1, status: "voided" }],
+      })
+    ).status,
+  ).toBe(409)
+  expect((await send("payments", cancel)).status).toBe(200)
+  expect(await read("payments")).toMatchObject({
+    data: [{ unapplied_minor: 100, allocated_minor: 1100, refunds: cancel.refunds }],
+  })
+})
+
+test("入金の承認を設定すると、本人が申請して別人が承認した本文と次の版だけを保存する", async () => {
+  const { send, read, review, fixture } = await setup()
+  Object.assign(fixture.context.env, { INVOICE_PAYMENT_APPROVAL_PROCEDURE: procedure })
+  const paid = payment(100, [])
+  expect((await send("payments", paid)).status).toBe(409)
+  const preview = await send("payments", { preview: paid })
+  expect(preview.status).toBe(200)
+  expect(await read("payments")).toMatchObject({ data: [] })
+  const payload = (await preview.json()) as { approval_payload: Json }
+  expect(payload.approval_payload).toMatchObject({
+    invoice_action: "payment_recorded",
+    invoice_record_id: paid.id,
+    invoice_record_revision: 1,
+  })
+  const application = await review.submit(payload.approval_payload)
+  const saved = { ...paid, approval: { type: "approved", application_number: application.id } }
+  expect((await send("payments", saved)).status).toBe(409)
+  await review.approve(application, 1)
+  await review.approve(application, 2)
+  expect((await send("payments", { ...saved, amount_minor: 101 })).status).toBe(409)
+  const key = crypto.randomUUID()
+  expect((await send("payments", saved, { key })).status).toBe(200)
+  expect((await send("payments", saved, { key })).status).toBe(200)
+  const next = { ...saved, expected_revision: 1, change: { type: "reallocated" } }
+  expect((await send("payments", next)).status).toBe(409)
+  expect((await send("payments", { ...next, approval: undefined })).status).toBe(409)
+  expect(await read("payments")).toMatchObject({
+    data: [{ approval: saved.approval, unapplied_minor: 100 }],
+  })
 })
 
 test("一件の入金を、100枚を超える請求書へ一度に消し込む", async () => {
@@ -1039,6 +1165,72 @@ test("交付と入金は仕訳の下書きを同じバッチで作り、締め�
   }
   expect((await send("payments", released)).status).toBe(200)
   expect(await drafts(paid.id)).toHaveLength(1)
+  const refunded = {
+    id: crypto.randomUUID(),
+    refunded_on: "2027-05-11",
+    amount_minor: 100,
+    status: "active",
+    method: "cash",
+    reference: null,
+  }
+  expect(
+    (
+      await send("payments", {
+        ...released,
+        expected_revision: 2,
+        change: { type: "refunded" },
+        refunds: [refunded],
+      })
+    ).status,
+  ).toBe(200)
+  expect(await drafts(paid.id + ":" + refunded.id)).toMatchObject([
+    {
+      source: { context: "invoice_refund", revision: 3 },
+      entry_date: "2027-05-11",
+      lines: [
+        { side: "credit", account_code: "100", amount_minor: 100 },
+        { side: "debit", account_code: "130", amount_minor: 100 },
+      ],
+    },
+  ])
+
+  const may = invoice([line(100)], { issued_on: "2027-05-01" })
+  await issue(may)
+  const [mayEntry] = await drafts(may.id)
+  const posted: Json = {
+    ...mayEntry,
+    expected_revision: 1,
+    status: "posted",
+    change: { type: "posted", application_number: await approvedEntry("entries", mayEntry!.id) },
+    reason: "Approved",
+  }
+  for (const key of ["total_minor", "prepared_by", "approval", "tax_result"]) {
+    delete posted[key]
+  }
+  const postedResult = await ledger("entries", posted)
+  expect(postedResult.status, await postedResult.clone().text()).toBe(200)
+  const cancelled = {
+    ...may,
+    expected_revision: 2,
+    status: "voided",
+    change: { type: "voided", application_number: await api.approved(may.id) },
+  }
+  const voidKey = crypto.randomUUID()
+  const response = await send("invoices", cancelled, { key: voidKey })
+  expect(response.status, await response.clone().text()).toBe(200)
+  expect((await send("invoices", cancelled, { key: voidKey })).status).toBe(200)
+  expect((await drafts(may.id)).filter((item) => item.corrects)).toMatchObject([
+    {
+      source: { context: "invoice_void", record_id: may.id, revision: 3 },
+      corrects: { kind: "reversal", entry_id: mayEntry!.id },
+      status: "draft",
+      lines: [
+        { side: "credit", account_code: "130", amount_minor: 110 },
+        { side: "debit", account_code: "400", amount_minor: 100 },
+        { side: "debit", account_code: "240", amount_minor: 10 },
+      ],
+    },
+  ])
   const broken = await setup({
     features: "counterparty,organization,tax,invoice,journal",
     accounts: "receivable=130",

@@ -1,4 +1,5 @@
 /** /system/notifications/unread-count */
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import { SystemNotificationUnavailableError } from "@/api/http/system/errors"
 import { NotificationInbox } from "@open-base/core/system/notification/interface/queries/notification-inbox"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
@@ -13,5 +14,6 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     throw new SystemNotificationUnavailableError()
   }
 
+  await new SystemOperationGuard(context).check(null)
   return context.json({ unread_count: unreadCount }, 200)
 })

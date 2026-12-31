@@ -63,6 +63,10 @@ export const zAppApplication = z.object({
   status: z.enum(["pending", "approved", "rejected", "withdrawn"]),
   current_step: z.string().nullable(),
   payload: z.unknown(),
+  evidence: z
+    .array(z.object({ attachment_id: z.string(), file_name: z.string(), content_type: z.string() }))
+    .nullable()
+    .default(null),
   created_at: z.string(),
   /** 承認/却下の履歴。古い順。POST /application-requests の直後は空配列で返す。 */
   approvals: z.array(zAppApplicationApproval).default([]),

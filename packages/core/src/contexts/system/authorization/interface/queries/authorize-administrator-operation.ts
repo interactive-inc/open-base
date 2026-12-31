@@ -1,10 +1,16 @@
+import { exists } from "drizzle-orm"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { abortUnless } from "@open-base/core/lib/database/abort-unless"
+import { ReadUsedStepUpGrant } from "@open-base/core/system/identity/interface/queries/read-used-step-up-grant"
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { sql } from "drizzle-orm"
-import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
 
 type Props = Readonly<{
+  /** HTTP は必ず渡す。本人確認を自分で行う従来の内部呼び出しは省略できる。 */
+  authentication?: SystemReadAuthentication | undefined
   accountId: string
   tokenVersion: number
   sessionFamilyId: string | null
@@ -30,8 +36,28 @@ export class AuthorizeAdministratorOperation {
       return proof
     }
 
+    const assertions = [...proof.assertions]
+
+    if ("authentication" in props) {
+      if (
+        !props.authentication ||
+        props.authentication.accountId !== props.accountId ||
+        props.authentication.tokenVersion !== props.tokenVersion ||
+        props.authentication.sessionFamilyId !== props.sessionFamilyId
+      ) {
+        return "forbidden" as const
+      }
+
+      assertions.push(
+        new AuthorizeSystemRead(this.c).prepareActive({
+          authentication: props.authentication,
+          at: props.now,
+        }),
+      )
+    }
+
     if (props.stepUpToken === null) {
-      return proof.assertions
+      return assertions
     }
 
     const hash = await new SystemSecretValue({ value: props.stepUpToken }).hash()
@@ -40,15 +66,23 @@ export class AuthorizeAdministratorOperation {
       return hash
     }
 
-    return [
-      ...proof.assertions,
+    assertions.push(
       toD1Statement(
         this.c.env.DB,
-        sql`SELECT CASE WHEN EXISTS (
-    SELECT 1 FROM system_step_up_grants WHERE account_id = ${props.accountId} AND token_hash = ${hash}
-      AND issued_at <= ${props.now.getTime()} AND expires_at > ${props.now.getTime()} AND revoked_at IS NULL AND last_used_at <= ${props.now.getTime()}
-    ) THEN 1 ELSE json_extract('{}', 'system_human_authorization_changed') END`,
+        abortUnless({
+          database: this.c.var.database,
+          condition: exists(
+            new ReadUsedStepUpGrant(this.c).current({
+              accountId: props.accountId,
+              tokenHash: hash,
+              at: props.now,
+            }),
+          ),
+          reason: "system_human_authorization_changed",
+        }),
       ),
-    ]
+    )
+
+    return assertions
   }
 }

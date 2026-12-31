@@ -20,7 +20,7 @@ export class EmployedActorAuditAdapter {
     const append = new SystemAuditWriter(this.c)
 
     return {
-      disclose: async (target, records) => {
+      disclose: async (target, records, guards = []) => {
         const event = SystemAuditEventValue.create(this.c.var.uuid(), {
           actorAccountId: props.accountId,
           action: `${target}.records.read`,
@@ -40,7 +40,7 @@ export class EmployedActorAuditAdapter {
         }
 
         try {
-          await this.c.env.DB.batch([...props.guards, ...append.prepareAppend(event)])
+          await this.c.env.DB.batch([...props.guards, ...guards, ...append.prepareAppend(event)])
         } catch {
           throw new UnavailableError("disclosure_unavailable", "disclosure_unavailable")
         }

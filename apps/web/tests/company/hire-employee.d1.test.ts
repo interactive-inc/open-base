@@ -221,6 +221,12 @@ async function createRegistrationApi(permissions: string[] = []) {
   return { ...api, department, register }
 }
 
+test("入社日が先の登録は開始前を返す", async () => {
+  const api = await createRegistrationApi()
+  const response = await api.register({ hire_on: "2099-01-01" })
+  expect(await response.json()).toMatchObject({ status: "scheduled" })
+})
+
 test("部署か上長が見つからない登録は、理由を付けて409で断る", async () => {
   const api = await createRegistrationApi()
   const department = await api.register({ department_code: "MISSING" })

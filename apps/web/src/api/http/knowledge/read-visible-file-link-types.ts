@@ -8,16 +8,23 @@ import { ReadFileLinkTypes } from "@open-base/core/knowledge/file/interface/quer
  * ファイルが付いている記録の種類（`all`）と、そのうち読める種類（`visible`）。読める種類が一つも無いファイルは、無いファイルと
  * 同じ404で断る。
  */
-export async function readVisibleFileLinkTypes(c: Context<HonoEnv>, fileId: string) {
-  const all = await new ReadFileLinkTypes(c).execute({ fileId })
-
-  const visible = permittedFileLinkTypes(c, c.var.permissions, "read").filter((type) =>
-    all.includes(type),
-  )
+export async function readVisibleFileLinkTypes(
+  c: Context<HonoEnv>,
+  fileId: string,
+  writer?: Readonly<{ permissionKeys: ReadonlySet<string> }>,
+) {
+  // 付け外しでは、元の記録を読む権限と付け先を直す権限を同じ再認可の結果から取る。
+  const permitted = permittedFileLinkTypes(c, writer?.permissionKeys ?? c.var.permissions, "read")
+  const writable = writer ? permittedFileLinkTypes(c, writer.permissionKeys, "write") : []
+  const all = await new ReadFileLinkTypes(c).execute({
+    fileId,
+    visibleTypes: writer ? writable : permitted,
+  })
+  const visible = permitted.filter((type) => all.includes(type))
 
   if (visible.length === 0) {
     throw new HTTPException(404, { message: "file_not_found" })
   }
 
-  return { all, visible }
+  return { all, visible, writable }
 }

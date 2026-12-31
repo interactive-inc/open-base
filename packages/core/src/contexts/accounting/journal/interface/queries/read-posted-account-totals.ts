@@ -5,6 +5,7 @@ import { z } from "zod"
 import {
   journalAccountRevisions as accounts,
   journalLines as lines,
+  journalEntryRevisions as entries,
   journalPeriodRevisions as periods,
   journalPostings as postings,
 } from "@open-base/core/database/schema/accounting/journal"
@@ -14,7 +15,11 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const monthSchema = z.string().regex(/^(19|2\d)\d{2}-(0[1-9]|1[0-2])$/)
 
-type Props = Readonly<{ accountIds: readonly string[]; months: readonly string[] }>
+type Props = Readonly<{
+  organizationId?: string | undefined
+  accountIds: readonly string[]
+  months: readonly string[]
+}>
 
 export class ReadPostedAccountTotals {
   constructor(private readonly c: Context) {
@@ -24,8 +29,7 @@ export class ReadPostedAccountTotals {
   /**
    * 勘定科目と月ごとの、計上した仕訳の明細の借方と貸方の合計を返す。下書きと取り消した下書きは含めず、取消の仕訳は
    * 計上した仕訳として足す。取り消した科目は計上した明細を持たないので合計を返さない。科目の最新の版、指定の月のうち
-   * 締めてある月、最後に計上した仕訳の番号も、同じ一度の読み取りで返す。仕訳には組織の軸が無いので、会社全体の合計に
-   * なる。読んだ科目の版は監査に残す。識別子と月の一覧は一つのJSONの値で束縛し、件数によらず束縛の数は増えない。
+   * 締めてある月、最後に計上した仕訳の番号も、同じ一度の読み取りで返す。組織を指定したときは、その組織に帰属する計上済みの版だけを数える。読んだ科目の版は監査に残す。識別子と月の一覧は一つのJSONの値で束縛し、件数によらず束縛の数は増えない。
    */
   async execute(props: Props) {
     const ids = [...new Set(props.accountIds)]
@@ -48,6 +52,10 @@ export class ReadPostedAccountTotals {
           CAST(coalesce(sum(CASE l.side WHEN 'debit' THEN l.amount_minor END), 0) AS TEXT) AS debit,
           CAST(coalesce(sum(CASE l.side WHEN 'credit' THEN l.amount_minor END), 0) AS TEXT) AS credit
         FROM ${lines} l JOIN (${active}) account ON account.code = l.journal_account_code
+        JOIN ${postings} p ON p.entry_id = l.entry_id
+          JOIN ${entries} e ON e.record_id=p.entry_id AND e.revision=p.revision
+            AND json_type(e.snapshot_json,'$.fiscal_transfer') IS NULL
+            ${props.organizationId ? sql`AND json_extract(e.snapshot_json,'$.organization_id')=${props.organizationId}` : sql``}
         WHERE l.entry_date >= ${from} AND l.entry_date <= ${to}
           AND substr(l.entry_date, 1, 7) IN (SELECT value FROM json_each(${JSON.stringify(months)}))
         GROUP BY account.record_id, substr(l.entry_date, 1, 7)
@@ -96,6 +104,7 @@ export class ReadPostedAccountTotals {
     )
 
     return {
+      ...(props.organizationId && totals.length ? { organization_id: props.organizationId } : {}),
       accounts: found,
       closed_months: (closed?.results ?? []).map((row) => monthSchema.parse(row.month)),
       totals,

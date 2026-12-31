@@ -118,9 +118,11 @@ export class SystemAccountCatalogRepository {
     accountId: AccountIdValue["value"],
     now: Date,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
-  ): Promise<"created" | "conflict" | Error> {
+    guard?: D1PreparedStatement,
+  ): Promise<"created" | "conflict" | "forbidden" | Error> {
     try {
       const statements = [
+        ...(guard ? [guard] : []),
         toD1Statement(
           this.c.env.DB,
           accountChanges.registerAccount({ accountId: accountId, at: now.getTime() }),
@@ -134,6 +136,15 @@ export class SystemAccountCatalogRepository {
           }),
         ),
         ...auditStatements,
+        this.prepareSnapshotGuard({
+          id: accountId,
+          status: "active",
+          tokenVersion: 0,
+          createdAt: now,
+          updatedAt: now,
+          roleKeys: [],
+        }),
+        ...(guard ? [guard] : []),
       ]
 
       const executions = await this.c.env.DB.batch(statements)
@@ -144,7 +155,14 @@ export class SystemAccountCatalogRepository {
 
       return "created"
     } catch (caught) {
-      if (caught instanceof Error && caught.message.toLowerCase().includes("unique")) {
+      if (isAbortedByGuard(caught, "system_read_authorization_changed", "causes")) {
+        return "forbidden"
+      }
+
+      if (
+        isAbortedByGuard(caught, "system_account_status_conflict", "causes") ||
+        (caught instanceof Error && caught.message.toLowerCase().includes("unique"))
+      ) {
         return "conflict"
       }
 
@@ -158,7 +176,9 @@ export class SystemAccountCatalogRepository {
       expected: Pick<
         SystemAccountCatalogView,
         "id" | "status" | "tokenVersion" | "createdAt" | "updatedAt"
-      >
+      > &
+        Partial<Pick<SystemAccountCatalogView, "roleKeys">>
+      guard?: D1PreparedStatement
       status: "active" | "suspended" | "locked"
       now: Date
       auditStatements: ReadonlyArray<D1PreparedStatement>
@@ -186,33 +206,41 @@ export class SystemAccountCatalogRepository {
       return changed
     }
 
-    if (changed.tokenVersion === target.tokenVersion) {
-      return "unchanged"
-    }
-
     try {
+      const guards = input.guard ? [input.guard] : []
+      const unchanged = changed.tokenVersion === target.tokenVersion
+
+      const writes = unchanged
+        ? []
+        : [
+            toD1Statement(
+              this.c.env.DB,
+              accountChanges.changeAccountStatus({
+                accountId: target.id,
+                status: changed.status,
+                tokenVersion: changed.tokenVersion,
+                updatedAt: changed.updatedAt.getTime(),
+                previous: {
+                  status: target.status,
+                  tokenVersion: target.tokenVersion,
+                  updatedAt: target.updatedAt.getTime(),
+                },
+              }),
+            ),
+            toD1Statement(
+              this.c.env.DB,
+              sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('{}', 'system_account_status_conflict') END AS ok`,
+            ),
+            this.prepareLastRootGuard(),
+            ...input.auditStatements,
+          ]
+
       const statements = [
+        ...guards,
         this.prepareActorAccountGuard(input.actorAccountId, target.id),
-        toD1Statement(
-          this.c.env.DB,
-          accountChanges.changeAccountStatus({
-            accountId: target.id,
-            status: changed.status,
-            tokenVersion: changed.tokenVersion,
-            updatedAt: changed.updatedAt.getTime(),
-            previous: {
-              status: target.status,
-              tokenVersion: target.tokenVersion,
-              updatedAt: target.updatedAt.getTime(),
-            },
-          }),
-        ),
-        toD1Statement(
-          this.c.env.DB,
-          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('{}', 'system_account_status_conflict') END AS ok`,
-        ),
-        this.prepareLastRootGuard(),
-        ...input.auditStatements,
+        ...writes,
+        this.prepareSnapshotGuard({ ...target, ...changed }),
+        ...guards,
       ]
 
       const executions = await this.c.env.DB.batch(statements)
@@ -221,9 +249,13 @@ export class SystemAccountCatalogRepository {
         return new Error("System AccountEntity status batch did not succeed")
       }
 
-      return "updated"
+      return unchanged ? "unchanged" : "updated"
     } catch (caught) {
-      if (caught instanceof Error && caught.message.includes("system_account_status_conflict")) {
+      if (isAbortedByGuard(caught, "system_read_authorization_changed", "causes")) {
+        return "forbidden"
+      }
+
+      if (isAbortedByGuard(caught, "system_account_status_conflict", "causes")) {
         return "conflict"
       }
 
@@ -237,6 +269,32 @@ export class SystemAccountCatalogRepository {
 
       return caught instanceof Error ? caught : new Error("failed to update System AccountEntity")
     }
+  }
+
+  /** 返す版と直接付与の一覧を確定時点で照合する。保存後の別の変更を応答へ混ぜない。 */
+  private prepareSnapshotGuard(
+    expected: Omit<SystemAccountCatalogView, "roleKeys"> &
+      Partial<Pick<SystemAccountCatalogView, "roleKeys">>,
+  ): D1PreparedStatement {
+    const roles =
+      expected.roleKeys === undefined
+        ? sql`1`
+        : sql`(
+      SELECT json_group_array(role_key) FROM (
+        SELECT role.key AS role_key FROM system_role_bindings binding
+        JOIN system_iam_roles role ON role.id = binding.role_id
+        WHERE binding.account_id = ${expected.id} AND binding.revoked_at IS NULL ORDER BY role.key
+      )
+    ) = ${JSON.stringify(expected.roleKeys)}`
+
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN EXISTS (
+      SELECT 1 FROM system_accounts WHERE id=${expected.id} AND status=${expected.status}
+        AND token_version=${expected.tokenVersion} AND created_at=${expected.createdAt.getTime()}
+        AND updated_at=${expected.updatedAt.getTime()} AND closed_at IS NULL AND ${roles}
+      ) THEN 1 ELSE json_extract('{}','system_account_status_conflict') END`,
+    )
   }
 
   private prepareActorAccountGuard(

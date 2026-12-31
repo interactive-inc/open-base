@@ -11,6 +11,8 @@ const change = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("recorded") }),
   z.strictObject({ type: z.literal("reallocated") }),
   z.strictObject({ type: z.literal("voided") }),
+  z.strictObject({ type: z.literal("refunded") }),
+  z.strictObject({ type: z.literal("refund_voided"), refund_id: z.uuid().lowercase() }),
 ])
 
 export const invoicePaymentInputSchema = z
@@ -29,6 +31,24 @@ export const invoicePaymentInputSchema = z
     allocations: z.array(
       z.strictObject({ invoice_id: z.uuid().lowercase(), amount_minor: positiveMinor }),
     ),
+    refunds: z
+      .array(
+        z.strictObject({
+          id: z.uuid().lowercase(),
+          refunded_on: date,
+          amount_minor: positiveMinor,
+          method: z.enum(["bank_transfer", "cash", "other"]),
+          reference: text.nullable(),
+          status: z.enum(["active", "voided"]),
+        }),
+      )
+      .optional(),
+    approval: z
+      .strictObject({
+        type: z.literal("approved"),
+        application_number: z.number().int().positive(),
+      })
+      .optional(),
     status: z.enum(["active", "voided"]),
     change,
     reason: note,

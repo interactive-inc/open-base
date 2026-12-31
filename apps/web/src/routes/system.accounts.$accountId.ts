@@ -1,4 +1,5 @@
 /** /system/accounts/:accountId */
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
@@ -32,6 +33,7 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   if (account instanceof Error) {
     throw new SystemAccountUnavailableError()
   }
+  await new SystemOperationGuard(context).check("iam:read")
   if (account === null) {
     throw new SystemAccountNotFoundError()
   }
@@ -72,19 +74,6 @@ export const PATCH = systemFactory.createHandlers(
       throw new SystemAccountNotFoundError()
     }
     const body = context.req.valid("json")
-    if (before.status === body.status) {
-      return context.json(
-        {
-          id: before.id,
-          status: before.status,
-          token_version: before.tokenVersion,
-          role_keys: before.roleKeys,
-          created_at: before.createdAt.toISOString(),
-          updated_at: before.updatedAt.toISOString(),
-        },
-        200,
-      )
-    }
     const now = context.var.now()
     if (!Number.isSafeInteger(now.getTime())) {
       throw new SystemAccountUnavailableError()
@@ -123,6 +112,7 @@ export const PATCH = systemFactory.createHandlers(
       expected: before,
       status: body.status,
       now,
+      guard: await new SystemOperationGuard(context).prepare("iam:write"),
       auditStatements,
     })
     if (update instanceof Error) {
@@ -138,19 +128,14 @@ export const PATCH = systemFactory.createHandlers(
       throw new SystemLastRootAccountError()
     }
 
-    const account = await repository.find(targetAccountId)
-    if (account === null || account instanceof Error) {
-      throw new SystemAccountUnavailableError()
-    }
-
     return context.json(
       {
-        id: account.id,
-        status: account.status,
-        token_version: account.tokenVersion,
-        role_keys: account.roleKeys,
-        created_at: account.createdAt.toISOString(),
-        updated_at: account.updatedAt.toISOString(),
+        id: before.id,
+        status: update === "updated" ? body.status : before.status,
+        token_version: update === "updated" ? before.tokenVersion + 1 : before.tokenVersion,
+        role_keys: before.roleKeys,
+        created_at: before.createdAt.toISOString(),
+        updated_at: (update === "updated" ? now : before.updatedAt).toISOString(),
       },
       200,
     )

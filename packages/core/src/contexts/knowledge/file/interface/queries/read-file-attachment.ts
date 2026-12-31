@@ -1,3 +1,4 @@
+import { FileAccessAdapter } from "@open-base/core/knowledge/file/infrastructure/adapters/file-access.adapter"
 import { fileRevisions as files } from "@open-base/core/database/schema/knowledge/file"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadLinkedAttachment } from "@open-base/core/system/attachment/interface/queries/read-linked-attachment"
@@ -10,6 +11,8 @@ type Props = Readonly<{
   fileId: string
   revision: number
   attachmentId: string
+  visibleTypes: ReadonlyArray<string>
+  latestOnly?: boolean
   /** 配備の保存先と鍵。 */
   storage: Readonly<{ env: Readonly<{ ATTACHMENTS?: R2Bucket; ATTACHMENT_KEKS?: string }> }>
   /** HTTP の `Range` の指定。 */
@@ -37,6 +40,15 @@ export class ReadFileAttachment {
         revision: props.revision,
         action: "file.attachment.read",
       },
+      guards: [
+        new FileAccessAdapter(this.c).readGuard(
+          props.fileId,
+          props.visibleTypes,
+          props.revision,
+          props.attachmentId,
+          props.latestOnly,
+        ),
+      ],
       storage: props.storage,
       range: props.range,
     })

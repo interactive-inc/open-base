@@ -15,7 +15,7 @@
     },
     {
       "routePrefix": "company.application-requests",
-      "participants": ["company", "system"],
+      "participants": ["accounting", "company", "system"],
       "routes": [
         "company.application-requests",
         "company.application-requests.$applicationRequest",
@@ -28,7 +28,7 @@
         "company.application-requests.me",
         "company.application-requests.workflow-repairs"
       ],
-      "reason": "System procedure workflowとCompanyの従業員資格・表示情報を申請wireへ合成する"
+      "reason": "申請の判断資格と判断履歴を組み合わせ、経費と支払依頼の証憑の名前は業務側が確認した版だけに添える"
     },
     {
       "routePrefix": "company.application-templates",

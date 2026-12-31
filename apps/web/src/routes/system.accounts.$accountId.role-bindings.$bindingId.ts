@@ -1,4 +1,5 @@
 /** /system/accounts/:accountId/role-bindings/:bindingId */
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
@@ -82,6 +83,7 @@ export const DELETE = systemFactory.createHandlers(
       binding,
       now,
       auditStatements,
+      await new SystemOperationGuard(context).prepare("iam:write"),
     )
     if (revocation instanceof Error) {
       throw new SystemIAMUnavailableError()

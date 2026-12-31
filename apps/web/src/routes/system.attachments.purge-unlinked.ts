@@ -7,6 +7,9 @@ import {
   SystemAttachmentPurgeUnavailableError,
   SystemForbiddenError,
 } from "@/api/http/system/errors"
+import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
+import { ForbiddenError } from "@open-base/core/lib/errors"
+import { withSystemAccess } from "@/api/http/system/with-system-access"
 import { systemFactory } from "@/api/http/system/system-factory"
 
 /**
@@ -29,16 +32,43 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
     )
   }
 
-  const attachments = new AttachmentRepository(context)
-  const purgeUnlinkedAttachments = new PurgeUnlinkedAttachments(context, {
+  const now = context.var.now()
+  const authentication = context.var.bearerReadAuthentication
+  if (!authentication || authentication.accountId !== context.var.userId) {
+    throw new SystemForbiddenError()
+  }
+  const authorizeRead = new AuthorizeSystemRead(context)
+  const proof = await authorizeRead.execute({ authentication, at: now })
+  if (proof instanceof Error) {
+    throw new SystemAttachmentPurgeUnavailableError(proof)
+  }
+  if (!proof?.permissionKeys.has("system:admin")) {
+    throw new SystemForbiddenError()
+  }
+  const guards = proof.assertions(now)
+  if (guards instanceof Error) {
+    throw new SystemAttachmentPurgeUnavailableError(guards)
+  }
+  const access = withSystemAccess(context, {
+    accountId: authentication.accountId,
+    guards,
+    now,
+    authorization: { required_permission_keys: ["system:admin"] },
+  })
+  const attachments = new AttachmentRepository(access)
+  const purgeUnlinkedAttachments = new PurgeUnlinkedAttachments(access, {
     attachments,
     objects: new AttachmentObjectAdapter(context),
   })
   const result = await purgeUnlinkedAttachments.execute({
     storage: context.env,
-    now: context.var.now(),
+    now,
+    actor: "administrator",
   })
 
+  if (result instanceof ForbiddenError) {
+    throw new SystemForbiddenError()
+  }
   if (result instanceof Error) {
     throw new SystemAttachmentPurgeUnavailableError(result)
   }

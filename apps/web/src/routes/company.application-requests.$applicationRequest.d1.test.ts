@@ -214,6 +214,13 @@ test("対応の無い申請者の申請も、全体の一覧に載り、判断�
 
   const list = await f.as(3, "admin")
   expect(list.status).toBe(200)
+  expect(((await list.clone().json()) as { data: unknown[] }).data[0]).not.toHaveProperty("payload")
+  const contents = await f.as(3, "admin?include=payload")
+  const detail = await f.as(3, String(f.application.id))
+  expect(await contents.json()).toMatchObject({
+    data: [{ payload: ((await detail.json()) as { payload: unknown }).payload }],
+  })
+  expect((await f.as(1, "admin?include=payload")).status).toBe(403)
   expect(await list.json()).toMatchObject({
     data: [{ id: f.application.id, applicant_id: null, applicant_name: "" }],
   })
@@ -712,6 +719,24 @@ const terms = {
   health_designation_revision: 1,
   health_terms: "terms",
 }
+
+test("申請の本文付き全社一覧ではバイト数の上限を超えたら分割して読める", async () => {
+  const { call, fixture } = await employedApiFixture("/", "health", ["application:read:all"])
+  const review = await prepareReview(fixture, call, "health_review")
+  const large = "例".repeat(80000)
+  for (let index = 0; index < 4; index++) {
+    await review.submit({ ...terms, health_terms: large + index })
+  }
+  const path = review.applications + "/admin"
+  expect((await call(path)).status).toBe(200)
+  expect((await call(path + "?include=payload")).status).toBe(413)
+  const page = await call(path + "?include=payload&limit=1")
+  expect(page.status).toBe(200)
+  expect(await page.json()).toMatchObject({
+    total: 4,
+    data: [{ payload: { health_terms: expect.stringContaining(large) } }],
+  })
+})
 
 async function setupOverlap() {
   const { call, fixture } = await employedApiFixture("/", "health", [], 0)

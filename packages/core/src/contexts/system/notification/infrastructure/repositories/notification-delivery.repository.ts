@@ -1,3 +1,5 @@
+import type { BatchStatement } from "@open-base/core/lib/database/batch-statement"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { systemNotificationDeliveries as deliveries } from "@open-base/core/database/schema/system/notification"
 import { NotFoundError, UnavailableError } from "@open-base/core/lib/errors"
@@ -5,7 +7,10 @@ import { NotificationDeliveryEntity } from "@open-base/core/system/notification/
 import { NotificationInboxAdapter } from "@open-base/core/system/notification/infrastructure/adapters/notification-inbox.adapter"
 import { and, eq, isNull, lte, sql } from "drizzle-orm"
 
+type DeliveryGuard = Readonly<{ accountId: string; statement: BatchStatement }>
+
 type ReadAllProps = Readonly<{
+  guard?: DeliveryGuard | undefined
   recipientAccountId: string
   readAt: Date
   visibleScopes?: ReadonlyArray<Readonly<{ type: string; id: string }>>
@@ -21,8 +26,13 @@ export class NotificationDeliveryRepository {
   async find(
     id: string,
     recipientAccountId: string,
+    guard?: DeliveryGuard,
   ): Promise<NotificationDeliveryEntity | null | UnavailableError> {
     try {
+      if (guard && guard.accountId !== recipientAccountId) {
+        return null
+      }
+
       const delivery = await this.stored(id, recipientAccountId).get()
 
       return delivery === undefined || delivery.dismissedAt !== null
@@ -39,28 +49,35 @@ export class NotificationDeliveryRepository {
    */
   async save(
     delivery: NotificationDeliveryEntity,
+    guard?: DeliveryGuard,
   ): Promise<NotificationDeliveryEntity | NotFoundError | UnavailableError> {
+    if (guard && guard.accountId !== delivery.recipientAccountId) {
+      return new NotFoundError("notification_not_found")
+    }
+
     const stored = this.stored(delivery.id, delivery.recipientAccountId)
 
     try {
-      const results = await this.c.var.database.batch([
-        this.c.var.database
-          .update(deliveries)
-          .set({
-            readAt: sql`coalesce(${deliveries.readAt}, ${delivery.readAt?.getTime() ?? null})`,
-            dismissedAt: delivery.dismissedAt,
-          })
-          .where(
-            and(
-              eq(deliveries.id, delivery.id),
-              isNull(deliveries.dismissedAt),
-              new NotificationInboxAdapter(this.c).owned(delivery.recipientAccountId),
-            ),
+      const update = this.c.var.database
+        .update(deliveries)
+        .set({
+          readAt: sql`coalesce(${deliveries.readAt}, ${delivery.readAt?.getTime() ?? null})`,
+          dismissedAt: delivery.dismissedAt,
+        })
+        .where(
+          and(
+            eq(deliveries.id, delivery.id),
+            isNull(deliveries.dismissedAt),
+            new NotificationInboxAdapter(this.c).owned(delivery.recipientAccountId),
           ),
-        stored,
-      ])
+        )
 
-      const saved = results[1][0]
+      const saved =
+        guard === undefined
+          ? (await this.c.var.database.batch([update, stored]))[1][0]
+          : (
+              await this.c.var.database.batch([guard.statement, update, stored, guard.statement])
+            )[2][0]
 
       if (saved !== undefined && delivery.isSavedAs(saved)) {
         return new NotificationDeliveryEntity(saved)
@@ -70,6 +87,10 @@ export class NotificationDeliveryRepository {
         ? new NotFoundError("notification_not_found")
         : new UnavailableError("notification_unavailable")
     } catch (cause) {
+      if (isAbortedByGuard(cause, "system_read_authorization_changed", "causes")) {
+        return new UnavailableError("notification_unavailable", undefined, { cause })
+      }
+
       const saved = await stored.get().catch(() => undefined)
 
       return saved !== undefined && delivery.isSavedAs(saved)
@@ -83,6 +104,10 @@ export class NotificationDeliveryRepository {
    * 残す。一件でも書けなければ全て取り消す。
    */
   async readAll(props: ReadAllProps): Promise<number | UnavailableError> {
+    if (props.guard && props.guard.accountId !== props.recipientAccountId) {
+      return new UnavailableError("notification_unavailable")
+    }
+
     const database = this.c.var.database
     // 配信は追記だけで消さないので、行の位置は届いた順に増える。`+` は、未読の索引の代わりに位置で探させないために付ける。
     const position = sql<number>`+${deliveries}.rowid`
@@ -106,18 +131,22 @@ export class NotificationDeliveryRepository {
 
       const target = and(unread, lte(position, last.position))
 
-      const results = await database.batch([
-        database.update(deliveries).set({ readAt: props.readAt }).where(target),
-        // D1 の `meta.changes` は、表に付いた trigger が書いた行も数えるので使わない。
-        database
-          .select({
-            updated: sql<number>`CASE WHEN EXISTS (SELECT 1 FROM ${deliveries} WHERE ${target})
-              THEN json_extract('{}', 'notification_read_incomplete') ELSE changes() END`,
-          })
-          .from(sql`(SELECT 1)`),
-      ])
+      const update = database.update(deliveries).set({ readAt: props.readAt }).where(target)
 
-      return results[1][0]?.updated ?? 0
+      // D1 の `meta.changes` は、表に付いた trigger が書いた行も数えるので使わない。
+      const count = database
+        .select({
+          updated: sql<number>`CASE WHEN EXISTS (SELECT 1 FROM ${deliveries} WHERE ${target})
+              THEN json_extract('{}', 'notification_read_incomplete') ELSE changes() END`,
+        })
+        .from(sql`(SELECT 1)`)
+
+      const result =
+        props.guard === undefined
+          ? (await database.batch([update, count]))[1]
+          : (await database.batch([props.guard.statement, update, count, props.guard.statement]))[2]
+
+      return result[0]?.updated ?? 0
     } catch (cause) {
       return new UnavailableError("notification_unavailable", undefined, { cause })
     }

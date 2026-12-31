@@ -8,7 +8,7 @@ type Props = Readonly<{ id: string; revision: number | undefined; asOf: string }
 
 /**
  * 確定した予算の版と、締めた月の計上した仕訳の実績を比べる。版を省くと最後に確定した版を使う。補正の下書きは
- * 比べない。会社全体でない予算と確定していない版は、仕訳を読む前に拒否する。保存はしない。
+ * 比べない。確定していない版は、仕訳を読む前に拒否する。保存はしない。
  */
 export class ReadBudgetVariance {
   constructor(
@@ -32,11 +32,10 @@ export class ReadBudgetVariance {
       return new ConflictError("budget_not_confirmed")
     }
 
-    if (found.chosen.version.scope.kind !== "company") {
-      return new ConflictError("budget_actuals_unattributed")
-    }
-
     const journal = await this.readPostedAccountTotals.execute({
+      ...(found.chosen.version.scope.kind === "organization"
+        ? { organizationId: found.chosen.version.scope.organization_id }
+        : {}),
       accountIds: [...new Set(found.chosen.version.lines.map((line) => line.account_id))],
       months: found.chosen.version.fiscal_year.months,
     })

@@ -84,7 +84,7 @@ export class LeaveEntity {
     }
 
     if (command.action === "correct") {
-      return this.status === "taken"
+      return this.status === "taken" && (!this.version.deduction || !!command.deduction)
     }
 
     if (command.action === "reschedule") {

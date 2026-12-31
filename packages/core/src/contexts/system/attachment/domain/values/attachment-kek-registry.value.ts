@@ -57,11 +57,11 @@ export class AttachmentKekRegistryValue {
     for (const entry of Object.entries(parsed)) {
       const version = Number(entry[0])
 
-      if (!Number.isSafeInteger(version) || version <= 0) {
+      if (!Number.isSafeInteger(version) || version <= 0 || String(version) !== entry[0]) {
         return new SystemAttachmentError(
           "validation",
           "attachment_kek_invalid",
-          "ATTACHMENT_KEKS のキーは 1 以上の整数にしてください",
+          "ATTACHMENT_KEKS のキーは先頭のゼロを含まない 1 以上の十進の整数にしてください",
         )
       }
 

@@ -1,3 +1,4 @@
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
@@ -39,6 +40,8 @@ export const GET = systemFactory.createHandlers(
       throw new SystemPrincipalUnavailableError(principal)
     }
     if (principal === null) {
+      await new SystemOperationGuard(context).check("iam:read")
+
       throw new SystemPrincipalNotFoundError()
     }
     const systemMachineCredentialRepository = new SystemMachineCredentialRepository(context)
@@ -47,6 +50,7 @@ export const GET = systemFactory.createHandlers(
       throw new SystemPrincipalUnavailableError(credentials)
     }
 
+    await new SystemOperationGuard(context).check("iam:read")
     return context.json({ credentials: credentials.map(systemMachineCredentialResponse) }, 200)
   },
 )
@@ -138,6 +142,7 @@ export const POST = systemFactory.createHandlers(
       context.var.userId,
       credential,
       auditStatements,
+      await new SystemOperationGuard(context).prepare("iam:write"),
     )
     if (creation instanceof Error) {
       throw new SystemPrincipalUnavailableError(creation)

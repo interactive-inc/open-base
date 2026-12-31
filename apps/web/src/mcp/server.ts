@@ -1,3 +1,4 @@
+import { resourceHistoryPath } from "@/api/http/company/resource-history-path"
 import { registerReviewTools } from "@/mcp/tools/reviews"
 import { registerCollectionTools } from "@/mcp/tools/collection"
 import { registerRoutineTools } from "@/mcp/tools/routine"
@@ -163,9 +164,15 @@ export function createToolServer(props: Props) {
     "Call a System or Company API endpoint using the current authenticated account. Mutations require explicit user intent; API authorization and validation apply. Application approve and reject are not accepted; use decision_url. Step-up grants and password changes are not accepted; a person runs `base step-up` in the CLI and passes the token as step_up_token.",
     {
       path: z
-        .string()
-        .regex(/^\/(system|company)(?:\/[A-Za-z0-9._~-]+)*$/)
-        .refine((path) => !path.split("/").some((segment) => segment === "." || segment === ".."))
+        .union([
+          z
+            .string()
+            .regex(/^\/(system|company)(?:\/[A-Za-z0-9._~-]+)*$/)
+            .refine(
+              (path) => !path.split("/").some((segment) => segment === "." || segment === ".."),
+            ),
+          resourceHistoryPath,
+        ])
         // 申請の承認・却下は人がブラウザーで行う。汎用の呼び出しからも送らない。
         .refine(
           (path) => !/^\/company\/application-requests\/[^/]+\/(approve|reject)$/.test(path),

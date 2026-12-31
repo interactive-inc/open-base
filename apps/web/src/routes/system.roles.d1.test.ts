@@ -11,7 +11,7 @@ import { GET as GET_MANY, POST } from "@/routes/system.roles"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
 
-const now = new Date("2026-01-01T00:00:00.000Z")
+const now = new Date()
 const rootAccountId = new AccountIdValue({ value: testAccountId("system-role-root") }).value
 
 describe("System Role HTTP", () => {

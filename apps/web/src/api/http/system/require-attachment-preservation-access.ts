@@ -14,6 +14,7 @@ export async function requireAttachmentPreservationAccess(
   const guards = await new AuthorizeAdministratorOperation(context).execute({
     accountId: context.var.userId,
     tokenVersion: context.var.accountTokenVersion,
+    authentication: context.var.bearerReadAuthentication,
     sessionFamilyId: context.var.accountSessionFamilyId ?? null,
     now: props.now,
     stepUpToken: props.stepUpToken,

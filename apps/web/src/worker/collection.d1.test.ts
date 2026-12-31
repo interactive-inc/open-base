@@ -389,6 +389,14 @@ test("公開した台帳をMCPから検索し貸出・再送・返却を行う",
     .bind(Date.now(), member.accountId, role)
     .run()
   expect(await failure(search())).toBe(true)
+  await DB.prepare(
+    "CREATE TRIGGER refuse_app_audit BEFORE INSERT ON system_audit_events WHEN NEW.action='apps.request' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END",
+  ).run()
+  try {
+    await expectRejected(search(), "503")
+  } finally {
+    await DB.prepare("DROP TRIGGER refuse_app_audit").run()
+  }
   expect(
     await DB.prepare(
       "SELECT count(*) AS n FROM system_audit_events WHERE actor_account_id=? AND action='apps.request' AND outcome='denied' AND json_extract(authorization_json,'$.channel')='mcp'",

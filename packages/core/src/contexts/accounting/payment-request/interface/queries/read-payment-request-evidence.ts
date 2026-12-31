@@ -5,6 +5,11 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadLinkedAttachment } from "@open-base/core/system/attachment/interface/queries/read-linked-attachment"
 import { AuthorizeSubmissionDecider } from "@open-base/core/system/workflow/interface/queries/authorize-submission-decider"
 
+type Reference = Pick<
+  Props,
+  "paymentRequestId" | "revision" | "applicationNumber" | "procedure"
+> & { version?: number }
+
 type Props = Readonly<{
   paymentRequestId: string
   revision: number
@@ -28,6 +33,36 @@ type Props = Readonly<{
 export class ReadPaymentRequestEvidence {
   constructor(private readonly c: Context) {
     Object.freeze(this)
+  }
+
+  /** 判断者に限り、申請と一致する版の証憑の書誌情報を、開示の監査と同じ時点で確かめて返す。 */
+  async describe(props: Reference & { version: number }) {
+    const request = await new PaymentRequestRepository(this.c).find(
+      props.paymentRequestId,
+      props.revision,
+    )
+
+    if (!request) {
+      return null
+    }
+
+    const guard = await this.authorizeDecider(request, props)
+
+    if (!guard || guard instanceof Error) {
+      return guard
+    }
+
+    await this.c.var.revisions.access.disclose(
+      "payment_request",
+      [{ id: props.paymentRequestId, revision: props.revision }],
+      [guard],
+    )
+
+    return request.version.evidence.map((item) => ({
+      attachment_id: item.attachment_id,
+      file_name: item.file_name,
+      content_type: item.content_type,
+    }))
   }
 
   async execute(props: Props) {
@@ -64,7 +99,7 @@ export class ReadPaymentRequestEvidence {
   }
 
   /** 版の承認か取り消しの申請を判断する人か。承認の申請は、依頼した本人が出したものに限る。 */
-  private async authorizeDecider(request: PaymentRequestEntity | null, props: Props) {
+  private async authorizeDecider(request: PaymentRequestEntity | null, props: Reference) {
     if (!request || props.applicationNumber === undefined) {
       return null
     }
@@ -82,6 +117,7 @@ export class ReadPaymentRequestEvidence {
 
     return new AuthorizeSubmissionDecider(this.c).execute({
       number: props.applicationNumber,
+      ...(props.version === undefined ? {} : { version: props.version }),
       procedure: props.procedure,
       payload,
       author: request.version.status === "draft" ? request.requestedBy : null,

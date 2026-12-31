@@ -257,6 +257,11 @@ test("期日の範囲、取引先、口座、同じ購買の依頼は、全件�
   // 期日の順に索引を読むので、並べ替えは同じ期日の中だけで済む。
   expect(due).not.toContain("USE TEMP B-TREE FOR ORDER BY")
 
+  const installments = await planOf(() =>
+    requests.list({ ...page, due_scope: "any", due_from: "2027-05-01" }, false),
+  )
+  expect(installments).toContain("USING INDEX payment_request_last_due")
+
   for (const run of [
     () => requests.list({ ...page, counterparty_id: counterpartyId, search: "Office" }, false),
     () => requests.isPurchaseTaken(new PaymentRequestChangeValue(request)),

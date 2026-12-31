@@ -6,7 +6,7 @@ type Ratio = { numerator: number; denominator: number }
 type Props = Readonly<{
   issuer: {
     name: string
-    registration_number: string
+    registration_number: string | null
     profile: { id: string; revision: number }
   }
   tax: {
@@ -87,12 +87,15 @@ export class InvoiceTaxingValue {
 
   private static readonly schema = z.strictObject({
     /**
-     * 適格請求書の発行者。自社の消費税の登録情報の名称と、交付の日に効力のある登録番号と、読んだ登録情報の版。
+     * 請求書の発行者。登録の履歴がない免税の自社には番号を付けない。自社の消費税の登録情報の名称と、交付の日に効力のある登録番号と、読んだ登録情報の版。
      * 交付の版では、登録情報の版が変わっていないことを保存の前に確かめる。
      */
     issuer: z.strictObject({
       name: z.string().trim().min(1).max(200),
-      registration_number: z.string().regex(/^T\d{13}$/),
+      registration_number: z
+        .string()
+        .regex(/^T\d{13}$/)
+        .nullable(),
       profile: z.strictObject({ id: z.uuid(), revision: z.number().int().min(1) }),
     }),
     tax: z.strictObject({

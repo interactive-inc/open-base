@@ -9,9 +9,9 @@ import { registerOpportunityStage } from "@tests/register-opportunity-stage"
 import { prepareReview } from "@tests/prepare-review"
 
 test("承認済み見積の受注を一度だけ記録し、発注根拠の差替えを拒否する", async () => {
-  const { subjectOf, call, fixture, db } = await employedApiFixture(
+  const { subjectOf, call, fixture, db, grant } = await employedApiFixture(
     "/",
-    "opportunity,activity,quotation,order,counterparty,organization,offering,project",
+    "opportunity,activity,quotation,order,counterparty,organization,offering,project,contract",
     [
       "opportunity:read",
       "opportunity:write",
@@ -94,7 +94,9 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
   ).json()
   const payload = quote.data[0]!.approval_payload
   const request = await submit(payload)
+  const contractId = crypto.randomUUID()
   const order = {
+    contract: { id: contractId, revision: 1 },
     id: crypto.randomUUID(),
     expected_revision: 0,
     quotation_id: draft.id,
@@ -107,6 +109,39 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
   const config = "quotation_review@1:JPY"
   const save = (body: unknown, key = crypto.randomUUID(), procedure = config) =>
     call("commerce/orders", body, key, undefined, procedure)
+  expect((await save(order)).status).toBe(403)
+  await grant("contract:read").run()
+  await grant("contract:write").run()
+  const agreement = {
+    id: contractId,
+    expected_revision: 0,
+    name: "Maintenance",
+    reference: "C-001",
+    counterparty_id: party.id,
+    counterparty_revision: 1,
+    counterparty_name: party.name,
+    counterparty_role: "customer",
+    owner_employee_id: null,
+    kind: "quasi_mandate",
+    consumer: false,
+    formation: "electronic",
+    concluded_on: "2026-03-20",
+    starts_on: "2026-04-01",
+    ends_on: "2030-03-31",
+    renewal: { type: "automatic", term_months: 12, notice_days: 30 },
+    termination_notice_days: 60,
+    pricing: { method: "recurring", currency: "JPY", amount_minor: 50000, interval: "monthly" },
+    pricing_note: null,
+    obligations: [],
+    terms: "Maintenance",
+    documents: [],
+    status: "active",
+    termination: null,
+    change: { type: "concluded" },
+    reason: "Signed",
+  }
+  const contracted = await call("commerce/contracts", agreement)
+  expect(contracted.status, await contracted.clone().text()).toBe(200)
   const upper = "0195E2A1-4C3F-7ABC-8DEF-0123456789AB"
   expect((await save({ ...order, id: upper })).status).toBe(400)
   expect((await save(order, upper)).status).toBe(400)
@@ -160,6 +195,8 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
   expect(await unqualified.text()).toContain("order_quotation_outdated")
   const restored = { ...lead, status: "active", expected_revision: 2 }
   expect((await call("commerce/opportunities", restored)).status).toBe(200)
+  const wrong = await save({ ...order, contract: { id: contractId, revision: 2 } })
+  expect(await wrong.text()).toContain("order_contract_unavailable")
   const key = crypto.randomUUID()
   for (let i = 0; i < 2; i++) {
     expect(await (await save(order, key)).json()).toMatchObject({ id: order.id, revision: 1 })
@@ -187,6 +224,7 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
     reason: "Deliver",
   }
   const confirmed = await call("commerce/orders?id=" + order.id)
+  expect(await confirmed.clone().json()).toMatchObject({ data: [{ contract: order.contract }] })
   expect(await confirmed.json()).toMatchObject({
     data: [
       { agreement: { customer_id: party.id, lines: draft.lines, total_minor: draft.total_minor } },

@@ -272,6 +272,36 @@ describe("届いた量が申告と違う", () => {
     ).toMatchObject({ kind: "validation", code: "attachment_byte_size_mismatch" })
   })
 
+  test.each(["停止", "拒否"])(
+    "申告量を超えたら、取消が%sしても完了を待たずに読取を解放する",
+    async (failure) => {
+      let cancelled = false
+      const source = new ReadableStream({
+        type: "bytes",
+        pull(controller) {
+          controller.enqueue(new Uint8Array(mebibyte))
+        },
+        cancel() {
+          cancelled = true
+          if (failure === "拒否") {
+            return Promise.reject(new Error("cancellation refused"))
+          }
+          return new Promise<void>(() => {})
+        },
+      })
+      expect(
+        await adapter.write({
+          attachment: await reserve(1),
+          storage: storageOf(new SystemAttachmentTestBucket()),
+          content: source,
+        }),
+      ).toMatchObject({ code: "attachment_byte_size_mismatch" })
+      expect(cancelled).toBe(true)
+      expect(source.locked).toBe(false)
+    },
+    5000,
+  )
+
   test("届く途中で切れた本体を残さない", async () => {
     const bucket = new SystemAttachmentTestBucket()
 

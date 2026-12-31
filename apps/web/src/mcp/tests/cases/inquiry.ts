@@ -63,6 +63,13 @@ const erasure = { inquiry_id: inquiryId, basis: "retention_expired" }
 
 export const inquiryCases: ToolCase[] = [
   {
+    tool: "support_inquiry_assignees",
+    args: { limit: 20 },
+    method: "GET",
+    path: "/support/inquiries/assignees",
+    query: { limit: "20" },
+  },
+  {
     tool: "support_inquiry_records",
     args: { person_id: personId, lead_id: leadId, opportunity_id: opportunityId, status: "new" },
     method: "GET",

@@ -14,7 +14,7 @@ import { GET as GET_MANY, POST } from "@/routes/system.accounts"
 import { describe, expect, vi, test } from "vitest"
 import { hc } from "hono/client"
 
-const now = new Date("2026-01-01T00:00:00.000Z")
+const now = new Date()
 const rootAccountId = new AccountIdValue({ value: testAccountId("system-root-account") }).value
 const delegatedAdministratorAccountId = new AccountIdValue({
   value: testAccountId("delegated-administrator-account"),
@@ -331,6 +331,21 @@ describe("System AccountEntity HTTP", () => {
       },
     })
 
+    const unchanged = await delegatedAdministratorClient.system.accounts[":accountId"].$patch({
+      header: { "x-system-step-up": delegatedStepUpToken },
+      param: { accountId: scopedPrivilegedAccountId },
+      json: { status: "active" },
+    })
+    expect(Number(unchanged.status)).toBe(403)
+    expect(await unchanged.text()).not.toContain("role_keys")
+    const self = await delegatedAdministratorClient.system.accounts[":accountId"].$patch({
+      header: { "x-system-step-up": delegatedStepUpToken },
+      param: { accountId: delegatedAdministratorAccountId },
+      json: { status: "active" },
+    })
+    expect(self.status).toBe(200)
+    expect(await self.json()).toMatchObject({ status: "active", token_version: 0 })
+
     const scopedPrivilegeDenial = await delegatedAdministratorClient.system.accounts[
       ":accountId"
     ].$patch({
@@ -345,5 +360,44 @@ describe("System AccountEntity HTTP", () => {
         .bind(scopedPrivilegedAccountId)
         .first<Record<string, unknown>>(),
     ).toEqual({ status: "active", token_version: 0 })
+
+    // 確定した直後に別の管理者がロールを付けても、元の応答は監査と同じ版を返す。
+    const create = captureMethod(SystemAccountCatalogRepository.prototype, "create")
+    const assigned = vi
+      .spyOn(SystemAccountCatalogRepository.prototype, "create")
+      .mockImplementationOnce(async function (this: SystemAccountCatalogRepository, ...args) {
+        const result = await create(this, ...args)
+        if (result === "created") {
+          await fixture.database.batch([
+            fixture.database
+              .prepare(
+                "INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES (?,?,'92d93d3c-f92a-4336-86b6-65d1d1556667',?)",
+              )
+              .bind(crypto.randomUUID(), args[0], args[1].getTime()),
+            fixture.database
+              .prepare("UPDATE system_accounts SET token_version=token_version+1 WHERE id=?")
+              .bind(args[0]),
+          ])
+        }
+        return result
+      })
+    try {
+      const made = await delegatedAdministratorClient.system.accounts.$post({
+        header: { "x-system-step-up": delegatedStepUpToken },
+      })
+      expect(made.status).toBe(201)
+      const original = await made.json()
+      expect(original).toMatchObject({ status: "active", token_version: 0, role_keys: [] })
+      if ("id" in original) {
+        expect(
+          await fixture.database
+            .prepare("SELECT token_version FROM system_accounts WHERE id=?")
+            .bind(original.id)
+            .first("token_version"),
+        ).toBe(1)
+      }
+    } finally {
+      assigned.mockRestore()
+    }
   })
 })

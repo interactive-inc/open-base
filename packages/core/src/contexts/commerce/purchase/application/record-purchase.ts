@@ -89,6 +89,20 @@ type Props = Readonly<{
     outcome: "accepted" | "partially_accepted" | "declined" | null
   }[]
   payment: {
+    parts?:
+      | {
+          paid_on: string
+          amount_minor: number
+          method:
+            | "bank_transfer"
+            | "account_transfer"
+            | "cash"
+            | "electronic_record_claim"
+            | "factoring"
+            | "other"
+          note: string | null
+        }[]
+      | undefined
     paid_on: string
     amount_minor: number
     method:

@@ -27,3 +27,39 @@ for (const [name, path, details] of [
     },
   )
 }
+
+const key = crypto.randomUUID()
+const grant = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  employee_id: crypto.randomUUID(),
+  unit: "day",
+  category: "annual",
+  amount: 10,
+  granted_on: "2025-01-01",
+  expires_on: "2025-12-31",
+  carryover: { limit: 5, expires_on: "2026-12-31" },
+  policy_version: "2025",
+  reference: "rules",
+}
+attendanceCases.push(
+  {
+    tool: "leave_grant_records",
+    args: { on: "2026-01-01" },
+    method: "GET",
+    path: "/attendance/leave/grants",
+    query: { on: "2026-01-01" },
+  },
+  {
+    tool: "leave_grant_save",
+    args: { record: grant, idempotency_key: key },
+    method: "POST",
+    path: "/attendance/leave/grants",
+    body: grant,
+    headers: { "idempotency-key": key },
+    rejectedArgs: [
+      { record: { ...grant, amount: 0.1 }, idempotency_key: key },
+      { record: { ...grant, expires_on: "2024-12-31" }, idempotency_key: key },
+    ],
+  },
+)

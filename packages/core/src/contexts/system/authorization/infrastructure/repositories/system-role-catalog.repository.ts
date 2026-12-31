@@ -101,9 +101,11 @@ export class SystemRoleCatalogRepository {
     actorAccountId: AccountIdValue["value"],
     role: IamRoleEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
+    guard?: D1PreparedStatement,
   ): Promise<SystemRoleMutation | Error> {
     try {
       const statements = [
+        ...(guard ? [guard] : []),
         new SystemActorRoleGuardAdapter(this.c).prepare({
           actorAccountId,
           permissionKeys: role.permissionKeys,
@@ -122,6 +124,7 @@ export class SystemRoleCatalogRepository {
           ),
         ),
         ...auditStatements,
+        ...(guard ? [guard] : []),
       ]
 
       const executions = await this.c.env.DB.batch(statements)
@@ -132,6 +135,10 @@ export class SystemRoleCatalogRepository {
 
       return "created"
     } catch (caught) {
+      if (isAbortedByGuard(caught, "system_read_authorization_changed", "causes")) {
+        return "forbidden"
+      }
+
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
@@ -149,6 +156,8 @@ export class SystemRoleCatalogRepository {
     previous: IamRoleEntity,
     next: IamRoleEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
+    guard?: D1PreparedStatement,
+    afterGuard: D1PreparedStatement | undefined = guard,
   ): Promise<SystemRoleMutation | Error> {
     if (previous.kind === "managed") {
       return "managed_role"
@@ -156,6 +165,7 @@ export class SystemRoleCatalogRepository {
 
     try {
       const statements = [
+        ...(guard ? [guard] : []),
         // 付与と剥奪の両方を、actorが持つpermissionの範囲に限る。読取時の旧permissionに加え、
         // 保存の時点で格納されているpermissionも照合する。
         new SystemActorRoleGuardAdapter(this.c).prepare({
@@ -195,6 +205,7 @@ export class SystemRoleCatalogRepository {
         this.prepareAssignedAccountTokenGuard(previous.id),
         this.prepareLastRootGuard(),
         ...auditStatements,
+        ...(afterGuard ? [afterGuard] : []),
       ]
 
       const executions = await this.c.env.DB.batch(statements)
@@ -205,6 +216,10 @@ export class SystemRoleCatalogRepository {
 
       return "updated"
     } catch (caught) {
+      if (isAbortedByGuard(caught, "system_read_authorization_changed", "causes")) {
+        return "forbidden"
+      }
+
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
@@ -225,6 +240,7 @@ export class SystemRoleCatalogRepository {
     actorAccountId: AccountIdValue["value"],
     role: IamRoleEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
+    guard?: D1PreparedStatement,
   ): Promise<SystemRoleMutation | Error> {
     if (role.kind === "managed") {
       return "managed_role"
@@ -232,6 +248,7 @@ export class SystemRoleCatalogRepository {
 
     try {
       const statements = [
+        ...(guard ? [guard] : []),
         new SystemActorRoleGuardAdapter(this.c).prepare({
           actorAccountId,
           permissionKeys: role.permissionKeys,
@@ -258,6 +275,7 @@ export class SystemRoleCatalogRepository {
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
         ),
         ...auditStatements,
+        ...(guard ? [guard] : []),
       ]
 
       const executions = await this.c.env.DB.batch(statements)
@@ -268,6 +286,10 @@ export class SystemRoleCatalogRepository {
 
       return "deleted"
     } catch (caught) {
+      if (isAbortedByGuard(caught, "system_read_authorization_changed", "causes")) {
+        return "forbidden"
+      }
+
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }

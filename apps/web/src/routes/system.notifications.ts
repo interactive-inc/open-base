@@ -1,4 +1,5 @@
 /** /system/notifications */
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import {
   SystemForbiddenError,
   SystemNotificationInvalidError,
@@ -44,6 +45,7 @@ export const GET = systemFactory.createHandlers(
       throw new SystemNotificationUnavailableError()
     }
 
+    await new SystemOperationGuard(context).check(null)
     return context.json(
       {
         notifications: page.items.map(toNotificationResponse),
@@ -135,9 +137,11 @@ export const PATCH = systemFactory.createHandlers(
     const deliveryRepository = new NotificationDeliveryRepository(context)
     const markAllRead = new MarkAllSystemNotificationsRead(context, { deliveryRepository })
     const markedCount = await markAllRead.execute({
+      guard: new SystemOperationGuard(context).recipient(),
       recipientAccountId: context.var.userId,
       readAt,
     })
+    await new SystemOperationGuard(context).check(null, markedCount)
     if (markedCount instanceof Error) {
       throw new SystemNotificationUnavailableError()
     }

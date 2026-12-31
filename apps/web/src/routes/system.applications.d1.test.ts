@@ -17,7 +17,8 @@ import { PATCH as PATCH_ROLE } from "@/routes/system.roles.$roleId"
 import { describe, expect, test } from "vitest"
 import { z } from "zod"
 
-const now = new Date("2026-01-01T00:00:00.000Z")
+// 保存時にDBの現在時刻でも期限を確かめる。セッションと再認証は同じ時点で発行する。
+const now = new Date()
 const accountId = new AccountIdValue({ value: testAccountId("system-application-actor") }).value
 const jwtSecret = "system-session-test-jwt-secret"
 const id = "6f1c2a0e-5b7d-4c3a-9e21-8a4d0b6c7e15"
@@ -72,7 +73,7 @@ async function setup(permissionKeys: ReadonlyArray<string>) {
     await sessions.issue.execute({
       accountId,
       tokenVersion: 0,
-      now: new Date(),
+      now,
       auditContext: { authorizationJson: null, metadataJson: null },
     }),
   )

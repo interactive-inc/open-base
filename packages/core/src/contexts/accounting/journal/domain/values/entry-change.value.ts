@@ -5,6 +5,10 @@ import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 type Props = Readonly<{
   id: string
   expected_revision: number
+  fiscal_transfer?:
+    | { from: string; to: string; equity_code: string; last_posting_number: number }
+    | undefined
+  organization_id?: string | undefined
   entry_date: string
   description: string
   counterparty: { id: string; revision: number; name: string } | null
@@ -50,6 +54,8 @@ type Props = Readonly<{
  * 新しい仕訳（`replacement`）で行う。
  */
 export class EntryChangeValue {
+  static readonly MAX_LINES = 1000
+
   private static readonly date = z.iso
     .date()
     .refine((value) => value >= "1900-01-01", "date out of range")
@@ -125,6 +131,15 @@ export class EntryChangeValue {
     .strictObject({
       id: z.uuid().lowercase(),
       expected_revision: z.number().int().min(0).max(2147483646),
+      fiscal_transfer: z
+        .strictObject({
+          from: EntryChangeValue.date,
+          to: EntryChangeValue.date,
+          equity_code: EntryChangeValue.code,
+          last_posting_number: z.number().int().nonnegative(),
+        })
+        .optional(),
+      organization_id: z.uuid().lowercase().optional(),
       entry_date: EntryChangeValue.date,
       description: EntryChangeValue.text,
       counterparty: z
@@ -134,7 +149,7 @@ export class EntryChangeValue {
           name: EntryChangeValue.text,
         })
         .nullable(),
-      lines: z.array(EntryChangeValue.line).min(2).max(1000),
+      lines: z.array(EntryChangeValue.line).min(2).max(EntryChangeValue.MAX_LINES),
       tax: z
         .strictObject({
           price_basis: z.enum(["exclusive", "inclusive"]),
@@ -155,6 +170,8 @@ export class EntryChangeValue {
 
   readonly id
   readonly expected_revision
+  readonly fiscal_transfer
+  readonly organization_id
   readonly entry_date
   readonly description
   readonly counterparty
@@ -172,6 +189,8 @@ export class EntryChangeValue {
 
     this.id = fields.id
     this.expected_revision = fields.expected_revision
+    this.fiscal_transfer = fields.fiscal_transfer
+    this.organization_id = fields.organization_id
     this.entry_date = fields.entry_date
     this.description = fields.description
     this.counterparty = fields.counterparty
@@ -206,6 +225,30 @@ export class EntryChangeValue {
     return new EntryChangeValue(parsed.data)
   }
 
+  /** 元の記録の取消に伴う逆仕訳。計上した時の明細から組み立て、再承認前には計上しない。 */
+  reversalDraft(id: string, source: NonNullable<Props["source"]>) {
+    return new EntryChangeValue({
+      id,
+      expected_revision: 0,
+      fiscal_transfer: this.fiscal_transfer,
+      organization_id: this.organization_id,
+      entry_date: this.entry_date,
+      description: "元の記録の取消",
+      counterparty: this.counterparty,
+      lines: this.lines.map((item) => ({
+        ...item,
+        side: item.side === "debit" ? "credit" : "debit",
+      })),
+      tax: this.tax,
+      source,
+      corrects: { entry_id: this.id, kind: "reversal" },
+      evidence: [],
+      status: "draft",
+      change: { type: "drafted" },
+      reason: "元の記録の取消から起こした下書き",
+    })
+  }
+
   /** 借方と貸方の合計が一致し、どちらも正で、合計が安全な整数に収まる。 */
   static isBalanced(this: void, entry: Pick<Props, "lines">) {
     const debit = EntryChangeValue.totalOf(entry.lines, "debit")
@@ -223,6 +266,13 @@ export class EntryChangeValue {
     const taxed = entry.lines.some((line) => line.tax !== null || line.role === "tax")
 
     return (
+      (!entry.fiscal_transfer ||
+        (!entry.organization_id &&
+          !entry.tax &&
+          !entry.counterparty &&
+          !entry.source &&
+          entry.corrects?.kind !== "replacement" &&
+          entry.fiscal_transfer.to === entry.entry_date)) &&
       (entry.tax !== null || !taxed) &&
       (entry.tax?.price_basis !== "inclusive" ||
         entry.lines.every((line) => line.role !== "tax")) &&
@@ -270,6 +320,8 @@ export class EntryChangeValue {
       original.lines.every((line, index) =>
         sameJson({ ...line, side: line.side === "debit" ? "credit" : "debit" }, this.lines[index]),
       ) &&
+      sameJson(this.fiscal_transfer, original.fiscal_transfer) &&
+      original.organization_id === this.organization_id &&
       original.counterparty?.id === this.counterparty?.id &&
       sameJson(original.tax, this.tax)
     )

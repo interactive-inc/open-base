@@ -1,3 +1,4 @@
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
@@ -42,6 +43,7 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     throw new SystemPrincipalUnavailableError(principals)
   }
 
+  await new SystemOperationGuard(context).check("iam:read")
   return context.json({ principals: principals.map(systemPrincipalResponse) }, 200)
 })
 
@@ -93,9 +95,16 @@ export const POST = systemFactory.createHandlers(
     const systemPrincipalRepository = new SystemPrincipalRepository(context)
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(event)
-    const creation = await systemPrincipalRepository.create(principal, auditStatements)
+    const creation = await systemPrincipalRepository.create(
+      principal,
+      auditStatements,
+      await new SystemOperationGuard(context).prepare("iam:write"),
+    )
     if (creation instanceof Error) {
       throw new SystemPrincipalUnavailableError(creation)
+    }
+    if (creation === "forbidden") {
+      throw new SystemForbiddenError()
     }
     if (creation === "conflict") {
       throw new SystemPrincipalConflictError()

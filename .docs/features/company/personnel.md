@@ -52,6 +52,9 @@ reviewed: 2026-12-19
 
 ## 業務の規則
 
+- `application_template:manage` で `application_templates_create` に `code=personnel_action_request` と `completion_operation_key=company.personnel-action.apply` を組にして渡し、判断者と手順を設定する。既にこのコードの手続きがあり完了操作が空なら、差し戻す段階を除き、`application_templates_update` に同じ完了操作を指定する。新しい版から有効で、以前の申請の完了操作は変えない。
+- 申請時に会社の版と発令対象の版を確認する。承認中に別の人の記録だけが進んでも、発令する本人と参照する部署、役職、上長などに変更がなければ確定できる。対象の情報が変わった場合は、変更後の内容を確認して申請し直す。
+
 - 発令は対象者、発効日、訂正の対象を持つ一件の事実として扱う。
 - 発令は、対象の人の会社の台帳を読み、発令の後の期間になるように、足りない版だけを足す。雇用、所属、上長、責任の変更は、発令の保存と同じ単位で確定する。片方だけを先に確定すると、競合したときに発令のない異動が残るため。[[decisions/029-compute-personnel-actions-from-the-ledger|判断の記録]]
 - 休職と復職は、次に決まっている状態の変わり目までを書き換える。その先の予約は残す。

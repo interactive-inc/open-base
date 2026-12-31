@@ -77,6 +77,7 @@ export const POST = factory.createHandlers(
         organizationId: CompanyOrganizationIdValue.DEFAULT,
         types: ["employee"],
         ids: [target.employee_id],
+        effectiveOn: c.var.businessDateOf(actor.now.toISOString()),
         includeEnded: true,
       })
       if (!found.ok) {

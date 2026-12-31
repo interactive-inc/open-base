@@ -55,6 +55,9 @@ reviewed: 2026-12-19
 
 ## 業務の規則
 
+- 全社一覧 `GET /api/company/application-requests/admin` と `application_requests_admin_list` の `include=payload` は本文を加える。`application:read:all` が必要。通常は本文を含めない。応答が UTF-8 で 900,000 バイトを超えたら 413 を返す。件数を減らすか個別に開く。
+- 詳細の `evidence` は経費・支払依頼の承認や取消を判断する人向け。申請と業務の版が一致し、在籍と業務の閲覧条件も満たすときだけ添付の識別子、名前、種類を返す。対象外は `null`。一覧の権限だけで名前は見えない。[[decisions/039-return-linked-files-through-their-record|証憑の開示]]
+
 - 段階の条件は、本文の項目か申請者の属性を読む。読む項目が無いか、数の大小を数でない値と、`in` を配列でない値と比べるときは、その条件を決められないとする。それで段階を通るかが決まらなければ、段階を飛ばさずに、申請と承認を422の `workflow_unresolvable` で断る。
 - 条件の組が `all` なら成り立たない条件が一つ、`any` なら成り立つ条件が一つあれば、決められない条件が残っていても決まる。本文の `null` は、項目が無いのと同じに扱う。無い項目にも答えるのは `exists` だけなので、省ける項目を条件に使うときは、`all` で `exists` の条件と並べる。
 - 条件が読める申請者の属性は、`employeeId`、`employeeCode`、`employmentStatus`、`organizationUnitId`、`organizationUnitCode`、`organizationUnitName`、`positionTitle` とする。役職の無い人もいるので、値の無い属性は、項目が無いとはせずに `null` として比べる。ほかの名前は、`exists` でも決められない。

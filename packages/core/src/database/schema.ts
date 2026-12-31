@@ -58,7 +58,10 @@ import {
   announcementRevisions,
 } from "@open-base/core/database/schema/knowledge/announcement"
 import { fileLinks, fileRevisions } from "@open-base/core/database/schema/knowledge/file"
-import { leaveCatalogRevisions } from "@open-base/core/database/schema/attendance/leave"
+import {
+  leaveCatalogRevisions,
+  leaveGrantRevisions,
+} from "@open-base/core/database/schema/attendance/leave"
 import { scheduleCatalogRevisions } from "@open-base/core/database/schema/attendance/schedule"
 import { shiftCatalogRevisions } from "@open-base/core/database/schema/attendance/shift"
 import { equipmentCatalogRevisions } from "@open-base/core/database/schema/asset/equipment"
@@ -210,6 +213,7 @@ import {
 import {
   opportunityCatalogRevisions,
   opportunityStageRevisions,
+  opportunityReportRevisions,
 } from "@open-base/core/database/schema/commerce/opportunity"
 import {
   campaignMembers,
@@ -394,6 +398,7 @@ export const schema = {
   fileRevisions,
   fileLinks,
   leaveCatalogRevisions,
+  leaveGrantRevisions,
   scheduleCatalogRevisions,
   shiftCatalogRevisions,
   equipmentCatalogRevisions,
@@ -500,6 +505,7 @@ export const schema = {
   activityReferences,
   opportunityCatalogRevisions,
   opportunityStageRevisions,
+  opportunityReportRevisions,
   campaignRevisions,
   campaignMembers,
   leadRevisions,

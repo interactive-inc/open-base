@@ -26,6 +26,10 @@ const rowSchema = z.strictObject({
   currency: z.string(),
   amount_minor: z.number(),
   issued_on: z.string(),
+  installments: z
+    .array(z.strictObject({ due_on: z.iso.date(), amount_minor: z.number().int().positive() }))
+    .min(2)
+    .optional(),
   due_on: z.string(),
   method: z
     .enum([
@@ -68,6 +72,7 @@ type PaymentRequestQuery = CatalogQuery &
     purchase_id?: string
     status?: z.infer<typeof rowSchema>["status"]
     /** 支払の期日の範囲。渡すと、期日の順に並べる。 */
+    due_scope?: "any"
     due_from?: string
     due_by?: string
     /** 請求書の日付の範囲。 */
@@ -89,6 +94,14 @@ export class PaymentRequestRepository {
   async list(query: PaymentRequestQuery, readsBankAccounts: boolean) {
     const isByDue = query.due_from !== undefined || query.due_by !== undefined
 
+    const matchingDue =
+      isByDue && query.due_scope === "any" && query.due_from
+        ? sql`CASE WHEN json_type(current.snapshot_json,'$.installments') IS NULL
+          THEN CASE WHEN ${this.at("$.due_on")} BETWEEN ${query.due_from ?? "0000-01-01"} AND ${query.due_by ?? "9999-12-31"} THEN ${this.at("$.due_on")} END
+          ELSE (SELECT min(json_extract(part.value,'$.due_on')) FROM json_each(current.snapshot_json,'$.installments') part
+            WHERE json_extract(part.value,'$.due_on') BETWEEN ${query.due_from ?? "0000-01-01"} AND ${query.due_by ?? "9999-12-31"}) END`
+        : undefined
+
     const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
@@ -101,9 +114,11 @@ export class PaymentRequestRepository {
             ? undefined
             : sql`EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.purchase_ids') held WHERE held.value = ${query.purchase_id})`,
           query.status === undefined ? undefined : sql`${this.at("$.status")} = ${query.status}`,
-          query.due_from === undefined
-            ? undefined
-            : sql`${this.at("$.due_on")} >= ${query.due_from}`,
+          matchingDue
+            ? sql`coalesce(json_extract(current.snapshot_json,'$.installments[#-1].due_on'),json_extract(current.snapshot_json,'$.due_on')) >= ${query.due_from} AND ${matchingDue} IS NOT NULL`
+            : query.due_from === undefined
+              ? undefined
+              : sql`${this.at("$.due_on")} >= ${query.due_from}`,
           query.due_by === undefined ? undefined : sql`${this.at("$.due_on")} <= ${query.due_by}`,
           query.from === undefined ? undefined : sql`${this.at("$.issued_on")} >= ${query.from}`,
           query.to === undefined ? undefined : sql`${this.at("$.issued_on")} <= ${query.to}`,
@@ -117,7 +132,7 @@ export class PaymentRequestRepository {
             ? undefined
             : sql`${this.at("$.requested_by")} = ${query.requested_by}`,
         ),
-        order: isByDue ? this.at("$.due_on") : undefined,
+        order: matchingDue ?? (isByDue ? this.at("$.due_on") : undefined),
       },
       query,
     )

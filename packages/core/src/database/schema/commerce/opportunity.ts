@@ -59,3 +59,14 @@ export const opportunityCatalogRevisions = sqliteTable(
       .where(sql`json_extract(${t.snapshotJson}, '$.status') = 'cancelled'`),
   ],
 )
+
+/** 本人だけの集計条件と、ダッシュボードでの位置。 */
+export const opportunityReportRevisions = sqliteTable(
+  "opportunity_report_revisions",
+  revisionColumns(),
+  (t) => [
+    primaryKey({ columns: [t.recordId, t.revision] }),
+    unique().on(t.actorAccountId, t.idempotencyKey),
+    index("opportunity_reports_owner").on(t.actorAccountId, t.recordId, t.revision),
+  ],
+)

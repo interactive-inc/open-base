@@ -189,6 +189,34 @@ describe("System Notification HTTP", () => {
       priority: "high",
     })
 
+    // 既読・非表示を書いた直後に資格が失効したら、受信状態を全て戻し、やり直せる。
+    await fixture.database
+      .prepare(`CREATE TRIGGER end_session AFTER UPDATE ON system_notification_deliveries
+      BEGIN UPDATE system_sessions SET revoked_at = created_at; END`)
+      .run()
+    for (const [path, method] of [
+      ["/system/notifications", "PATCH"],
+      [`/system/notifications/${deliveryId}`, "PATCH"],
+      [`/system/notifications/${deliveryId}`, "DELETE"],
+    ] as const) {
+      const rejected = await request(path, {
+        method,
+        headers: {
+          authorization: `Bearer ${issuance.accessToken}`,
+          "content-type": "application/json",
+        },
+        body: method === "PATCH" ? JSON.stringify({ read: true }) : undefined,
+      })
+      expect(rejected.status).toBe(403)
+      expect(
+        await fixture.database
+          .prepare("SELECT read_at,dismissed_at FROM system_notification_deliveries WHERE id=?")
+          .bind(deliveryId)
+          .first(),
+      ).toEqual({ read_at: null, dismissed_at: null })
+    }
+    await fixture.database.prepare("DROP TRIGGER end_session").run()
+
     const marked = await client.system.notifications[":notification"].$patch({
       param: { notification: deliveryId },
       json: { read: true },

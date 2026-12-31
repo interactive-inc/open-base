@@ -9,6 +9,7 @@ type Deps = Readonly<{
 type Props = Readonly<{
   deliveryId: string
   recipientAccountId: string
+  guard?: Parameters<NotificationDeliveryRepository["save"]>[1]
   readAt: Date
 }>
 
@@ -25,6 +26,7 @@ export class MarkSystemNotificationRead {
     const delivery = await this.deps.deliveryRepository.find(
       props.deliveryId,
       props.recipientAccountId,
+      props.guard,
     )
 
     if (delivery instanceof Error) {
@@ -39,6 +41,6 @@ export class MarkSystemNotificationRead {
 
     return read instanceof Error || read === delivery
       ? read
-      : this.deps.deliveryRepository.save(read)
+      : this.deps.deliveryRepository.save(read, props.guard)
   }
 }

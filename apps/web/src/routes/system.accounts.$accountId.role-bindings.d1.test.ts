@@ -11,7 +11,7 @@ import { GET, POST } from "@/routes/system.accounts.$accountId.role-bindings"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
 
-const now = new Date("2026-01-01T00:00:00.000Z")
+const now = new Date()
 const rootAccountId = new AccountIdValue({ value: testAccountId("system-binding-root") }).value
 const targetAccountId = new AccountIdValue({
   value: testAccountId("3ae2c1d9-f704-4381-a719-3333265bb9e4"),

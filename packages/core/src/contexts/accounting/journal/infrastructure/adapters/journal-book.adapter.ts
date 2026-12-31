@@ -1,6 +1,13 @@
-import { NotFoundError, UnprocessableError } from "@open-base/core/lib/errors"
+import { FinancialStatementsService } from "@open-base/core/accounting/journal/domain/services/financial-statements.service"
+import {
+  ApplicationError,
+  ConflictError,
+  NotFoundError,
+  UnprocessableError,
+} from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
+import { z } from "zod"
 import { sql, type SQL } from "drizzle-orm"
 import {
   journalAccountRevisions as accounts,
@@ -22,7 +29,12 @@ type JournalLedgerQuery = Readonly<{
   limit: number
 }>
 
-type JournalTrialBalanceQuery = Readonly<{ from: string; to: string }>
+type JournalTrialBalanceQuery = Readonly<{
+  from: string
+  to: string
+  statements?: "1" | undefined
+  transfer_to?: string | undefined
+}>
 
 type AccountRow = { record_id: string; revision: number; snapshot_json: string }
 type LedgerRow = {
@@ -173,10 +185,11 @@ export class JournalBookAdapter {
   }
 
   /**
-   * 期間の試算表。科目ごとに期首の残高、期間の借方と貸方、期末の残高を返す。損益の科目を次の
-   * 年度へ繰り越す振替は自動で行わず、導入先が振替の仕訳を計上する。
+   * 期間の試算表。科目ごとに期首の残高、期間の借方と貸方、期末の残高を返す。指定があれば同じ時点の計算書と振替案も返す。
    */
   async trialBalance(query: JournalTrialBalanceQuery) {
+    const reporting = Boolean(query.statements || query.transfer_to)
+
     const batch2 = await this.c.env.DB.batch([
       this.latestAccounts(),
       toD1Statement(
@@ -185,9 +198,20 @@ export class JournalBookAdapter {
             CAST(coalesce(sum(CASE WHEN l.entry_date < ${query.from} THEN ${JournalBookAdapter.signed} END), 0) AS TEXT) AS opening,
             CAST(coalesce(sum(CASE WHEN l.entry_date >= ${query.from} AND l.side = 'debit' THEN l.amount_minor END), 0) AS TEXT) AS debit,
             CAST(coalesce(sum(CASE WHEN l.entry_date >= ${query.from} AND l.side = 'credit' THEN l.amount_minor END), 0) AS TEXT) AS credit
-          FROM ${lines} l WHERE l.entry_date <= ${query.to}
+          ${reporting ? sql`, CAST(coalesce(sum(CASE WHEN l.entry_date >= ${query.from} AND json_type(e.snapshot_json,'$.fiscal_transfer') IS NULL THEN ${JournalBookAdapter.signed} END),0) AS TEXT) AS movement` : sql``}
+          FROM ${lines} l
+          ${reporting ? sql`JOIN ${postings} p ON p.entry_id=l.entry_id JOIN ${entries} e ON e.record_id=p.entry_id AND e.revision=p.revision` : sql``}
+          WHERE l.entry_date <= ${query.to}
           GROUP BY l.journal_account_code ORDER BY l.journal_account_code`,
       ),
+      ...(query.transfer_to
+        ? [
+            toD1Statement(
+              this.c.env.DB,
+              sql`SELECT coalesce(max(${postings.number}),0) AS last_number FROM ${postings} WHERE ${postings.entryDate}<=${query.to}`,
+            ),
+          ]
+        : []),
       ...this.c.var.revisions.access.guards,
     ])
 
@@ -205,6 +229,7 @@ export class JournalBookAdapter {
     const rows = (sums?.results ?? []) as {
       account_code: string
       opening: string
+      movement?: string
       debit: string
       credit: string
     }[]
@@ -227,6 +252,14 @@ export class JournalBookAdapter {
       const normal = account.snapshot.normalSide
       const sign = normal === "debit" ? 1 : -1
 
+      const closing = new JournalSumValue({
+        text: String(BigInt(opening) + BigInt(debit) - BigInt(credit)),
+      }).minor
+
+      if (closing === null) {
+        return new UnprocessableError("journal_amount_out_of_range")
+      }
+
       net += BigInt(opening) + BigInt(debit) - BigInt(credit)
       debitTotal += BigInt(debit)
       creditTotal += BigInt(credit)
@@ -241,7 +274,8 @@ export class JournalBookAdapter {
         opening_minor: sign * opening,
         debit_minor: debit,
         credit_minor: credit,
-        closing_minor: sign * (opening + debit - credit),
+        closing_minor: sign * closing,
+        movement: BigInt(row.movement ?? 0) * BigInt(sign),
       })
     }
 
@@ -252,15 +286,58 @@ export class JournalBookAdapter {
       return new UnprocessableError("journal_amount_out_of_range")
     }
 
-    await this.c.var.revisions.access.disclose(
-      "journal_account",
-      listed.map((account) => ({ id: account.id, revision: account.revision })),
+    const destination = query.transfer_to ? byCode.get(query.transfer_to) : undefined
+
+    if (
+      query.transfer_to &&
+      (!destination ||
+        destination.snapshot.category !== "equity" ||
+        !destination.snapshot.isUsableOn(null, query.to))
+    ) {
+      return new ConflictError("journal_transfer_equity_invalid")
+    }
+
+    await this.c.var.revisions.access.disclose("journal_account", [
+      ...(destination && !listed.some((item) => item.code === query.transfer_to)
+        ? [{ id: destination.row.record_id, revision: destination.row.revision }]
+        : []),
+      ...listed.map((account) => ({ id: account.id, revision: account.revision })),
+    ])
+
+    const statements = reporting
+      ? new FinancialStatementsService().calculate({
+          from: query.from,
+          to: query.to,
+          rows: listed,
+          equityCode: query.transfer_to,
+          lastPosting: query.transfer_to
+            ? z.object({ last_number: z.number().int().nonnegative() }).parse(batch2[2]?.results[0])
+                .last_number
+            : 0,
+        })
+      : null
+
+    if (statements instanceof ApplicationError) {
+      return statements
+    }
+
+    const invalid = statements?.transfer?.lines.find(
+      (line) =>
+        !byCode.get(line.account_code)?.snapshot.isUsableOn(line.sub_account_code, query.to),
     )
+
+    if (invalid) {
+      return new ConflictError(
+        `journal_transfer_source_invalid (${invalid.account_code}, ${query.to})`,
+        "journal_transfer_source_invalid",
+      )
+    }
 
     return {
       from: query.from,
       to: query.to,
-      accounts: listed.map((source) => omitKeys(source, ["id", "revision"])),
+      accounts: listed.map((source) => omitKeys(source, ["id", "revision", "movement"])),
+      ...(statements ? { statements } : {}),
       debit_minor: debit,
       credit_minor: credit,
       balanced: net === 0n && debitTotal === creditTotal,

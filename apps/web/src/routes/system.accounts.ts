@@ -1,4 +1,5 @@
 /** /system/accounts */
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
@@ -26,6 +27,7 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     throw new SystemAccountUnavailableError()
   }
 
+  await new SystemOperationGuard(context).check("iam:read")
   return context.json(
     {
       accounts: accounts.map((account) => ({
@@ -79,27 +81,30 @@ export const POST = systemFactory.createHandlers(
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
     const repository = new SystemAccountCatalogRepository(context)
-    const creation = await repository.create(accountId, now, auditStatements)
+    const creation = await repository.create(
+      accountId,
+      now,
+      auditStatements,
+      await new SystemOperationGuard(context).prepare("iam:write"),
+    )
     if (creation instanceof Error) {
       throw new SystemAccountUnavailableError()
+    }
+    if (creation === "forbidden") {
+      throw new SystemForbiddenError()
     }
     if (creation === "conflict") {
       throw new SystemAccountConflictError()
     }
 
-    const account = await repository.find(accountId)
-    if (account === null || account instanceof Error) {
-      throw new SystemAccountUnavailableError()
-    }
-
     return context.json(
       {
-        id: account.id,
-        status: account.status,
-        token_version: account.tokenVersion,
-        role_keys: account.roleKeys,
-        created_at: account.createdAt.toISOString(),
-        updated_at: account.updatedAt.toISOString(),
+        id: accountId,
+        status: "active" as const,
+        token_version: 0,
+        role_keys: [] as string[],
+        created_at: now.toISOString(),
+        updated_at: now.toISOString(),
       },
       201,
     )

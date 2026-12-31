@@ -55,10 +55,10 @@ export const applicationCases: ReadonlyArray<ToolCase> = [
   },
   {
     tool: "application_requests_admin_list",
-    args: { status: "pending", limit: 10 },
+    args: { include: "payload", status: "pending", limit: 10 },
     method: "GET",
     path: "/company/application-requests/admin",
-    query: { status: "pending", limit: "10" },
+    query: { include: "payload", status: "pending", limit: "10" },
   },
   {
     tool: "application_requests_me",

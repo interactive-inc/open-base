@@ -1,5 +1,8 @@
+import type { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
+import { ReadUsedStepUpGrant } from "@open-base/core/system/identity/interface/queries/read-used-step-up-grant"
+import { abortUnless } from "@open-base/core/lib/database/abort-unless"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { sql, type SQL } from "drizzle-orm"
+import { exists, sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
 import { z } from "zod"
@@ -14,6 +17,12 @@ const snapshotSchema = z.object({
 const permissionsSchema = z.array(z.string().min(1))
 
 type Props = Readonly<{ authentication: SystemReadAuthentication; at: Date }>
+
+type Management = Readonly<{
+  permission: string
+  stepUpHash?: string
+  connectorId?: string
+}>
 
 /** 現在のBearer発行元・Session familyの未失効と権限を読み、開示監査の前後でも同じ資格と期限を要求する。 */
 export class AuthorizeSystemRead {
@@ -105,16 +114,135 @@ export class AuthorizeSystemRead {
    * 扱う操作に使う。同じ資格の並行した利用や、関係の無い権限の変更では断らない。
    */
   prepareActive(props: Props): D1PreparedStatement {
+    return toD1Statement(this.c.env.DB, this.activeGuard(props))
+  }
+
+  /** 本人の記録を扱う操作で、読み書きと同じバッチに並べる。 */
+  activeGuard(props: Props) {
+    return abortUnless({
+      database: this.c.var.database,
+      condition: sql`EXISTS (${AuthorizeSystemRead.authorizationSql(props.authentication, props.at.getTime())})`,
+      reason: "system_read_authorization_changed",
+    })
+  }
+
+  /** 管理操作で、本人の資格、今の付与と、入口で使った再認証を一緒に確かめる。 */
+  prepareManagement(props: Props & Management): D1PreparedStatement {
+    const stepUp =
+      props.stepUpHash === undefined
+        ? sql`1`
+        : exists(
+            new ReadUsedStepUpGrant(this.c).current({
+              accountId: props.authentication.accountId,
+              tokenHash: props.stepUpHash,
+              at: props.at,
+            }),
+          )
+
     return toD1Statement(
       this.c.env.DB,
-      sql`SELECT CASE WHEN EXISTS (${AuthorizeSystemRead.authorizationSql(props.authentication, props.at.getTime())})
-        THEN 1 ELSE json_extract('{}','system_read_authorization_changed') END`,
+      abortUnless({
+        database: this.c.var.database,
+        condition: sql`EXISTS (SELECT 1 FROM (${AuthorizeSystemRead.authorizationSql(props.authentication, props.at.getTime(), props)}) actor
+        WHERE EXISTS (SELECT 1 FROM json_each(actor.permissions) WHERE value IN ('system:admin', ${props.permission}))) AND ${stepUp}`,
+        reason: "system_read_authorization_changed",
+      }),
     )
   }
 
-  private static authorizationSql(authentication: SystemReadAuthentication, now: number): SQL {
+  /**
+   * 自分にも付くロールを編集すると、自分の権限も減り得る。変更前の権限で許可した上で、
+   * 変更後は予定したロールと、変わらない付与元・ほかのロール・本人の資格を照合する。
+   */
+  async prepareRoleChange(props: Props & Readonly<{ stepUpHash: string; role: IamRoleEntity }>) {
+    const snapshot = AuthorizeSystemRead.authorizationSql(
+      props.authentication,
+      props.at.getTime(),
+      undefined,
+      props.role.id,
+    )
+
+    const expected = await toD1Statement(
+      this.c.env.DB,
+      sql`SELECT actor.proof,actor.account_updated_at,
+      EXISTS (SELECT 1 FROM system_role_bindings WHERE account_id=${props.authentication.accountId}
+        AND role_id=${props.role.id} AND revoked_at IS NULL) AS direct
+      FROM (${snapshot}) actor
+      WHERE EXISTS (SELECT 1 FROM json_each(actor.permissions) WHERE value IN ('system:admin','iam:write'))`,
+    )
+      .first<{ proof: string; account_updated_at: number; direct: number }>()
+      .catch((cause: unknown) => new Error("role authorization unavailable", { cause }))
+
+    if (expected === null || expected instanceof Error) {
+      return expected
+    }
+
+    // 直接割り当てた本人だけ認証版が 1 進む。部署とチームを通じて使う人は進めない。
+    const current = AuthorizeSystemRead.authorizationSql(
+      {
+        ...props.authentication,
+        tokenVersion: props.authentication.tokenVersion + expected.direct,
+      },
+      props.at.getTime(),
+      undefined,
+      props.role.id,
+    )
+
+    const updatedAt = expected.direct
+      ? Math.max(expected.account_updated_at, props.role.updatedAt.getTime())
+      : expected.account_updated_at
+
+    const stepUp = new ReadUsedStepUpGrant(this.c).current({
+      accountId: props.authentication.accountId,
+      tokenHash: props.stepUpHash,
+      at: props.at,
+    })
+
+    return toD1Statement(
+      this.c.env.DB,
+      abortUnless({
+        database: this.c.var.database,
+        condition: sql`EXISTS (SELECT 1 FROM (${current}) actor
+        WHERE actor.proof = ${expected.proof} AND actor.account_updated_at = ${updatedAt})
+        AND ${exists(stepUp)}
+        AND EXISTS (SELECT 1 FROM system_iam_roles WHERE id = ${props.role.id}
+          AND kind = 'custom' AND key = ${props.role.key} AND name = ${props.role.name}
+          AND description IS ${props.role.description} AND resource_type IS ${props.role.resourceType}
+          AND updated_at = ${props.role.updatedAt.getTime()}
+          AND (SELECT json_group_array(permission_key) FROM (
+            SELECT permission_key FROM system_iam_role_permissions WHERE role_id = ${props.role.id} ORDER BY permission_key
+          )) = ${JSON.stringify(props.role.permissionKeys.toSorted())})`,
+        reason: "system_read_authorization_changed",
+      }),
+    )
+  }
+
+  private static authorizationSql(
+    authentication: SystemReadAuthentication,
+    now: number,
+    management?: Management,
+    changingRoleId?: string,
+  ): SQL {
+    const accountTime = changingRoleId === undefined ? sql`account.updated_at` : sql`NULL`
+
+    // 変更対象のロールだけは付与の識別子と範囲を比較し、権限の一覧と変更時刻は予定した値と別に比較する。
+    const proofGrants =
+      changingRoleId === undefined
+        ? sql`grants`
+        : sql`(
+      SELECT DISTINCT id,role_id,resource_type,resource_id,created_at,revoked_at,key,kind,role_resource_type,role_created_at,
+        CASE WHEN role_id <> ${changingRoleId} THEN updated_at END AS updated_at,
+        CASE WHEN role_id <> ${changingRoleId} THEN permission_key END AS permission_key
+      FROM grants ORDER BY id, permission_key)`
+
+    const scoped =
+      management?.connectorId === undefined
+        ? sql`0`
+        : sql`(resource_type = 'system:connector' AND resource_id = ${management.connectorId} AND
+        (role_resource_type IS NULL OR role_resource_type = resource_type) AND permission_key = ${management.permission})`
+
     return sql`WITH evaluation AS (
-  SELECT max(${now}, CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) AS at
+  SELECT max(${now}, round((julianday('now')-2440587.5)*86400000)) AS at
 ), grants AS (
   SELECT binding.id, binding.role_id, binding.resource_type, binding.resource_id,
     binding.created_at, binding.revoked_at, role.key, role.kind, role.resource_type AS role_resource_type,
@@ -126,15 +254,15 @@ export class AuthorizeSystemRead {
     AND (binding.revoked_at IS NULL OR (SELECT at FROM evaluation) < binding.revoked_at)
   ORDER BY binding.id, permission.permission_key
 )
-SELECT principal.id AS principal_id, principal.kind AS principal_kind, json_array(account.updated_at, principal.id, principal.kind, principal.revision,
+SELECT account.updated_at AS account_updated_at, principal.id AS principal_id, principal.kind AS principal_kind, json_array(${accountTime}, principal.id, principal.kind, principal.revision,
   principal.created_at, principal.updated_at, principal.connector_id,
   credential.id, credential.updated_at, credential.last_used_at, credential.expires_at,
   identity.id, identity.provider, identity.subject, identity.created_at, identity.activated_at,
   connector.id, connector.revision,
   (SELECT json_group_array(json_array(id,role_id,resource_type,resource_id,created_at,revoked_at,
-    key,kind,role_resource_type,role_created_at,updated_at,permission_key)) FROM grants)) AS proof,
-  (SELECT json_group_array(permission_key) FROM grants WHERE resource_type IS NULL AND resource_id IS NULL
-    AND role_resource_type IS NULL AND permission_key IS NOT NULL) AS permissions
+    key,kind,role_resource_type,role_created_at,updated_at,permission_key)) FROM ${proofGrants})) AS proof,
+  (SELECT json_group_array(permission_key) FROM grants WHERE (resource_type IS NULL AND resource_id IS NULL
+    AND role_resource_type IS NULL AND permission_key IS NOT NULL) OR ${scoped}) AS permissions
 FROM system_accounts account
 LEFT JOIN system_principals principal ON principal.account_id = account.id
 LEFT JOIN system_machine_credentials credential ON credential.principal_id = principal.id AND credential.id = ${authentication.machineCredentialId}

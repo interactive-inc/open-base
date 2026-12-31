@@ -424,6 +424,14 @@ test("問い合わせからリードと商談をたどれ、省いた版は引�
   expect(await (await send(root, linked, key)).json()).toEqual({ id: inquiry.id, revision: 2 })
 })
 
+test("担当者の選択は問い合わせの変更者だけに許し、社員の氏名を引く", async () => {
+  const api = await setup(["inquiry:read", "inquiry:write"])
+  const candidates = await api.read<{ data: Json[] }>(root + "/assignees")
+  expect(candidates.data.some((person) => person.kind === "human" && !!person.name)).toBe(true)
+  const reader = await setup(["inquiry:read"])
+  expect((await reader.send(root + "/assignees")).status).toBe(403)
+})
+
 test("担当者はSystemの人かエージェントの主体で、アカウントが有効なものに限り、替えた版が残る", async () => {
   const { status, failure, read, at, db } = await setup()
   const principal = async (kind: string, accountStatus = "active") => {
@@ -447,6 +455,21 @@ test("担当者はSystemの人かエージェントの主体で、アカウン�
   const agent = await principal("agent")
   const service = await principal("service")
   const suspended = await principal("agent", "suspended")
+  const candidates = await read<{ data: Json[] }>(root + "/assignees")
+  expect(candidates.data).toContainEqual({
+    id: agent,
+    name: "Example",
+    kind: "agent",
+    active: true,
+  })
+  expect(candidates.data).toContainEqual({
+    id: suspended,
+    name: "Example",
+    kind: "agent",
+    active: false,
+  })
+  expect(candidates.data).not.toContainEqual(expect.objectContaining({ id: service }))
+  expect(JSON.stringify(candidates)).not.toMatch(/@|account_id|role|email/)
   const inquiry = inquiryOf(at)
   expect(await failure(root, { ...inquiry, assignee_id: crypto.randomUUID() })).toMatchObject({
     status: 404,

@@ -6,6 +6,8 @@ const file = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   name: "Proposal",
+  folder: "販売/提案",
+  visibility: "all",
   attachment_id: crypto.randomUUID(),
   sha256: "a".repeat(64),
   file_name: "proposal.pdf",
@@ -26,10 +28,11 @@ export const fileCases: ToolCase[] = [
   },
   {
     tool: "file_records",
-    args: { link, search: "資料" },
+    args: { link, search: "資料", folder: file.folder, content: "提案" },
+    rejectedArgs: [{ folder: "../foo" }, { folder: "foo", content: " " }],
     method: "GET",
     path: "/knowledge/files",
-    query: { link: `opportunity:${link.id}`, search: "資料" },
+    query: { link: `opportunity:${link.id}`, search: "資料", folder: file.folder, content: "提案" },
   },
   {
     tool: "file_records",

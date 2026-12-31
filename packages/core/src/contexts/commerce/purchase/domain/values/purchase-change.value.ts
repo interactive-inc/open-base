@@ -79,6 +79,20 @@ type Props = Readonly<{
     outcome: "accepted" | "partially_accepted" | "declined" | null
   }[]
   payment: {
+    parts?:
+      | {
+          paid_on: string
+          amount_minor: number
+          method:
+            | "bank_transfer"
+            | "account_transfer"
+            | "cash"
+            | "electronic_record_claim"
+            | "factoring"
+            | "other"
+          note: string | null
+        }[]
+      | undefined
     paid_on: string
     amount_minor: number
     method:
@@ -256,12 +270,13 @@ const negotiation = z
           value.responded_on >= value.requested_on,
     "inconsistent negotiation",
   )
-const payment = z.strictObject({
+const paymentPart = z.strictObject({
   paid_on: date,
   amount_minor: money,
   method: z.enum(PAYMENT_METHODS),
   note: note.nullable(),
 })
+const payment = paymentPart.extend({ parts: z.array(paymentPart).min(1).optional() })
 const change = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("requested") }),
   z.strictObject({ type: z.literal("revised") }),
@@ -489,6 +504,28 @@ export class PurchaseChangeValue {
           : purchase.notice !== null &&
             PurchaseChangeValue.deliveryStatus(purchase) === purchase.status &&
             PurchaseChangeValue.deliveryInOrder(purchase)
+
+    const parts = purchase.payment?.parts
+
+    if (parts && purchase.payment) {
+      const last = parts.at(-1)
+
+      if (
+        !last ||
+        last.paid_on !== purchase.payment.paid_on ||
+        last.method !== purchase.payment.method ||
+        purchase.payment.amount_minor > purchase.total_minor ||
+        parts.some(
+          (part, index) =>
+            part.amount_minor <= 0 ||
+            part.paid_on < (parts[index - 1]?.paid_on ?? purchase.notice?.ordered_on ?? ""),
+        ) ||
+        parts.reduce((sum, part) => sum + BigInt(part.amount_minor), 0n) !==
+          BigInt(purchase.payment.amount_minor)
+      ) {
+        return false
+      }
+    }
 
     return (
       allowed.includes(purchase.status) &&

@@ -81,7 +81,12 @@ export async function waitForDeviceLogin(
     })
     if (response.ok) {
       const body: unknown = await response.json().catch(() => ({}))
-      return z.object({ access_token: z.string().min(1) }).parse(body).access_token
+      // 空白や制御文字を含む値を保存すると、次の要求で本人確認ができなくなる。
+      const token = z.object({ access_token: z.string().regex(/^[\x21-\x7e]+$/) }).safeParse(body)
+      if (!token.success) {
+        throw new ApiError(response.status, "ログインの応答に有効なセッションがありません")
+      }
+      return token.data.access_token
     }
     const raw = await readErrorBody(response)
     if (raw === null) {

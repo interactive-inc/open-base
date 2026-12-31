@@ -98,9 +98,11 @@ export class SystemPrincipalRepository {
   async create(
     principal: SystemPrincipalEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
-  ): Promise<"created" | "conflict" | Error> {
+    guard?: D1PreparedStatement,
+  ): Promise<"created" | "conflict" | "forbidden" | Error> {
     try {
       const statements = [
+        ...(guard ? [guard] : []),
         toD1Statement(
           this.c.env.DB,
           sql`INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
@@ -121,6 +123,7 @@ export class SystemPrincipalRepository {
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
         ),
         ...auditStatements,
+        ...(guard ? [guard] : []),
       ]
 
       const results = await this.c.env.DB.batch(statements)
@@ -131,6 +134,10 @@ export class SystemPrincipalRepository {
 
       return "created"
     } catch (caught) {
+      if (isAbortedByGuard(caught, "system_read_authorization_changed", "causes")) {
+        return "forbidden"
+      }
+
       if (caught instanceof Error && caught.message.toLowerCase().includes("unique")) {
         return "conflict"
       }
@@ -144,6 +151,7 @@ export class SystemPrincipalRepository {
     principal: SystemPrincipalEntity,
     expectedRevision: number,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
+    guard?: D1PreparedStatement,
   ): Promise<"updated" | "conflict" | "not_found" | "forbidden" | Error> {
     const current = await this.find({ principalId: principal.id })
 
@@ -161,6 +169,7 @@ export class SystemPrincipalRepository {
 
     try {
       const statements = [
+        ...(guard ? [guard] : []),
         new SystemActorPrincipalGuardAdapter(this.c).prepare(actorAccountId, principal.id),
         toD1Statement(
           this.c.env.DB,
@@ -173,6 +182,7 @@ export class SystemPrincipalRepository {
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         ...auditStatements,
+        ...(guard ? [guard] : []),
       ]
 
       const results = await this.c.env.DB.batch(statements)
@@ -183,6 +193,10 @@ export class SystemPrincipalRepository {
 
       return "updated"
     } catch (caught) {
+      if (isAbortedByGuard(caught, "system_read_authorization_changed", "causes")) {
+        return "forbidden"
+      }
+
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }

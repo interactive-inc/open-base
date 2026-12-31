@@ -1102,3 +1102,104 @@ test("一年分の売上を月ごとに計上し、全月の締めと年度の�
     ]),
   })
 })
+
+test("損益振替は期間の最新の仕訳だけを承認して計上し、振替後も当期の損益を保持する", async () => {
+  const { register, send, read, post } = await setup()
+  await register()
+  expect((await send("accounts", account("300", "Retained earnings", "equity"))).status).toBe(200)
+  const range = "?from=2027-04-01&to=2028-03-31"
+  const proposal = async () => {
+    const result = await read<{ statements: { transfer: Json } }>(
+      "trial-balances",
+      range + "&transfer_to=300",
+    )
+    return { ...result.statements.transfer, id: crypto.randomUUID() }
+  }
+  const salesDraft = sale(1000)
+  expect((await send("entries", salesDraft)).status).toBe(200)
+  expect((await post(salesDraft)).status).toBe(200)
+  const obsolete = await proposal()
+  expect((await send("entries", obsolete)).status).toBe(200)
+  const expense = entry([line("debit", "500", 400), line("credit", "100", 400)])
+  expect((await send("entries", expense)).status).toBe(200)
+  expect((await post(expense)).status).toBe(200)
+  expect((await post(obsolete)).status).toBe(409)
+  const transfer = await proposal()
+  expect(transfer).toMatchObject({
+    entry_date: "2028-03-31",
+    lines: [
+      { account_code: "400", side: "debit", amount_minor: 1000 },
+      { account_code: "500", side: "credit", amount_minor: 400 },
+      { account_code: "300", side: "credit", amount_minor: 600 },
+    ],
+  })
+  expect(
+    (
+      await send("entries", {
+        ...transfer,
+        lines: [line("debit", "400", 1000), line("credit", "300", 1000)],
+      })
+    ).status,
+  ).toBe(409)
+  expect((await send("entries", transfer)).status).toBe(200)
+  expect((await post(transfer)).status).toBe(200)
+  expect(await read("trial-balances", range + "&transfer_to=300")).toMatchObject({
+    balanced: true,
+    statements: {
+      balance_sheet: {
+        assets_minor: 600,
+        liabilities_minor: 0,
+        equity_minor: 600,
+        untransferred_profit_minor: 0,
+        balanced: true,
+      },
+      profit_and_loss: { revenue_minor: 1000, expenses_minor: 400, profit_minor: 600 },
+      transfer: null,
+    },
+  })
+  expect(await read("trial-balances", "?from=2028-04-01&to=2028-04-30&statements=1")).toMatchObject(
+    { statements: { balance_sheet: { equity_minor: 600 }, profit_and_loss: { profit_minor: 0 } } },
+  )
+})
+
+test("期中に使えた費用科目が期末に失効しているときは、損益を集計し振替案だけを断る", async () => {
+  const { register, send, read, call, post } = await setup()
+  await register()
+  expect((await send("accounts", account("300", "Retained earnings", "equity"))).status).toBe(200)
+  expect(
+    (
+      await send(
+        "accounts",
+        account("510", "Earlier expense", "expense", { valid_until: "2027-07-01" }),
+      )
+    ).status,
+  ).toBe(200)
+  const expense = entry([line("debit", "510", 200), line("credit", "100", 200)])
+  expect((await send("entries", expense)).status).toBe(200)
+  expect((await post(expense)).status).toBe(200)
+  const year = "?from=2027-01-01&to=2027-12-31"
+  expect(await read("trial-balances", year + "&statements=1")).toMatchObject({
+    statements: { profit_and_loss: { profit_minor: -200 }, transfer: null },
+  })
+  expect(
+    await read("trial-balances", "?from=2027-01-01&to=2027-06-30&transfer_to=300"),
+  ).toMatchObject({
+    statements: {
+      transfer: {
+        lines: [
+          { account_code: "510", amount_minor: 200 },
+          { account_code: "300", amount_minor: 200 },
+        ],
+      },
+    },
+  })
+  const response = await call(`${root}/trial-balances${year}&transfer_to=300`)
+  expect(response.status).toBe(409)
+  expect(await response.text()).toContain("journal_transfer_source_invalid (510, 2027-12-31)")
+  const offset = entry([line("debit", "100", 200), line("credit", "510", 200)])
+  expect((await send("entries", offset)).status).toBe(200)
+  expect((await post(offset)).status).toBe(200)
+  expect(await read("trial-balances", year + "&transfer_to=300")).toMatchObject({
+    statements: { transfer: null },
+  })
+})

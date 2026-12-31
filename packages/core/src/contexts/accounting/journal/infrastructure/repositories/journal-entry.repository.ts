@@ -56,6 +56,15 @@ const taxSideSchema = z.strictObject({
 const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
+  fiscal_transfer: z
+    .strictObject({
+      from: z.string(),
+      to: z.string(),
+      equity_code: z.string(),
+      last_posting_number: z.number().int().nonnegative(),
+    })
+    .optional(),
+  organization_id: z.uuid().lowercase().optional(),
   entry_date: z.string(),
   description: z.string(),
   counterparty: z
@@ -131,6 +140,7 @@ const rowSchema = z.strictObject({
 /** データベースのtriggerが拒否した理由。保存の時の競合で、事前の確認をすり抜けたものを返す。 */
 const TRIGGER_FAILURES = [
   "journal_period_closed",
+  "journal_transfer_stale",
   "journal_entry_final",
   "journal_entry_unbalanced",
   "journal_source_taken",
@@ -263,6 +273,36 @@ export class JournalEntryRepository {
       latest: loaded.current ? this.parse(loaded.current) : null,
       recordedAt: loaded.current?.recorded_at ?? null,
     }
+  }
+
+  /** 元の記録に結び付いた計上済みの仕訳を探す。既に逆仕訳で取り消されたものは除く。 */
+  async findPostedSource(
+    source: Readonly<{ context: string; record_id: string; revision: number | null }>,
+  ) {
+    const query = new QueryBuilder()
+      .select({ snapshot_json: entries.snapshotJson })
+      .from(entries)
+      .where(
+        and(
+          sql`json_extract(${entries.snapshotJson}, '$.source.record_id') = ${source.record_id}`,
+          sql`json_extract(${entries.snapshotJson}, '$.source.context') = ${source.context}`,
+          source.revision === null
+            ? undefined
+            : sql`json_extract(${entries.snapshotJson}, '$.source.revision') = ${source.revision}`,
+          sql`json_extract(${entries.snapshotJson}, '$.status') = 'posted'`,
+          sql`NOT EXISTS (SELECT 1 FROM ${postings} WHERE ${postings.reversesEntryId} = ${entries.recordId})`,
+        ),
+      )
+      .limit(1)
+
+    const response = await this.c.env.DB.batch<{ snapshot_json: string }>([
+      toD1Statement(this.c.env.DB, query),
+      ...this.c.var.revisions.access.guards,
+    ])
+
+    const row = response[0]?.results[0]
+
+    return row ? this.parse(row) : null
   }
 
   /** 訂正する元の仕訳の最新の版と、取消の仕訳を計上したか。照合に使い、利用者には返さない。 */
@@ -421,6 +461,8 @@ export class JournalEntryRepository {
       id: entry.version.id,
       expected_revision: entry.version.expected_revision,
       entry_date: entry.version.entry_date,
+      organization_id: entry.version.organization_id,
+      fiscal_transfer: entry.version.fiscal_transfer,
       description: entry.version.description,
       counterparty: entry.version.counterparty,
       lines: entry.version.lines,

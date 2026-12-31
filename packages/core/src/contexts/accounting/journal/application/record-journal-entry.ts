@@ -16,6 +16,10 @@ type Deps = Readonly<{
 type Props = Readonly<{
   id: string
   expected_revision: number
+  fiscal_transfer?:
+    | { from: string; to: string; equity_code: string; last_posting_number: number }
+    | undefined
+  organization_id?: string | undefined
   entry_date: string
   description: string
   counterparty: { id: string; revision: number; name: string } | null
@@ -60,6 +64,7 @@ type Props = Readonly<{
   submission: SubmissionEvidence | ApplicationError | null
   /** 下書きと訂正の版で取引先を指すとき、取引先の名称と版が最新か。 */
   isCounterpartyCurrent: boolean
+  organizationActive?: boolean | undefined
 }>
 
 /** 仕訳の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。 */
@@ -76,6 +81,8 @@ export class RecordJournalEntry {
       id: props.id,
       expected_revision: props.expected_revision,
       entry_date: props.entry_date,
+      organization_id: props.organization_id,
+      fiscal_transfer: props.fiscal_transfer,
       description: props.description,
       counterparty: props.counterparty,
       lines: props.lines,
@@ -118,6 +125,10 @@ export class RecordJournalEntry {
 
     if (approval instanceof ApplicationError) {
       return new ConflictError("journal_approval_invalid", undefined, { cause: approval })
+    }
+
+    if (command.isDraft && command.organization_id && !props.organizationActive) {
+      return new ConflictError("journal_organization_unavailable")
     }
 
     const reference = await this.deps.journalEntryReferenceAdapter.execute({ entry: command })

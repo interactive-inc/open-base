@@ -32,6 +32,8 @@ const storage = { table: opportunityCatalogRevisions, target: null }
 
 type OpportunityQuery = CatalogQuery &
   Readonly<{
+    from?: string | undefined
+    to?: string | undefined
     stage_id?: string
     owner_employee_id?: string
     organization_unit_id?: string
@@ -55,6 +57,12 @@ export class OpportunityRepository {
         predicate: (search) =>
           sql`json_extract(current.snapshot_json,'$.customer_id')=${search} OR EXISTS (SELECT 1 FROM json_each(current.snapshot_json,'$.stakeholders') stakeholder WHERE json_extract(stakeholder.value,'$.person_id')=${search})`,
         scope: and(
+          query.from
+            ? sql`json_extract(current.snapshot_json, '$.close_on') >= ${query.from}`
+            : undefined,
+          query.to
+            ? sql`json_extract(current.snapshot_json, '$.close_on') <= ${query.to}`
+            : undefined,
           this.same("$.stage_id", query.stage_id),
           this.same("$.owner_employee_id", query.owner_employee_id),
           this.same("$.organization_unit_id", query.organization_unit_id),

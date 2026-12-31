@@ -9,6 +9,7 @@ import { surveyInputSchema } from "@/api/http/talent/survey-input"
 import { meetingInputSchema } from "@/api/http/talent/meeting-input"
 import { developmentInputSchema } from "@/api/http/talent/development-input"
 import { documentInputSchema } from "@/api/http/knowledge/document-input"
+import { registerLeaveGrantTools } from "@/mcp/tools/leave-grant"
 import { leaveInputSchema } from "@/api/http/attendance/leave-input"
 import { scheduleInputSchema } from "@/api/http/attendance/schedule-input"
 import { shiftInputSchema } from "@/api/http/attendance/shift-input"
@@ -60,6 +61,9 @@ const featureOf: Partial<Record<string, string>> = {
 
 /** 版で持つ台帳の道具を、設定で止めた機能の分を除いて登録する。 */
 export function registerCatalogTools(server: McpServer, disabledFeatures: ReadonlySet<string>) {
+  if (!disabledFeatures.has("leave")) {
+    registerLeaveGrantTools(server)
+  }
   for (const [catalog, schema, description] of [
     [
       "opportunity",
@@ -84,7 +88,7 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
     [
       "purchase",
       purchaseInputSchema,
-      "purchases and outsourcing orders with suppliers. Request first, then submit the listed approval_payload as an application request; this tool cannot approve. Order only with the approved application number, or with null when your company takes orders under a contract without an approval and the total is within the fixed or recurring amount agreed in the active supplier contract the request names; otherwise null is refused. Then record receipts, inspections, price negotiations, payment facts, amendments and corrections as new versions. Payment due dates within the legal limit; promissory notes are not accepted. recipient_person_id is the external person the order is addressed to: leave it out when there is none, send the same one in every later version, and change it only while revising the request or correcting a record. This tool never pays.",
+      "purchases and outsourcing orders with suppliers. Request first, then submit the listed approval_payload as an application request; this tool cannot approve. Order only with the approved application number, or with null when your company takes orders under a contract without an approval and the total is within the fixed or recurring amount agreed in the active supplier contract the request names; otherwise null is refused. Then record receipts, inspections, price negotiations, payment facts, amendments and corrections as new versions. For split payments, append one dated item to payment.parts on each paid change. Set payment.amount_minor to the cumulative amount, and paid_on and method to the latest item. The purchase stays due until the full total is recorded. Payment due dates within the legal limit; promissory notes are not accepted. recipient_person_id is the external person the order is addressed to: leave it out when there is none, send the same one in every later version, and change it only while revising the request or correcting a record. This tool never pays.",
     ],
     [
       "recognition",
@@ -114,7 +118,7 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
     [
       "leave",
       leaveInputSchema,
-      "your leave notices, rescheduling, actual use and cancellation. No legal balance calculation.",
+      "your leave notices, rescheduling, actual use and cancellation. For take or correct, deduction can identify one leave grant and its latest revision, unit and amount. Repeat it on a correction. Cancellation releases the amount. Other records do not affect a grant.",
     ],
     [
       "document",
@@ -252,6 +256,12 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
           : {}),
         ...(catalog === "equipment"
           ? {
+              not_inspected_since: z.iso
+                .date()
+                .optional()
+                .describe(
+                  "List non-retired units not checked since this date, including units never checked",
+                ),
               inspection_result: z
                 .enum(["present", "damaged", "missing"])
                 .optional()
@@ -262,6 +272,8 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
           : {}),
         ...(catalog === "opportunity"
           ? {
+              from: z.iso.date().optional(),
+              to: z.iso.date().optional(),
               stage_id: z
                 .uuid()
                 .lowercase()

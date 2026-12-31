@@ -1,4 +1,5 @@
 /** /system/accounts/:accountId/role-bindings */
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
@@ -43,6 +44,8 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     throw new SystemIAMUnavailableError()
   }
   if (account === null) {
+    await new SystemOperationGuard(context).check("iam:read")
+
     throw new SystemAccountNotFoundError()
   }
   const bindings = await new ReadAccountRoleBindings(context).execute({ accountId })
@@ -50,6 +53,7 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     throw new SystemIAMUnavailableError()
   }
 
+  await new SystemOperationGuard(context).check("iam:read")
   return context.json(
     {
       role_bindings: bindings.map((binding) => ({
@@ -165,6 +169,7 @@ export const POST = systemFactory.createHandlers(
       role,
       binding,
       auditStatements,
+      await new SystemOperationGuard(context).prepare("iam:write"),
     )
     if (creation instanceof Error) {
       throw new SystemIAMUnavailableError()

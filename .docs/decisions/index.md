@@ -46,3 +46,4 @@
 - [[decisions/043-open-files-through-the-records-they-are-on|記録に付けるファイルは自分の権限を持たず、付いた記録の権限で開く]]
 - [[decisions/044-product-independent-interfaces|共通の業務記録と導入先の連携を分ける]]
 - [[decisions/045-sql-dependencies|保存先の依存を検査する]]
+- [[decisions/046-operational-handoffs|業務の引き渡しと集計の正本を区別する]]

@@ -329,6 +329,14 @@ test("点検で確かめた日と結果を残し、現物の無い備品を、�
   expect(await found("present")).toEqual([])
   expect((await call(`${path}?inspection_result=lost`)).status).toBe(400)
 
+  const pending = async (filter = "") => {
+    const response = await call(`${path}?not_inspected_since=2027-04-01${filter}`)
+    const body: { data: { tag: string }[] } = await response.json()
+    return body.data.map((row) => row.tag)
+  }
+  expect((await pending()).length).toBe(3)
+  expect((await pending("&limit=2&offset=2")).length).toBe(1)
+  expect((await call(`${path}?not_inspected_since=2027-02-30`)).status).toBe(400)
   const missing = { on: "2027-04-01", result: "missing", note: "Not on the shelf" }
   const present = { on: "2027-03-31", result: "present", note: null }
   const check = (unit: Unit, expected_revision: number, inspection: object) => ({
@@ -368,6 +376,9 @@ test("点検で確かめた日と結果を残し、現物の無い備品を、�
   expect(await found("missing")).toEqual(["UNIT-1"])
   expect(await found("damaged")).toEqual(["UNIT-2"])
   expect(await found("present")).toEqual(["UNIT-3"])
+  expect(await pending()).toEqual(["UNIT-3"])
+  expect(await pending("&inspection_result=present")).toEqual(["UNIT-3"])
+  expect(await pending("&inspection_result=damaged")).toEqual([])
 
   // 後の版にも最後の点検の結果を残す。見つかった備品と廃棄した備品は出なくなる。
   expect(

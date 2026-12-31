@@ -172,6 +172,30 @@ describe("exchangeOidcCode", () => {
     expect(headers.get("authorization")).toBe(`Basic ${btoa("web-client:s")}`)
   })
 
+  test.each([301, 302, 303, 307, 308])(
+    "交換先の転送 %i には従わず、応答を破棄する",
+    async (status) => {
+      let cancelled = false
+      const result = await exchangeOidcCode(
+        { configuration, provider, code: "c", codeVerifier: "v", redirectUri: "https://app/cb" },
+        async (url, init) => {
+          expect(url).toBe(provider.tokenEndpoint)
+          expect(init.redirect).toBe("manual")
+          return new Response(
+            new ReadableStream({
+              cancel() {
+                cancelled = true
+              },
+            }),
+            { status, headers: { location: "/other" } },
+          )
+        },
+      )
+      expect(result).toBeInstanceOf(Error)
+      expect(cancelled).toBe(true)
+    },
+  )
+
   test("失敗の応答はErrorにする", async () => {
     const fetcher = async () => new Response("no", { status: 400 })
     const result = await exchangeOidcCode(

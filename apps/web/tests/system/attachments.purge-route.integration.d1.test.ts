@@ -240,6 +240,49 @@ describe("POST /system/attachments/purge-unlinked", () => {
     }
   })
 
+  test.each(["走査後", "鍵破棄中"])(
+    "%sに管理権限が失効した場合、鍵も本体も消さない",
+    async (timing) => {
+      const fixture = await createFixture()
+      const id = await fixture.storePending()
+      const revoke =
+        "UPDATE system_role_bindings SET revoked_at = created_at WHERE account_id = '3bca86aa-5332-4a10-bacb-a2b82d961613'"
+      if (timing === "鍵破棄中") {
+        await fixture.db
+          .prepare(`CREATE TRIGGER revoke_during_purge AFTER UPDATE ON system_attachments
+        WHEN NEW.status='erased' BEGIN ${revoke}; END`)
+          .run()
+      }
+      const original = fixture.attachments.findStaleUnlinked.bind(fixture.attachments)
+      const scan = vi
+        .spyOn(AttachmentRepository.prototype, "findStaleUnlinked")
+        .mockImplementation(async (...params) => {
+          const rows = await original(...params)
+          if (timing === "走査後") {
+            await fixture.db.prepare(revoke).run()
+          }
+          return rows
+        })
+      try {
+        const response = await fixture.request("/system/attachments/purge-unlinked", {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${await fixture.tokenOf("3bca86aa-5332-4a10-bacb-a2b82d961613")}`,
+          },
+        })
+        expect(response.status).toBe(403)
+        expect(scan).toHaveBeenCalled()
+        expect(await fixture.attachments.findById(id)).toMatchObject({
+          status: "pending",
+          wrappedDek: expect.anything(),
+        })
+        expect(fixture.bucket.size()).toBe(1)
+      } finally {
+        scan.mockRestore()
+      }
+    },
+  )
+
   test("system:admin は期限切れの未紐づけ添付を掃除できる", async () => {
     const fixture = await createFixture()
 

@@ -76,7 +76,7 @@ export function registerJournalTools(server: McpServer) {
   )
   server.tool(
     "journal_entry_save",
-    "Draft, revise, post or discard a journal entry only with explicit user intent. Debits must equal credits in integer yen. Lines with a tax category get their tax calculated by the consumption tax rules, and tax lines must match it. Post only a draft revision another person approved, with its application number; this tool cannot approve. Entries in a closed period cannot be posted. Correct a posted entry with a reversal (same lines with sides swapped) and a replacement. Posting a reversal needs a step-up token from `base step-up`. Retry with the same body and key.",
+    "Optionally assign the entire draft to one organization_id active on the entry date. Draft, revise, post or discard a journal entry only with explicit user intent. Debits must equal credits in integer yen. Lines with a tax category get their tax calculated by the consumption tax rules, and tax lines must match it. Post only a draft revision another person approved, with its application number; this tool cannot approve. Entries in a closed period cannot be posted. Correct a posted entry with a reversal (same lines with sides swapped) and a replacement. Posting a reversal needs a step-up token from `base step-up`. Retry with the same body and key.",
     {
       idempotency_key: z.uuid().lowercase(),
       record: journalEntryInputSchema,
@@ -110,8 +110,16 @@ export function registerJournalTools(server: McpServer) {
   )
   server.tool(
     "journal_trial_balance",
-    "Show the trial balance of posted entries for a date range: opening, debit, credit and closing per account, and whether debits equal credits. Financial statements are not produced.",
-    { from: z.iso.date(), to: z.iso.date() },
+    "Show the trial balance of posted entries for a date range: opening, debit, credit and closing per account, and whether debits equal credits. Set statements to 1 for the balance sheet and profit and loss, or transfer_to to the equity account code for a fiscal period transfer proposal. Add a fresh id and use journal_entry_save with explicit user intent for a draft. Posting requires independent approval before closing the final month.",
+    {
+      from: z.iso.date(),
+      to: z.iso.date(),
+      statements: z.literal("1").optional(),
+      transfer_to: z
+        .string()
+        .regex(/^[0-9A-Za-z][0-9A-Za-z_.-]{0,19}$/)
+        .optional(),
+    },
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/journals/trial-balances", { query })),
   )

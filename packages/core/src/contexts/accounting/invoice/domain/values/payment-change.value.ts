@@ -1,3 +1,4 @@
+import { sameJson, omitKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -10,7 +11,23 @@ type Props = Readonly<{
   reference: string | null
   allocations: { invoice_id: string; amount_minor: number }[]
   status: "active" | "voided"
-  change: { type: "recorded" } | { type: "reallocated" } | { type: "voided" }
+  refunds?:
+    | {
+        id: string
+        refunded_on: string
+        amount_minor: number
+        method: "bank_transfer" | "cash" | "other"
+        reference: string | null
+        status: "active" | "voided"
+      }[]
+    | undefined
+  approval?: { type: "approved"; application_number: number } | undefined
+  change:
+    | { type: "recorded" }
+    | { type: "reallocated" }
+    | { type: "voided" }
+    | { type: "refunded" }
+    | { type: "refund_voided"; refund_id: string }
   reason: string
 }>
 
@@ -46,11 +63,15 @@ export class PaymentChangeValue {
     z.strictObject({ type: z.literal("recorded") }),
     z.strictObject({ type: z.literal("reallocated") }),
     z.strictObject({ type: z.literal("voided") }),
+    z.strictObject({ type: z.literal("refunded") }),
+    z.strictObject({ type: z.literal("refund_voided"), refund_id: z.uuid().lowercase() }),
   ])
 
   private static readonly STATUS_OF = {
     recorded: "active",
     reallocated: "active",
+    refunded: "active",
+    refund_voided: "active",
     voided: "voided",
   } as const
 
@@ -64,6 +85,24 @@ export class PaymentChangeValue {
       method: z.enum(["bank_transfer", "cash", "other"]),
       reference: PaymentChangeValue.text.nullable(),
       allocations: z.array(PaymentChangeValue.allocation),
+      refunds: z
+        .array(
+          z.strictObject({
+            id: z.uuid().lowercase(),
+            refunded_on: PaymentChangeValue.date,
+            amount_minor: PaymentChangeValue.positiveMinor,
+            method: z.enum(["bank_transfer", "cash", "other"]),
+            reference: PaymentChangeValue.text.nullable(),
+            status: z.enum(["active", "voided"]),
+          }),
+        )
+        .optional(),
+      approval: z
+        .strictObject({
+          type: z.literal("approved"),
+          application_number: z.number().int().positive(),
+        })
+        .optional(),
       status: z.enum(["active", "voided"]),
       change: PaymentChangeValue.change,
       reason: PaymentChangeValue.note,
@@ -77,6 +116,8 @@ export class PaymentChangeValue {
   readonly amount_minor
   readonly method
   readonly reference
+  readonly approval
+  readonly refunds
   readonly allocations
   readonly status
   readonly change
@@ -92,6 +133,8 @@ export class PaymentChangeValue {
     this.amount_minor = fields.amount_minor
     this.method = fields.method
     this.reference = fields.reference
+    this.refunds = fields.refunds
+    this.approval = fields.approval
     this.allocations = fields.allocations
     this.status = fields.status
     this.change = fields.change
@@ -101,11 +144,16 @@ export class PaymentChangeValue {
 
   /** 一つの版の中で成り立つ規則。消し込む額の合計は入金の額を超えず、取り消した入金は消し込まない。 */
   static isConsistent(this: void, payment: Props) {
+    const refunds = payment.refunds ?? []
+    const refunded = PaymentChangeValue.totalOf(refunds.filter((item) => item.status === "active"))
     const ids = payment.allocations.map((allocation) => allocation.invoice_id)
 
     return (
       new Set(ids).size === ids.length &&
-      PaymentChangeValue.totalOf(payment.allocations) <= BigInt(payment.amount_minor) &&
+      new Set(refunds.map((item) => item.id)).size === refunds.length &&
+      refunds.every((item) => item.refunded_on >= payment.received_on) &&
+      (payment.status === "active" || refunded === 0n) &&
+      PaymentChangeValue.totalOf(payment.allocations) + refunded <= BigInt(payment.amount_minor) &&
       (payment.status === "active" || payment.allocations.length === 0) &&
       PaymentChangeValue.STATUS_OF[payment.change.type] === payment.status
     )
@@ -118,10 +166,56 @@ export class PaymentChangeValue {
 
   /** 消し込んでいない額。払い過ぎか、まだ消し込む先を決めていない入金。 */
   get unappliedMinor() {
-    return this.amount_minor - this.allocatedMinor
+    const refunded = PaymentChangeValue.totalOf(
+      (this.refunds ?? []).filter((item) => item.status === "active"),
+    )
+
+    return this.amount_minor - this.allocatedMinor - Number(refunded)
   }
 
-  /** 受け取った事実が前の版と同じか。版を足して変えられるのは消し込みだけ。 */
+  /** 入金の申請はまだ保存していない次の版の内容を固定する。申請番号は提出後に決まる。 */
+  get approvalPayload() {
+    return {
+      invoice_action: "payment_" + this.change.type,
+      invoice_record_id: this.id,
+      invoice_record_revision: this.expected_revision + 1,
+      invoice_terms: JSON.stringify(omitKeys(this, ["approval"])),
+    }
+  }
+
+  /** 返金は未消込分から一件ずつ行う。訂正は元の記録を残して取り消し、他の操作で履歴を書き換えない。 */
+  followsRefundHistory(other: PaymentChangeValue) {
+    const before = other.refunds ?? []
+    const after = this.refunds ?? []
+
+    if (this.change.type !== "refunded" && this.change.type !== "refund_voided") {
+      return sameJson(before, after)
+    }
+
+    if (!sameJson(other.allocations, this.allocations)) {
+      return false
+    }
+
+    if (this.change.type === "refunded") {
+      return (
+        after.length === before.length + 1 &&
+        after.at(-1)?.status === "active" &&
+        sameJson(before, after.slice(0, -1))
+      )
+    }
+
+    const refundId = this.change.refund_id
+
+    return (
+      before.some((item) => item.id === refundId && item.status === "active") &&
+      sameJson(
+        after,
+        before.map((item) => (item.id === refundId ? { ...item, status: "voided" } : item)),
+      )
+    )
+  }
+
+  /** 受け取った事実が前の版と同じか。 */
   hasSameReceipt(other: PaymentChangeValue) {
     return (
       this.counterparty.id === other.counterparty.id &&
@@ -135,7 +229,7 @@ export class PaymentChangeValue {
   }
 
   /** 数のまま足すと上限に近い額で丸められるため、BigIntで足す。 */
-  private static totalOf(allocations: Props["allocations"]) {
+  private static totalOf(allocations: { amount_minor: number }[]) {
     return allocations.reduce((sum, allocation) => sum + BigInt(allocation.amount_minor), 0n)
   }
 }

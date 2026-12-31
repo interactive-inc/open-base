@@ -1,4 +1,5 @@
 /** /system/notifications/:notification */
+import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
 import {
   SystemNotificationNotFoundError,
   SystemNotificationTransitionInvalidError,
@@ -27,6 +28,7 @@ export const GET = systemFactory.createHandlers(
     if (notification instanceof Error) {
       throw new SystemNotificationUnavailableError()
     }
+    await new SystemOperationGuard(context).check(null)
     if (notification === null) {
       throw new SystemNotificationNotFoundError()
     }
@@ -48,10 +50,12 @@ export const PATCH = systemFactory.createHandlers(
     const deliveryRepository = new NotificationDeliveryRepository(context)
     const markRead = new MarkSystemNotificationRead(context, { deliveryRepository })
     const read = await markRead.execute({
+      guard: new SystemOperationGuard(context).recipient(),
       deliveryId: context.req.valid("param").notification,
       recipientAccountId: context.var.userId,
       readAt,
     })
+    await new SystemOperationGuard(context).check(null, read)
     if (read instanceof NotFoundError) {
       throw new SystemNotificationNotFoundError()
     }
@@ -78,10 +82,12 @@ export const DELETE = systemFactory.createHandlers(
     const deliveryRepository = new NotificationDeliveryRepository(context)
     const dismiss = new DismissSystemNotification(context, { deliveryRepository })
     const dismissed = await dismiss.execute({
+      guard: new SystemOperationGuard(context).recipient(),
       deliveryId: context.req.valid("param").notification,
       recipientAccountId: context.var.userId,
       dismissedAt,
     })
+    await new SystemOperationGuard(context).check(null, dismissed)
     if (dismissed instanceof NotFoundError) {
       throw new SystemNotificationNotFoundError()
     }

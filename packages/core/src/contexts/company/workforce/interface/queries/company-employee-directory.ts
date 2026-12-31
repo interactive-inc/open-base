@@ -25,7 +25,9 @@ type EmployeeDirectoryRow = Readonly<{
 }>
 
 type CompanyEmployeeDirectoryPage = Readonly<{
-  employees: ReadonlyArray<CompanyEmployeeDirectoryEntry>
+  employees: ReadonlyArray<
+    CompanyEmployeeDirectoryEntry & { accountId: EmployeeDirectoryRow["account_id"] }
+  >
   total: number
 }>
 type CompanyAccountEmployeeDirectoryEntry = Readonly<{
@@ -154,7 +156,10 @@ export class CompanyEmployeeDirectory {
         return count
       }
 
-      return { employees: rows.map((row) => this.toEntry(row)), total: count[0]?.total ?? 0 }
+      return {
+        employees: rows.map((row) => ({ ...this.toEntry(row), accountId: row.account_id })),
+        total: count[0]?.total ?? 0,
+      }
     }
 
     const rows = await day.execute<EmployeeDirectoryRow>({ selection: ordered, asOf })
@@ -176,7 +181,7 @@ export class CompanyEmployeeDirectory {
     return {
       employees: matched
         .slice(input.offset, input.offset + input.limit)
-        .map((row) => this.toEntry(row)),
+        .map((row) => ({ ...this.toEntry(row), accountId: row.account_id })),
       total: matched.length,
     }
   }

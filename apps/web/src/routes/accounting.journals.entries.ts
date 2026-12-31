@@ -1,3 +1,5 @@
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -60,7 +62,11 @@ export const POST = factory.createHandlers(
     if (!key.success) {
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
-    const actor = await c.var.requireEmployedActor("journal:write", "journal:read")
+    const actor = await c.var.requireEmployedActor(
+      "journal:write",
+      "journal:read",
+      ...(command.fiscal_transfer ? ["journal:close"] : []),
+    )
     const drafting = command.change.type === "drafted" || command.change.type === "revised"
     if (drafting && command.tax !== null) {
       requireReadableFeature(c, actor, {
@@ -90,6 +96,15 @@ export const POST = factory.createHandlers(
         number: "application_number" in command.change ? command.change.application_number : null,
         procedure: c.env.JOURNAL_APPROVAL_PROCEDURE,
       }),
+      organizationActive:
+        drafting && command.organization_id
+          ? Boolean(
+              await new ReadOrganizationUnits(c).findActiveOn(
+                command.organization_id,
+                CalendarDateValue.restore(command.entry_date),
+              ),
+            )
+          : undefined,
       isCounterpartyCurrent:
         counterparty !== null &&
         (await new IsCustomerVersionCurrent(context).execute({

@@ -92,7 +92,7 @@ test("最後に確定した版の科目と年度の月で実績を読み、補�
   ])
 })
 
-test("無い予算、確定していない版、組織の単位の予算は実績を読まずに拒否する", async () => {
+test("無い予算と未確定の版は実績を読まず、組織の予算は全社の実績を拒否する", async () => {
   const missing = fake(null, null)
   expect(
     await missing.query.execute({ asOf, id: crypto.randomUUID(), revision: undefined }),
@@ -116,5 +116,6 @@ test("無い予算、確定していない版、組織の単位の予算は実�
   expect(
     await unit.query.execute({ asOf, id: unitConfirmed.id, revision: undefined }),
   ).toMatchObject({ constructor: ConflictError, code: "budget_actuals_unattributed" })
-  expect([...missing.reads, ...unconfirmed.reads, ...chosenDraft.reads, ...unit.reads]).toEqual([])
+  expect([...missing.reads, ...unconfirmed.reads, ...chosenDraft.reads]).toEqual([])
+  expect(unit.reads).toMatchObject([{ organizationId: unitId }])
 })

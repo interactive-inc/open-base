@@ -4,21 +4,29 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { localClient } from "../tests/support/local-client"
+import { uploadAttachment } from "../tests/support/upload-attachment"
 import { clients } from "./tool-clients"
 import { apiRequest } from "./api-request"
 
 let directory = ""
 let server: Awaited<ReturnType<typeof serveTestHttp>> | undefined
 const paths: string[] = []
+let attachmentId: unknown
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), "base-mcp-"))
   server = await serveTestHttp({
     port: 0,
-    fetch(request) {
-      paths.push(new URL(request.url).pathname)
+    async fetch(request) {
+      if (request.method === "GET") {
+        paths.push(new URL(request.url).pathname)
+      }
       if (request.headers.get("authorization") !== "Bearer cli-session") {
         return Response.json({ error: "unauthorized" }, { status: 401 })
+      }
+      if (new URL(request.url).pathname === "/api/system/attachments") {
+        await request.arrayBuffer()
+        return Response.json({ id: attachmentId })
       }
       return Response.json({ ok: true })
     },
@@ -40,8 +48,24 @@ afterAll(async () => {
 })
 
 test("CLIのログインで保存したセッションtokenで /api を呼ぶ", async () => {
-  expect(await clients.run(localClient, () => apiRequest<{ ok: boolean }>("/employees"))).toEqual({
-    ok: true,
-  })
-  expect(paths).toEqual(["/api/employees"])
+  const results = await clients.run(localClient, () =>
+    Promise.all([
+      apiRequest<{ ok: boolean }>("/employees"),
+      apiRequest<{ ok: boolean }>("/accounts"),
+    ]),
+  )
+  expect(results).toEqual([{ ok: true }, { ok: true }])
+  expect(paths.toSorted()).toEqual(["/api/accounts", "/api/employees"])
+})
+
+test("試験用の添付送信でも不正な識別子や応答の断片を結果に含めない", async () => {
+  const file = join(directory, "example.txt")
+  await writeFile(file, "example")
+  for (const invalid of [null, 1, {}, ["private"], "private"]) {
+    attachmentId = invalid
+    await expect(uploadAttachment(file)).rejects.toThrow("添付の応答に有効な ID がありません")
+  }
+  const id = crypto.randomUUID()
+  attachmentId = id
+  expect(await uploadAttachment(file)).toBe(id)
 })

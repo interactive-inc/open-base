@@ -23,19 +23,7 @@ export class ReadUsedStepUpGrant {
       return tokenHash
     }
 
-    const now = sql`max(${props.at.getTime()}, CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))`
-
-    const current = this.c.var.database
-      .select({ id: grants.id })
-      .from(grants)
-      .where(
-        and(
-          eq(grants.accountId, props.accountId),
-          eq(grants.tokenHash, tokenHash),
-          sql`${grants.lastUsedAt} <= ${now} AND ${now} < ${grants.expiresAt}`,
-          isNull(grants.revokedAt),
-        ),
-      )
+    const current = this.current({ accountId: props.accountId, tokenHash, at: props.at })
 
     try {
       const row = await current.get()
@@ -60,5 +48,22 @@ export class ReadUsedStepUpGrant {
     } catch (cause) {
       return new Error("used step-up grant is unavailable", { cause })
     }
+  }
+
+  /** 消費した再認証を、別の読み書きと一緒に照合する条件。 */
+  current(props: Readonly<{ accountId: string; tokenHash: string; at: Date }>) {
+    const now = sql`max(${props.at.getTime()}, round((julianday('now')-2440587.5)*86400000))`
+
+    return this.c.var.database
+      .select({ id: grants.id })
+      .from(grants)
+      .where(
+        and(
+          eq(grants.accountId, props.accountId),
+          eq(grants.tokenHash, props.tokenHash),
+          sql`${grants.issuedAt} <= ${props.at.getTime()} AND ${grants.lastUsedAt} <= ${now} AND ${now} < ${grants.expiresAt}`,
+          isNull(grants.revokedAt),
+        ),
+      )
   }
 }

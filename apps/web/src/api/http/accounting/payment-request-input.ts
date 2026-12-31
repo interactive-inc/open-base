@@ -21,6 +21,10 @@ export const paymentRequestInputSchema = z
     /** 請求書に書かれた日付。先の日も書ける。 */
     issued_on: z.iso.date(),
     /** 支払の期日。 */
+    installments: z
+      .array(z.strictObject({ due_on: z.iso.date(), amount_minor: z.number().int().positive() }))
+      .min(2)
+      .optional(),
     due_on: z.iso.date(),
     method: z
       .enum([

@@ -498,7 +498,7 @@ test("消去は持ち主の業務に引き渡し、保存期間の衝突、保�
 })
 
 test("訂正は持ち主の業務で直した版を参照し、無い版は断り、利用の停止は範囲を残す", async () => {
-  const { failure, ok, receive } = await setup()
+  const { failure, ok, receive, fixture } = await setup()
   const request = await receive({ kind: "correction" })
   const personId = (request.record().requester as { person_id: string }).person_id
   expect((await request.verify()).status).toBe(200)
@@ -522,6 +522,19 @@ test("訂正は持ち主の業務で直した版を参照し、無い版は断�
       description: "Corrected the name",
     },
   })
+  const employee = (revision: number) => ({
+    ...correction(1),
+    action: {
+      kind: "correction",
+      target: { type: "employee", employee_id: fixture.people[3]!.employeeId, revision },
+      description: "Updated employee name",
+    },
+  })
+  expect(await failure(path, employee(999))).toEqual({
+    status: 404,
+    message: "employee_revision_not_found",
+  })
+  expect((await ok<Json>(path, employee(1))).revision).toBe(1)
   expect(await failure(path, correction(5))).toEqual({
     status: 404,
     message: "person_revision_not_found",

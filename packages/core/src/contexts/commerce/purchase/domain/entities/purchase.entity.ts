@@ -86,7 +86,9 @@ export class PurchaseEntity {
   /** 支払いを待っている期日。支払いを記録した購買、発注の前、取り消した購買では null。 */
   get paymentDeadlineOn() {
     if (
-      this.version.payment !== null ||
+      (this.version.payment !== null &&
+        (!this.version.payment.parts ||
+          this.version.payment.amount_minor === this.version.total_minor)) ||
       this.version.status === "requested" ||
       this.version.status === "cancelled"
     ) {

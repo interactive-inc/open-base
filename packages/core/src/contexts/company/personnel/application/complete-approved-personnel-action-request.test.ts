@@ -102,7 +102,7 @@ function complete(
         projection: { before: history, after: history, summary: action.summary },
         references: new PersonnelReferencesValue({ units: [], employees: [], definitions: [] }),
         businessDate: CalendarDateValue.restore("2030-06-01"),
-        revisions: { employeeRevision: 1, organizationRevision: 0 },
+        revisions: { companyRevision: 1, employeeRevision: 1, organizationRevision: 0 },
         change: null,
       }),
     }),

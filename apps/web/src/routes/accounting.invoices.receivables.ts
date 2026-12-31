@@ -8,6 +8,8 @@ import { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoice/inf
 const querySchema = z.strictObject({
   counterparty_id: z.uuid().lowercase().optional(),
   overdue_on: z.iso.date().optional(),
+  as_of: z.iso.date().optional(),
+  recorded_through: z.iso.datetime({ precision: 3 }).optional(),
   offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })

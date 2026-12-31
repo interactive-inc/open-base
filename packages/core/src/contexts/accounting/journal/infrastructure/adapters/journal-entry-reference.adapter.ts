@@ -1,4 +1,6 @@
-import { ApplicationError } from "@open-base/core/lib/errors"
+import { JournalBookAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-book.adapter"
+import { sameJson } from "@open-base/core/lib/utils"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
 import { JournalTaxAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-tax.adapter"
@@ -27,6 +29,28 @@ export class JournalEntryReferenceAdapter {
     }
 
     const discarding = props.entry.change.type === "discarded"
+
+    if (!discarding && props.entry.fiscal_transfer && !props.entry.corrects) {
+      const report = await new JournalBookAdapter(this.c).trialBalance({
+        from: props.entry.fiscal_transfer.from,
+        to: props.entry.fiscal_transfer.to,
+        transfer_to: props.entry.fiscal_transfer.equity_code,
+      })
+
+      if (report instanceof ApplicationError) {
+        return report
+      }
+
+      const proposed = report.statements?.transfer
+
+      if (
+        !proposed ||
+        !sameJson(props.entry.fiscal_transfer, proposed.fiscal_transfer) ||
+        !sameJson(props.entry.lines, proposed.lines)
+      ) {
+        return new ConflictError("journal_transfer_stale")
+      }
+    }
 
     const accounts = discarding
       ? []

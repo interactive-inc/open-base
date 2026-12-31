@@ -16,6 +16,7 @@ type Props = Readonly<{
   createdAt: Date
   updatedAt: Date
   /** 入口が作った監査の書き込み。記録と同じバッチで保存し、ここでは中身を読まない。 */
+  guard?: Parameters<SystemConnectorRepository["write"]>[2]
   auditStatements: NonNullable<Parameters<SystemConnectorRepository["write"]>[1]>
 }>
 
@@ -29,12 +30,12 @@ export class CreateSystemConnector {
   }
 
   async execute(props: Props) {
-    const connector = SystemConnectorEntity.create(omitKeys(props, ["auditStatements"]))
+    const connector = SystemConnectorEntity.create(omitKeys(props, ["auditStatements", "guard"]))
 
     if (connector instanceof Error) {
       return connector
     }
 
-    return this.deps.connectors.write(connector, props.auditStatements)
+    return this.deps.connectors.write(connector, props.auditStatements, props.guard)
   }
 }

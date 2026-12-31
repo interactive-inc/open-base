@@ -63,6 +63,7 @@ const rowSchema = z.strictObject({
         transitional: z.record(z.string(), z.string()).nullable(),
       }),
       order_line: z.number().nullable(),
+      order_start: z.number().optional(),
     }),
   ),
   note: z.string().nullable(),
@@ -77,7 +78,7 @@ const rowSchema = z.strictObject({
   reason: z.string(),
   issuer: z.strictObject({
     name: z.string(),
-    registration_number: z.string(),
+    registration_number: z.string().nullable(),
     profile: z.strictObject({ id: z.string(), revision: z.number() }),
   }),
   tax_result: z.strictObject({
@@ -375,7 +376,14 @@ export class InvoiceRepository {
       )
     }
 
-    const prepared = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
+    const prepared = journal?.reverses
+      ? await new JournalDrafts(this.c).prepareReversal(
+          { ...journal, reverses: journal.reverses },
+          key,
+        )
+      : journal
+        ? await new JournalDrafts(this.c).prepare(journal, key)
+        : null
 
     if (prepared instanceof ApplicationError) {
       return (

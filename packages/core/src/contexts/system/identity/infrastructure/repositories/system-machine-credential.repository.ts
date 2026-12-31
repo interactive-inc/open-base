@@ -89,9 +89,11 @@ export class SystemMachineCredentialRepository {
     actorAccountId: AccountIdValue["value"],
     credential: SystemMachineCredentialEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
+    guard?: D1PreparedStatement,
   ): Promise<"created" | "conflict" | "forbidden" | Error> {
     try {
       const statements = [
+        ...(guard ? [guard] : []),
         new SystemActorPrincipalGuardAdapter(this.c).prepare(
           actorAccountId,
           credential.principalId,
@@ -104,6 +106,7 @@ export class SystemMachineCredentialRepository {
            VALUES (${credential.id}, ${credential.principalId}, ${credential.name}, ${credential.secretHash}, ${credential.status}, ${credential.createdAt.getTime()}, ${credential.updatedAt.getTime()}, ${credential.expiresAt?.getTime() ?? null}, ${credential.lastUsedAt?.getTime() ?? null}, ${credential.revokedAt?.getTime() ?? null})`,
         ),
         ...auditStatements,
+        ...(guard ? [guard] : []),
       ]
 
       const results = await this.c.env.DB.batch(statements)
@@ -114,6 +117,10 @@ export class SystemMachineCredentialRepository {
 
       return "created"
     } catch (caught) {
+      if (isAbortedByGuard(caught, "system_read_authorization_changed", "causes")) {
+        return "forbidden"
+      }
+
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
@@ -244,6 +251,7 @@ export class SystemMachineCredentialRepository {
     credentialId: string,
     now: Date,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
+    guard?: D1PreparedStatement,
   ): Promise<"revoked" | "unchanged" | "not_found" | "forbidden" | Error> {
     try {
       const row = await toD1Statement(
@@ -278,6 +286,7 @@ export class SystemMachineCredentialRepository {
       const revokedAt = now.getTime()
 
       const statements = [
+        ...(guard ? [guard] : []),
         new SystemActorPrincipalGuardAdapter(this.c).prepare(actorAccountId, principalId),
         toD1Statement(
           this.c.env.DB,
@@ -290,6 +299,7 @@ export class SystemMachineCredentialRepository {
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('{}', 'machine_credential_revoke_changed') END AS ok`,
         ),
         ...auditStatements,
+        ...(guard ? [guard] : []),
       ]
 
       const results = await this.c.env.DB.batch(statements)
@@ -300,6 +310,10 @@ export class SystemMachineCredentialRepository {
 
       return "revoked"
     } catch (caught) {
+      if (isAbortedByGuard(caught, "system_read_authorization_changed", "causes")) {
+        return "forbidden"
+      }
+
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }

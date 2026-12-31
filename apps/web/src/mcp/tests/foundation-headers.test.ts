@@ -5,6 +5,30 @@ testToolCases("foundation_request forwards organization, if-match and step-up he
   {
     tool: "foundation_request",
     args: {
+      path: "/company/resource-history/person/person:example",
+      organization_id: "organization",
+      query: { limit: 3 },
+    },
+    method: "GET",
+    path: "/company/resource-history/person/person%3Aexample",
+    headers: { "x-company-organization-id": "organization" },
+    query: { limit: ["3"] },
+    rejectedArgs: [
+      { path: "/company/resource-history/person/%2E%2E" },
+      { path: "/company/resource-history/person/a%2Fb" },
+      { path: "/company/application-requests/12/%61pprove", method: "POST" },
+      { path: "/system/%73tep-up-grants", method: "POST" },
+    ],
+  },
+  {
+    tool: "foundation_request",
+    args: { path: "/company/resource-history/person/person%3Aexample" },
+    method: "GET",
+    path: "/company/resource-history/person/person%3Aexample",
+  },
+  {
+    tool: "foundation_request",
+    args: {
       path: "/company/organization-units",
       method: "POST",
       body: { reason: "Register" },

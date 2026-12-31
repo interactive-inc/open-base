@@ -9,6 +9,10 @@ export const fileInputSchema = z
     expected_revision: z.number().int().min(0).max(2147483646),
     /** 題名。 */
     name: z.string().trim().min(1).max(255),
+    /** 分類の階層を / で区切る。分類を外すときは null。 */
+    folder: z.string().normalize().refine(FileChangeValue.isFolder).nullable().optional(),
+    /** どれか一つ（既定）または全ての付け先を読める人に、全ての版を見せる。 */
+    visibility: z.enum(["any", "all"]).optional(),
     attachment_id: z.uuid().lowercase(),
     sha256: z.string().regex(/^[a-f0-9]{64}$/),
     file_name: z.string().min(1).max(255),

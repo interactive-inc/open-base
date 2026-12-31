@@ -41,10 +41,10 @@ const checked = {
 equipmentCases.push(
   {
     tool: "equipment_records",
-    args: { inspection_result: "missing" },
+    args: { inspection_result: "missing", not_inspected_since: "2027-05-01" },
     method: "GET",
     path,
-    query: { inspection_result: "missing" },
+    query: { inspection_result: "missing", not_inspected_since: "2027-05-01" },
   },
   {
     tool: "equipment_save",

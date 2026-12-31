@@ -25,6 +25,7 @@ const line = z
       transitional: z.record(token, z.string().min(1).max(40)).nullable(),
     }),
     order_line: z.number().int().min(1).nullable(),
+    order_start: z.number().int().positive().optional(),
   })
   .refine(
     (value) =>

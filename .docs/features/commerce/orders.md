@@ -19,6 +19,7 @@ permissions:
   - order:write
   - counterparty:read
   - offering:read
+  - contract:read
 settings:
   - COMPANY_TIME_ZONE
   - ORDER_APPROVAL_WAIVED_AT_LIST_PRICE
@@ -52,6 +53,9 @@ reviewed: 2026-12-26
 - 受注と、合意した条件を閲覧する。
 
 ## 業務の規則
+
+- `order_save` と `POST /api/commerce/orders` の `contract` に契約の `id` と `revision` を任意で指定できる。契約の有効化と `contract:read` を求める。受注日に有効で、見積と同じ顧客、通貨を決めた場合は同じ通貨の締結済み最新版を選ぶ。確定時にもう一度確かめる。金額は承認した見積に従い、契約の上限管理は行わない。
+- 契約の版は取消でも差し替えられない。契約の参照資格がない場合は受注一覧に参照を含めない。契約を使わない受注に追加の権限は要らない。
 
 - 見積の提出と社内承認だけでは顧客の合意にならない。受注を確定する人が顧客の回答を確かめ、その参照先を記録する。署名で合意を受けたなら、[[signatures|署名の記録]]の ID を参照先にする。資料の真偽は自動で判定しない。
 - 申請者と見積の提出者の一致、申請日時、最終承認の回と判断者、手続きの版と通貨、申請の本文全体の一致を確かめる。
