@@ -5,10 +5,10 @@
 ```text
 複合   app/collection
   ↑
-記録   support、compliance、governance、safety、talent、knowledge、attendance
+記録   chat、support、compliance、governance、safety、talent、knowledge、attendance
   ↑
 会計   accounting   tax → journal → budget、fixed-asset、expense、invoice
-  ↑                 billing、revenue、payment-request
+  ↑                 billing → invoice、revenue、payment-request
 資産   asset        equipment → booking、契約 → license、vehicle
   ↑
 仕事   work         project → plan

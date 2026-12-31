@@ -1046,3 +1046,59 @@ test("台帳の権限のない承認者が計上する仕訳の申請から貸�
     revision: 1,
   })
 })
+
+test("一年分の売上を月ごとに計上し、全月の締めと年度の締めを経て翌期の残高につなぐ", async () => {
+  const { register, send, approved, post, read, listed } = await setup()
+  await register()
+  const closePeriod = async (period: Json) => {
+    const request = {
+      id: crypto.randomUUID(),
+      expected_revision: 0,
+      period,
+      status: "open",
+      pending: "close",
+      change: { type: "close_requested" },
+      reason: "Close period",
+    }
+    expect((await send("periods", request)).status).toBe(200)
+    const decision = {
+      ...request,
+      expected_revision: 1,
+      status: "closed",
+      pending: null,
+      change: { type: "closed", application_number: await approved("periods", request.id) },
+    }
+    const key = crypto.randomUUID()
+    const close = () => send("periods", decision, { stepUp: true, key })
+    expect((await close()).status).toBe(200)
+    expect((await close()).status).toBe(200)
+    expect(await listed("periods", request.id)).toMatchObject({ revision: 2, status: "closed" })
+  }
+  const fiscal = { type: "year", starts_on: "2027-04-01", ends_on: "2028-03-31" }
+  for (let index = 0; index < 12; index++) {
+    const date = new Date(Date.UTC(2027, 4 + index, 0)).toISOString().slice(0, 10)
+    const draft = sale(1000 + index, { entry_date: date })
+    expect((await send("entries", draft)).status).toBe(200)
+    expect((await post(draft)).status).toBe(200)
+    await closePeriod({ type: "month", month: date.slice(0, 7) })
+  }
+  await closePeriod(fiscal)
+  const balance = await read("trial-balances", "?from=2027-04-01&to=2028-03-31")
+  expect(balance).toMatchObject({
+    debit_minor: 12066,
+    credit_minor: 12066,
+    balanced: true,
+    accounts: [
+      { code: "100", opening_minor: 0, closing_minor: 12066 },
+      { code: "400", opening_minor: 0, closing_minor: 12066 },
+    ],
+  })
+  const next = sale(500, { entry_date: "2028-04-01" })
+  expect((await send("entries", next)).status).toBe(200)
+  expect((await post(next)).status).toBe(200)
+  expect(await read("trial-balances", "?from=2028-04-01&to=2028-04-30")).toMatchObject({
+    accounts: expect.arrayContaining([
+      expect.objectContaining({ code: "100", opening_minor: 12066, closing_minor: 12566 }),
+    ]),
+  })
+})

@@ -1,3 +1,4 @@
+import { replayRevision } from "@open-base/core/lib/d1/replay-revision"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
@@ -11,6 +12,8 @@ import { z } from "zod"
 import { InvoiceEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
 import { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
 import { InvoiceTaxingValue } from "@open-base/core/accounting/invoice/domain/values/invoice-taxing.value"
+import { prepareRevision } from "@open-base/core/lib/d1/prepare-revision"
+import { PrepareBillingPlanInvoice } from "@open-base/core/accounting/billing/interface/operations/prepare-billing-plan-invoice"
 import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
 import type { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/services/invoice-journal.service"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
@@ -27,6 +30,7 @@ const rowSchema = z.strictObject({
   expected_revision: z.number(),
   kind: z.enum(["invoice", "return"]),
   number: z.string().optional(),
+  billing_plan: z.strictObject({ id: z.uuid(), revision: z.number(), line: z.number() }).optional(),
   original: z.strictObject({ invoice_id: z.string() }).nullable(),
   basis: z
     .discriminatedUnion("type", [
@@ -312,49 +316,38 @@ export class InvoiceRepository {
     )
   }
 
-  /**
-   * 版の追記と監査の文。交付の版はtriggerが交付の番号を
-   * 振り、返還の上限、修正の結び付き、受注の明細と契約の期間の二重の請求をデータベースでも拒否する。
-   */
-  private statements(entity: InvoiceEntity, key: string) {
-    const columns = [
-      invoices.recordId,
-      invoices.revision,
-      invoices.actorAccountId,
-      invoices.requestId,
-      invoices.idempotencyKey,
-      invoices.recordedAt,
-      invoices.snapshotJson,
-    ].map((column) => sql.identifier(column.name))
+  /** 予定があるときだけ、同じ主体でその回を照合する。 */
+  private async prepareBilling(entity: InvoiceEntity, key: string) {
+    const plan = entity.version.billing_plan
 
-    const values = [
-      entity.id,
-      entity.revision,
-      this.c.var.revisions.access.accountId,
-      this.c.var.revisions.access.requestId,
+    if (!plan || entity.version.status === "discarded") {
+      return []
+    }
+
+    const basis = entity.version.basis
+
+    return new PrepareBillingPlanInvoice(this.c).execute({
       key,
-      this.c.var.revisions.access.now.toISOString(),
-      JSON.stringify(this.toRow(entity)),
-    ]
-
-    const insert = toD1Statement(
-      this.c.env.DB,
-      sql`INSERT INTO ${invoices} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
-        values.map((value) => sql`${value}`),
-        sql`, `,
-      )})`,
-    )
-
-    return [
-      ...this.c.var.revisions.access.guards,
-      insert,
-      ...this.c.var.revisions.access.audit({
-        targetType: storage.target,
-        targetId: entity.id,
-        revision: entity.revision,
-        action: `${storage.target}.record.saved`,
-      }),
-    ]
+      planId: plan.id,
+      invoice: {
+        id: entity.id,
+        status: entity.version.status,
+        number: entity.version.number ?? null,
+        revisionOfPlan: plan.revision,
+        line: plan.line,
+        basis: basis
+          ? {
+              type: basis.type,
+              id: basis.type === "order" ? basis.order_id : basis.contract_id,
+            }
+          : null,
+        counterpartyId: entity.version.counterparty.id,
+        issuedOn: entity.version.issued_on,
+        dueOn: entity.version.due_on,
+        priceBasis: entity.version.price_basis,
+        amountMinor: entity.version.linesTotal,
+      },
+    })
   }
 
   /**
@@ -366,48 +359,55 @@ export class InvoiceRepository {
     key: string,
     journal: ReturnType<InvoiceJournal["invoice"]> | null,
   ) {
+    const db = this.c.env.DB
+    const access = this.c.var.revisions.access
+    const write = { destination: storage, key }
+    const command = this.toRow(entity)
+    const billing = await this.prepareBilling(entity, key)
+
+    if (billing instanceof ApplicationError) {
+      return (
+        (await replayRevision(db, access, {
+          ...write,
+          snapshot: JSON.stringify(command),
+          cause: billing,
+        })) ?? billing
+      )
+    }
+
     const prepared = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
 
     if (prepared instanceof ApplicationError) {
-      return prepared
+      return (
+        (await replayRevision(db, access, {
+          ...write,
+          snapshot: JSON.stringify(command),
+          cause: prepared,
+        })) ?? prepared
+      )
     }
 
+    const revision = prepareRevision(db, access, { ...write, command })
+
     try {
-      await this.c.env.DB.batch([...this.statements(entity, key), ...(prepared?.statements ?? [])])
+      await db.batch([
+        ...access.guards,
+        revision.insert,
+        ...revision.audit,
+        ...billing,
+        ...(prepared?.statements ?? []),
+      ])
 
-      return { id: entity.id, revision: entity.revision }
+      return { id: entity.id, revision: revision.revision }
     } catch (error) {
-      const replay = toD1Statement(
-        this.c.env.DB,
-        new QueryBuilder()
-          .select({
-            record_id: invoices.recordId,
-            revision: invoices.revision,
-            snapshot_json: invoices.snapshotJson,
-          })
-          .from(invoices)
-          .where(
-            and(
-              eq(invoices.actorAccountId, this.c.var.revisions.access.accountId),
-              eq(invoices.idempotencyKey, key),
-            ),
-          ),
-      )
+      const replay = await replayRevision(db, access, {
+        ...write,
+        snapshot: revision.snapshot,
+        cause: error,
+      })
 
-      const result = (
-        await this.c.env.DB.batch<{
-          record_id: string
-          revision: number
-          snapshot_json: string
-        }>([replay, ...this.c.var.revisions.access.guards])
-      )[0]
-
-      const prior = result?.results[0]
-
-      if (prior) {
-        return prior.snapshot_json === JSON.stringify(this.toRow(entity))
-          ? { id: prior.record_id, revision: prior.revision }
-          : new ConflictError("idempotency_key_reused")
+      if (replay) {
+        return replay
       }
 
       const message = error instanceof Error ? error.message : ""
@@ -431,6 +431,7 @@ export class InvoiceRepository {
       expected_revision: entity.version.expected_revision,
       kind: entity.version.kind,
       number: entity.version.number,
+      billing_plan: entity.version.billing_plan,
       original: entity.version.original,
       basis: entity.version.basis,
       counterparty: entity.version.counterparty,

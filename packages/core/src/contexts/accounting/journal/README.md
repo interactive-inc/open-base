@@ -25,7 +25,6 @@
 請求、経費、固定資産のrepositoryは `interface/operations/journal-drafts` を呼び、自分の版と同じバッチで下書きを保存する。
 
 - `prepare` は元の記録を付けた下書きを検証し、呼び出し側のバッチに並べる文を返す。元の記録の版の追記と同じバッチで実行すれば、どちらか一方だけが残らない。
-- `save` は下書きだけを保存する。どちらも計上しない。
 - 予算は `interface/queries/read-journal-accounts` で明細の科目の最新の版を、`interface/queries/read-posted-account-totals` で計上した明細の科目と月の合計、締めた月、最後の計上の番号を読む。読んだ科目は監査に残る。
 - 固定資産は `interface/queries/read-journal-date-closure` で日付を含む月か年度を締めてあるかと、保存の時までに締められたら同じバッチを取り消す文を受け取る。仕訳の下書きは締めた期間でも作れるため、締めた期間の償却と除却は固定資産の側で拒む。
 

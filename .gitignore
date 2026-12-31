@@ -1,4 +1,6 @@
-# Claude
+# 個人の開発設定
+/.codex/config.toml
+/.claude/settings.json
 /.claude/scheduled_tasks.lock
 /.claude/agent-memory-local
 /.claude/worktrees

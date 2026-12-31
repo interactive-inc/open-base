@@ -1,6 +1,6 @@
 import ts from "typescript"
 import { expect, test } from "vitest"
-import { findUnusedDeclarations, reach } from "./check-unused-code"
+import { findImportCycles, findUnusedDeclarations, reach } from "./check-unused-code"
 
 const program = (files: Readonly<Record<string, string>>) => {
   const options: ts.CompilerOptions = { target: ts.ScriptTarget.ESNext, noLib: true, noEmit: true }
@@ -57,4 +57,15 @@ test("呼ばれないメソッドは、同じ名前の別のメソッドが呼�
       "/a.ts": "export class A { read() {} }\nexport class B { read() { this.read() } }",
     }),
   ).toEqual(["B.read"])
+})
+
+test("共通の依存先や試験からの参照を除き、本体を循環する経路だけを返す", () => {
+  const imports = { a: ["b", "c"], b: ["c"], c: ["b"], x: ["x"], test: ["test", "a"] }
+  const modules = new Map(
+    Object.entries(imports).map(([file, paths]) => [file, { file, imports: new Set(paths) }]),
+  )
+  expect(findImportCycles(modules, ["a", "b", "c", "x"])).toEqual([
+    ["b", "c", "b"],
+    ["x", "x"],
+  ])
 })

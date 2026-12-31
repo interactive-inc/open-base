@@ -1,6 +1,6 @@
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
-import type { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
+import type { OperationPrincipalValue } from "@open-base/core/system/authorization/domain/values/operation-principal.value"
 import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import type { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
@@ -211,7 +211,7 @@ export type Variables = {
     | import("@open-base/core/work/routine/infrastructure/repositories/routine-access").RoutineAccess
     | ApplicationError
   >
-  resolveOperationPrincipal: () => ReturnType<typeof resolveOperationPrincipal>
+  resolveOperationPrincipal: () => OperationPrincipalValue["kind"]
   companyBusinessDate: ResolveCompanyBusinessDateService
   bearerReadAuthentication?: SystemReadAuthentication
   /** このリポジトリが発行したaccess tokenで来たときだけ持つ、署名を検証済みのclaim。 */

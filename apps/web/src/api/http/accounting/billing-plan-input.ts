@@ -38,6 +38,8 @@ export const billingPlanInputSchema = z
         billed_on: z.iso.date().nullable(),
         /** 請求書の番号。請求済みの回だけに付ける。 */
         reference: text.nullable(),
+        /** 交付と一緒に記録した回だけが持つ。手動では変更しない。 */
+        invoice_id: id.optional(),
       }),
     ),
     /** 予定を立てた、直した、請求した、請求前に戻した、のどれか。 */

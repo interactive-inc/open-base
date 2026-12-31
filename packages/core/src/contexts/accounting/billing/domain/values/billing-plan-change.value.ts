@@ -1,3 +1,4 @@
+import type { BillingInvoice } from "@open-base/core/accounting/billing/domain/values/billing-invoice.value"
 import { hasUniqueKeys, omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
@@ -20,6 +21,7 @@ type Props = Readonly<{
     status: Status
     billed_on: string | null
     reference: string | null
+    invoice_id?: string | undefined
   }[]
   change: { type: "planned" | "revised" | "billed" | "reopened" }
   reason: string
@@ -54,6 +56,7 @@ const schema = z
         status: z.enum(["planned", "billed", "cancelled"]),
         billed_on: z.iso.date().nullable(),
         reference: text.nullable(),
+        invoice_id: id.optional(),
       }),
     ),
     change: z.strictObject({ type: z.enum(["planned", "revised", "billed", "reopened"]) }),
@@ -119,6 +122,44 @@ export class BillingPlanChangeValue {
       : { currency: this.currency, price_basis: this.price_basis, lines }
   }
 
+  /** 交付と取消で進める回のほかは、今の版のままとする。 */
+  withInvoice(invoice: BillingInvoice) {
+    const reopening = invoice.status === "voided"
+
+    const lines = this.lines.map((line) => {
+      if (line.number !== invoice.line) {
+        return line
+      }
+
+      return {
+        ...line,
+        status: reopening ? ("planned" as const) : ("billed" as const),
+        billed_on: reopening ? null : invoice.issuedOn,
+        reference: reopening ? null : invoice.number,
+        invoice_id: reopening ? undefined : invoice.id,
+      }
+    })
+
+    return new BillingPlanChangeValue({
+      id: this.id,
+      expected_revision: this.revision,
+      name: this.name,
+      basis: this.basis,
+      counterparty: this.counterparty,
+      currency: this.currency,
+      price_basis: this.price_basis,
+      total_minor: this.total_minor,
+      lines,
+      change: { type: reopening ? "reopened" : "billed" },
+      reason: reopening ? "請求書の取消" : "請求書の交付",
+    })
+  }
+
+  /** 請求書が進めた回だけを選ぶ。手作業では結び付きを増やすことも外すこともできない。 */
+  get invoicedLines() {
+    return this.lines.filter((line) => line.invoice_id !== undefined)
+  }
+
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
   equals(other: BillingPlanChangeValue) {
     return sameJson(this, other)
@@ -170,7 +211,7 @@ export class BillingPlanChangeValue {
         (line) =>
           (line.billing_on === null || line.due_on === null || line.due_on >= line.billing_on) &&
           (line.status === "billed") === (line.billed_on !== null) &&
-          (line.status === "billed" || line.reference === null),
+          (line.status === "billed" || (line.reference === null && line.invoice_id === undefined)),
       )
     )
   }
@@ -179,7 +220,9 @@ export class BillingPlanChangeValue {
   private get content() {
     return {
       ...omitKeys(this, ["expected_revision", "lines", "change", "reason"]),
-      lines: this.lines.map((line) => omitKeys(line, ["status", "billed_on", "reference"])),
+      lines: this.lines.map((line) =>
+        omitKeys(line, ["status", "billed_on", "reference", "invoice_id"]),
+      ),
     }
   }
 }

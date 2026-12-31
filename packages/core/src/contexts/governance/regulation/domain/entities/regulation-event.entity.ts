@@ -1,5 +1,5 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import type { RegulationEntity } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
+import type { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 
 type Props = Readonly<{
   id: string
@@ -79,9 +79,12 @@ export class RegulationEventEntity {
     context: Readonly<{
       id: string
       /** 最新の版。無ければ規程が無い。 */
-      head: RegulationEntity | null
+      head: Readonly<{ id: string; established: Readonly<{ revision: number }> | null }> | null
       /** 指定した版。取消では取り消す記録の版。 */
-      target: RegulationEntity | null
+      target: Readonly<{
+        version: RegulationChangeValue
+        isRenewalDueOn(day: string): boolean
+      }> | null
       /** この規程の手続きの記録。 */
       events: readonly RegulationEventEntity[]
       today: string
@@ -126,7 +129,7 @@ export class RegulationEventEntity {
       return new NotFoundError("regulation_revision_not_found")
     }
 
-    if (command.kind !== "consulted" && context.target.status !== "established") {
+    if (command.kind !== "consulted" && context.target.version.change.type !== "established") {
       return new ConflictError("regulation_not_established")
     }
 

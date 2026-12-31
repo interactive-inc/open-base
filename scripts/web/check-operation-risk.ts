@@ -25,6 +25,8 @@ import { basename, resolve } from "node:path"
 import ts from "typescript"
 import { routeFiles, routeUrls } from "./flat-routes"
 import { parseMethodDeclarations } from "./check-route-authorization"
+import { owners } from "./ownership"
+import { featureRouteRegistry } from "@/api/http/features/feature-route-registry"
 import { featureSlugs } from "@/api/http/risk/feature-slugs"
 import type { OperationRiskEntry } from "@/api/http/risk/operation-risk-entry"
 import { operationRiskCatalog } from "@/api/http/risk/operation-risk.catalog"
@@ -161,21 +163,85 @@ export function inspectOperationRisk(input: OperationRiskInput): OperationRiskVi
   return violations
 }
 
-function readFeatures(): Map<string, RiskLevelValue["name"]> {
+function readFeatures() {
   const features = new Map<string, RiskLevelValue["name"]>()
+  const lowRiskContexts = new Set<string>()
+  const index = readFileSync(resolve(FEATURES, "index.md"), "utf8")
+  const rows = index.split("\n").filter((line) => line.startsWith("- [["))
+  const expected = new Set<string>()
+  const statuses: string[] = []
+  const keys: string[] = []
+
   for (const file of globSync("*/*.md", { cwd: FEATURES })) {
     if (basename(file) === "index.md") {
       continue
     }
-    const source = readFileSync(resolve(FEATURES, file), "utf8")
-    const slug = source.match(/^slug:\s*(\S+)$/m)?.[1]
-    const risk = RiskLevelValue.fromLabel(source.match(/^risk:\s*(\S+)$/m)?.[1] ?? "")
-    if (slug === undefined || risk === null) {
-      throw new Error(`${file} の Front Matter に slug と risk がありません`)
+    const header = readFileSync(resolve(FEATURES, file), "utf8").split(/^---\s*$/m)[1] ?? ""
+    const field = (key: string) => {
+      const value = header.match(new RegExp(`^${key}: +(.+)$`, "m"))?.[1]?.trim()
+      if (!value) {
+        throw new Error(`${file} の Front Matter に ${key} がありません`)
+      }
+      return value
+    }
+    const slug = field("slug")
+    const risk = RiskLevelValue.fromLabel(field("risk"))
+    const status = field("status")
+    if (
+      slug !== basename(file, ".md") ||
+      features.has(slug) ||
+      risk === null ||
+      !["実装済", "一部", "未着手"].includes(status)
+    ) {
+      throw new Error(`${file} の slug、risk、status を確認してください`)
     }
     features.set(slug, risk.name)
+    statuses.push(status)
+    expected.add(`- [[${slug}|${field("name")}]] (${slug}) — ${status}、危険度${risk.label}。`)
+    for (const context of field("context").split(/, */)) {
+      if (!owners.includes(context) && context !== "apps/web" && context !== "apps/web/worker") {
+        throw new Error(`${file} の所有者 ${context} が存在しません`)
+      }
+      if (risk.name === "low") {
+        lowRiskContexts.add(context)
+      }
+    }
+    const enablement = field("enablement")
+    const featureKey = field("feature_key")
+    if (enablement === "required" && featureKey === "null") {
+      continue
+    }
+    const registry =
+      enablement === "default" ? featureRouteRegistry.default : featureRouteRegistry.optIn
+    for (const key of featureKey.split(/, */)) {
+      if (!["default", "opt-in"].includes(enablement) || !Object.hasOwn(registry, key)) {
+        throw new Error(`${file} の有効化方法か機能キー ${key} が登録と一致しません`)
+      }
+      keys.push(key)
+    }
   }
-  return features
+  const registered = [
+    ...Object.keys(featureRouteRegistry.default),
+    ...Object.keys(featureRouteRegistry.optIn),
+  ]
+  if (keys.toSorted().join() !== registered.toSorted().join()) {
+    throw new Error("機能のキーに記載漏れか重複があります")
+  }
+  const counts = ["実装済", "一部", "未着手"].map(
+    (status) => status + statuses.filter((value) => value === status).length,
+  )
+  if (!index.includes(`全${features.size}機能。${counts.join("、")}。`)) {
+    throw new Error("機能一覧の件数が Front Matter と一致しません")
+  }
+  for (const row of rows) {
+    if (!expected.delete(row.slice(0, row.indexOf("。") + 1))) {
+      throw new Error(`機能一覧に重複か定義との違いがあります ${row.split("。")[0]}`)
+    }
+  }
+  if (expected.size > 0) {
+    throw new Error(`機能一覧に記載がありません ${[...expected].join("\n")}`)
+  }
+  return { features, lowRiskContexts }
 }
 
 /** 監査に残さない記録を持つファイルのうち、危険度が低いと宣言していない業務のものを返す。 */
@@ -194,20 +260,6 @@ export function inspectUnloggedStorages(
       operation: file,
       reason: "監査に残さない記録は、危険度が低い業務だけが持てます",
     }))
-}
-
-function readLowRiskContexts(): Set<string> {
-  const contexts = new Set<string>()
-  for (const file of globSync("*/*.md", { cwd: FEATURES })) {
-    const source = readFileSync(resolve(FEATURES, file), "utf8")
-    if (source.match(/^risk:\s*(\S+)$/m)?.[1] !== labelOf("low")) {
-      continue
-    }
-    for (const context of (source.match(/^context:\s*(.+)$/m)?.[1] ?? "").split(",")) {
-      contexts.add(context.trim())
-    }
-  }
-  return contexts
 }
 
 function readStorages(): Map<string, string> {
@@ -314,15 +366,16 @@ function readApprovalApplications(): string[] {
 }
 
 export function collectOperationRiskViolations(): OperationRiskViolation[] {
+  const docs = readFeatures()
   const operations = inspectOperationRisk({
     catalog: operationRiskCatalog,
     operations: routeOperations,
     featureSlugs,
-    features: readFeatures(),
+    features: docs.features,
     handlers: readHandlers(),
     approvalApplications: readApprovalApplications(),
   })
-  return [...operations, ...inspectUnloggedStorages(readStorages(), readLowRiskContexts())]
+  return [...operations, ...inspectUnloggedStorages(readStorages(), docs.lowRiskContexts)]
 }
 
 if (import.meta.main) {

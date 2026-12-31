@@ -1,3 +1,5 @@
+import { groupBy } from "@open-base/core/lib/utils"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
@@ -34,12 +36,32 @@ export class CompanyEmploymentResourceProjection {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
-    const employments = change.resources.filter((resource) => resource.type === "employment")
+    const employments = groupBy(
+      change.resources.filter((resource) => resource.type === "employment"),
+      (resource) => resource.id,
+    )
+
+    if (employments.size === 0) {
+      return []
+    }
+
+    const history = await new CompanyEmploymentResourceHistory(this.c).read({
+      organizationId: change.organizationId,
+      ids: [...employments.keys()],
+    })
+
+    if (history instanceof Error) {
+      return history
+    }
+
+    const histories = groupBy(history, (entry) => entry.id)
+
     const statements: D1PreparedStatement[] = []
 
-    for (const id of new Set(employments.map((resource) => resource.id))) {
-      const prepared = await this.prepareEmployment(
-        employments.filter((resource) => resource.id === id),
+    for (const entry of employments) {
+      const prepared = this.prepareEmployment(
+        entry[1],
+        histories.get(entry[0]) ?? [],
         change,
         fingerprint,
       )
@@ -55,21 +77,16 @@ export class CompanyEmploymentResourceProjection {
   }
 
   /** 一つの雇用の版を並べ、連続した雇用と読めることを確かめてから記録する。 */
-  private async prepareEmployment(
+  private prepareEmployment(
     staged: ReadonlyArray<ResourceRevisionValue>,
+    history: ReadonlyArray<CompanyResourceDraft & Readonly<{ correctsRevision: number | null }>>,
     change: CompanyChangeValue,
     fingerprint: string,
-  ): Promise<ReadonlyArray<D1PreparedStatement> | Error> {
+  ): ReadonlyArray<D1PreparedStatement> | Error {
     const resource = staged.at(-1)
 
     if (resource === undefined) {
       return new CompanyResourceValidationError("invalid_resource")
-    }
-
-    const history = await new CompanyEmploymentResourceHistory(this.c).read(resource)
-
-    if (history instanceof Error) {
-      return history
     }
 
     // 今回の版が訂正する版も、保存済みの履歴と同じく訂正元として渡す。渡さないと、発効日を直した訂正の

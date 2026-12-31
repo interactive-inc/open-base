@@ -1,5 +1,6 @@
+import { replayRevision } from "@open-base/core/lib/d1/replay-revision"
 import type { D1Connection } from "@open-base/core/lib/d1/d1-connection"
-import type { RevisionPort } from "@open-base/core/lib/d1/revision-port"
+import { prepareRevision } from "@open-base/core/lib/d1/prepare-revision"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm"
 import { alias, QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -22,7 +23,7 @@ type Row = Readonly<{ revision: number; snapshot_json: string; recorded_at: stri
 type CatalogPredicate = (search: string) => SQL
 
 /** 台帳の版を扱う。照合条件と監査は主体ごとのインスタンスに閉じ込める。 */
-export class RevisionStore implements RevisionPort {
+export class RevisionStore {
   constructor(
     private readonly db: D1Connection,
     private readonly actor?: RevisionAccess,
@@ -247,91 +248,34 @@ export class RevisionStore implements RevisionPort {
     },
   ) {
     const guards = this.access.guards
-    const accountId = this.access.accountId
-    const requestId = this.access.requestId
-    const now = this.access.now
-    const snapshot = JSON.stringify(input.command)
-    const revision = input.command.expected_revision + 1
 
-    const audit =
-      destination.target === null
-        ? []
-        : this.access.audit({
-            targetType: destination.target,
-            targetId: input.command.id,
-            revision,
-            action: `${destination.target}.record.saved`,
-          })
-
-    const columns = [
-      destination.table.recordId,
-      destination.table.revision,
-      destination.table.actorAccountId,
-      destination.table.requestId,
-      destination.table.idempotencyKey,
-      destination.table.recordedAt,
-      destination.table.snapshotJson,
-    ].map((column) => sql.identifier(column.name))
-
-    const values = [
-      input.command.id,
-      revision,
-      accountId,
-      requestId,
-      input.key,
-      now.toISOString(),
-      snapshot,
-    ]
-
-    const insert = toD1Statement(
-      this.db,
-      sql`INSERT INTO ${destination.table} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
-        values.map((value) => sql`${value}`),
-        sql`, `,
-      )})`,
-    )
+    const prepared = prepareRevision(this.db, this.access, {
+      destination,
+      command: input.command,
+      key: input.key,
+    })
 
     try {
       await this.db.batch([
         ...guards,
         ...(input.references ?? []),
-        insert,
+        prepared.insert,
         ...(input.after ?? []),
-        ...audit,
+        ...prepared.audit,
       ])
 
-      return { id: input.command.id, revision }
+      return { id: input.command.id, revision: prepared.revision }
     } catch (error) {
-      const replay = toD1Statement(
-        this.db,
-        new QueryBuilder()
-          .select({
-            record_id: destination.table.recordId,
-            revision: destination.table.revision,
-            snapshot_json: destination.table.snapshotJson,
-          })
-          .from(destination.table)
-          .where(
-            and(
-              eq(destination.table.actorAccountId, accountId),
-              eq(destination.table.idempotencyKey, input.key),
-            ),
-          ),
-      )
+      const replay = await replayRevision(this.db, this.access, {
+        destination,
+        key: input.key,
+        snapshot: prepared.snapshot,
+        same: input.same,
+        cause: error,
+      })
 
-      const batch = await this.db.batch<{
-        record_id: string
-        revision: number
-        snapshot_json: string
-      }>([replay, ...guards])
-
-      const result = batch[0]
-      const prior = result?.results[0]
-
-      if (prior) {
-        return (input.same ? await input.same(prior) : prior.snapshot_json === snapshot)
-          ? { id: prior.record_id, revision: prior.revision }
-          : new ConflictError("idempotency_key_reused", undefined, { cause: error })
+      if (replay) {
+        return replay
       }
 
       if (

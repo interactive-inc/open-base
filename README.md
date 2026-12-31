@@ -1,6 +1,6 @@
 # Open Base
 
-Open Base は、会社の業務アプリを作るためのオープンソースの TypeScript ライブラリです。従業員と組織の台帳を共有しながら、勤怠・営業・会計などの機能を組み合わせられます。
+Open Base は、会社の業務アプリを作るためのオープンソースの TypeScript ライブラリです。必要な部品を導入先のアプリに組み込み、従業員と組織の台帳を共有しながら、勤怠・営業・会計などの機能を組み合わせられます。
 
 業務の記録や検索には MCP または HTTP API を使います。承認・却下・差し戻しは、担当者がブラウザの専用画面で行います。
 
@@ -10,7 +10,7 @@ Open Base は、会社の業務アプリを作るためのオープンソース�
 - 承認済みの見積と顧客の合意をもとに[受注](.docs/features/commerce/orders.md)を記録し、明細を[複数の案件](.docs/features/work/client-project.md)に割り当てられます。
 - [社内図書の貸出台帳](.docs/features/app/connected-apps.md#図書貸出の操作例)を MCP で作れます。社員が本を借りると、従業員名簿と連携して借り手を自動で記録します。
 
-[機能一覧と実装状況](.docs/features/index.md) · [業務ごとの設定例](.docs/deployment.md#業務を有効にする) · [別のアプリでライブラリを使う](packages/core/README.md#別のアプリから使う)
+[小さな会社の一年](.docs/business-year.md) · [機能一覧と実装状況](.docs/features/index.md) · [業務ごとの設定例](.docs/deployment.md#業務を有効にする) · [別のアプリでライブラリを使う](packages/core/README.md#別のアプリから使う)
 
 ## ローカルで起動する
 
@@ -53,16 +53,16 @@ vp run test
 
 整形には `vp run format`、リントには `vp run lint`、ローカルビルドには `vp run build` を使います。
 
-## 接続と運用
+## 導入先での接続と運用
 
 - [HTTP API の仕様と旧 URL からの移行](.docs/api-schema.md)
 - [リモート MCP の接続方式](.docs/features/system/connection-profiles.md)
 - [別の Worker からの呼び出し（Service Binding）](.docs/service-binding.md)
-- [Cloudflare への配備](.docs/deployment.md#cloudflare-に配備する)と[運用監視](.docs/features/system/observability.md)
+- [導入先の配備例](.docs/deployment.md#導入先でサーバーを動かす場合)と[運用監視](.docs/features/system/observability.md)
 
 ## リリース
 
-開発は `main` で行い、リリース済みの版を `release` で管理します。[リリース手順](.docs/deployment.md#リリース)と[変更履歴](CHANGELOG.md)を参照してください。
+開発は `main` で行い、公開済みの版を `release` で管理します。Open Base 自体はデプロイしません。導入先で使う版と機能を選んでください。[リリース手順](.docs/deployment.md#リリース)と[変更履歴](CHANGELOG.md)を参照してください。
 
 ## ライセンス
 

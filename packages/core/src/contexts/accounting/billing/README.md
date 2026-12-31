@@ -1,6 +1,6 @@
 # 請求の予定
 
-一つの取引について、いつ、いくら請求するかの予定と、請求した事実を所有する。請求書、税額、入金は `accounting/invoice`、帳簿は `accounting/journal` が持ち、どちらにも何も渡さない。
+一つの取引について、いつ、いくら請求するかの予定と、請求した事実を所有する。請求書、税額、入金は `accounting/invoice`、帳簿は `accounting/journal` が持つ。予定からこれらの台帳に書き込まない。
 
 ## 版と記録
 
@@ -22,6 +22,7 @@
 
 ## 他のcontextへの公開
 
+- `interface/operations/prepare-billing-plan-invoice` は予定を指定した請求書の下書きを照合する。交付と取消では、対象の回だけを変えた版と監査の文を返す。呼び出し側は同じ主体の権限を再確認する文と、請求書の版と一緒に保存する。回に残る `invoice_id` は請求書の交付でだけ付き、同じ請求書の取消でだけ外れる。
 - `interface/queries/is-counterparty-referenced-by-billing-plans` は、取引先を相手にした予定があるかを答える。取引先を消す入口が使う。
 - `interface/queries/is-project-referenced-by-billing-plans` は、案件を元にした予定があるかを答える。案件を消す入口が使う。
 

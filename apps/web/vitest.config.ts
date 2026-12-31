@@ -9,9 +9,7 @@ export default defineConfig({
   },
   plugins: [
     {
-      // `@/` はimportする側のpackageのsrcを指す。webとscriptsはwebのsrcだけを探し、
-      // coreは `@open-base/core/...` で参照する。core内の `@/` はcoreのsrcを先に探し、
-      // coreのテストに限りwebのテスト補助も探す。
+      // @/ は core の試験からも web の src を指す。
       name: "project-paths",
       async resolveId(id, importer) {
         if (!id.startsWith("@/")) {

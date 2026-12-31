@@ -25,6 +25,7 @@ type Props = Readonly<{
     status: "planned" | "billed" | "cancelled"
     billed_on: string | null
     reference: string | null
+    invoice_id?: string | undefined
   }[]
   change: { type: "planned" | "revised" | "billed" | "reopened" }
   reason: string

@@ -1,3 +1,5 @@
+import { RecordExpense } from "@open-base/core/accounting/expense/application/record-expense"
+import { concurrentRetry } from "@tests/accounting/concurrent-retry.test-support"
 import { endEmployment } from "@tests/company/end-employment.test-support"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
@@ -604,8 +606,13 @@ test("承認した経費は締めた期間の日付でも仕訳の下書きを�
   }
   const own = await send(await next(draft, reimbursement, "Reimbursed"))
   expect(own.status).toBe(403)
-  expect((await send(await next(draft, reimbursement, "Reimbursed"), { as: settler })).status).toBe(
-    200,
+  const reimbursed = await next(draft, reimbursement, "Reimbursed")
+  const key = crypto.randomUUID()
+  await concurrentRetry(
+    fixture.context.env,
+    RecordExpense.prototype,
+    /from "journal_entry_revisions"/i,
+    () => send(reimbursed, { as: settler, key }),
   )
   expect(await drafts(approved.id, "expense_reimbursement")).toMatchObject([
     {

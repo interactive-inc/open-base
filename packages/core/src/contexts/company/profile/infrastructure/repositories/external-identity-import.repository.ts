@@ -12,25 +12,20 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { sql } from "drizzle-orm"
 import { journalChanges } from "@open-base/core/database/statements/company/revision"
-import { ReadSystemPrincipal } from "@open-base/core/system/identity/interface/queries/read-system-principal"
-import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
+import { ExternalIdentityTargetsAdapter } from "@open-base/core/company/profile/infrastructure/adapters/external-identity-targets.adapter"
 import { SystemProvisionedIdentities } from "@open-base/core/system/identity/interface/queries/system-provisioned-identities"
-import { ReadSystemIdentityByEmail } from "@open-base/core/system/identity/interface/queries/read-system-identity-by-email"
-import { ReadSystemRoles } from "@open-base/core/system/authorization/interface/queries/read-system-roles"
 import { SystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/system-account-provisioning"
 import { AuthorizeMachineOperation } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
 import { CheckActorAccountCoverage } from "@open-base/core/system/authorization/interface/queries/check-actor-account-coverage"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { BuildIdentityAttachment } from "@open-base/core/system/attachment/interface/operations/build-identity-attachment"
 import { AuthorizeIdentityAttachment } from "@open-base/core/system/attachment/interface/queries/authorize-identity-attachment"
-import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { CompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/company-employment-resource-projection"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
-import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 import type { ExternalIdentityImportEntity } from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
 import { CompanyAccountResourceProjection } from "@open-base/core/company/profile/interface/operations/company-account-resource-projection"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
@@ -78,8 +73,8 @@ type ItemInput = Readonly<{
   actor: SystemMachineOperationActor
   now: Date
   effectiveOn: CalendarDate
+  targets: Exclude<Awaited<ReturnType<ExternalIdentityTargetsAdapter["execute"]>>, Error>
 }>
-type Source = Readonly<{ source_revision: number; source_digest: string; organization_id: string }>
 
 /** 外部の版、Companyの版、System identity、公開人事正本、監査を一つの同期として確定する。 */
 export class ExternalIdentityImportRepository {
@@ -140,10 +135,21 @@ export class ExternalIdentityImportRepository {
         )
       }
 
+      const targets = await new ExternalIdentityTargetsAdapter(this.c).execute({
+        command,
+        effectiveOn,
+        now,
+        actorAccountId: actor.accountId,
+      })
+
+      if (targets instanceof Error) {
+        return { kind: "unavailable", cause: targets }
+      }
+
       const prepared: PreparedItem[] = []
 
       for (const input of command.identities) {
-        const item = await this.prepareItem({ input, command, actor, now, effectiveOn })
+        const item = await this.prepareItem({ input, command, actor, now, effectiveOn, targets })
 
         if (item.kind !== "prepared") {
           return item.kind === "conflict"
@@ -300,29 +306,12 @@ export class ExternalIdentityImportRepository {
 
   private async prepareItem(context: ItemInput): Promise<PreparedItem | Failure> {
     const identityAdapter = new SystemProvisionedIdentities(this.c)
-    const current = await identityAdapter.find("oidc", context.input.subject)
+    const current = context.targets.identities.get(context.input.subject) ?? null
 
-    if (current instanceof Error) {
-      return { kind: "unavailable", cause: current }
-    }
+    const conflict = context.targets.conflicts.get(context.input.subject)
 
-    if (
-      current !== null &&
-      (current.accountStatus !== "active" ||
-        current.activatedAt === null ||
-        current.activatedAt > context.now.getTime() ||
-        current.revokedAt !== null ||
-        (current.principalKind !== null && current.principalKind !== "human"))
-    ) {
-      return { kind: "conflict", reason: "identity_inactive" }
-    }
-
-    if (
-      current !== null &&
-      context.input.accountId !== null &&
-      context.input.accountId !== current.accountId
-    ) {
-      return { kind: "conflict", reason: "identity_owner" }
+    if (conflict !== undefined) {
+      return { kind: "conflict", reason: conflict }
     }
 
     const canonical = CanonicalSystemJsonValue.create({
@@ -341,21 +330,16 @@ export class ExternalIdentityImportRepository {
     const digest = await ProposalDigestValue.create(canonical)
 
     const source =
-      current === null
-        ? null
-        : await toD1Statement(
-            this.c.env.DB,
-            sql`SELECT source_revision, source_digest, organization_id FROM ${companyExternalIdentitySources} WHERE identity_id = ${current.identityId}`,
-          ).first<Source>()
+      current === null ? null : (context.targets.previous.get(current.identityId) ?? null)
 
-    if (source !== null && source.organization_id !== organizationId) {
+    if (source !== null && source.organizationId !== organizationId) {
       return { kind: "forbidden" }
     }
 
-    if (source !== null && context.input.sourceRevision <= source.source_revision) {
+    if (source !== null && context.input.sourceRevision <= source.sourceRevision) {
       if (
-        context.input.sourceRevision === source.source_revision &&
-        digest.value === source.source_digest
+        context.input.sourceRevision === source.sourceRevision &&
+        digest.value === source.sourceDigest
       ) {
         return { kind: "prepared", outcome: "skipped", resources: [], before: [], after: [] }
       }
@@ -373,32 +357,18 @@ export class ExternalIdentityImportRepository {
       return { kind: "invalid", reason: "account" }
     }
 
-    const account = await new SystemAccountDirectory(this.c).find(accountId)
+    const account = context.targets.accounts.get(accountId)
 
-    if (account instanceof Error) {
-      return { kind: "unavailable", cause: account }
-    }
-
-    if (account === null || account.status !== "active") {
+    if (!account || account.status !== "active") {
       return { kind: "conflict", reason: "account_inactive" }
     }
 
-    const principal = await new ReadSystemPrincipal(this.c).execute({ accountId })
-
-    if (principal instanceof Error) {
-      return { kind: "unavailable", cause: principal }
-    }
-
-    if (principal !== null && principal.kind !== "human") {
+    if (context.targets.nonHuman.has(accountId)) {
       return { kind: "forbidden" }
     }
 
-    // 足したログイン方法で対象の権限を得られるので、実行者が覆えない権限を持つAccountには足させない。
-    // 新しいAccountへ付けるroleを実行者の権限内に限る規則と対称にし、保存のbatchでも確かめ直す。
-    const coverage = new CheckActorAccountCoverage(this.c)
-
     if (current === null) {
-      const covered = await coverage.check(context.actor.accountId, accountId)
+      const covered = context.targets.coverage.get(accountId)
 
       if (covered instanceof Error) {
         return { kind: "unavailable", cause: covered }
@@ -409,66 +379,17 @@ export class ExternalIdentityImportRepository {
       }
     }
 
-    const links = await new ReadCompanyAccountEmployeeLinks({
-      ...this.c,
-      var: { ...this.c.var, now: () => context.now },
-    }).findMany({ accountIds: [accountId] })
-
-    if (links instanceof Error) {
-      return { kind: "unavailable", cause: links }
+    if (context.targets.profiles instanceof Error) {
+      return { kind: "unavailable", cause: context.targets.profiles }
     }
 
-    const currentLink = links[0]
+    const profile = context.targets.profiles.get(accountId)
 
-    if (currentLink === undefined) {
+    if (profile === undefined) {
       return { kind: "conflict", reason: "unbound_workforce" }
     }
 
-    const repository = new ReadCompanyResources(this.c)
-
-    const employees = await repository.findMany({
-      organizationId,
-      types: ["employee"],
-      ids: [currentLink.employeeId],
-      effectiveOn: context.effectiveOn,
-      organizationRevision: context.command.expectedRevision,
-    })
-
-    if (!employees.ok) {
-      return { kind: "unavailable", cause: employees.cause }
-    }
-
-    const personId = employees.resources[0]?.readText("personId")
-
-    if (personId === undefined || personId === null) {
-      return { kind: "conflict", reason: "unbound_workforce" }
-    }
-
-    const people = await repository.findMany({
-      organizationId,
-      types: ["person"],
-      ids: [personId],
-      effectiveOn: context.effectiveOn,
-      organizationRevision: context.command.expectedRevision,
-    })
-
-    if (!people.ok) {
-      return { kind: "unavailable", cause: people.cause }
-    }
-
-    const person = people.resources[0]
-
-    if (person === undefined) {
-      return { kind: "conflict", reason: "person_period" }
-    }
-
-    const latestRevision = await toD1Statement(
-      this.c.env.DB,
-      sql`SELECT revision FROM company_resource_heads
-      WHERE organization_id = ${organizationId} AND resource_type = 'person' AND resource_id = ${person.id}`,
-    ).first<number>("revision")
-
-    if (latestRevision === null) {
+    if (profile.person === undefined || profile.latestRevision === undefined) {
       return { kind: "conflict", reason: "person_period" }
     }
 
@@ -492,7 +413,9 @@ export class ExternalIdentityImportRepository {
 
     const before: D1PreparedStatement[] = [
       identityAdapter.prepareTargetGuard(accountId, account.tokenVersion),
-      ...(current === null ? [coverage.prepare(context.actor.accountId, accountId)] : []),
+      ...(current === null
+        ? [new CheckActorAccountCoverage(this.c).prepare(context.actor.accountId, accountId)]
+        : []),
     ]
 
     const attachment =
@@ -530,19 +453,19 @@ export class ExternalIdentityImportRepository {
     const resources: CompanyResourceDraft[] = []
 
     if (
-      person.readText("officialName") !== context.input.name ||
-      person.readNullableText("email") !== context.input.email
+      profile.person.readText("officialName") !== context.input.name ||
+      profile.person.readNullableText("email") !== context.input.email
     ) {
       resources.push({
         organizationId,
         type: "person",
-        id: person.id,
-        revision: latestRevision + 1,
+        id: profile.person.id,
+        revision: profile.latestRevision + 1,
         state: "active",
         effectiveFrom: context.effectiveOn,
-        effectiveTo: person.effectiveTo,
+        effectiveTo: profile.person.effectiveTo,
         attributes: {
-          ...person.attributes,
+          ...profile.person.attributes,
           officialName: context.input.name,
           email: context.input.email,
         },
@@ -565,7 +488,7 @@ export class ExternalIdentityImportRepository {
           identityId,
           context.input.sourceRevision,
           digest.value,
-          source?.source_revision ?? null,
+          source?.sourceRevision ?? null,
           context.now,
         ),
         ...audit,
@@ -573,33 +496,34 @@ export class ExternalIdentityImportRepository {
     }
   }
 
-  private async prepareNew(
-    context: ItemInput,
-    sourceDigest: string,
-  ): Promise<PreparedItem | Failure> {
+  private prepareNew(context: ItemInput, sourceDigest: string): PreparedItem | Failure {
     if (context.input.newEmployee === null) {
       return { kind: "invalid", reason: "employment_required" }
     }
 
-    const existingEmail = await new ReadSystemIdentityByEmail(this.c).execute({
-      email: context.input.email,
-    })
-
-    if (existingEmail instanceof Error) {
-      return { kind: "unavailable", cause: existingEmail }
+    if (context.targets.existingEmails instanceof Error) {
+      return { kind: "unavailable", cause: context.targets.existingEmails }
     }
 
-    if (existingEmail !== null) {
+    if (context.targets.existingEmails.has(context.input.email.toLowerCase())) {
       return { kind: "conflict", reason: "explicit_account_link_required" }
     }
 
-    const refusal =
-      context.input.initialRoleId === null
-        ? null
-        : await this.refuseInitialRole(context, context.input.initialRoleId)
+    if (context.input.initialRoleId !== null) {
+      const roles = context.targets.initialRoles
+      const canGrant = roles instanceof Error ? roles : roles.get(context.input.initialRoleId)
 
-    if (refusal !== null) {
-      return refusal
+      if (canGrant instanceof Error) {
+        return { kind: "unavailable", cause: canGrant }
+      }
+
+      if (canGrant === undefined) {
+        return { kind: "invalid", reason: "initial_role" }
+      }
+
+      if (!canGrant) {
+        return { kind: "forbidden" }
+      }
     }
 
     const account = new SystemAccountProvisioning(this.c).prepare({
@@ -696,35 +620,6 @@ export class ExternalIdentityImportRepository {
         ...audit,
       ],
     }
-  }
-
-  /** 初めに付けると選んだロールを、取り込む主体が渡せないときの理由を返す。 */
-  private async refuseInitialRole(context: ItemInput, roleId: string): Promise<Failure | null> {
-    const roles = await new ReadSystemRoles(this.c).execute()
-
-    if (roles instanceof Error) {
-      return { kind: "unavailable", cause: roles }
-    }
-
-    const role = roles.find(
-      (candidate) => candidate.id === roleId && candidate.resourceType === null,
-    )
-
-    if (role === undefined) {
-      return { kind: "invalid", reason: "initial_role" }
-    }
-
-    const canGrant = await new SystemAccountProvisioning(this.c).canGrantInitialRole(
-      context.actor.accountId,
-      role,
-      context.now,
-    )
-
-    if (canGrant instanceof Error) {
-      return { kind: "unavailable", cause: canGrant }
-    }
-
-    return canGrant ? null : { kind: "forbidden" }
   }
 
   private sourceStatements(

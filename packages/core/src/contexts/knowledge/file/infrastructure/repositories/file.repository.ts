@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { sql, type SQL } from "drizzle-orm"
+import { and, sql, type SQL } from "drizzle-orm"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   fileHeads as heads,
@@ -43,6 +43,8 @@ const storage = { table: files, target: "file", head: heads }
 type FileQuery = Readonly<{
   /** この記録に付いたファイル。 */
   link?: Readonly<{ type: string; id: string }>
+  /** 最新の版の題名かファイル名の一部。 */
+  search?: string
   /** この一つのファイル。 */
   id?: string
   /** 一つのファイルの全ての版を返すか。 */
@@ -57,23 +59,39 @@ export class FileRepository {
   constructor(private readonly c: Context) {}
 
   /**
-   * 記録に付いたファイルの最新の版を新しく付けた順に、または一つのファイルの版を新しい順に返す。記録に付いたファイルは、先に
-   * 付け先の索引だけで一頁分を選ぶので、ファイルの多い記録でも、読むのは一頁分になる。
+   * 付け先を指定したときは新しく付けた順、検索だけなら識別子順、履歴は新しい版から返す。
+   * 記録を指定したときは、付け先の索引をたどり、一致した一頁分を選ぶ。
    */
   async list(query: FileQuery) {
-    const ofRecord = query.link && sql`type = ${query.link.type} AND record_id = ${query.link.id}`
+    if (query.link && !query.visibleTypes.includes(query.link.type)) {
+      return []
+    }
+
+    const visible = sql`${links.type} IN (SELECT value FROM json_each(${JSON.stringify(query.visibleTypes)}))`
+
+    const ofRecord =
+      query.link && sql`${links.type} = ${query.link.type} AND ${links.recordId} = ${query.link.id}`
+
+    const matching =
+      query.search === undefined
+        ? undefined
+        : sql`(instr(lower(json_extract(current.snapshot_json, '$.name')), lower(${query.search})) > 0
+        OR instr(lower(json_extract(current.snapshot_json, '$.file_name')), lower(${query.search})) > 0)`
 
     const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
-        scope:
-          ofRecord &&
-          sql`current.record_id IN (SELECT file_id FROM ${links} WHERE ${ofRecord}
-            ORDER BY linked_at DESC, file_id DESC LIMIT ${query.limit} OFFSET ${query.offset})`,
+        scope: ofRecord
+          ? this.linkedPage(query, ofRecord, matching)
+          : and(
+              matching,
+              sql`EXISTS (SELECT 1 FROM ${links} INDEXED BY file_links_file
+              WHERE ${links.fileId} = current.record_id AND ${visible})`,
+            ),
         order:
           ofRecord &&
-          sql`(SELECT linked_at FROM ${links} WHERE ${ofRecord} AND file_id = current.record_id) DESC,
+          sql`(SELECT ${links.linkedAt} FROM ${links} WHERE ${ofRecord} AND ${links.fileId} = current.record_id) DESC,
             current.record_id DESC`,
       },
       {
@@ -87,7 +105,7 @@ export class FileRepository {
     const linksByFile = groupBy(
       await this.currentLinks(
         rows.map((row) => row.record_id),
-        sql`AND type IN (SELECT value FROM json_each(${JSON.stringify(query.visibleTypes)}))`,
+        sql`AND ${visible}`,
       ),
       (link) => link.file_id,
     )
@@ -96,6 +114,20 @@ export class FileRepository {
       ...row,
       links: (linksByFile.get(row.record_id) ?? []).map((link) => omitKeys(link, ["file_id"])),
     }))
+  }
+
+  /** 付けた順に最新の版を調べ、一頁がそろえば止まる。検索しないときは付け先の索引だけで選べる。 */
+  private linkedPage(query: FileQuery, ofRecord: SQL, matching: SQL | undefined) {
+    const latest =
+      matching &&
+      sql`EXISTS (
+      SELECT 1 FROM ${heads} JOIN ${files} current
+        ON current.record_id = ${heads.recordId} AND current.revision = ${heads.revision}
+      WHERE ${heads.recordId} = ${links.fileId} AND ${matching})`
+
+    return sql`current.record_id IN (SELECT ${links.fileId} FROM ${links}
+      WHERE ${and(ofRecord, latest)} ORDER BY ${links.linkedAt} DESC, ${links.fileId} DESC
+      LIMIT ${query.limit} OFFSET ${query.offset})`
   }
 
   /** 同じ冪等キーで記録した版と、最新の版を読む。 */

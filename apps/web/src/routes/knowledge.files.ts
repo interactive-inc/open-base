@@ -24,7 +24,11 @@ export const GET = factory.createHandlers(
     const actor = await requireFileLinkAccess(
       c,
       "read",
-      "link" in query ? [query.link.type] : (await readVisibleFileLinkTypes(c, query.id)).visible,
+      "link" in query
+        ? [query.link.type]
+        : "id" in query
+          ? (await readVisibleFileLinkTypes(c, query.id)).visible
+          : permittedFileLinkTypes(c, c.var.permissions, "read"),
     )
     const fileRepository = new FileRepository(withRevisionAccess(c, actor))
     const data = await fileRepository.list({

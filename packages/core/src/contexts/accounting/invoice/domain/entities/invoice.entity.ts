@@ -114,6 +114,7 @@ export class InvoiceEntity {
       invoice_terms: JSON.stringify({
         kind: this.version.kind,
         number: this.version.number,
+        billing_plan: this.version.billing_plan,
         counterparty: this.version.counterparty.name,
         issued_on: this.version.issued_on,
         due_on: this.version.due_on,

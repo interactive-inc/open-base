@@ -7,6 +7,8 @@ type Props = Readonly<{
   kind: "invoice" | "return"
   /** 会社が請求書に付ける番号。交付の順に振る連番とは別の番号で、付けないなら省く。 */
   number?: string | undefined
+  /** 一回に一枚だけ請求する。下書きに指定した予定の版と回を交付まで固定する。 */
+  billing_plan?: { id: string; revision: number; line: number } | undefined
   original: { invoice_id: string } | null
   basis:
     | { type: "order"; order_id: string }
@@ -163,6 +165,13 @@ export class InvoiceChangeValue {
       expected_revision: z.number().int().min(0).max(2147483646),
       kind: z.enum(["invoice", "return"]),
       number: InvoiceChangeValue.text.optional(),
+      billing_plan: z
+        .strictObject({
+          id: z.uuid().lowercase(),
+          revision: z.number().int().min(1).max(2147483646),
+          line: z.number().int().positive(),
+        })
+        .optional(),
       original: z.strictObject({ invoice_id: z.uuid() }).nullable(),
       basis: InvoiceChangeValue.basis.nullable(),
       counterparty: InvoiceChangeValue.counterpartyRef,
@@ -182,6 +191,7 @@ export class InvoiceChangeValue {
   readonly expected_revision
   readonly kind
   readonly number
+  readonly billing_plan
   readonly original
   readonly basis
   readonly counterparty
@@ -202,6 +212,7 @@ export class InvoiceChangeValue {
     this.expected_revision = fields.expected_revision
     this.kind = fields.kind
     this.number = fields.number
+    this.billing_plan = fields.billing_plan
     this.original = fields.original
     this.basis = fields.basis
     this.counterparty = fields.counterparty
@@ -235,6 +246,7 @@ export class InvoiceChangeValue {
 
     return (
       kind &&
+      (!invoice.billing_plan || invoice.kind === "invoice") &&
       (byOrder ? ordered.length > 0 : ordered.length === 0) &&
       new Set(ordered).size === ordered.length &&
       InvoiceChangeValue.STATUS_OF[invoice.change.type] === invoice.status

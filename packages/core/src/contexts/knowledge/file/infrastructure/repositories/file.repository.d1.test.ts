@@ -128,6 +128,28 @@ test("一つのファイルは全ての版を新しい順に返し、付け先�
   ])
 })
 
+test("検索は読める記録が複数あっても重複せず、記録を指定したときは付けた順で絞ってから頁を切る", async () => {
+  const { files, save } = await setup()
+  const deal = recordOf("opportunity")
+  const lead = recordOf("lead")
+  const first = await save(fileOf({ links: [deal, lead], name: "検収", file_name: "check.pdf" }), 1)
+  const other = await save(fileOf({ links: [lead], name: "検収" }), 2)
+  const second = await save(fileOf({ links: [deal], file_name: "検収.pdf" }), 3)
+  await save(fileOf({ links: [deal] }), 4)
+  const hidden = recordOf("screening")
+  const secret = await save(fileOf({ links: [hidden], name: "検収" }), 5)
+  const query = { ...page, search: "検収" }
+  const ids = (await files.list(query)).map((file) => file.id)
+  expect(ids).toEqual([first.id, other.id, second.id].sort())
+  expect(await files.list({ ...query, visibleTypes: [] })).toEqual([])
+  expect(await files.list({ ...query, link: hidden })).toEqual([])
+  expect(await files.list({ ...page, id: secret.id, history: true })).toEqual([])
+  expect(await files.list({ ...query, link: deal, limit: 1 })).toMatchObject([{ id: second.id }])
+  expect(await files.list({ ...query, link: deal, limit: 1, offset: 1 })).toMatchObject([
+    { id: first.id },
+  ])
+})
+
 test("同時に別々の付け先を外しても、最後の一つは残る", async () => {
   const { files, save } = await setup()
   const [first, second] = [recordOf("opportunity"), recordOf("lead")]
@@ -234,6 +256,22 @@ test("ファイルの多い記録でも、並べ直さずに索引で一頁だ�
   expect(list.plan).not.toMatch(/SCAN (current|file_heads|file_revisions|file_links)/)
   // 頁の前を読み飛ばす1000行と、一頁分の版、最新の版の番号、付けた時刻、付け先だけを読む。
   expect(list.read).toBeLessThan(1500)
+
+  const search = await measure(() => files.list({ ...page, search: "file", limit: 20 }))
+  const linked = await measure(() => files.list({ ...page, link: deal, search: "file", limit: 20 }))
+  expect(linked.plan).toContain("file_links_recent")
+  for (const result of [search, linked]) {
+    expect(result.rows).toBe(20)
+    expect(result.plan).toContain("file_links_file")
+    expect(result.plan).not.toMatch(/SCAN (current|file_revisions|file_links)/)
+    // 一頁がそろった後は、残りの版を調べない。
+    expect(result.read).toBeLessThan(500)
+  }
+
+  const missing = await measure(() => files.list({ ...page, search: "missing", limit: 20 }))
+  expect(missing.rows).toBe(0)
+  // 一致しないときは4,000件の最新の版まで調べるが、付け先を全件読まない。
+  expect(missing.read).toBeLessThan(8100)
 
   const types = await measure(() =>
     new ReadFileLinkTypes(context).execute({ fileId: crypto.randomUUID() }),

@@ -7,6 +7,7 @@ type Actor = Readonly<{ permissionKeys: ReadonlySet<string> }>
 type FeatureKey =
   | "affiliation"
   | "bank-account"
+  | "billing"
   | "campaign"
   | "contact"
   | "contract"

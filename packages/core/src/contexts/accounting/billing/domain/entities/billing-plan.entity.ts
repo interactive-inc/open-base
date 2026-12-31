@@ -1,3 +1,4 @@
+import type { BillingInvoice } from "@open-base/core/accounting/billing/domain/values/billing-invoice.value"
 import { ConflictError } from "@open-base/core/lib/errors"
 import { sameJson } from "@open-base/core/lib/utils"
 import type { BillingPlanChangeValue } from "@open-base/core/accounting/billing/domain/values/billing-plan-change.value"
@@ -25,6 +26,10 @@ export class BillingPlanEntity {
 
     if (command.change.type !== "planned") {
       return new ConflictError("invalid_billing_plan_transition")
+    }
+
+    if (command.invoicedLines.length) {
+      return new ConflictError("billing_plan_invoice_fixed")
     }
 
     return BillingPlanEntity.accept(command, today)
@@ -67,7 +72,59 @@ export class BillingPlanEntity {
       return new ConflictError("billing_plan_origin_fixed")
     }
 
+    if (!sameJson(command.invoicedLines, this.version.invoicedLines)) {
+      return new ConflictError("billing_plan_invoice_fixed")
+    }
+
     return this.checkLines(command) ?? BillingPlanEntity.accept(command, today)
+  }
+
+  /**
+   * 下書きは照合だけ。交付では承認した版の回を一つ進める。後で別の回が進んでも、取消は自分が進めた回だけを最新の版から戻す。
+   * 他の回と、相手や請求額などの予定の内容は変えない。
+   */
+  afterInvoice(invoice: BillingInvoice, today: string) {
+    const line = this.version.lines.find((item) => item.number === invoice.line)
+    const reopening = invoice.status === "voided"
+
+    if (!reopening && invoice.revisionOfPlan !== this.revision) {
+      return new ConflictError("billing_plan_revision_conflict")
+    }
+
+    if (!line || (reopening ? line.invoice_id !== invoice.id : line.status !== "planned")) {
+      return new ConflictError("billing_plan_line_unavailable")
+    }
+
+    if (!this.matchesInvoice(invoice, line)) {
+      return new ConflictError("billing_plan_invoice_mismatch")
+    }
+
+    if (invoice.status === "draft") {
+      return null
+    }
+
+    if (this.revision >= 2147483647) {
+      return new ConflictError("billing_plan_unavailable")
+    }
+
+    const next = this.version.withInvoice(invoice)
+
+    return this.checkLines(next) ?? BillingPlanEntity.accept(next, today)
+  }
+
+  /** 受注や契約を元にした予定は、同じ元の記録を指す請求書にだけ結ぶ。 */
+  private matchesInvoice(invoice: BillingInvoice, line: BillingPlanChangeValue["lines"][number]) {
+    const basis = this.version.basis?.type === "project" ? null : this.version.basis
+
+    return (
+      sameJson(basis, invoice.basis) &&
+      this.version.currency === "JPY" &&
+      this.version.counterparty.id === invoice.counterpartyId &&
+      this.version.price_basis === invoice.priceBasis &&
+      BigInt(line.amount_minor) === invoice.amountMinor &&
+      (line.billing_on === null || line.billing_on === invoice.issuedOn) &&
+      (line.due_on === null || line.due_on === invoice.dueOn)
+    )
   }
 
   /** 回の変え方が、版の種類（`change`）に合うか。合わなければ断る理由を返す。 */

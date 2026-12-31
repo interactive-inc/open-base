@@ -122,7 +122,7 @@ URL、SQL、リクエスト、任意の属性は移さない。元のイベン�
 
 ### Worker の例外だけを報告する
 
-`@open-base/core/lib/worker-error-reporting` の `WorkerErrorReporting` は、例外の報告に使う収集制限と呼び出し位置の抽出を提供する。`options` は Sentry の Worker 向け SDK で利用できる設定を毎回作る。送信先と例外の分類は含めない。`frames` はファイル名・関数名・行・列・アプリ内かどうかだけを新しい値に写す。タグと例外文を含め、送信前に利用側でも出力を限定する。
+`@open-base/core/lib/worker-error-reporting` の `WorkerErrorReporting` は、例外の報告に使う収集制限と呼び出し位置の抽出を提供する。`options` は Worker で要求の内容や利用者の情報を収集しないための設定を毎回作る。送信先と例外の分類は含めない。`frames` はファイル名・関数名・行・列・アプリ内かどうかだけを新しい値に写す。タグと例外文を含め、送信前に利用側でも出力を限定する。
 
 `@open-base/core/lib/d1/find-database-failure-kind` の `findDatabaseFailureKind(error)` は、原因をたどり、接続断や制約違反などを決まった語で返す。データベースの失敗と分からなければ `null`、原因が未分類なら `unknown` になる。D1 の呼び出しだけを囲んでいる箇所では第 2 引数に `"d1"` を指定できる。問合せや入力値は区分に含まれない。書き込みの再実行が安全かは、操作ごとに別途判断する。
 
@@ -132,7 +132,7 @@ URL、SQL、リクエスト、任意の属性は移さない。元のイベン�
 
 ## 配布物
 
-npmに配布するのは `dist`、`migrations`、`LICENSE`、`README.md` だけで、srcとテストは含めない。`vp pack` が `vite.config.ts` の `pack` の設定でsrcの構造のまま `dist` へJSと型定義を出す。`*.test.ts` と `*.test-support.ts` は出力しない。自己参照のimportはpackage名のまま残り、配布物の exports がdistの同じ経路へ解決する。
+配布物に含めるのは `dist`、`migrations`、`LICENSE`、`README.md` だけで、srcとテストは含めない。`vp pack` が `vite.config.ts` の `pack` の設定でsrcの構造のまま `dist` へJSと型定義を出す。`*.test.ts` と `*.test-support.ts` は出力しない。自己参照のimportはpackage名のまま残り、配布物の exports がdistの同じ経路へ解決する。
 
 workspaceの中では `exports` がsrcを直接指すため、開発とテストでビルドは要らない。`pnpm pack` と `pnpm publish` は `prepack` で `vp pack` を実行し、`publishConfig.exports` に置き換えた package.json を配布物に入れる。`dist` はgitに入れない。
 
@@ -146,35 +146,27 @@ workspaceの中では `exports` がsrcを直接指すため、開発とテスト
 
 ## 別のアプリから使う
 
-利用側はCloudflare WorkersとD1のアプリを想定する。coreと、peerDependenciesの `drizzle-orm` と `zod` を入れる。
+使用する版のソースで `pnpm --dir packages/core pack` を実行し、できた配布物を利用側に渡す。以下の `./core.tgz` は、そのファイルのパスに置き換える。公開レジストリへの登録やサーバーの配備は要らない。
 
 ```sh
-pnpm add @open-base/core drizzle-orm zod
+pnpm add ./core.tgz drizzle-orm zod
 pnpm add -D @cloudflare/workers-types typescript
 ```
 
-TypeScriptは `moduleResolution` を `Bundler` にし、`types` に `@cloudflare/workers-types` か `wrangler types` で生成した型を含める。importはファイルまでの経路を拡張子なしで書く。ディレクトリの `index` には解決しない。
+TypeScript は `moduleResolution` を `Bundler` にし、実行環境の型を指定する。使うファイルを拡張子なしで直接参照する。次の例は検証済みの資格で動く機械の種別だけを判定する。DB への接続や権限の付与は行わない。
 
 ```ts
-import { drizzle } from "drizzle-orm/d1"
-import { schema } from "@open-base/core/database/schema"
-import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { OperationPrincipalValue } from "@open-base/core/system/authorization/domain/values/operation-principal.value"
 
-export default {
-  async fetch(_request: Request, env: { DB: D1Database }) {
-    const db = drizzle(env.DB, { schema })
-    const accounts = db.select().from(schema.systemAccounts).limit(1)
-    const [result] = await env.DB.batch([toD1Statement(env.DB, accounts)])
-    return Response.json({ id: crypto.randomUUID(), rows: result.results })
-  },
-}
+const principal = new OperationPrincipalValue({ machineKind: "agent" })
+console.log(principal.kind) // autonomous_agent
 ```
 
 ### migrationを適用する
 
-migrationの正本はpackageの `migrations` にある。番号順のSQLで、文は `--> statement-breakpoint` で区切る。`migrations/meta/_journal.json` が適用の順序を記録する。新規のDBに番号順にすべて適用し、稼働中の別製品のDBには適用しない。exports に `./migrations/*` と `./package.json` を置くため、スクリプトやテストは `@open-base/core/package.json` を解決してpackageの場所を求められる。
+migrationの正本はpackageの `migrations` にある。番号順のSQLで、文は `--> statement-breakpoint` で区切る。`migrations/meta/_journal.json` が適用の順序を記録する。全体を使う場合は新規の専用DBに番号順にすべて適用する。既存のDBには一括適用しない。部品だけを使う場合は、参照する表、外部キー、ビュー、トリガーを併せて照合する。たとえば受注の取消は案件への割当を調べるため、受注の表だけでは保存できない。DBを使わない計算に移行は要らない。exports に `./migrations/*` と `./package.json` を置くため、スクリプトやテストは `@open-base/core/package.json` を解決してpackageの場所を求められる。
 
-coreの表だけを使うアプリは、wranglerの設定のDBにpackageの場所を指定し、`wrangler d1 migrations apply` で適用する。
+新しい専用DBにcoreの全移行を適用する場合は、wranglerの設定のDBにpackageの場所を指定し、`wrangler d1 migrations apply` で適用する。
 
 ```jsonc
 {
@@ -189,7 +181,7 @@ coreの表だけを使うアプリは、wranglerの設定のDBにpackageの場�
 }
 ```
 
-wranglerはDBごとに一つの `migrations_dir` しか読まない。アプリが自分の表を持つ場合は、coreのSQLを名前と内容を変えずにアプリのmigrationの場所へ写し、アプリのmigrationは別の名前で同じ場所に置く。coreを更新したときは増えたSQLだけを写す。一つのファイルは一つのtransactionで当てる（wranglerはそうする）。外部キーの確認を終わりまで遅らせて表を作り直すSQLがあり、文ごとに確定すると途中で止まる。適用済みのSQLは書き換えない。
+wranglerはDBごとに一つの `migrations_dir` しか読まない。すべての移行を採用し、アプリが自分の表も持つ場合は、coreのSQLを名前と内容を変えずにアプリのmigrationの場所へ写し、アプリのmigrationは別の名前で同じ場所に置く。coreを更新したときは増えたSQLだけを写す。一つのファイルは一つのtransactionで当てる（wranglerはそうする）。外部キーの確認を終わりまで遅らせて表を作り直すSQLがあり、文ごとに確定すると途中で止まる。適用済みのSQLは書き換えない。
 
 ### contextを使う
 

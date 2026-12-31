@@ -1,7 +1,13 @@
 import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { sql } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
+import {
+  systemIdentityBindings as bindings,
+  systemIdentityProfiles as profiles,
+} from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
+import { systemPrincipals } from "@open-base/core/database/schema/system/identity/system-principal"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { z } from "zod"
 
@@ -25,29 +31,56 @@ export class SystemProvisionedIdentities {
   }
 
   async find(provider: string, subject: string): Promise<SystemProvisionedIdentity | null | Error> {
-    try {
-      const row = await toD1Statement(
-        this.c.env.DB,
-        sql`SELECT binding.id AS identityId,
-        binding.account_id AS accountId, profile.email, profile.updated_at AS updatedAt,
-        binding.activated_at AS activatedAt, binding.revoked_at AS revokedAt,
-        account.status AS accountStatus, principal.kind AS principalKind
-        FROM system_identity_bindings binding
-        JOIN system_identity_profiles profile ON profile.identity_id = binding.id
-        JOIN system_accounts account ON account.id = binding.account_id
-        LEFT JOIN system_principals principal ON principal.account_id = account.id
-        WHERE binding.provider = ${provider} AND binding.subject = ${subject}`,
-      ).first()
+    const found = await this.findMany(provider, [subject])
 
-      if (row === null) {
-        return null
+    return found instanceof Error ? found : (found.get(subject) ?? null)
+  }
+
+  async findMany(
+    provider: string,
+    subjects: ReadonlyArray<string>,
+  ): Promise<ReadonlyMap<string, SystemProvisionedIdentity> | Error> {
+    const found = new Map<string, SystemProvisionedIdentity>()
+
+    if (subjects.length === 0) {
+      return found
+    }
+
+    try {
+      const rows = await this.c.var.database
+        .select({
+          subject: bindings.subject,
+          identityId: bindings.id,
+          accountId: bindings.accountId,
+          email: profiles.email,
+          updatedAt: sql<number>`${profiles.updatedAt}`,
+          activatedAt: sql<number | null>`${bindings.activatedAt}`,
+          revokedAt: sql<number | null>`${bindings.revokedAt}`,
+          accountStatus: systemAccounts.status,
+          principalKind: systemPrincipals.kind,
+        })
+        .from(bindings)
+        .innerJoin(profiles, eq(profiles.identityId, bindings.id))
+        .innerJoin(systemAccounts, eq(systemAccounts.id, bindings.accountId))
+        .leftJoin(systemPrincipals, eq(systemPrincipals.accountId, systemAccounts.id))
+        .where(
+          and(
+            sql`${bindings.provider} = ${provider}`,
+            sql`${bindings.subject} IN (SELECT value FROM json_each(${JSON.stringify(subjects)}))`,
+          ),
+        )
+
+      for (const row of rows) {
+        const parsed = identity.safeParse(row)
+
+        if (!parsed.success) {
+          return new Error("invalid provisioned identity", { cause: parsed.error })
+        }
+
+        found.set(row.subject, parsed.data)
       }
 
-      const parsed = identity.safeParse(row)
-
-      return parsed.success
-        ? parsed.data
-        : new Error("invalid provisioned identity", { cause: parsed.error })
+      return found
     } catch (cause) {
       return new Error("failed to read provisioned identity", { cause })
     }

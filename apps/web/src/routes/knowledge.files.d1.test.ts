@@ -196,6 +196,48 @@ test("作り、差し替え、題名を直すたびに版を残し、記録に�
   expect(JSON.stringify(logs)).not.toMatch(/Proposal|Final|proposal\.pdf/)
 })
 
+test("検索は今読めるファイルの最新の版だけを返し、読めない付け先や検索語を監査に残さない", async () => {
+  const { organizationOf, recordOf, saved, save, list, answer, colleague, audits, linkTo } =
+    await setup(both)
+  const customer = await organizationOf()
+  const contact = await recordOf("person")
+  const shared = await saved([customer, contact], "初稿")
+  const hidden = await saved([contact], "限定の見積")
+  const reader = await colleague(2, ["organization:read"])
+  expect(
+    await save({ ...shared, expected_revision: 1, name: "見積 10%", links: [] }),
+  ).toMatchObject({
+    status: 200,
+  })
+  const expected = [{ id: shared.id, revision: 2, links: [customer] }]
+  expect(await list("search=見積&limit=1", { as: reader })).toMatchObject(expected)
+  expect(await list("search=見積&limit=1&offset=1", { as: reader })).toEqual([])
+  expect(await list("search=初稿", { as: reader })).toEqual([])
+  expect(await list(`link=organization:${customer.id}&search=初稿`, { as: reader })).toEqual([])
+  expect(await list(`link=organization:${customer.id}&search=見積`, { as: reader })).toMatchObject(
+    expected,
+  )
+  expect(await list("search=PROPOSAL.PDF", { as: reader })).toMatchObject(expected)
+  expect(await list("search=%25")).toMatchObject([{ id: shared.id }])
+  const logs = JSON.stringify(await audits("file.records.read"))
+  expect(logs).toContain(shared.id)
+  expect(logs).not.toContain(hidden.id)
+  expect(logs).not.toMatch(/見積|初稿|proposal\.pdf/i)
+
+  expect(await list("search=見積", { features: "file,organization" })).toMatchObject(expected)
+  expect(await answer(`${root}?search=見積`, undefined, { features: "file" })).toMatchObject(
+    refused(403, "file_link_forbidden"),
+  )
+  expect(await answer(`${root}?search=見積`, undefined, { features: "person" })).toMatchObject({
+    status: 404,
+  })
+  expect(
+    await answer(`${root}?link=person:${contact.id}&search=見積`, undefined, { as: reader }),
+  ).toMatchObject(refused(403, "file_link_forbidden"))
+  expect(await linkTo("DELETE", shared.id, customer)).toMatchObject({ status: 200 })
+  expect(await list("search=見積", { as: reader })).toEqual([])
+})
+
 test("付いた記録のどれか一つを読める人だけが読め、見えない付け先の種類は返さない", async () => {
   const { organizationOf, recordOf, saved, list, answer, linkTo, remove, save, colleague } =
     await setup(both)
@@ -323,6 +365,10 @@ test("無い記録、知らない種類、付け先の無い版、鍵の無い�
   for (const query of [
     "",
     "?history=true",
+    "?search=",
+    "?search=%20",
+    "?search=proposal&history=true",
+    `?search=proposal&id=${file.id}`,
     `?id=${file.id}&link=organization:${customer.id}`,
     `?link=expense:${customer.id}`,
     "?link=organization",

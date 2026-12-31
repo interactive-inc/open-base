@@ -1,12 +1,22 @@
 import { z } from "zod"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
-import { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/system-audit-disclosure.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 
+/** 開示の可否を項目ごとに決められる列。並びは伏せた項目を返す順になる。 */
+const allFields = Object.freeze([
+  "actor_account_id",
+  "target_id",
+  "reason_code",
+  "authorization_json",
+  "before_json",
+  "after_json",
+  "metadata_json",
+] as const)
+
 const allowedFields = z
-  .array(z.enum(SystemAuditDisclosureValue.unrestricted().fields))
-  .max(7)
+  .array(z.enum(allFields))
+  .max(allFields.length)
   .refine((values) => new Set(values).size === values.length)
   .transform((values) => values.toSorted())
   .readonly()
@@ -45,6 +55,8 @@ type Props = z.output<typeof policySchema>
 
 /** 全体またはAccountごとの監査開示条件を、変更不能な版として記録する。 */
 export class SystemAuditDisclosurePolicyEntity {
+  static readonly fields = allFields
+
   readonly expiresAt
   readonly reason
   readonly commandId
