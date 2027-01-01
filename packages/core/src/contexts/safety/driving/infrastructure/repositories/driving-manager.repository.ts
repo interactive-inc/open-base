@@ -38,6 +38,17 @@ const rowSchema = z.strictObject({
 export class DrivingManagerRepository {
   constructor(private readonly c: Context) {}
 
+  /** 指定日の選任を読み書きと同じ文でも確かめる。 */
+  static activeOn(employeeId: string, date: string) {
+    return sql`EXISTS (SELECT 1 FROM ${records} current
+      WHERE json_extract(current.snapshot_json, '$.employee_id') = ${employeeId}
+        AND json_extract(current.snapshot_json, '$.status') = 'designated'
+        AND json_extract(current.snapshot_json, '$.starts_on') <= ${date}
+        AND coalesce(json_extract(current.snapshot_json, '$.ends_on'), ${date}) >= ${date}
+        AND current.revision = (SELECT max(latest.revision) FROM ${records} latest
+          WHERE latest.record_id = current.record_id))`
+  }
+
   /** 最新の版か、一つの記録のすべての版を一覧する。`employee_id` で絞れる。本文では検索しない。 */
   async list(
     query: Readonly<{

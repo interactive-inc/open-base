@@ -86,10 +86,19 @@ export class ShareholderHoldingsValue {
     )
 
     for (const line of movement.lines.filter((item) => item.shares < 0)) {
-      const held = this.holdings.get(this.keyOf(line))?.certificates
+      const holding = this.holdings.get(this.keyOf(line))
+      const held = holding?.certificates
 
       if (line.certificate_numbers.some((number) => !held?.has(number))) {
         return new ConflictError("shareholder_certificate_not_held")
+      }
+
+      if (
+        holding &&
+        holding.shares + line.shares === 0 &&
+        holding.certificates.size !== line.certificate_numbers.length
+      ) {
+        return new ConflictError("shareholder_certificate_remaining")
       }
 
       for (const number of line.certificate_numbers) {

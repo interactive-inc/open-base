@@ -257,8 +257,16 @@ test("指標の定義を改定しても、前の実績値は記録した時点�
     { revision: 2, value: "19.0", recorded_by: owner.employeeId, definition: { revision: 1 } },
     { revision: 1, value: "18.5", recorded_by: member.employeeId, definition: { revision: 1 } },
   ])
+  const totals = `${measurements}?summary=true&indicator_id=${kpi.id}`
+  expect(await read(owner, totals)).toMatchObject([
+    { indicator_revision: 1, count: 1, sum: "19.0", average_to_target_percent: "63.33" },
+    { indicator_revision: 2, count: 1, sum: "12.25", average_to_target_percent: "49.00" },
+  ])
+  expect(await read(member, totals + "&from=2021-01-01")).toMatchObject([{ indicator_revision: 2 }])
+  expect((await as(member, totals + "&limit=1")).status).toBe(400)
   const voiding = { ...correct, expected_revision: 2, action: "void", reason: "Duplicate" }
   expect((await as(owner, measurements, voiding)).status).toBe(200)
+  expect(await read(owner, totals)).toMatchObject([{ indicator_revision: 2 }])
   expect((await as(owner, measurements, { ...voiding, expected_revision: 3 })).status).toBe(409)
 })
 
@@ -540,4 +548,14 @@ test("目標の変更権限が無い人は目標と指標を消せず、記録�
     )
     expect(response.status).toBe(403)
   }
+})
+
+test("集計に他の人の目標の実績を含めない", async () => {
+  const { as, read, unit, owner, member } = await setup()
+  const goal = objective(unit, owner.employeeId)
+  const kpi = indicator(goal.id)
+  expect((await as(owner, objectives, goal)).status).toBe(200)
+  expect((await as(owner, indicators, kpi)).status).toBe(200)
+  expect((await as(owner, measurements, measurement(kpi.id, 1))).status).toBe(200)
+  expect(await read(member, `${measurements}?summary=true&indicator_id=${kpi.id}`)).toEqual([])
 })

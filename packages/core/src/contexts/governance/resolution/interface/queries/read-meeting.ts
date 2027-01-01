@@ -39,6 +39,7 @@ export class ReadMeeting {
       this.signaturesRepository.history(props.id),
     ])
 
+    const meetings = new Map(versions.map((version) => [version.meeting.revision, version.meeting]))
     const current = results[1][0]
 
     const signed =
@@ -49,7 +50,14 @@ export class ReadMeeting {
     return {
       meeting: latest.record,
       revisions: versions.map((version) => version.record),
-      resolutions: results[0],
+      resolutions:
+        latest.meeting.version.body === "audit_board"
+          ? results[0].map((row) => ({
+              ...row,
+              audit_board_tally:
+                meetings.get(row.meeting_revision)?.auditBoardTally(row.votes) ?? null,
+            }))
+          : results[0],
       minutes: results[1],
       signatures: results[2].map((item) => item.record),
       retention: latest.meeting.retention,

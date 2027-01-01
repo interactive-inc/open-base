@@ -1,6 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
+import { omitKeys } from "@open-base/core/lib/utils"
 import {
   opportunityCatalogRevisions as opportunities,
   opportunityStageRevisions as stages,
@@ -16,6 +17,7 @@ const rowSchema = z.strictObject({
   rate: z.number().int().min(0).max(100),
   close_on: z.iso.date(),
   amount_yen: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
+  partial_won_yen: z.number().int().positive().nullable(),
 })
 
 type Props = Readonly<{
@@ -45,7 +47,8 @@ export class ReadForecastOpportunities {
         json_extract(stage.snapshot_json, '$.outcome') AS outcome,
         json_extract(stage.snapshot_json, '$.probability') AS rate,
         json_extract(current.snapshot_json, '$.close_on') AS close_on,
-        json_extract(current.snapshot_json, '$.amount_yen') AS amount_yen
+        json_extract(current.snapshot_json, '$.amount_yen') AS amount_yen,
+        json_extract(current.snapshot_json, '$.partial_won_yen') AS partial_won_yen
       FROM ${opportunities} current
       JOIN ${stages} stage ON stage.record_id = json_extract(current.snapshot_json, '$.stage_id')
         AND stage.revision = (SELECT max(head.revision) FROM ${stages} head WHERE head.record_id = stage.record_id)
@@ -59,7 +62,11 @@ export class ReadForecastOpportunities {
         ${this.assignedTo(props.assignee)}`,
     ).all()
 
-    return rows.results.map((row) => rowSchema.parse(row))
+    return rows.results.map((row) => {
+      const deal = rowSchema.parse(row)
+
+      return deal.partial_won_yen === null ? omitKeys(deal, ["partial_won_yen"]) : deal
+    })
   }
 
   private assignedTo(assignee: Props["assignee"]) {

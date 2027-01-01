@@ -1,3 +1,5 @@
+import { GuardExpensePosting } from "@open-base/core/accounting/expense/interface/queries/guard-expense-posting"
+import { GuardInvoicePosting } from "@open-base/core/accounting/invoice/interface/queries/guard-invoice-posting"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { ApplicationError } from "@open-base/core/lib/errors"
@@ -87,7 +89,20 @@ export const POST = factory.createHandlers(
       journalEntryRepository,
       journalEntryReferenceAdapter: new JournalEntryReferenceAdapter(context),
     })
+    const guardExpensePosting = new GuardExpensePosting(context)
+    const guardInvoicePosting = new GuardInvoicePosting(context)
+    const sourceId = z.uuid().lowercase().safeParse(command.source?.record_id)
+    const source =
+      command.change.type === "posted" && command.source && sourceId.success
+        ? { ...command.source, record_id: sourceId.data }
+        : null
     const result = await recordJournalEntry.execute({
+      sourceGuard:
+        source?.context === "expense"
+          ? guardExpensePosting.execute(source)
+          : source?.context === "invoice"
+            ? guardInvoicePosting.execute(source)
+            : undefined,
       ...command,
       key: key.data,
       accountId: actor.accountId,

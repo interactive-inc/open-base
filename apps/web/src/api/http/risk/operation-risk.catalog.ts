@@ -161,7 +161,18 @@ export const operationRiskCatalog = {
   "GET /commerce/activities/summaries": { feature: "activities", level: "low" },
   "GET /commerce/activities/counts": { feature: "activities", level: "low" },
   "GET /commerce/contracts": { feature: "contracts", level: "medium" },
-  "POST /commerce/contracts": { feature: "contracts", level: "medium" },
+  "POST /commerce/contracts": {
+    feature: "contracts",
+    level: "medium",
+    variants: [
+      {
+        match: { status: ["active", "terminated", "voided"] },
+        present: "application_number",
+        level: "high",
+        approval: true,
+      },
+    ],
+  },
   "GET /commerce/contracts/:contract/revisions/:revision/documents/:attachmentId": {
     feature: "contracts",
     level: "medium",
@@ -710,6 +721,8 @@ export const operationRiskCatalog = {
   "POST /safety/driving/detectors": { feature: "safe-driving", level: "medium" },
   "GET /safety/driving/maintenances": { feature: "safe-driving", level: "medium" },
   "POST /safety/driving/maintenances": { feature: "safe-driving", level: "medium" },
+  "GET /safety/driving/activities": { feature: "safe-driving", level: "medium" },
+  "POST /safety/driving/activities": { feature: "safe-driving", level: "medium" },
   "GET /safety/driving/logs": { feature: "safe-driving", level: "medium" },
   "POST /safety/driving/logs": { feature: "safe-driving", level: "medium" },
   "GET /safety/driving/alcohol-checks": { feature: "safe-driving", level: "high" },
@@ -798,6 +811,7 @@ export const operationRiskCatalog = {
   },
   "GET /system/audit-disclosure-policies": { feature: "audit", level: "high" },
   "POST /system/audit-disclosure-policies": { feature: "audit", level: "critical" },
+  "GET /system/operation-controls": { feature: "audit", level: "high" },
   "GET /system/audit-events": { feature: "audit", level: "high" },
   "GET /system/audit-events/:eventId": { feature: "audit", level: "high" },
   "POST /system/auth/password/reset": {
@@ -917,7 +931,20 @@ export const operationRiskCatalog = {
     ],
   },
   "GET /talent/recruitments/erasures": { feature: "recruitment", level: "medium" },
-  "POST /talent/recruitments/erasures": { feature: "recruitment", level: "high" },
+  "GET /talent/recruitments/applications/:application/revisions/:revision/documents/:attachmentId":
+    { feature: "recruitment", level: "high" },
+  "POST /talent/recruitments/erasures": {
+    feature: "recruitment",
+    level: "high",
+    variants: [
+      {
+        match: { basis: ["retention_expired", "candidate_request"] },
+        present: "application_number",
+        level: "high",
+        approval: true,
+      },
+    ],
+  },
   "GET /talent/recruitments/postings": { feature: "recruitment", level: "medium" },
   "POST /talent/recruitments/postings": { feature: "recruitment", level: "medium" },
   "GET /talent/responses": { feature: "surveys", level: "low" },

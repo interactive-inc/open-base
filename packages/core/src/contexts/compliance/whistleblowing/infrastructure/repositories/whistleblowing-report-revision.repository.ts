@@ -106,24 +106,30 @@ type Summary = Readonly<{
 export class WhistleblowingReportRevisionRepository {
   constructor(private readonly c: Context) {}
 
-  private summarySql(where: SQL, access: Access) {
+  private summarySql(where: SQL, access: Access, includeDate = false) {
     const kinds = JSON.stringify(access.kinds)
 
     return sql`SELECT * FROM (
       SELECT report.id AS id, json_extract(report.content_json, '$.kind') AS kind,
         json_extract(report.content_json, '$.identity_type') AS identity, report.received_on AS received_on,
-        coalesce((SELECT json_extract(latest.snapshot_json, '$.status') FROM ${revisions} latest
-          WHERE latest.record_id = report.id ORDER BY latest.revision DESC LIMIT 1), 'received') AS status,
-        coalesce((SELECT max(latest.revision) FROM ${revisions} latest WHERE latest.record_id = report.id), 0)
-          AS revision
-      FROM ${reports} report
+        coalesce(json_extract(latest.snapshot_json, '$.status'), 'received') AS status,
+        coalesce(latest.revision, 0) AS revision
+        ${includeDate ? sql`, latest.recorded_at AS revised_at` : sql``}
+      FROM ${reports} report LEFT JOIN ${revisions} latest
+        ON latest.record_id = report.id AND latest.revision = (
+          SELECT max(prior.revision) FROM ${revisions} prior WHERE prior.record_id = report.id
+        )
       WHERE json_extract(report.content_json, '$.kind') IN (SELECT value FROM json_each(${kinds}))
         AND report.id NOT IN (${WhistleblowingExclusionReadAdapter.excludedReportIds(access.employeeId)})
     ) WHERE ${where}`
   }
 
   /** 受け持つ種類の通報を、受け付けた日の新しい順に一覧する。中身と通報者の情報は返さない。 */
-  async list(query: WhistleblowingReportQuery, access: Access) {
+  async list(
+    query: WhistleblowingReportQuery,
+    access: Access,
+    review?: Readonly<{ days: number; businessDateOf: (at: string) => string }>,
+  ) {
     const filters: SQL[] = [sql`1`]
 
     if (query.status !== undefined) {
@@ -135,10 +141,10 @@ export class WhistleblowingReportRevisionRepository {
     }
 
     const result = (
-      await this.c.env.DB.batch<Summary>([
+      await this.c.env.DB.batch<Summary & { revised_at?: string | null }>([
         toD1Statement(
           this.c.env.DB,
-          sql`${this.summarySql(sql.join(filters, sql` AND `), access)}
+          sql`${this.summarySql(sql.join(filters, sql` AND `), access, review !== undefined)}
           ORDER BY received_on DESC, id LIMIT ${query.limit} OFFSET ${query.offset}`,
         ),
         ...this.c.var.revisions.access.guards,
@@ -154,7 +160,22 @@ export class WhistleblowingReportRevisionRepository {
       access,
     )
 
-    return rows
+    return rows.map((row) => {
+      const summary = omitKeys(row, ["revised_at"])
+
+      if (!review || row.status !== "closed" || !row.revised_at) {
+        return summary
+      }
+
+      return {
+        ...summary,
+        retention_review: WhistleblowingReportRevisionEntity.retentionReview(
+          review.businessDateOf(row.revised_at),
+          review.days,
+          access.today,
+        ),
+      }
+    })
   }
 
   /**

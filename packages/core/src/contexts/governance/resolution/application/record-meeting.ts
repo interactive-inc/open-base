@@ -111,10 +111,13 @@ export class RecordMeeting {
         : new ConflictError("idempotency_key_reused")
     }
 
-    const officers = await this.deps.officerAdapter.freeze(command.references, props.held_on)
+    const directory =
+      command.body === "audit_board" && command.references.officers.length > 0
+        ? await this.deps.officerAdapter.freezeAuditBoard(command.references, props.held_on)
+        : await this.deps.officerAdapter.freeze(command.references, props.held_on)
 
-    if (officers instanceof ApplicationError) {
-      return officers
+    if (directory instanceof ApplicationError) {
+      return directory
     }
 
     const shareholders = command.references.freezeShareholders(props.shareholderRevisions)
@@ -125,7 +128,10 @@ export class RecordMeeting {
 
     const context = {
       today: props.today,
-      frozen: new FrozenReferencesValue({ officers, shareholders }),
+      frozen: new FrozenReferencesValue({
+        ...(Array.isArray(directory) ? { officers: directory } : directory),
+        shareholders,
+      }),
     }
 
     const meeting = loaded.latest

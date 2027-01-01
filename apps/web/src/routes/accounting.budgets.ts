@@ -66,10 +66,9 @@ export const POST = factory.createHandlers(
         ? await new ReadOrganizationUnits(c).findActiveOn(command.scope.organization_id, today)
         : null
     const context = withRevisionAccess(c, actor)
-    const accountIds = requiresAccounts ? command.lines.map((line) => line.account_id) : []
     const accounts = requiresAccounts
-      ? await new ReadJournalAccounts(context).execute({ accountIds })
-      : []
+      ? await new ReadJournalAccounts(context).authorizeMonths(command.lines)
+      : null
     const budgetRepository = new BudgetRepository(context)
     const recordBudget = new RecordBudget(context, {
       budgetRepository,
@@ -83,9 +82,8 @@ export const POST = factory.createHandlers(
         number: "application_number" in command.change ? command.change.application_number : null,
         procedure: c.env.BUDGET_APPROVAL_PROCEDURE,
       }),
-      areAccountsActive: accountIds.every((id) =>
-        accounts.some((account) => account.id === id && account.status === "active"),
-      ),
+      areAccountsActive: accounts?.active ?? !requiresAccounts,
+      accountGuard: accounts?.guard,
       organizationUnit:
         command.scope.kind === "organization" && found
           ? {

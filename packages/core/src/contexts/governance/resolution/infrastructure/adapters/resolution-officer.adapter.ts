@@ -7,6 +7,30 @@ import type { ResolutionReferencesValue } from "@open-base/core/governance/resol
 
 export class ResolutionOfficerAdapter {
   constructor(private readonly c: Context) {}
+  /** 名簿の同じ時点から監査役会の出席者と総数を固定する。欠席した人の識別子は渡さない。 */
+  async freezeAuditBoard(references: ResolutionReferencesValue, on: string) {
+    const terms = await new ReadCompanyOfficers(this.c).execute({
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
+      kinds: ["auditor"],
+      effectiveOn: CalendarDateValue.restore(on),
+    })
+
+    if (terms instanceof Error) {
+      return new UnavailableError("company_officer_unavailable", undefined, { cause: terms })
+    }
+
+    const officers = references.freezeOfficers(terms, new Map())
+
+    if (officers instanceof Error) {
+      return officers
+    }
+
+    return {
+      officers,
+      audit_board_size: new Set([...terms.values()].map((term) => term.person_id)).size,
+    }
+  }
+
   async freeze(references: ResolutionReferencesValue, on: string) {
     if (!references.officers.length) {
       return []

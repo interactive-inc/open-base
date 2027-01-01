@@ -135,6 +135,10 @@ export class ApplicationEntity {
 
   /** 次の版。 */
   change(command: ApplicationChangeValue, selection: Selection) {
+    if (JSON.stringify(this.version.documents) !== JSON.stringify(command.documents)) {
+      return new ConflictError("recruitment_documents_fixed")
+    }
+
     if (command.expected_revision !== this.revision) {
       return new ConflictError("recruitment_application_revision_conflict")
     }

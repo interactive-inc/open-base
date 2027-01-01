@@ -12,6 +12,7 @@ type Props = Readonly<{
   now: Date
   action: string
   targetId: string | null
+  controls?: Readonly<{ hasReadPermission: boolean }>
 }>
 
 /** 開示の拒否を記録できない場合は監査不能として扱う。 */
@@ -34,37 +35,42 @@ export class AuthorizeAuditDisclosure {
     })
 
     if (!(proof instanceof Error)) {
+      if (
+        !props.controls ||
+        (props.controls.hasReadPermission &&
+          proof.value.targetTypes === null &&
+          proof.value.redactedFields.length === 0)
+      ) {
+        return proof
+      }
+    } else if (proof.kind !== "forbidden") {
       return proof
     }
 
-    if (proof.kind === "forbidden") {
-      const audit = SystemAuditEventValue.create(this.c.var.uuid(), {
-        actorAccountId: props.accountId,
-        action: props.action,
-        targetType: "system:audit-event",
-        targetId: props.targetId,
-        outcome: "denied",
-        reasonCode: "disclosure_forbidden",
-        authorizationJson: JSON.stringify({
-          required_permission_keys: [props.permission],
-          purpose: props.purpose,
-        }),
-        beforeJson: null,
-        afterJson: null,
-        metadataJson: null,
-        occurredAt: props.now,
-      })
+    const audit = SystemAuditEventValue.create(this.c.var.uuid(), {
+      actorAccountId: props.accountId,
+      action: props.action,
+      targetType: "system:audit-event",
+      targetId: props.targetId,
+      outcome: "denied",
+      reasonCode: "disclosure_forbidden",
+      authorizationJson: JSON.stringify({
+        required_permission_keys: [props.permission],
+        purpose: props.purpose,
+      }),
+      beforeJson: null,
+      afterJson: null,
+      metadataJson: null,
+      occurredAt: props.now,
+    })
 
-      if (
-        audit instanceof Error ||
-        (await this.auditRepository.writeDenied(audit)) instanceof Error
-      ) {
-        return "audit_unavailable" as const
-      }
-
-      return "forbidden" as const
+    if (
+      audit instanceof Error ||
+      (await this.auditRepository.writeDenied(audit)) instanceof Error
+    ) {
+      return "audit_unavailable" as const
     }
 
-    return proof
+    return "forbidden" as const
   }
 }

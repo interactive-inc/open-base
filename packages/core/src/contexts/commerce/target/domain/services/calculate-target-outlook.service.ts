@@ -15,6 +15,7 @@ type OutlookOpportunity = Readonly<{
   rate: number
   close_on: string
   amount_yen: number | null
+  partial_won_yen?: number | null | undefined
 }>
 
 type TargetOutlookInput = Readonly<{
@@ -29,7 +30,7 @@ export class CalculateTargetOutlookService {
     value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= -BigInt(Number.MAX_SAFE_INTEGER)
 
   /**
-   * 期間の達成の見通しを計算する。実績は、受注の段階にいる商談の金額の合計。見込みは、進行中の商談の金額に段階の確度を
+   * 期間の達成の見通しを計算する。実績には一部受注も含める。見込みは、進行中の商談の未受注額に段階の確度を
    * 掛け、商談ごとに1円未満を切り捨てた額の合計。金額の無い商談は0円で数え、件数を残す。
    */
   calculateTargetOutlook(input: TargetOutlookInput): TargetOutlookValue | ConflictError {
@@ -42,6 +43,10 @@ export class CalculateTargetOutlookService {
     const open = opportunities
       .filter((item) => item.outcome === "open")
       .map((item) => ({
+        ...item,
+        amount_yen: item.amount_yen === null ? null : item.amount_yen - (item.partial_won_yen ?? 0),
+      }))
+      .map((item) => ({
         opportunity_id: item.id,
         opportunity_revision: item.revision,
         stage_id: item.stage_id,
@@ -53,12 +58,12 @@ export class CalculateTargetOutlookService {
       }))
 
     const won = opportunities
-      .filter((item) => item.outcome === "won")
+      .filter((item) => item.outcome === "won" || item.partial_won_yen != null)
       .map((item) => ({
         opportunity_id: item.id,
         opportunity_revision: item.revision,
         close_on: item.close_on,
-        amount_yen: item.amount_yen,
+        amount_yen: item.partial_won_yen ?? item.amount_yen,
       }))
 
     const forecast = open.reduce((sum, line) => sum + BigInt(line.weighted_yen), 0n)

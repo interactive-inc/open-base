@@ -823,6 +823,21 @@ test("緊急閲覧は通知・受領・再認証を要求し、一人一回に�
   await expectRejected(issue({ ...request, recipient: admin.accountId }), "403")
   await expectRejected(issue({ ...request, expiresAt: Date.now() + 1000000 }), "403")
   await issue(request)
+  const pending = { action: "pending", appId: "library", reason: "Review pending incidents" }
+  await expectRejected(read(pending), "403")
+  await expectRejected(other(pending), "403")
+  await expectRejected(
+    invoke(admin.accountId, "collection_history_exception", {
+      command: pending,
+      step_up_token: "0".repeat(64),
+    }),
+  )
+  delete env.APP_AUDIT_ARCHIVE
+  delete env.APP_AUDIT_PUBLIC_KEY
+  await expectRejected(issue(pending), "503")
+  env.APP_AUDIT_ARCHIVE = service
+  env.APP_AUDIT_PUBLIC_KEY = JSON.stringify(await crypto.subtle.exportKey("jwk", pair.publicKey))
+  expect(await issue(pending)).toEqual({ items: [], after: null })
   await expectRejected(other(use), "403")
   await expectRejected(issue({ ...base, action: "review" }), "403")
   const results = await Promise.allSettled([read(use), read(use)])
@@ -830,7 +845,26 @@ test("緊急閲覧は通知・受領・再認証を要求し、一人一回に�
   expect(results.find((r) => r.status === "fulfilled")).toMatchObject({
     value: { history: [{ sequence: 3, row: { recordId: "b1" } }] },
   })
+  expect(await issue({ ...pending, status: "used", collectionId: "books" })).toMatchObject({
+    items: [
+      {
+        exceptionId: base.exceptionId,
+        status: "used",
+        usedAt: expect.any(Number),
+        revokedAt: null,
+        issuer: admin.accountId,
+        recipient: member.accountId,
+        incident: request.incident,
+        expiresAt: request.expiresAt,
+      },
+    ],
+    after: null,
+  })
+  expect(await issue({ ...pending, collectionId: "other" })).toEqual({ items: [], after: null })
+  expect(await issue({ ...pending, appId: "other" })).toEqual({ items: [], after: null })
   await issue({ ...base, action: "review" })
+  await expectRejected(issue({ ...base, action: "review" }), "403")
+  expect(await issue(pending)).toEqual({ items: [], after: null })
   const second = { ...request, exceptionId: crypto.randomUUID() }
   await issue(second)
   await issue({ ...base, action: "revoke", exceptionId: second.exceptionId })
@@ -842,6 +876,41 @@ test("緊急閲覧は通知・受領・再認証を要求し、一人一回に�
     .bind(expired, base.exceptionId)
     .run()
   await expectRejected(read({ ...use, exceptionId: expired }), "403")
+  const firstPage = z
+    .object({
+      items: z.array(z.record(z.string(), z.unknown())),
+      after: z.object({ expiresAt: z.number(), exceptionId: z.string() }),
+    })
+    .parse(await issue({ ...pending, limit: 1 }))
+  expect(firstPage).toMatchObject({
+    items: [{ exceptionId: expired, status: "expired", usedAt: null, revokedAt: null }],
+    after: { expiresAt: 2, exceptionId: expired },
+  })
+  expect(firstPage.items[0]).not.toHaveProperty("history")
+  expect(firstPage.items[0]).not.toHaveProperty("reason")
+  expect(await issue({ ...pending, after: firstPage.after, limit: 1 })).toMatchObject({
+    items: [
+      {
+        exceptionId: second.exceptionId,
+        status: "revoked",
+        revokedAt: expect.any(Number),
+        revokedBy: admin.accountId,
+        usedAt: null,
+      },
+    ],
+    after: null,
+  })
+  expect(await issue({ ...pending, status: "expired" })).toMatchObject({
+    items: [{ exceptionId: expired }],
+    after: null,
+  })
+  expect(
+    await DB.prepare(
+      "SELECT count(*) AS n FROM system_audit_events WHERE action='apps.exception.pending' AND outcome='succeeded' AND target_id=? AND json_extract(metadata_json,'$.reason')=? AND json_extract(metadata_json,'$.status')='expired' AND json_extract(metadata_json,'$.intent_id') IS NOT NULL",
+    )
+      .bind(pending.appId, pending.reason)
+      .first<number>("n"),
+  ).toBe(1)
   const notifications: unknown[] = []
   env.APP_AUDIT_NOTIFY = {
     fetch: async (req) => {
@@ -854,6 +923,25 @@ test("緊急閲覧は通知・受領・再認証を要求し、一人一回に�
   await issue({ ...base, exceptionId: expired, action: "review" })
   await remindReviews(env)
   expect(notifications).toHaveLength(1)
+  await DB.prepare(
+    `INSERT INTO collection_history_exceptions SELECT ?,organization_id,app_id,collection_id,record_id,record_sequence,recipient,issuer,incident,reason,1,2 FROM collection_history_exceptions WHERE id=?`,
+  )
+    .bind(crypto.randomUUID(), base.exceptionId)
+    .run()
+  expect(await issue({ ...pending, status: "expired" })).toEqual({ items: [], after: null })
+  // 同じ期限の許可が並び、最初の一件を確認した後も次の一件を取りこぼさない。
+  const sameExpiry = crypto.randomUUID()
+  await issue({ ...request, exceptionId: sameExpiry })
+  await issue({ ...base, exceptionId: sameExpiry, action: "revoke" })
+  const ids = [sameExpiry, second.exceptionId].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  const revoked = { ...pending, status: "revoked", limit: 1 }
+  const cursor = { expiresAt: request.expiresAt, exceptionId: ids[0] }
+  expect(await issue(revoked)).toMatchObject({ items: [{ exceptionId: ids[0] }], after: cursor })
+  await issue({ ...base, exceptionId: ids[0], action: "review" })
+  expect(await issue({ ...revoked, after: cursor })).toMatchObject({
+    items: [{ exceptionId: ids[1] }],
+    after: null,
+  })
   const stale = { ...request, exceptionId: crypto.randomUUID() }
   await issue(stale)
   await change("correct_book", {

@@ -1,3 +1,4 @@
+import { ReadTaxGroupTotals } from "@open-base/core/accounting/tax/interface/queries/read-tax-group-totals"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import {
@@ -73,6 +74,28 @@ const returnedOf = (invoice: SQL, cutoff?: Cutoff) =>
  */
 export class InvoiceReceivableAdapter {
   constructor(private readonly c: Context) {}
+
+  /** 交付日に基づいて、取り消していない請求と返還を集計する。入金の有無は問わない。 */
+  async taxGroups(query: {
+    from: string
+    to: string
+    counterparty_id?: string | undefined
+    recorded_through?: string | undefined
+  }) {
+    const groups = new ReadTaxGroupTotals(this.c)
+
+    const statement =
+      groups.statement(sql`SELECT 'sales' AS side,g.value AS part,CASE i.kind WHEN 'return' THEN -1 ELSE 1 END AS sign
+      FROM ${issues} i JOIN ${invoices} current ON current.record_id=i.invoice_id
+      AND current.revision=${latestOf(sql`i.invoice_id`, query)}
+      JOIN json_each(current.snapshot_json,'$.tax_result.groups') g
+      WHERE json_extract(current.snapshot_json,'$.status')='issued' AND i.issued_on BETWEEN ${query.from} AND ${query.to}
+      ${query.counterparty_id ? sql`AND i.counterparty_id=${query.counterparty_id}` : sql``}`)
+
+    const batch = await this.c.env.DB.batch([statement, ...this.c.var.revisions.access.guards])
+
+    return groups.totals(batch[0]?.results ?? [])
+  }
 
   /**
    * 取り消していない請求書のうち、残りが0でないものを支払期日の順に返す。返した請求書の識別子と版を

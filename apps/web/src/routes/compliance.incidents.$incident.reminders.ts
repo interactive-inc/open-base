@@ -36,6 +36,7 @@ export const POST = factory.createHandlers(
       today: calendar.today,
       timeZone: c.env.COMPANY_TIME_ZONE,
       gdprApplies: calendar.gdprApplies,
+      additionalClosedDates: calendar.additionalClosedDates,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

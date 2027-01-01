@@ -6,6 +6,7 @@ type Props = Readonly<{
   incident: Pick<IncidentEntity, "discoveredAt" | "categories" | "affectedPeople">
   reports: readonly IncidentReportEntity[]
   gdprApplies: boolean
+  additionalClosedDates?: ReadonlySet<string> | undefined
   dateOf: (instant: string) => string
 }>
 
@@ -74,7 +75,13 @@ export class IncidentDeadlinesValue {
       const statutory = IncidentDeadlinesValue.addDays({ day: discoveredOn, days: days - 1 })
       let due = statutory
 
-      while (this.isClosed(due)) {
+      const closures: string[] = []
+
+      while (this.isClosed(due) || props.additionalClosedDates?.has(due)) {
+        if (props.additionalClosedDates?.has(due)) {
+          closures.push(due)
+        }
+
         due = IncidentDeadlinesValue.addDays({ day: due, days: 1 })
       }
 
@@ -82,6 +89,7 @@ export class IncidentDeadlinesValue {
         basis: "law" as const,
         days,
         statutory_on: statutory,
+        ...(closures.length ? { additional_closed_dates: closures } : {}),
         due_on: due,
         met_at: this.earliestSent({ reports, kinds: ["final_report"] }),
       }
@@ -132,7 +140,7 @@ export class IncidentDeadlinesValue {
     return new Date(midnight + props.days * 86_400_000).toISOString().slice(0, 10)
   }
 
-  /** 土日と年末年始を閉庁日とする。国民の祝日はまだ持たない。 */
+  /** 土日と年末年始を閉庁日とする。追加の日付は導入先の設定を使う。 */
   private isClosed(day: string) {
     const weekday = new Date(`${day}T00:00:00.000Z`).getUTCDay()
     const monthDay = day.slice(5)

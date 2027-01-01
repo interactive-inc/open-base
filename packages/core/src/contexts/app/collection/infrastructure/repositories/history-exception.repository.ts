@@ -16,6 +16,13 @@ const clock = sql`CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)`
 
 export class HistoryExceptionRepository {
   constructor(private readonly c: Context) {}
+  /** x は履歴の例外。一覧と事後確認の保存で同じ時計、同じ条件を使う。 */
+  reviewableBy(account: string) {
+    return sql`x.recipient<>${account}
+      AND NOT EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id AND action='review')
+      AND (x.expires_at<=${clock} OR EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id AND action IN ('read','revoke')))`
+  }
+
   async eligible(item: HistoryExceptionEntity) {
     const db = this.c.env.DB
     const org = item.actor.organizationId
@@ -57,7 +64,7 @@ export class HistoryExceptionRepository {
  AND NOT EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id)
  AND EXISTS(SELECT 1 FROM ${collectionRecords} r WHERE r.organization_id=x.organization_id AND r.app_id=x.app_id AND r.collection_id=x.collection_id AND r.record_id=x.record_id AND r.sequence=x.record_sequence)`
           : exception.action === "review"
-            ? sql`recipient<>${account} AND (expires_at<=${clock} OR EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id AND action IN ('read','revoke')))`
+            ? this.reviewableBy(account)
             : sql`recipient<>${account} AND NOT EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id AND action IN ('read','review'))`
 
       statements.push(

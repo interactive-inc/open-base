@@ -32,6 +32,10 @@ export const invoiceRevisions = sqliteTable("invoice_revisions", revisionColumns
   index("invoice_counterparty").on(sql`json_extract(${t.snapshotJson}, '$.counterparty.id')`),
   index("invoice_original").on(sql`json_extract(${t.snapshotJson}, '$.original.invoice_id')`),
   index("invoice_basis").on(sql`json_extract(${t.snapshotJson}, '$.basis.order_id')`),
+  index("invoice_contract").on(
+    sql`json_extract(${t.snapshotJson}, '$.basis.contract_id')`,
+    t.recordId,
+  ),
   index("invoice_number").on(sql`json_extract(${t.snapshotJson}, '$.number')`, t.recordId),
 ])
 

@@ -45,6 +45,7 @@ type Props = Readonly<
           | "self_initiated"
         examined_on: string
         submitted_on: string | null
+        result_notified_on?: string
         result: { attachment_id: string; sha256: string }
         abnormal_finding: boolean
         opinion: {
@@ -75,6 +76,7 @@ type Props = Readonly<
         employee_id: string
         basis: "long_hours" | "research_development" | "high_professional" | "stress"
         requested_on: string | null
+        working_time_notified_on?: string
         conducted_on: string
         working_time: { period_from: string; period_to: string; record_ids: string[] } | null
         result: { attachment_id: string; sha256: string }

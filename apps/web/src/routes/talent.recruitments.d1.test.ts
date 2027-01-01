@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
+import { createAttachmentStorage } from "@tests/attachment-storage"
 import { prepareReview } from "@tests/prepare-review"
 
 const postings = "talent/recruitments/postings"
@@ -12,7 +13,8 @@ function addDays(date: string, days: number) {
 }
 
 async function setup(permissions = ["recruitment:read", "recruitment:write"]) {
-  const api = await employedApiFixture("/", "recruitment", permissions, 0)
+  const storage = createAttachmentStorage()
+  const api = await employedApiFixture("/", "recruitment", permissions, 0, storage.env)
   const today = api.fixture.at.toISOString().slice(0, 10)
   const selector = String(api.person.employeeId)
   const other = api.fixture.people[1]!
@@ -109,7 +111,18 @@ async function setup(permissions = ["recruitment:read", "recruitment:write"]) {
     const body: { data: Record<string, unknown>[] } = await response.json()
     return body.data
   }
-  return { ...api, today, selector, outsider, conditions, posting, application, step, list }
+  return {
+    ...api,
+    today,
+    selector,
+    outsider,
+    conditions,
+    posting,
+    application,
+    step,
+    list,
+    storage,
+  }
 }
 
 test("求人は機能と権限を確かめ、選考に関わる人が開いて再送を一つにまとめる", async () => {
@@ -226,10 +239,14 @@ test("内定はSystemで承認を受けた案の版だけを出し、引き渡�
   const offer = {
     conditions: { ...posting.conditions, wages: "Monthly salary of 260000 yen" },
     starts_on: addDays(today, 30),
-    response_due_on: null,
+    response_due_on: addDays(today, 10),
   }
   const proposed = step(interview, { type: "offer_proposed" }, { status: "offer_proposed", offer })
   expect((await call(applications, proposed)).status).toBe(200)
+  const disclosure = "?disclosure_candidate_id=" + first.candidate_id
+  const prior = await list(applications, disclosure)
+  expect(prior.map((row) => row.revision)).toEqual([1, 2])
+  expect(JSON.stringify(prior)).not.toContain(offer.conditions.wages)
   const [listed] = await list(applications, "?id=" + first.id)
   expect(listed).toMatchObject({ condition_differences: ["wages"] })
   const payload = listed!.approval_payload as Record<string, unknown>
@@ -252,12 +269,20 @@ test("内定はSystemで承認を受けた案の版だけを出し、引き渡�
   await approve(item, 2)
   expect((await save(offered, "offer_review@2")).status).toBe(409)
   expect((await save(offered)).status).toBe(200)
+  expect(await list(applications, "?response_due_by=" + addDays(today, 10))).toMatchObject([
+    { id: first.id },
+  ])
+  expect(await list(applications, "?response_due_by=" + today)).toEqual([])
   const accepted = step(
     offered,
     { type: "responded" },
     { status: "accepted", response: { answer: "accepted", responded_on: today } },
   )
   expect((await call(applications, accepted)).status).toBe(200)
+  expect(await list(applications, "?response_due_by=" + addDays(today, 10))).toEqual([])
+  expect(await list(applications, "?handover_due_by=" + addDays(today, 30))).toMatchObject([
+    { id: first.id },
+  ])
   const handover = (employee_id: string) =>
     step(
       accepted,
@@ -274,6 +299,7 @@ test("内定はSystemで承認を受けた案の版だけを出し、引き渡�
     })
   }
   expect((await call(applications, handover(employee))).status).toBe(409)
+  expect(await list(applications, "?handover_due_by=" + addDays(today, 30))).toEqual([])
   const corrected = step(handover(employee), { type: "corrected" }, { reason: "Fix" })
   expect(
     (
@@ -285,6 +311,16 @@ test("内定はSystemで承認を受けた案の版だけを出し、引き渡�
       })
     ).status,
   ).toBe(409)
+  const approved = await list(applications, disclosure)
+  expect(approved.map((row) => row.revision)).toEqual([1, 2, 4, 5])
+  expect(approved.at(-1)).toMatchObject({
+    posting_revision: 1,
+    posting_conditions: posting.conditions,
+    offer,
+    response: { answer: "accepted", responded_on: today },
+  })
+  expect(JSON.stringify(approved)).not.toContain(employee)
+  expect(JSON.stringify(approved)).not.toContain("application_number")
   const [handed] = await list(applications, "?id=" + first.id)
   expect(handed).toMatchObject({
     status: "handed_over",
@@ -353,6 +389,7 @@ test("選考を終えた候補者を期限の後に消去し、消去した事�
     })
   }
   expect((await erase(old.candidate_id)).status).toBe(409)
+  expect(await list(applications, "?disclosure_candidate_id=" + old.candidate_id)).toEqual([])
   expect((await erase(old.candidate_id, "candidate_request", key)).status).toBe(409)
   const rows = await db
     .prepare(
@@ -392,4 +429,224 @@ test("消去の期限を4桁の年で表せない終了日は400で断り、表�
   expect(await list(applications, "?id=" + first.id)).toMatchObject([
     { closed_on: "9989-12-31", erase_due_on: "9999-12-29" },
   ])
+})
+
+test("開示は本人の応募と応募時の条件を選考担当者にだけ返し、評価・備考とほかの候補者を除く", async () => {
+  const { call, db, posting, selector, application, step, today, list, outsider } = await setup()
+  const other = await outsider()
+  expect((await call(postings, posting)).status).toBe(200)
+  const first = application({ candidate: { ...application().candidate, note: "Internal note" } })
+  expect((await call(applications, first)).status).toBe(200)
+  expect((await call(applications, application())).status).toBe(200)
+  const evaluated = step(
+    first,
+    { type: "evaluated" },
+    {
+      evaluations: [
+        {
+          stage: first.stage,
+          evaluator_id: selector,
+          recommendation: "advance",
+          comment: "Private evaluation",
+          evaluated_on: today,
+        },
+      ],
+    },
+  )
+  expect((await call(applications, evaluated)).status).toBe(200)
+  const interview = step(
+    evaluated,
+    { type: "advanced" },
+    { stage: "Interview", reason: "Internal reason" },
+  )
+  expect((await call(applications, interview)).status).toBe(200)
+  const path = "?disclosure_candidate_id=" + first.candidate_id
+  expect(await list(applications, path, other)).toEqual([])
+  expect(await list(applications, "?disclosure_candidate_id=" + crypto.randomUUID())).toEqual([])
+  for (const extra of ["&search=example", "&id=" + first.id, "&response_due_by=" + today]) {
+    expect((await call(applications + path + extra)).status).toBe(400)
+  }
+  const updated = {
+    ...posting,
+    expected_revision: 1,
+    change: { type: "revised" },
+    conditions: { ...posting.conditions, wages: "Revised terms" },
+    selectors: [selector, String(other.employeeId)],
+  }
+  expect((await call(postings, updated)).status).toBe(200)
+  const records = await list(applications, path, other)
+  expect(records).toEqual(
+    [1, 3].map((revision) => ({
+      id: first.id,
+      revision,
+      candidate_id: first.candidate_id,
+      candidate: {
+        name: first.candidate.name,
+        email: first.candidate.email,
+        phone: first.candidate.phone,
+      },
+      applied_on: first.applied_on,
+      status: "screening",
+      closed_on: null,
+      posting_id: posting.id,
+      posting_revision: 1,
+      posting_name: posting.name,
+      posting_conditions: posting.conditions,
+      offer: null,
+      response: null,
+    })),
+  )
+  const audit = await db
+    .prepare(
+      "SELECT metadata_json FROM system_audit_events WHERE action='recruitment_application_disclosure.records.read' ORDER BY rowid DESC LIMIT 1",
+    )
+    .first<string>("metadata_json")
+  expect(JSON.parse(audit!).records).toEqual([1, 3].map((revision) => ({ id: first.id, revision })))
+  expect(audit).not.toContain(first.candidate_id)
+  expect((await list(applications, path + "&limit=1&offset=1"))[0]?.revision).toBe(3)
+  expect(
+    (await call(postings, { ...updated, expected_revision: 2, selectors: [selector] })).status,
+  ).toBe(200)
+  expect(await list(applications, path, other)).toEqual([])
+})
+
+test("応募書類を担当者だけに開示し、候補者の承認済み消去と同時に鍵を破棄する。保全中は全て残す", async () => {
+  const {
+    call,
+    posting,
+    db,
+    fixture,
+    person,
+    application,
+    step,
+    today,
+    storage,
+    list,
+    outsider,
+    grant,
+  } = await setup(["recruitment:read", "recruitment:write", "recruitment:erase"])
+  const review = await prepareReview(fixture, call, "recruitment_erasure")
+  const setting = "recruitment_erasure@1"
+  const other = await outsider()
+  expect((await call(postings, posting)).status).toBe(200)
+  const contents = "%PDF-1.7 sample"
+  const upload = async (name: string, ownerAccountId = person.accountId) => {
+    const { attachment_id, sha256 } = await storage.store(db, {
+      ownerAccountId,
+      name,
+      content: contents,
+      at: fixture.at,
+    })
+    return { attachment_id, sha256 }
+  }
+  const apply = (body: unknown, key = crypto.randomUUID()) =>
+    call(applications, body, key, undefined, setting)
+  const probe = application()
+  for (const invalid of [
+    await upload("candidate.pdf"),
+    await upload("resume.pdf", other.accountId),
+  ]) {
+    expect((await apply({ ...probe, documents: [invalid] })).status).toBe(409)
+  }
+  const first = await upload("resume.pdf")
+  const second = await upload("portfolio.pdf")
+  const pendingPath = "system/attachments/" + first.attachment_id
+  expect((await call(pendingPath)).status).toBe(200)
+  const record = application({ documents: [first, second] })
+  expect((await call(applications, record)).status).toBe(503)
+  const initial = crypto.randomUUID()
+  for (let count = 0; count < 2; count++) {
+    const response = await apply(record, initial)
+    expect(response.status, await response.clone().text()).toBe(200)
+  }
+  expect((await apply({ ...record, id: crypto.randomUUID() })).status).toBe(409)
+  const document = (revision: number, id: string) =>
+    `${applications}/${record.id}/revisions/${revision}/documents/${id}`
+  expect((await call(pendingPath)).status).toBe(404)
+  const path = document(1, first.attachment_id)
+  expect(await (await call(path)).text()).toBe(contents)
+  expect((await call(path, undefined, undefined, undefined, undefined, other)).status).toBe(404)
+  expect((await call(document(1, crypto.randomUUID()))).status).toBe(404)
+  const disclosure = await list(applications, "?disclosure_candidate_id=" + record.candidate_id)
+  expect(JSON.stringify(disclosure)).not.toContain(first.attachment_id)
+  const rejected = step(
+    record,
+    { type: "rejected" },
+    { status: "rejected", closed_on: addDays(today, -90) },
+  )
+  expect((await apply({ ...rejected, documents: [first] })).status).toBe(409)
+  expect((await apply({ ...rejected, documents: undefined })).status).toBe(200)
+  expect((await call(document(2, second.attachment_id))).status).toBe(200)
+  // 当時の版を読んでも、権限を判断するのは今の担当。担当を外れたら過去の書類も開けない。
+  const updated = {
+    ...posting,
+    expected_revision: 1,
+    change: { type: "revised" },
+    selectors: [...posting.selectors, String(other.employeeId)],
+  }
+  expect((await call(postings, updated)).status).toBe(200)
+  expect((await call(path, undefined, undefined, undefined, undefined, other)).status).toBe(200)
+  expect(
+    (await call(postings, { ...updated, expected_revision: 2, selectors: posting.selectors }))
+      .status,
+  ).toBe(200)
+  expect((await call(path, undefined, undefined, undefined, undefined, other)).status).toBe(404)
+  const erase = (extra: Record<string, unknown>, key = crypto.randomUUID(), now?: string) =>
+    call(
+      erasures,
+      { basis: "retention_expired", candidate_id: record.candidate_id, ...extra },
+      key,
+      undefined,
+      setting,
+      person,
+      now,
+    )
+  expect((await erase({})).status).toBe(409)
+  expect((await erase({ prepare_approval: true })).status).toBe(403)
+  await grant("personal_data:erase").run()
+  const preview = await erase({ prepare_approval: true })
+  expect(preview.status, await preview.clone().text()).toBe(200)
+  const payload: { approval_payload: Record<string, unknown> } = await preview.json()
+  expect(JSON.stringify(payload)).not.toContain(first.attachment_id)
+  const approval = await review.submit(payload.approval_payload)
+  const execute = { application_number: approval.id }
+  await review.approve(approval, 1)
+  expect((await erase(execute)).status).toBe(409)
+  await review.approve(approval, 2)
+  expect((await erase({ ...execute, basis: "candidate_request" })).status).toBe(409)
+  const at = fixture.at.getTime()
+  await db
+    .prepare(
+      "INSERT INTO system_attachment_preservations (id,attachment_id,plaintext_sha256,kind,retain_until,reason,created_by_account_id,created_at,created_audit_event_id,revision) VALUES (?,?,?,'retention',?,'Evidence',?,?,?,1)",
+    )
+    .bind(
+      crypto.randomUUID(),
+      second.attachment_id,
+      second.sha256,
+      at + 60000,
+      person.accountId,
+      at,
+      crypto.randomUUID(),
+    )
+    .run()
+  const key = crypto.randomUUID()
+  const held = await erase(execute, key)
+  expect(held.status, await held.clone().text()).toBe(409)
+  expect(await held.text()).toContain("recruitment_document_preserved")
+  expect(await (await call(path)).text()).toBe(contents)
+  const count = async () =>
+    db
+      .prepare(
+        "SELECT count(*) AS n FROM system_attachments WHERE id IN (?,?) AND wrapped_dek IS NULL AND wrapped_dek_iv IS NULL AND status='erased'",
+      )
+      .bind(first.attachment_id, second.attachment_id)
+      .first<number>("n")
+  expect(await count()).toBe(0)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await erase(execute, key, new Date(at + 120000).toISOString())
+    expect(response.status, await response.clone().text()).toBe(200)
+  }
+  expect(await count()).toBe(2)
+  expect((await call(path)).status).toBe(404)
+  expect(await list(applications)).toEqual([])
 })

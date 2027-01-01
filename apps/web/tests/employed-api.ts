@@ -27,8 +27,10 @@ export async function employedApiFixture(
     | "INQUIRY_RETENTION_DAYS"
     | "INQUIRY_HARASSMENT_ROLE"
     | "INCIDENT_GDPR_APPLIES"
+    | "INCIDENT_CLOSED_DATES"
     | "SHAREHOLDER_CERTIFICATES_ISSUED"
     | "WHISTLEBLOWING_SUMMARY_MINIMUM_COUNT"
+    | "WHISTLEBLOWING_RETENTION_REVIEW_DAYS"
     | "WHISTLEBLOWING_CONTENT_KEYS"
     | "HEALTH_RECORD_KEYS"
   > = {},
@@ -74,9 +76,11 @@ export async function employedApiFixture(
         ...directory,
         NOW: now,
         SALES_QUOTATION_PROCEDURE: procedure,
+        CONTRACT_APPROVAL_PROCEDURE: procedure,
         PURCHASE_REQUEST_PROCEDURE: procedure,
         CREDIT_LIMIT_APPROVAL_PROCEDURE: procedure,
         RECRUITMENT_OFFER_PROCEDURE: procedure,
+        RECRUITMENT_ERASURE_PROCEDURE: procedure,
         JOURNAL_APPROVAL_PROCEDURE: procedure,
         BUDGET_APPROVAL_PROCEDURE: procedure,
         FIXED_ASSET_APPROVAL_PROCEDURE: procedure,

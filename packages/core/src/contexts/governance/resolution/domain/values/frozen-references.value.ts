@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 type Props = Readonly<{
+  audit_board_size?: number | undefined
   officers: {
     attendee_id: string
     officer_id: string
@@ -71,6 +72,7 @@ export class FrozenReferencesValue {
   /** 提案した人は対象者を兼ねても別に固定するので、上限は指せる役員等の100件と株主の1000件より一件ずつ多い。 */
   private static readonly schema = z.strictObject({
     officers: z.array(FrozenReferencesValue.officerSchema).max(101),
+    audit_board_size: z.number().int().positive().optional(),
     shareholders: z
       .array(
         z.strictObject({
@@ -82,12 +84,14 @@ export class FrozenReferencesValue {
       .max(1001),
   })
 
+  readonly audit_board_size
   readonly officers
   readonly shareholders
 
   constructor(props: Props) {
     const value = FrozenReferencesValue.schema.parse(props)
 
+    this.audit_board_size = value.audit_board_size
     this.officers = value.officers
     this.shareholders = value.shareholders
     Object.freeze(this)

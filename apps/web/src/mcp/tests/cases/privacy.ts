@@ -136,10 +136,10 @@ export const privacyCases: ToolCase[] = [
   },
   {
     tool: "compliance_privacy_provision_records",
-    args: { person_id: personId, direction: "provided" },
+    args: { person_id: personId, direction: "provided", retention_ended_before: "2026-01-01" },
     method: "GET",
     path: "/compliance/privacy-provisions",
-    query: { person_id: personId, direction: "provided" },
+    query: { person_id: personId, direction: "provided", retention_ended_before: "2026-01-01" },
   },
   {
     tool: "compliance_privacy_provision_save",

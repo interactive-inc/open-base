@@ -60,6 +60,17 @@ export class WhistleblowingReportRevisionEntity {
     return WhistleblowingReportRevisionEntity.from(command)
   }
 
+  /** 最後に終了した日を起点に、担当者が保管を見直す日を求める。消去の可否は判定しない。 */
+  static retentionReview(closedOn: string, days: number, today: string) {
+    const date = new Date(`${closedOn}T00:00:00Z`)
+
+    date.setUTCDate(date.getUTCDate() + days)
+
+    const on = date.toISOString().slice(0, 10)
+
+    return { on, due: today >= on }
+  }
+
   /** この版の番号。 */
   get revision() {
     return this.baseRevision + 1

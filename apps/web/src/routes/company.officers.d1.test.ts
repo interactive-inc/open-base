@@ -179,6 +179,11 @@ describe("/company/officers", () => {
       "officer:outside-director",
     ])
     expect((await f.list("effective_on=2026-06-25")).body.resources).toEqual([])
+    expect((await f.list("scheduled_end_by=2028-06-29")).body.resources).toEqual([])
+    expect((await f.list("kind=director&scheduled_end_by=2028-06-30")).body.resources).toHaveLength(
+      1,
+    )
+    expect((await f.list("scheduled_end_by=2028-06-31")).status).toBe(400)
   })
 
   test("refuses writers without the officer permission and other organizations", async () => {
@@ -221,6 +226,7 @@ describe("/company/officers", () => {
       { endedOn: "2027-03-31", endReason: "resigned" },
     )
     expect((await f.send({ reason: "Resigned", resources: [ended] })).status).toBe(201)
+    expect((await f.list("scheduled_end_by=2028-06-30")).body.resources).toEqual([])
     expect((await f.list("effective_on=2027-03-31")).body.resources).toHaveLength(1)
     expect((await f.list("effective_on=2027-04-01")).body.resources).toEqual([])
 

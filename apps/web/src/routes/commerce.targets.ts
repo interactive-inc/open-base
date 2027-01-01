@@ -13,13 +13,24 @@ import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { targetInputSchema } from "@/api/http/commerce/target-input"
 import { RecordTarget } from "@open-base/core/commerce/target/application/record-target"
 import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
+import { ReadTargetAllocation } from "@open-base/core/commerce/target/interface/queries/read-target-allocation"
 
-const querySchema = catalogQuerySchema.safeExtend({
-  scope: z.enum(["company", "organization", "employee"]).optional(),
-  organization_id: z.uuid().lowercase().optional(),
-  employee_id: z.uuid().lowercase().optional(),
-  active_on: z.iso.date().optional(),
-})
+const querySchema = z.union([
+  z.strictObject({
+    id: z.uuid().lowercase(),
+    allocation_ids: z
+      .string()
+      .max(3700)
+      .transform((raw) => raw.split(","))
+      .pipe(z.array(z.uuid().lowercase()).min(1).max(99)),
+  }),
+  catalogQuerySchema.safeExtend({
+    scope: z.enum(["company", "organization", "employee"]).optional(),
+    organization_id: z.uuid().lowercase().optional(),
+    employee_id: z.uuid().lowercase().optional(),
+    active_on: z.iso.date().optional(),
+  }),
+])
 
 // @authorization permission - 在籍と営業目標の参照権限を検査し、登録した人、責任者、明示した閲覧者、担当者の目標の本人の目標だけを返す
 export const GET = factory.createHandlers(
@@ -30,6 +41,17 @@ export const GET = factory.createHandlers(
     c.var.businessDateOf(actor.now.toISOString())
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
+    if ("allocation_ids" in query) {
+      const result = await new ReadTargetAllocation(context).execute({
+        companyId: query.id,
+        employeeId: actor.employeeId,
+        allocations: query.allocation_ids,
+      })
+      if (result instanceof ApplicationError) {
+        throw toHttpException(result)
+      }
+      return c.json(result)
+    }
     const targetRepository = new TargetRepository(context)
     const data = await targetRepository.list(query, actor.employeeId)
     return c.json({

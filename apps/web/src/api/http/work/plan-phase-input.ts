@@ -35,12 +35,22 @@ export const planPhaseInputSchema = z
     starts_on: date,
     /** 予定の終了日。 */
     ends_on: date,
-    /** 前に終える工程。終了から開始への依存だけを持つ。 */
+    /** 先行工程。個別に指定しなければ終了から開始、待ち日数はゼロ。 */
     depends_on: z
       .array(id)
       .max(MAX_PLAN_DEPENDENCIES)
       .refine(unique, "duplicate dependency")
       .default([]),
+    dependency_rules: z
+      .array(
+        z.strictObject({
+          phase_id: id,
+          relation: z.enum(["finish_start", "start_start", "finish_finish", "start_finish"]),
+          lag_days: z.number().int().nonnegative().max(3652058),
+        }),
+      )
+      .max(MAX_PLAN_DEPENDENCIES)
+      .optional(),
     progress: z.enum(["not_started", "in_progress", "done"]),
     action: z.enum(["register", "revise", "cancel"]),
     reason: reason,

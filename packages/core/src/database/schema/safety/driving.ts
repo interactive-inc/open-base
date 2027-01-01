@@ -67,3 +67,17 @@ export const drivingLogRevisions = sqliteTable("driving_log_revisions", revision
   unique().on(t.actorAccountId, t.idempotencyKey),
   index("driving_log_vehicle").on(sql`json_extract(${t.snapshotJson}, '$.vehicle_id')`),
 ])
+
+/** 運行計画と交代運転者、点呼、安全教育の版。 */
+export const drivingActivityRevisions = sqliteTable(
+  "driving_activity_revisions",
+  revisionColumns(),
+  (t) => [
+    primaryKey({ columns: [t.recordId, t.revision] }),
+    unique().on(t.actorAccountId, t.idempotencyKey),
+    index("driving_activity_vehicle").on(sql`json_extract(${t.snapshotJson}, '$.vehicle_id')`),
+    index("driving_activity_driver").on(
+      sql`json_extract(${t.snapshotJson}, '$.driver_employee_id')`,
+    ),
+  ],
+)

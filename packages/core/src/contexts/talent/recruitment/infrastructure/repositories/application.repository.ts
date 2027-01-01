@@ -1,10 +1,14 @@
+import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
+import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { sql, type SQL } from "drizzle-orm"
+import { and, sql, type SQL } from "drizzle-orm"
 import { z } from "zod"
 import {
   recruitmentApplicationRevisions as applications,
   recruitmentPostingRevisions as postings,
+  recruitmentErasures as erasures,
 } from "@open-base/core/database/schema/talent/recruitment"
 import { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
 import { ApplicationEntity } from "@open-base/core/talent/recruitment/domain/entities/application.entity"
@@ -72,6 +76,20 @@ const rowSchema = z.strictObject({
   posting_id: z.string(),
   posting_revision: z.number(),
   candidate_id: z.string(),
+  documents: z
+    .array(
+      z.strictObject({
+        attachment_id: z.uuid().lowercase(),
+        sha256: z.string().regex(/^[a-f0-9]{64}$/),
+      }),
+    )
+    .min(1)
+    .max(10)
+    .refine(
+      (items) => new Set(items.map((item) => item.attachment_id)).size === items.length,
+      "duplicate document",
+    )
+    .optional(),
   candidate: z.strictObject({
     name: z.string(),
     email: z.string().nullable(),
@@ -139,15 +157,23 @@ const selects = (postingId: SQL, employeeId: string) => sql`EXISTS (
 export class ApplicationRepository {
   constructor(private readonly c: Context) {}
 
-  async list(query: CatalogQuery) {
+  async list(query: CatalogQuery & { response_due_by?: string; handover_due_by?: string }) {
     const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
           sql`json_extract(current.snapshot_json,'$.candidate_id')=${search} OR json_extract(current.snapshot_json,'$.posting_id')=${search} OR json_extract(current.snapshot_json,'$.status')=${search} OR instr(lower(json_extract(current.snapshot_json,'$.candidate.name')),lower(${search}))>0`,
-        scope: selects(
-          sql`json_extract(current.snapshot_json, '$.posting_id')`,
-          this.c.var.revisions.employeeId,
+        scope: and(
+          query.response_due_by
+            ? sql`json_extract(current.snapshot_json,'$.status')='offered' AND json_extract(current.snapshot_json,'$.offer.response_due_on')<=${query.response_due_by}`
+            : undefined,
+          query.handover_due_by
+            ? sql`json_extract(current.snapshot_json,'$.status')='accepted' AND json_extract(current.snapshot_json,'$.offer.starts_on')<=${query.handover_due_by}`
+            : undefined,
+          selects(
+            sql`json_extract(current.snapshot_json, '$.posting_id')`,
+            this.c.var.revisions.employeeId,
+          ),
         ),
       },
       query,
@@ -168,6 +194,114 @@ export class ApplicationRepository {
     })
   }
 
+  /**
+   * 本人に開示する応募の経過。選考の担当は現在の求人、当初の条件は応募時に示した版で確かめる。
+   * 評価、内定案、入社後の引き渡し、自由記述は対象にしない。版を丸ごと返さない。
+   */
+  async candidateDisclosure(
+    candidateId: string,
+    page: Readonly<{ offset: number; limit: number }>,
+  ) {
+    const selected = selects(sql`shown.record_id`, this.c.var.revisions.employeeId)
+
+    const batch = await this.c.env.DB.batch<{
+      record_id: string
+      revision: number
+      snapshot_json: string
+      posting_name: string
+      conditions_json: string
+    }>([
+      toD1Statement(
+        this.c.env.DB,
+        sql`
+        SELECT application.record_id, application.revision, application.snapshot_json,
+          json_extract(shown.snapshot_json,'$.name') AS posting_name,
+          json_extract(shown.snapshot_json,'$.conditions') AS conditions_json
+        FROM ${applications} application JOIN ${postings} shown
+          ON shown.record_id = json_extract(application.snapshot_json,'$.posting_id')
+          AND shown.revision = json_extract(application.snapshot_json,'$.posting_revision')
+        WHERE json_extract(application.snapshot_json,'$.candidate_id') = ${candidateId}
+          AND NOT EXISTS (SELECT 1 FROM ${erasures} WHERE ${erasures.candidateId} = ${candidateId})
+          AND ${selected}
+          AND json_extract(application.snapshot_json,'$.change.type')
+            IN ('applied','advanced','corrected','withdrawn','rejected','offered','responded','cancelled')
+          AND json_extract(application.snapshot_json,'$.status')
+            IN ('screening','offered','accepted','declined','withdrawn','rejected','cancelled')
+        ORDER BY application.record_id, application.revision LIMIT ${page.limit} OFFSET ${page.offset}`,
+      ),
+      ...this.c.var.revisions.access.guards,
+    ])
+
+    const result = batch[0]
+
+    if (!result) {
+      throw new Error("recruitment_disclosure_unavailable")
+    }
+
+    const rows = result.results.map((row) => {
+      const item = rowSchema.parse(JSON.parse(row.snapshot_json))
+
+      return {
+        id: row.record_id,
+        revision: row.revision,
+        candidate_id: item.candidate_id,
+        candidate: {
+          name: item.candidate.name,
+          email: item.candidate.email,
+          phone: item.candidate.phone,
+        },
+        applied_on: item.applied_on,
+        status: item.status,
+        closed_on: item.closed_on,
+        posting_id: item.posting_id,
+        posting_revision: item.posting_revision,
+        posting_name: row.posting_name,
+        posting_conditions: conditionsSchema.parse(JSON.parse(row.conditions_json)),
+        offer:
+          item.approval && ["offered", "accepted", "declined"].includes(item.status)
+            ? item.offer
+            : null,
+        response: item.response,
+      }
+    })
+
+    await this.c.var.revisions.access.disclose(
+      "recruitment_application_disclosure",
+      rows.map((row) => ({ id: row.id, revision: row.revision })),
+    )
+
+    return rows
+  }
+
+  /** 応募の版と今の担当を確認する。開示の監査の直前にも同じ条件を検査する。 */
+  async document(id: string, revision: number, attachmentId: string) {
+    const selected = selects(
+      sql`json_extract(candidate.snapshot_json,'$.posting_id')`,
+      this.c.var.revisions.employeeId,
+    )
+
+    const source = sql`FROM ${applications} candidate, json_each(candidate.snapshot_json,'$.documents') document
+       WHERE candidate.record_id=${id} AND candidate.revision=${revision}
+         AND json_extract(document.value,'$.attachment_id')=${attachmentId} AND ${selected}`
+
+    const rows = await this.c.env.DB.batch<{ sha256: string }>([
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT json_extract(document.value,'$.sha256') AS sha256 ${source}`,
+      ),
+      ...this.c.var.revisions.access.guards,
+    ])
+
+    const row = rows[0]?.results[0]
+
+    return row
+      ? {
+          reference: { attachment_id: attachmentId, sha256: row.sha256 },
+          guard: batchGuard(this.c.env.DB, sql`EXISTS(SELECT 1 ${source})`),
+        }
+      : null
+  }
+
   async load(id: string, key: string) {
     const loaded = await this.c.var.revisions.load(applications, {
       id,
@@ -183,11 +317,48 @@ export class ApplicationRepository {
   }
 
   /** 版を足す。候補者の情報を書ける人かは、保存と同じバッチで確かめ直す。 */
-  save(application: ApplicationEntity, key: string) {
+  async save(application: ApplicationEntity, key: string) {
+    const references: D1PreparedStatement[] = []
+    const documents = application.version.documents
+
+    if (documents && application.revision === 1) {
+      const access = this.c.var.revisions.access
+
+      const prepared = await new SystemAttachmentEvidence(this.c).prepare({
+        attachmentIds: documents.map((item) => item.attachment_id),
+        ownerAccountId: access.accountId,
+        linkedAttachmentIds: new Set(),
+        at: access.now,
+      })
+
+      if (prepared instanceof Error) {
+        return prepared.kind === "unavailable" || prepared.kind === "unexpected"
+          ? new UnavailableError("recruitment_document_unavailable", undefined, { cause: prepared })
+          : new ConflictError("recruitment_document_invalid", undefined, { cause: prepared })
+      }
+
+      // 鍵を消した後も添付の名前は残る。個人名を含む名前は最初から受け取らない。
+      const digests = new Map(documents.map((item) => [item.attachment_id, item.sha256]))
+
+      if (
+        prepared.evidence.some(
+          (item) =>
+            digests.get(item.id) !== item.sha256 ||
+            !/^(resume|application|portfolio)(-[1-9])?\.pdf$/.test(item.fileName) ||
+            item.contentType !== "application/pdf",
+        )
+      ) {
+        return new ConflictError("recruitment_document_invalid")
+      }
+
+      references.push(...prepared.guards, ...prepared.effects)
+    }
+
     return this.c.var.revisions.save(storage, {
       command: this.toRow(application),
       key,
       references: [
+        ...references,
         batchGuard(
           this.c.env.DB,
           selects(sql`${application.version.posting_id}`, this.c.var.revisions.employeeId),
@@ -203,6 +374,7 @@ export class ApplicationRepository {
       posting_id: application.version.posting_id,
       posting_revision: application.version.posting_revision,
       candidate_id: application.version.candidate_id,
+      documents: application.version.documents,
       candidate: application.version.candidate,
       applied_on: application.version.applied_on,
       stage: application.version.stage,

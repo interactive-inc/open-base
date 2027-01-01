@@ -47,11 +47,12 @@ export const GET = factory.createHandlers(
     )
     const data = rows.map((row) => ({
       ...row,
-      holder_employment: query.history
-        ? null
-        : employment.has(row.employee_id)
-          ? ("active" as const)
-          : ("inactive" as const),
+      holder_employment:
+        query.history || row.revoked_on !== null
+          ? null
+          : employment.has(row.employee_id)
+            ? ("active" as const)
+            : ("inactive" as const),
     }))
     return c.json({
       data,

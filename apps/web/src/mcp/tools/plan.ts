@@ -19,18 +19,20 @@ const page = {
 export function registerPlanTools(server: McpServer) {
   server.tool(
     "plan_phase_records",
-    "List the phases and milestones of client projects with their parent, assignee, planned start and end dates, predecessors and progress. Without history each row also carries the baseline dates from the first version and the start and end variance in days. Set project_id or parent_id to narrow, and history with an ID to read every version.",
+    "List the phases and milestones of client projects with their parent, assignee, planned start and end dates, predecessors and progress. Without history each row also carries the baseline dates from the first version and the start and end variance in days. Use overdue_on for active unfinished phases ending before that date or baseline_revision with id to compare with a specific version. Set project_id or parent_id to narrow, and history with an ID to read every version.",
     {
       ...page,
       project_id: z.uuid().lowercase().optional(),
       parent_id: z.uuid().lowercase().optional(),
+      overdue_on: z.iso.date().optional(),
+      baseline_revision: z.number().int().positive().max(2147483647).optional(),
     },
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/work/plans/phases", { query })),
   )
   server.tool(
     "plan_phase_save",
-    "Register, revise or cancel a phase or milestone of a client project only with explicit user intent. The project must be planned or active; completed and cancelled projects are read-only. Expected revision 0 registers it; its project, parent and kind never change afterwards. A milestone is a single day and cannot have children. A parent must be an active phase of the same project, and the tree is at most three levels deep. depends_on lists predecessor phases that finish before this one starts; newly added predecessors must be active phases of the same project, and any dependency cycle is rejected. A new assignee must be an active employee. Cancelling keeps the content, is final, and needs no active children; phases depending on it keep their records. To remove a phase entirely use plan_phase_delete. Retry with the same body and key.",
+    "Register, revise or cancel a phase or milestone of a client project only with explicit user intent. The project must be planned or active; completed and cancelled projects are read-only. Expected revision 0 registers it; its project, parent and kind never change afterwards. A milestone is a single day and cannot have children. A parent must be an active phase of the same project, and the tree is at most three levels deep. depends_on lists predecessors. Optional dependency_rules specify relation and calendar lag_days by predecessor phase_id, defaulting to finish_start with zero days of lag; newly added predecessors must be active phases of the same project, and any dependency cycle is rejected. A new assignee must be an active employee. Cancelling keeps the content, is final, and needs no active children; phases depending on it keep their records. To remove a phase entirely use plan_phase_delete. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: planPhaseInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

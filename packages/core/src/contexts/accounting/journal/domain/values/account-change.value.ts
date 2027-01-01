@@ -119,6 +119,15 @@ export class AccountChangeValue {
     return sub !== undefined && new JournalValidityValue(sub).includes(date)
   }
 
+  /** その月のうち少なくとも一日、科目に計上できるか。終了日は使えない。 */
+  isUsableInMonth(month: string) {
+    return (
+      this.status === "active" &&
+      this.valid_from.slice(0, 7) <= month &&
+      (this.valid_until === null || this.valid_until > `${month}-01`)
+    )
+  }
+
   /** 前の版で使っていた補助科目の番号を、一つも消していないか。 */
   keepsSubAccountsOf(previous: AccountChangeValue) {
     const codes = new Set(this.sub_accounts.map((sub) => sub.code))

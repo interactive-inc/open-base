@@ -31,13 +31,13 @@ export class RemindAnnouncement {
   }
 
   async execute(props: Props) {
-    const prior = await this.deps.remindersRepository.replay(props.key)
+    const reminders = await this.deps.remindersRepository.load(props.key, props.id, props.revision)
 
-    if (prior) {
-      return prior.announcement_id === props.id &&
-        prior.revision === props.revision &&
-        prior.reason === (props.reason ?? null)
-        ? prior
+    if (reminders.prior) {
+      return reminders.prior.announcement_id === props.id &&
+        reminders.prior.revision === props.revision &&
+        reminders.prior.reason === (props.reason ?? null)
+        ? reminders.prior
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -63,6 +63,18 @@ export class RemindAnnouncement {
       return recipients
     }
 
+    if (latest.version.reminder_policy) {
+      const refused = latest.checkReminder(
+        reminders.count,
+        reminders.lastSentAt,
+        this.c.var.revisions.access.now,
+      )
+
+      if (refused) {
+        return refused
+      }
+    }
+
     return this.deps.remindersRepository.save(
       {
         id: this.c.var.uuid(),
@@ -75,6 +87,7 @@ export class RemindAnnouncement {
         key: props.key,
         today: props.today,
         title: latest.version.title,
+        previousCount: reminders.count,
       },
     )
   }

@@ -1,8 +1,12 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { sql } from "drizzle-orm"
+import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
+import { and, sql } from "drizzle-orm"
 import { z } from "zod"
-import { drivingLogRevisions as records } from "@open-base/core/database/schema/safety/driving"
+import {
+  drivingLogRevisions as records,
+  drivingAlcoholCheckRevisions as checks,
+} from "@open-base/core/database/schema/safety/driving"
 import { DrivingLogEntity } from "@open-base/core/safety/driving/domain/entities/driving-log.entity"
 import { DrivingLogChangeValue } from "@open-base/core/safety/driving/domain/values/driving-log-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -33,22 +37,43 @@ export class DrivingLogRepository {
     query: Readonly<{
       id?: string
       vehicleId?: string
+      missingCheck?: "before" | "after"
+      driverEmployeeId?: string
       history: boolean
       offset: number
       limit: number
     }>,
   ) {
     const filter = query.vehicleId
-    const page = omitKeys(query, ["vehicleId"])
+    const page = omitKeys(query, ["vehicleId", "missingCheck", "driverEmployeeId"])
+
+    const date =
+      query.missingCheck === "before"
+        ? sql`json_extract(current.snapshot_json, '$.started_at')`
+        : sql`json_extract(current.snapshot_json, '$.ended_at')`
+
+    const driver = sql`json_extract(current.snapshot_json, '$.driver_employee_id')`
+    const vehicle = sql`json_extract(current.snapshot_json, '$.vehicle_id')`
 
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
-        scope:
-          filter === undefined
-            ? undefined
-            : sql`json_extract(current.snapshot_json, '$.vehicle_id') = ${filter}`,
+        scope: and(
+          filter ? sql`${vehicle} = ${filter}` : undefined,
+          query.driverEmployeeId ? sql`${driver} = ${query.driverEmployeeId}` : undefined,
+          query.missingCheck
+            ? sql`json_extract(current.snapshot_json, '$.status')='recorded' AND NOT EXISTS (
+          SELECT 1 FROM ${checks}
+          WHERE json_extract(${checks.snapshotJson}, '$.driver_employee_id')=${driver}
+            AND json_extract(${checks.snapshotJson}, '$.vehicle_id')=${vehicle}
+            AND json_extract(${checks.snapshotJson}, '$.phase')=${query.missingCheck}
+            AND json_extract(${checks.snapshotJson}, '$.status')='recorded'
+            AND substr(json_extract(${checks.snapshotJson}, '$.checked_at'),1,10)=substr(${date},1,10)
+            AND ${isLatestCatalogRevision({ table: checks }, checks)}
+        )`
+            : undefined,
+        ),
       },
       page,
     )

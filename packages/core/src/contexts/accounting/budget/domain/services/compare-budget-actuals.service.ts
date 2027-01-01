@@ -1,6 +1,8 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { BudgetEntity } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 
+type Unit = Readonly<{ organizationUnitId: string; parentOrganizationUnitId: string | null }>
+
 /** 予算の科目の、読んだ時点の最新の版。照会が仕訳と帳簿の公開操作から渡す。 */
 type BudgetJournalAccount = Readonly<{
   id: string
@@ -44,6 +46,83 @@ export class CompareBudgetActualsService {
     value > CompareBudgetActualsService.LIMIT || value < -CompareBudgetActualsService.LIMIT
       ? null
       : Number(value)
+
+  /** 指定日に有効な組織から対象部門以下を一度だけたどる。ループ・重複で二重計上しない。 */
+  subtree(root: string, units: readonly Unit[]) {
+    const ids = new Set<string>()
+    const children = new Map<string, string[]>()
+
+    for (const unit of units) {
+      if (ids.has(unit.organizationUnitId)) {
+        return new ConflictError("budget_organization_unavailable")
+      }
+
+      ids.add(unit.organizationUnitId)
+
+      if (unit.parentOrganizationUnitId !== null) {
+        const group = children.get(unit.parentOrganizationUnitId) ?? []
+
+        group.push(unit.organizationUnitId)
+        children.set(unit.parentOrganizationUnitId, group)
+      }
+    }
+
+    const queue = [root]
+
+    for (const id of queue) {
+      if (!ids.delete(id)) {
+        return new ConflictError("budget_organization_unavailable")
+      }
+
+      for (const child of children.get(id) ?? []) {
+        queue.push(child)
+      }
+    }
+
+    return queue
+  }
+
+  /** 同じ年度・範囲の確定版の差分。追加と削除も取り出せるよう片方にない科目と月は0円とする。 */
+  changes(budget: BudgetEntity, base: BudgetEntity) {
+    if (!base.isConfirmed || !budget.isConfirmed || base.id !== budget.id) {
+      return new ConflictError("budget_not_confirmed")
+    }
+
+    const lines = new Map<
+      string,
+      { account_id: string; month: string; before_yen: number; after_yen: number }
+    >()
+
+    for (const line of base.version.lines) {
+      lines.set(`${line.account_id}:${line.month}`, {
+        account_id: line.account_id,
+        month: line.month,
+        before_yen: line.amount_yen,
+        after_yen: 0,
+      })
+    }
+
+    for (const line of budget.version.lines) {
+      const key = `${line.account_id}:${line.month}`
+
+      lines.set(key, {
+        account_id: line.account_id,
+        month: line.month,
+        before_yen: lines.get(key)?.before_yen ?? 0,
+        after_yen: line.amount_yen,
+      })
+    }
+
+    return {
+      base_revision: base.revision,
+      before_yen: base.totalYen,
+      after_yen: budget.totalYen,
+      delta_yen: budget.totalYen - base.totalYen,
+      lines: [...lines.values()]
+        .filter((line) => line.before_yen !== line.after_yen)
+        .map((line) => ({ ...line, delta_yen: line.after_yen - line.before_yen })),
+    }
+  }
 
   /**
    * 確定した予算の版と、締めた月の計上した仕訳の実績を比べる。実績は科目が残高を持つ側の、その月の増減（借方の合計と

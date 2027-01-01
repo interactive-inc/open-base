@@ -58,14 +58,14 @@
 
 ### 基盤
 
-- system。identity、authorization、workflow、audit、attachment、notification、delivery、integration。誰がどの資格で操作し、何を判断し、どんな証跡を残したか。
+- system。identity、authorization、workflow、audit、attachment、notification、delivery、integration。誰がどの資格で操作し、何を判断し、どんな証跡を残したか。authorization が委任の対象と期限を照合し、audit が操作の許可、拒否、結果と当時の権限の根拠を記録する。技術権限だけで業務の承認や会社の資格を代替しない。
 - company。organization、procedure、employment、workforce、personnel、profile、calendar、audit、revision、kernel、change、officer。changeは複数の資源を一つの会社版にまとめ、officerは社外の役員を含む任期を持つ。自社の人、雇用、所属、発令、判断資格、会社が休む日。organizationは会社上の資格を誰が持つかに答え、procedureは手続きの段階ごとの承認者の決め方を持つ。revisionは会社の資源の版、履歴、変更の記録を持ち、kernelは会社の全contextで共有する識別子、日付、組織の識別、エラーを持つ。会社の監査は主体に従業員の情報を関連付ける。
 
 ### 人と時間
 
-- talent。review、development、meeting、survey、recognition、recruitment。評価、本人の育成記録、面談、調査と回答、称賛と月の上限、求人と候補者の選考から内定と引き渡しまで。
+- talent。review、development、meeting、survey、recognition、recruitment。評価、本人の育成記録、面談、調査と回答、称賛と月の上限、求人と候補者の選考から内定と引き渡しまで。応募書類の閲覧範囲は recruitment が決める。候補者の消去と attachment の鍵の破棄は一括で確定する。
 - attendance。shift、schedule、leave。本人の実績、勤務予定と残業申請、休暇の届出と取得を独立して記録する。leaveは付与の版、消化元、繰越と失効を含む残高も扱う。
-- safety。health、committee、accident、driving。健康診断、面接指導、ストレスチェックの実施と同意を得た結果、衛生委員会と安全委員会の構成と議事の記録、労働災害と労働者死傷病報告の提出の記録、安全運転管理者の選任と酒気帯びの有無の確認と運転の日誌の記録。医学的な判断と就業の判定はせず、人が決めたことと原本の添付の参照だけを残す。酒気帯びかどうかと運転してよいかも判定しない。健康の記録は受諾した指定を持つ担当者の本人だけが読み書きし、読んだことを別の表に識別子だけで残す。
+- safety。health、committee、accident、driving。健康診断、面接指導、ストレスチェックの実施と同意を得た結果、衛生委員会と安全委員会の構成と議事の記録、労働災害と労働者死傷病報告の提出の記録、安全運転管理者の選任、運行計画、点呼、交通安全教育、酒気帯びの有無の確認と運転の日誌の記録。医学的な判断と就業の判定はせず、人が決めたことと原本の添付の参照だけを残す。酒気帯びかどうかと運転してよいかも判定しない。健康の記録は受諾した指定を持つ担当者の本人だけが読み書きし、読んだことを別の表に識別子だけで残す。
 
 ### 取引の相手と商品
 

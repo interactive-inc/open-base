@@ -64,6 +64,7 @@ export const recruitmentErasures = sqliteTable(
     erasedAt: text("erased_at").notNull(),
     basis: text("basis").notNull(),
     applicationIdsJson: text("application_ids_json").notNull(),
+    approvalNumber: integer("approval_number"),
   },
   (t) => [unique().on(t.actorAccountId, t.idempotencyKey)],
 )

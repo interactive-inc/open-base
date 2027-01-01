@@ -37,6 +37,9 @@ export class ReadCampaignOpportunities {
     const outcome = sql`json_extract(stage.snapshot_json, '$.outcome')`
     const amount = sql`json_extract(current.snapshot_json, '$.amount_yen')`
 
+    // 件数は段階で数え、一部受注の金額だけを実績へ移す。
+    const partial = sql`coalesce(json_extract(current.snapshot_json, '$.partial_won_yen'),0)`
+
     // `sum` で足すと、一件も無いときに null になり、桁があふれたときに集計の全体が失敗する。
     const result = (
       await this.c.env.DB.batch([
@@ -44,9 +47,9 @@ export class ReadCampaignOpportunities {
           this.c.env.DB,
           sql`SELECT branch.root AS campaign_id,
               count(*) FILTER (WHERE ${outcome} = 'open') AS open,
-              total(${amount}) FILTER (WHERE ${outcome} = 'open') AS open_amount_yen,
+              total(${amount} - ${partial}) FILTER (WHERE ${outcome} = 'open') AS open_amount_yen,
               count(*) FILTER (WHERE ${outcome} = 'won') AS won,
-              total(${amount}) FILTER (WHERE ${outcome} = 'won') AS won_amount_yen,
+              total(CASE WHEN ${outcome} = 'won' THEN ${amount} ELSE ${partial} END) AS won_amount_yen,
               count(*) FILTER (WHERE ${outcome} = 'lost') AS lost,
               total(${amount}) FILTER (WHERE ${outcome} = 'lost') AS lost_amount_yen
             FROM (${props.campaigns}) branch

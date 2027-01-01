@@ -205,3 +205,233 @@ test("検知器の点検と運転の日誌を記録し、検知器と車両で�
   ])
   expect((await list(`${root}/detectors?home_base=Branch`)).data).toEqual([])
 })
+
+test("確認の無い日誌は本人の分に絞り、前後を区別し、確認の取消を反映する", async () => {
+  const { save, list, call, grant, vehicle, driver, reader, checkOf, today } = await prepared()
+  const path = `${root}/logs`
+  const log = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    driver_employee_id: driver,
+    vehicle_id: vehicle.id,
+    started_at: "2020-05-01T09:00:00+09:00",
+    ended_at: "2020-05-01T10:00:00+09:00",
+    distance_km: null,
+    note: null,
+    recorded_on: today,
+    status: "recorded",
+    reason: null,
+  }
+  expect((await save(path, log)).status).toBe(200)
+  const missing = async (phase: string) => (await list(`${path}?missing_check=${phase}`)).data
+  expect(await missing("before")).toEqual([])
+  expect((await call(`${path}?history=true&id=${log.id}&missing_check=after`)).status).toBe(400)
+  await grant("driving:read:all").run()
+  expect((await save(checks, checkOf(reader))).status).toBe(200)
+  expect(await missing("before")).toMatchObject([{ id: log.id }])
+  const check = checkOf(driver)
+  expect((await save(checks, check)).status).toBe(200)
+  expect(await missing("before")).toEqual([])
+  expect(await missing("after")).toHaveLength(1)
+  expect(
+    (await save(checks, { ...check, expected_revision: 1, status: "voided", reason: "訂正" }))
+      .status,
+  ).toBe(200)
+  expect(await missing("before")).toHaveLength(1)
+  expect(
+    (await save(path, { ...log, expected_revision: 1, status: "voided", reason: "訂正" })).status,
+  ).toBe(200)
+  expect(await missing("after")).toEqual([])
+})
+
+test("選任中の管理者が計画を立て、計画の運転者と交代者の点呼を記録し、教育を受けた人ごとに履歴を残す", async () => {
+  const { save, list, reader, driver, vehicle, today, db, remove, grant } = await prepared()
+  const path = `${root}/activities`
+  const manager = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    employee_id: reader,
+    role: "manager",
+    home_base: "Head office",
+    starts_on: "2020-04-01",
+    ends_on: null,
+    appointment_notice: null,
+    dismissal_notice: null,
+    status: "designated",
+    reason: null,
+  }
+  const common = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    driver_employee_id: driver,
+    status: "recorded",
+    recorded_on: today,
+    reason: null,
+  }
+  const plan = {
+    ...common,
+    vehicle_id: vehicle.id,
+    kind: "plan",
+    relief_driver_employee_id: reader,
+    started_at: "2021-04-01T08:00:00+09:00",
+    ended_at: "2021-04-01T11:00:00+09:00",
+    route: "Office to warehouse",
+  }
+  expect((await save(path, plan)).status).toBe(403)
+  expect((await save(`${root}/managers`, manager)).status).toBe(200)
+  expect((await save(path, { ...plan, vehicle_id: crypto.randomUUID() })).status).toBe(404)
+  expect(
+    (await save(path, { ...plan, relief_driver_employee_id: crypto.randomUUID() })).status,
+  ).toBe(404)
+  expect((await save(path, { ...plan, relief_driver_employee_id: driver })).status).toBe(409)
+  expect((await save(path, { ...plan, ended_at: plan.started_at })).status).toBe(409)
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect(await save(path, plan, key)).toMatchObject({ status: 200 })
+  }
+  expect((await save(path, { ...plan, route: "Changed" }, key)).status).toBe(409)
+  expect((await remove("asset/vehicles", vehicle.id, 1)).status).toBe(409)
+  const check = {
+    ...common,
+    id: crypto.randomUUID(),
+    driver_employee_id: reader,
+    vehicle_id: vehicle.id,
+    kind: "roll_call",
+    conducted_at: "2021-04-01T07:45:00+09:00",
+    plan: { id: plan.id, revision: 1 },
+    decision: "hold",
+    instruction: "Wait for weather to clear",
+  }
+  expect((await save(path, { ...check, conducted_at: "2099-04-01T00:00:00Z" })).status).toBe(409)
+  expect((await save(path, { ...check, plan: { id: plan.id, revision: 2 } })).status).toBe(409)
+  expect((await save(path, check)).status).toBe(200)
+  const revised = {
+    ...plan,
+    expected_revision: 1,
+    relief_driver_employee_id: null,
+    reason: "Reassigned",
+  }
+  expect((await save(path, revised)).status).toBe(200)
+  expect((await save(path, { ...check, id: crypto.randomUUID() })).status).toBe(409)
+  expect(
+    (await save(path, { ...check, id: crypto.randomUUID(), plan: { id: plan.id, revision: 2 } }))
+      .status,
+  ).toBe(409)
+  expect(
+    (
+      await save(path, {
+        ...check,
+        expected_revision: 1,
+        status: "voided",
+        reason: "Duplicate call",
+      })
+    ).status,
+  ).toBe(200)
+  const training = {
+    ...common,
+    id: crypto.randomUUID(),
+    kind: "training",
+    started_at: plan.started_at,
+    ended_at: plan.ended_at,
+    topic: "Turning safely",
+    instructor_employee_id: reader,
+  }
+  expect((await save(path, { ...training, ended_at: "2099-04-01T00:00:00Z" })).status).toBe(409)
+  expect((await save(path, training)).status).toBe(200)
+  expect(
+    (
+      await save(path, {
+        ...training,
+        expected_revision: 1,
+        status: "voided",
+        reason: "Wrong event",
+      })
+    ).status,
+  ).toBe(200)
+  expect((await save(path, { ...training, expected_revision: 2, reason: "Attempt" })).status).toBe(
+    409,
+  )
+  expect((await list(`${path}?kind=training`)).data).toMatchObject([
+    { id: training.id, status: "voided" },
+  ])
+  expect((await list(`${path}?vehicle_id=${vehicle.id}`)).data).toHaveLength(2)
+  expect((await list(`${path}?id=${plan.id}&history=true`)).data).toHaveLength(2)
+  expect(
+    (
+      await save(`${root}/managers`, {
+        ...manager,
+        expected_revision: 1,
+        ends_on: "2020-06-01",
+        reason: "Reassigned",
+      })
+    ).status,
+  ).toBe(200)
+  expect((await save(path, { ...training, id: crypto.randomUUID() })).status).toBe(403)
+  expect((await list(path)).data).toMatchObject([{ id: check.id }])
+  expect((await list(`${path}?id=${plan.id}&history=true`)).data).toMatchObject([{ revision: 1 }])
+  await grant("driving:read:all").run()
+  expect((await list(path)).data).toHaveLength(3)
+  expect((await save(path, { ...training, id: crypto.randomUUID() })).status).toBe(403)
+  await expect(db.prepare("DELETE FROM driving_activity_revisions").run()).rejects.toThrow()
+  await expect(
+    db.prepare("UPDATE driving_activity_revisions SET recorded_at='changed'").run(),
+  ).rejects.toThrow()
+  expect(
+    await db
+      .prepare(
+        "SELECT count(*) AS n FROM system_audit_events WHERE action = 'driving_activity.record.saved'",
+      )
+      .first("n"),
+  ).toBe(6)
+})
+
+test("保存末日は確認日ではなく最新の記録日から求め、過ぎた分だけを権限の範囲で点検できる", async () => {
+  const { checkOf, reader, driver, db, person, today, list, grant, save, call } = await prepared()
+  const make = async (who: unknown, day: string) => {
+    const record = checkOf(who, { recorded_on: day })
+    await db
+      .prepare(`INSERT INTO driving_alcohol_check_revisions
+    (record_id,revision,actor_account_id,request_id,idempotency_key,recorded_at,snapshot_json)
+    VALUES(?,1,?,?,?,?,?)`)
+      .bind(
+        record.id,
+        person.accountId,
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+        day + "T12:00:00Z",
+        JSON.stringify(record),
+      )
+      .run()
+    return record
+  }
+  const old = await make(reader, "2022-04-01")
+  await make(reader, "2022-03-31")
+  const leap = await make(reader, "2024-02-29")
+  await make(driver, "2022-04-01")
+  const before = (day: string) => `${checks}?retention_ended_before=${day}`
+  expect((await list(before("2023-04-01"))).data).toEqual([])
+  expect((await list(before("2023-04-02"))).data).toMatchObject([
+    { id: old.id, retain_until: "2023-04-01" },
+  ])
+  expect((await list(before("2025-03-01"))).data).toHaveLength(1)
+  expect((await list(before("2025-03-02"))).data).toHaveLength(2)
+  expect((await call(before("2099-01-01"))).status).toBe(400)
+  expect((await call(before(today) + "&history=true&id=" + String(old.id))).status).toBe(400)
+  expect((await call(before(today) + "&driver_employee_id=" + String(driver))).status).toBe(403)
+  expect(
+    (
+      await save(checks, {
+        ...old,
+        expected_revision: 1,
+        status: "voided",
+        recorded_on: today,
+        reason: "Corrected",
+      })
+    ).status,
+  ).toBe(200)
+  expect((await list(before(today))).data).toMatchObject([
+    { id: leap.id, retain_until: "2025-03-01" },
+  ])
+  await grant("driving:read:all").run()
+  expect((await list(before(today))).data).toHaveLength(2)
+})

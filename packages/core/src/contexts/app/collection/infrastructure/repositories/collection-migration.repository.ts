@@ -11,7 +11,7 @@ import {
   collectionValues,
 } from "@open-base/core/database/schema/app/collection"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { sql } from "drizzle-orm"
+import { sql, type SQL } from "drizzle-orm"
 
 type Props = {
   scope: string[]
@@ -41,30 +41,10 @@ export class CollectionMigrationRepository {
     const appId = props.scope[1]
     const predicate = sql`organization_id=${organizationId} AND app_id=${appId}`
 
-    const rows = await toD1Statement(
-      db,
-      sql`SELECT collection_id,record_id,revision,state,owner_id,values_json FROM ${collectionRecords} WHERE ${predicate}`,
-    ).all<Stored>()
+    const applied = new Set<string>()
 
-    const converted = props.plan.convert(
-      props.previous,
-      props.definition,
-      rows.results.map(
-        (r) =>
-          new RecordEntity({
-            collectionId: r.collection_id,
-            recordId: r.record_id,
-            revision: r.revision,
-            state: r.state,
-            owner: r.owner_id,
-            values: RecordValuesValue.restore(r.values_json),
-          }),
-      ),
-    )
-
-    if (!converted) {
-      return null
-    }
+    let count = 0
+    const encoder = new TextEncoder()
 
     const statements = [
       toD1Statement(db, sql`DELETE FROM ${collectionRecordLinks} WHERE ${predicate}`),
@@ -80,32 +60,47 @@ export class CollectionMigrationRepository {
 
     const employees = new Set<string>()
 
-    for (const record of converted) {
-      const collection = props.definition.findCollection(record.collectionId)
+    for await (const page of this.pages(predicate)) {
+      const records = props.plan.convert(props.previous, props.definition, page.records, {
+        applied,
+        last: page.last,
+      })
 
-      if (!collection) {
+      if (!records) {
         return null
       }
 
-      if (record.state === "active") {
-        for (const id of record.employeeIdsIn(collection)) {
-          employees.add(id)
+      for (const record of records) {
+        count++
+
+        const collection = props.definition.findCollection(record.collectionId)
+
+        if (!collection) {
+          return null
         }
+
+        if (record.state === "active") {
+          for (const id of record.employeeIdsIn(collection)) {
+            employees.add(id)
+          }
+        }
+
+        const item = JSON.stringify({
+          snapshot: { version: props.version, row: this.toRow(record) },
+          ...record.indexIn(collection),
+        })
+
+        const bytes = encoder.encode(item).byteLength
+
+        if (size + bytes + chunk.length + 2 > 250000 && chunk.length) {
+          chunks.push("[" + chunk.join(",") + "]")
+          chunk = []
+          size = 0
+        }
+
+        chunk.push(item)
+        size += bytes
       }
-
-      const item = JSON.stringify({
-        snapshot: { version: props.version, row: this.toRow(record) },
-        ...record.indexIn(collection),
-      })
-
-      if (size + item.length > 250000 && chunk.length) {
-        chunks.push("[" + chunk.join(",") + "]")
-        chunk = []
-        size = 0
-      }
-
-      chunk.push(item)
-      size += item.length
     }
 
     if (employees.size && !(await props.canReferenceEmployees([...employees]))) {
@@ -154,12 +149,53 @@ export class CollectionMigrationRepository {
       toD1Statement(
         db,
         sql`SELECT CASE WHEN
- (SELECT count(*) FROM ${collectionRecords} WHERE ${predicate} AND sequence=${props.sequence})=${converted.length}
+ (SELECT count(*) FROM ${collectionRecords} WHERE ${predicate} AND sequence=${props.sequence})=${count}
  THEN 1 ELSE json_extract('{}','migration_count_mismatch') END`,
       ),
     )
 
     return statements
+  }
+
+  /** 主キー順で入力を分ける。途中の更新は公開時にアプリの更新番号で検出する。 */
+  private async *pages(predicate: SQL) {
+    const pageSize = 100
+    let after: SQL = sql``
+
+    for (;;) {
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT collection_id,record_id,revision,state,owner_id,values_json
+        FROM ${collectionRecords} WHERE ${predicate} ${after}
+        ORDER BY collection_id,record_id LIMIT ${pageSize}`,
+      ).all<Stored>()
+
+      if (!rows.success) {
+        throw new Error("migration_read_failed")
+      }
+
+      const records = rows.results.map(
+        (row) =>
+          new RecordEntity({
+            collectionId: row.collection_id,
+            recordId: row.record_id,
+            revision: row.revision,
+            state: row.state,
+            owner: row.owner_id,
+            values: RecordValuesValue.restore(row.values_json),
+          }),
+      )
+
+      yield { records, last: records.length < pageSize }
+
+      const last = rows.results.at(-1)
+
+      if (!last || rows.results.length < pageSize) {
+        return
+      }
+
+      after = sql`AND (collection_id,record_id)>(${last.collection_id},${last.record_id})`
+    }
   }
 
   /** 移した記録の履歴の形。項目の順番も保存した履歴に合わせる。 */

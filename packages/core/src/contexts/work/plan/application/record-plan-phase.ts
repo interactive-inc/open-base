@@ -23,6 +23,13 @@ type Props = Readonly<{
   action: "register" | "revise" | "cancel"
   reason: string
   depends_on?: string[] | undefined
+  dependency_rules?:
+    | {
+        phase_id: string
+        relation: "finish_start" | "start_start" | "finish_finish" | "start_finish"
+        lag_days: number
+      }[]
+    | undefined
   key: string
   /** 担当者が今日在籍しているか。担当者を置かない工程では使わない。 */
   isAssigneeActive: boolean
@@ -55,6 +62,7 @@ export class RecordPlanPhase {
       starts_on: props.starts_on,
       ends_on: props.ends_on,
       depends_on: props.depends_on,
+      dependency_rules: props.dependency_rules,
       progress: props.progress,
       action: props.action,
       reason: props.reason,

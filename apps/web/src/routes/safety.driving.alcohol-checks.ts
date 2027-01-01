@@ -20,6 +20,7 @@ const querySchema = z
   .strictObject({
     id: z.uuid().lowercase().optional(),
     driver_employee_id: z.uuid().lowercase().optional(),
+    retention_ended_before: z.iso.date().optional(),
     history: z
       .enum(["true", "false"])
       .default("false")
@@ -27,7 +28,7 @@ const querySchema = z
     offset: z.coerce.number().int().min(0).default(0),
     limit: z.coerce.number().int().min(1).max(100).default(50),
   })
-  .refine((query) => !query.history || query.id !== undefined)
+  .refine((query) => !query.history || (query.id !== undefined && !query.retention_ended_before))
 
 // @authorization permission - 在籍と安全運転の記録の参照権限を検査し、全員の確認は今日選任されている管理者と全員を読む権限を持つ人だけに、ほかの人には本人の確認だけを返す。返す前に読んだ識別子と版を監査に残す
 export const GET = factory.createHandlers(
@@ -39,6 +40,9 @@ export const GET = factory.createHandlers(
     const alcoholCheckRepository = new AlcoholCheckRepository(context)
     const query = c.req.valid("query")
     const today = c.var.businessDateOf(actor.now.toISOString())
+    if (query.retention_ended_before && query.retention_ended_before > today) {
+      throw new HTTPException(400, { message: "retention_cutoff_in_future" })
+    }
     const readsEveryone =
       actor.permissionKeys.has("driving:read:all") ||
       (await new IsDrivingManager(context).execute({ employeeId: actor.employeeId, date: today }))
@@ -53,6 +57,11 @@ export const GET = factory.createHandlers(
     const rows = await alcoholCheckRepository.list({
       id: query.id,
       driverEmployeeId,
+      retentionBefore: query.retention_ended_before,
+      manager:
+        readsEveryone && !actor.permissionKeys.has("driving:read:all")
+          ? { employeeId: actor.employeeId, date: today }
+          : undefined,
       history: query.history,
       offset: query.offset,
       limit: query.limit,

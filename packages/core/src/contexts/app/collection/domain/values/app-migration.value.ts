@@ -50,6 +50,7 @@ export class AppMigrationValue {
   readonly defaults
 
   readonly overrides
+  readonly #byRecord
 
   readonly retire
 
@@ -59,6 +60,14 @@ export class AppMigrationValue {
     this.expectedSequence = props.expectedSequence
     this.defaults = props.defaults
     this.overrides = props.overrides
+
+    this.#byRecord = new Map(
+      props.overrides?.map((override) => [
+        override.collectionId + "/" + override.recordId,
+        override,
+      ]),
+    )
+
     this.retire = props.retire
     this.confirmAccessChange = props.confirmAccessChange
     Object.freeze(this)
@@ -70,39 +79,35 @@ export class AppMigrationValue {
     return parsed.success ? new AppMigrationValue(parsed.data) : null
   }
 
-  /** 全ての記録を新しい定義へ移す。手順が足りないか余っていれば null を返す。 */
+  /** 一括変換と分割読み取りの共通処理。最後のページで個別指定の使い残しも検査する。 */
   convert(
     previous: AppDefinitionValue,
     next: AppDefinitionValue,
     records: readonly RecordEntity[],
+    page?: { applied: Set<string>; last: boolean },
   ): readonly RecordEntity[] | null {
-    if (!this.coversChanges(previous, next) || !this.hasValidDefaults(next)) {
+    if (
+      this.#byRecord.size !== (this.overrides?.length ?? 0) ||
+      !this.coversChanges(previous, next) ||
+      !this.hasValidDefaults(next)
+    ) {
       return null
     }
 
-    const overrides = new Map(
-      this.overrides?.map((override) => [
-        override.collectionId + "/" + override.recordId,
-        override,
-      ]),
-    )
-
-    if (overrides.size !== (this.overrides?.length ?? 0)) {
-      return null
-    }
-
+    const applied = page?.applied ?? new Set<string>()
     const converted: RecordEntity[] = []
 
     for (const record of records) {
       const key = record.collectionId + "/" + record.recordId
+      const override = this.#byRecord.get(key)
 
-      const override = overrides.get(key)
+      if (override) {
+        if (override.revision !== record.revision || applied.has(key)) {
+          return null
+        }
 
-      if (override && override.revision !== record.revision) {
-        return null
+        applied.add(key)
       }
-
-      overrides.delete(key)
 
       const moved = record.convert({
         previous: previous.findCollection(record.collectionId),
@@ -118,7 +123,11 @@ export class AppMigrationValue {
       converted.push(moved)
     }
 
-    return overrides.size ? null : converted
+    if ((!page || page.last) && applied.size !== this.#byRecord.size) {
+      return null
+    }
+
+    return converted
   }
 
   /** 冪等キーの照合に渡す素の値。項目の順番が変わると、再送を別の操作と取り違える。 */
@@ -144,6 +153,10 @@ export class AppMigrationValue {
   /** 消える項目を全て廃止と明記し、見える人の変更を確かめ終えているか。 */
   private coversChanges(previous: AppDefinitionValue, next: AppDefinitionValue): boolean {
     const retired = new Set(this.retire?.map((field) => field.collectionId + "." + field.field))
+
+    if (retired.size !== (this.retire?.length ?? 0)) {
+      return false
+    }
 
     for (const collection of previous.collections) {
       const target = next.findCollection(collection.id)

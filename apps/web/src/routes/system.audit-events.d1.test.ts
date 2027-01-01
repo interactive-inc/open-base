@@ -8,6 +8,7 @@ import { createSystemSessionApplications } from "@tests/system/create-system-ses
 import { requireIssuedSystemSession } from "@tests/system/require-issued-system-session.test-support"
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { systemFactory } from "@/api/http/system/system-factory"
+import { GET as GET_CONTROLS } from "@/routes/system.operation-controls"
 import { GET as GET_ONE } from "@/routes/system.audit-events.$eventId"
 import { GET as GET_MANY } from "@/routes/system.audit-events"
 import { describe, expect, test } from "vitest"
@@ -99,6 +100,7 @@ describe("System Audit HTTP", () => {
         context.set("now", () => now)
         await next()
       })
+      .get("/system/operation-controls", ...GET_CONTROLS)
       .get("/system/audit-events", ...GET_MANY)
       .get("/system/audit-events/:eventId", ...GET_ONE)
     const request = (
@@ -147,6 +149,107 @@ describe("System Audit HTTP", () => {
            WHERE action = 'system.audit.list' AND outcome = 'denied'`)
         .first<Record<string, unknown>>()) as { total: number },
     ).toEqual({ total: 1 })
+    const requestId = crypto.randomUUID()
+    const insertControl = async (id: string, phase: string, status: number | null) => {
+      await fixture.database
+        .prepare(`INSERT INTO system_operation_controls
+        (id,request_id,phase,operation,level,principal_kind,actor_account_id,step_up,approval,status,target_json,recorded_at,reason_presence,authority_json)
+        VALUES (?, ?, ?, 'POST /records','high','delegated_agent',?,'not_required','not_required',?, '{"id":"private"}',?,?,?)`)
+        .bind(
+          crypto.randomUUID(),
+          id,
+          phase,
+          readerAccountId,
+          status,
+          now.getTime(),
+          id === requestId ? "absent" : null,
+          id === requestId
+            ? JSON.stringify({
+                version: 1,
+                permissions: ["hidden:permission"],
+                scoped: [[JSON.stringify(["team:unit", "A"]), ["item:read"]]],
+                delegation: null,
+              })
+            : null,
+        )
+        .run()
+    }
+    await insertControl(requestId, "authorized", null)
+    const finished = crypto.randomUUID()
+    await insertControl(finished, "authorized", null)
+    await insertControl(finished, "failed", 409)
+    const get = reader.system["operation-controls"].$get
+    const purpose = "review"
+    const page = await get({
+      query: { purpose, principal_kind: "delegated_agent", phase: "unresolved" },
+    })
+    expect(page.status).toBe(200)
+    expect(page.headers.get("cache-control")).toBe("no-store")
+    const result = await page.json()
+    expect(result).toMatchObject({
+      data: [{ requestId, phase: "authorized", principalKind: "delegated_agent" }],
+      next_cursor: null,
+    })
+    expect(JSON.stringify(result)).not.toContain("private")
+    expect(
+      await (await get({ query: { purpose, reason_presence: "absent" } })).json(),
+    ).toMatchObject({
+      data: [{ requestId, reasonPresence: "absent" }],
+      next_cursor: null,
+    })
+    const check = async (resource: string) =>
+      await (
+        await get({
+          query: {
+            purpose,
+            request_id: requestId,
+            check_permission: "item:read",
+            resource_type: "team:unit",
+            resource_id: resource,
+          },
+        })
+      ).json()
+    const permitted = await check("A")
+    expect(permitted).toMatchObject({ data: [{ permissionAtEntry: { result: "allowed" } }] })
+    expect(JSON.stringify(permitted)).not.toContain("hidden:permission")
+    expect(await check("B")).toMatchObject({
+      data: [{ permissionAtEntry: { result: "scope_denied" } }],
+    })
+    expect(
+      await (
+        await get({
+          query: {
+            purpose,
+            request_id: finished,
+            check_permission: "item:read",
+            phase: "authorized",
+          },
+        })
+      ).json(),
+    ).toMatchObject({ data: [{ permissionAtEntry: null }] })
+    expect((await get({ query: { purpose, check_permission: "item:read" } })).status).toBe(400)
+    const first = (await (
+      await get({ query: { purpose, request_id: finished, limit: "1" } })
+    ).json()) as { data: { id: string }[]; next_cursor: string }
+    expect(first.next_cursor).toBeTruthy()
+    const second = (await (
+      await get({ query: { purpose, request_id: finished, limit: "1", cursor: first.next_cursor } })
+    ).json()) as { data: { id: string }[]; next_cursor: string | null }
+    expect(second.next_cursor).toBeNull()
+    expect(second.data[0]!.id).not.toBe(first.data[0]!.id)
+    expect((await get({ query: { purpose, cursor: "bad" } })).status).toBe(400)
+    expect(
+      Number((await denied.system["operation-controls"].$get({ query: { purpose } })).status),
+    ).toBe(403)
+    const counts = await fixture.database
+      .prepare(
+        "SELECT outcome, count(*) n FROM system_audit_events WHERE action='system.audit.controls' GROUP BY outcome ORDER BY outcome",
+      )
+      .all()
+    expect(counts.results).toEqual([
+      { outcome: "denied", n: 1 },
+      { outcome: "succeeded", n: 7 },
+    ])
   })
 
   test("続きのページは最初の境界を渡すと、一覧の自己監査や途中の追記でずれず開始時の行を各1回だけ返す", async () => {

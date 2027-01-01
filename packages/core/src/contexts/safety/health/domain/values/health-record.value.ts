@@ -97,6 +97,7 @@ const checkup = z.strictObject({
   examined_on: date,
   /** 結果を証明する書面を事業者に出した日。出して受けた種類だけが持つ。 */
   submitted_on: date.nullable(),
+  result_notified_on: date.optional(),
   result: document,
   /** 医師が異常の所見があると診断したか。医師の診断を写すだけで、基盤は所見を判定しない。 */
   abnormal_finding: z.boolean(),
@@ -114,6 +115,7 @@ const interview = z.strictObject({
   employee_id: id,
   basis: z.enum(["long_hours", "research_development", "high_professional", "stress"]),
   requested_on: date.nullable(),
+  working_time_notified_on: date.optional(),
   conducted_on: date,
   working_time: workingTime.nullable(),
   result: document,

@@ -89,7 +89,9 @@ export class PrivacyRecordOwnersGateway implements PrivacyRecordOwners {
 
     const result = await eraseInquiry.execute({
       inquiry_id: props.inquiryId,
-      basis: props.basis,
+      // 本人請求の区分は請求の履歴に残し、問い合わせ側の保存期間を短縮しない。
+      basis: props.basis === "requester_request" ? "retention_expired" : props.basis,
+      requester: props.requester,
       key: props.actionId,
       canReadEscalated: this.canReadEscalated(),
       today: this.today,

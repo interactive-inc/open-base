@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { sql } from "drizzle-orm"
+import { and, sql } from "drizzle-orm"
 import { vehicleRevisions as vehicles } from "@open-base/core/database/schema/asset/vehicle"
 import { z } from "zod"
 import { VehicleEntity } from "@open-base/core/asset/vehicle/domain/entities/vehicle.entity"
@@ -36,6 +36,8 @@ export class VehicleRepository {
     query: Readonly<{
       id?: string
       search?: string
+      home_base?: string
+      expires_by?: string
       history: boolean
       offset: number
       limit: number
@@ -44,10 +46,25 @@ export class VehicleRepository {
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
+        scope: this.scope(query),
         predicate: (search) =>
           sql`instr(lower(json_extract(current.snapshot_json, '$.registration_number')), lower(${search})) > 0`,
       },
       query,
+    )
+  }
+
+  private scope(query: Readonly<{ home_base?: string; expires_by?: string }>) {
+    return and(
+      query.home_base
+        ? sql`json_extract(current.snapshot_json, '$.home_base') = ${query.home_base}`
+        : undefined,
+      query.expires_by
+        ? sql`json_extract(current.snapshot_json, '$.status') <> 'disposed' AND (
+        json_extract(current.snapshot_json, '$.inspection_expires_on') <= ${query.expires_by}
+        OR json_extract(current.snapshot_json, '$.compulsory_insurance_expires_on') <= ${query.expires_by}
+        OR json_extract(current.snapshot_json, '$.voluntary_insurance_expires_on') <= ${query.expires_by})`
+        : undefined,
     )
   }
 

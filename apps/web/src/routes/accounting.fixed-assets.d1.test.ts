@@ -637,3 +637,92 @@ test("償却資産の申告の材料は1月1日に持っていた資産を市町
     .first<number>("count")
   expect(audits).toBeGreaterThan(0)
 })
+
+test("固定資産は備品の指定版と結び、二重計上と参照中の備品の削除を断る", async () => {
+  const { call, send, listed, read } = await setup("journal,fixed-asset,equipment", [
+    ...everything,
+    "equipment:read",
+    "equipment:write",
+  ])
+  const item = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    tag: "AP-1",
+    kind: "equipment",
+    action: "register",
+    name: "Server rack",
+    location: "Office",
+    holder_id: null,
+    due_on: null,
+    reason: "New",
+  }
+  expect((await call("asset/equipment", item)).status).toBe(200)
+  const equipment = { id: item.id, revision: 1 }
+  const record = asset({ equipment })
+  expect((await send(assets, asset({ equipment: { ...equipment, revision: 2 } }))).status).toBe(409)
+  expect((await send(assets, record)).status).toBe(200)
+  expect(await listed(record.id)).toMatchObject({ equipment })
+  expect(await read(`${assets}?equipment_id=${item.id}`)).toMatchObject({
+    data: [{ id: record.id, equipment }],
+  })
+  expect((await send(assets, asset({ equipment }))).status).toBe(409)
+  expect(
+    (
+      await call(
+        `asset/equipment/${item.id}?expected_revision=1`,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        {},
+        "DELETE",
+      )
+    ).status,
+  ).toBe(409)
+})
+test("備品を読めないとき参照の書き込みと絞り込みを断る", async () => {
+  const { call, send } = await setup("journal,fixed-asset,equipment")
+  const equipment = { id: crypto.randomUUID(), revision: 1 }
+  expect((await send(assets, asset({ equipment }))).status).toBe(403)
+  expect((await call(`${assets}?equipment_id=${equipment.id}`)).status).toBe(403)
+})
+
+test("固定資産の表を導入していない環境で備品を削除できる", async () => {
+  const { call, db } = await employedApiFixture(
+    "/",
+    "equipment,booking",
+    ["equipment:read", "equipment:write"],
+    0,
+  )
+  const item = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    tag: "FREE",
+    kind: "equipment",
+    action: "register",
+    name: "Display",
+    location: "Office",
+    holder_id: null,
+    due_on: null,
+    reason: "New",
+  }
+  expect((await call("asset/equipment", item)).status).toBe(200)
+  await db.prepare("DROP TABLE fixed_asset_revisions").run()
+  expect(
+    (
+      await call(
+        `asset/equipment/${item.id}?expected_revision=1`,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        {},
+        "DELETE",
+      )
+    ).status,
+  ).toBe(200)
+})

@@ -17,6 +17,7 @@ type Props = Readonly<{
     | "tools_furniture"
     | null
   organization_unit_id: string | null
+  equipment?: { id: string; revision: number } | undefined
   location: { municipality: string; detail: string | null }
   opening: { on: string; accumulated_yen: number; revised_base_yen: number | null } | null
   non_core_lending?: true | undefined
@@ -33,6 +34,7 @@ export class FixedAssetContentValue {
     "useful_life_years",
     "opening",
     "non_core_lending",
+    "equipment",
   ] as const
 
   /** 償却を記録した後は変えない項目。過去の記録がこの値で計算されている。 */
@@ -51,6 +53,7 @@ export class FixedAssetContentValue {
   readonly method
   readonly useful_life_years
   readonly property_tax_class
+  readonly equipment
   readonly organization_unit_id
   readonly location
   readonly opening
@@ -69,6 +72,7 @@ export class FixedAssetContentValue {
     this.method = props.method
     this.useful_life_years = props.useful_life_years
     this.property_tax_class = props.property_tax_class
+    this.equipment = props.equipment
     this.organization_unit_id = props.organization_unit_id
     this.location = props.location
     this.opening = props.opening
@@ -115,6 +119,7 @@ export class FixedAssetContentValue {
       acquisition_cost_yen: this.acquisition_cost_yen,
       method: this.method,
       useful_life_years: this.useful_life_years,
+      ...(this.equipment ? { equipment: this.equipment } : {}),
       ...(this.non_core_lending ? { non_core_lending: true } : {}),
     }
   }

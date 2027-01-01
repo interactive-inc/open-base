@@ -1,3 +1,4 @@
+import { PlanScheduleValue } from "@open-base/core/work/plan/domain/values/plan-schedule.value"
 import { NotFoundError } from "@open-base/core/lib/errors"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -25,8 +26,15 @@ export class ReadPlanImpact {
 
     const graph = await this.phasesRepository.graph(phase.version.project_id)
 
+    const current = new Map(graph.phases.map((item) => [item.id, item]))
+    const source = current.get(props.phaseId)
+
+    if (!source) {
+      return new NotFoundError("plan_phase_not_found")
+    }
+
     return {
-      phase: { id: props.phaseId, revision: phase.revision, status: phase.status },
+      phase: { id: props.phaseId, revision: source.revision, status: source.status },
       affected: graph.affectedByDelayOf(props.phaseId).map((impact) => ({
         id: impact.phase.id,
         distance: impact.distance,
@@ -39,6 +47,32 @@ export class ReadPlanImpact {
         starts_on: impact.phase.version.starts_on,
         ends_on: impact.phase.version.ends_on,
         progress: impact.phase.version.progress,
+        constraints: impact.phase.version.depends_on.flatMap((id) => {
+          const previous = current.get(id)
+
+          if (!previous || previous.status !== "active") {
+            return []
+          }
+
+          const rule = impact.phase.version.dependency_rules?.find((item) => item.phase_id === id)
+          const relation = rule?.relation ?? "finish_start"
+          const lag = rule?.lag_days ?? 0
+          const schedule = new PlanScheduleValue(impact.phase.version)
+
+          return [
+            {
+              phase_id: id,
+              revision: previous.revision,
+              relation,
+              lag_days: lag,
+              slack_days: schedule.slackFrom(
+                new PlanScheduleValue(previous.version),
+                relation,
+                lag,
+              ),
+            },
+          ]
+        }),
       })),
       truncated: graph.truncated,
     }

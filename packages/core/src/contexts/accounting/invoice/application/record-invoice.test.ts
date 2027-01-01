@@ -49,7 +49,7 @@ const inputs = {
   isContactUsable: true,
   isCustomerActive: true,
   isCustomerCurrent: true,
-  isContractActive: true,
+
   journal,
 }
 
@@ -151,22 +151,35 @@ test("下書きは発行者と税額を求めて保存する", async () => {
 
 test("連絡先、取引先、契約のどれかを確かめられない下書きは、理由ごとの符号で拒否する", async () => {
   const contact = { id: crypto.randomUUID(), revision: 1 }
+  const contractId = crypto.randomUUID()
   const period = { starts_on: "2027-04-01", ends_on: "2027-04-30" }
   const command = draftOf({
     contact,
     basis: {
       type: "contract",
-      contract_id: crypto.randomUUID(),
+      contract_id: contractId,
       contract_revision: 1,
       period,
     },
   })
-  const run = async (state: Partial<typeof inputs>) => {
+  const contractProof = {
+    id: contractId,
+    revision: 1,
+    customerId: customer.id,
+    from: period.starts_on,
+    to: period.ends_on,
+    pricing: { method: "none" as const },
+    get guard(): never {
+      throw new Error("Unexpected SQL access")
+    },
+  }
+  const run = async (state: Partial<typeof inputs> & { contractProof?: null }) => {
     const { store, saved } = fake()
     const { prepare } = preparation()
     const result = await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
       ...command,
       ...inputs,
+      contractProof,
       ...state,
       key: crypto.randomUUID(),
     })
@@ -181,8 +194,8 @@ test("連絡先、取引先、契約のどれかを確かめられない下書�
   for (const [state, code] of [
     [{ isContactUsable: false, isCustomerActive: false }, "invoice_contact_mismatch"],
     [{ isCustomerActive: false, isCustomerCurrent: false }, "invoice_customer_inactive"],
-    [{ isCustomerCurrent: false, isContractActive: false }, "invoice_customer_outdated"],
-    [{ isContractActive: false }, "invoice_contract_inactive"],
+    [{ isCustomerCurrent: false, contractProof: null }, "invoice_customer_outdated"],
+    [{ contractProof: null }, "invoice_contract_inactive"],
   ] as const) {
     const { result, saved } = await run(state)
     expect(result).toMatchObject({ constructor: ConflictError, code })

@@ -93,8 +93,12 @@ export class AssetRepository {
   }
 
   /** 備品か施設を全ての版ごと消す。 */
-  delete(command: RevisionToDelete) {
-    return this.c.var.revisions.delete(storage, command)
+  delete(command: RevisionToDelete, fixedAssetGuard?: D1PreparedStatement) {
+    return this.c.var.revisions.delete(storage, {
+      id: command.id,
+      expected_revision: command.expected_revision,
+      references: fixedAssetGuard ? [fixedAssetGuard] : [],
+    })
   }
 
   private toRow(asset: AssetEntity): z.infer<typeof rowSchema> {

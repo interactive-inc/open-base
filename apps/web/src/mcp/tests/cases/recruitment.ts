@@ -51,6 +51,13 @@ const erasure = { candidate_id: application.candidate_id, basis: "retention_expi
 
 export const recruitmentCases: ToolCase[] = [
   {
+    tool: "recruitment_application_records",
+    args: { disclosure_candidate_id: application.candidate_id, limit: 25 },
+    method: "GET",
+    path: "/talent/recruitments/applications",
+    query: { disclosure_candidate_id: application.candidate_id, limit: "25" },
+  },
+  {
     tool: "recruitment_erasure_records",
     args: { due_by: "2026-12-31" },
     method: "GET",

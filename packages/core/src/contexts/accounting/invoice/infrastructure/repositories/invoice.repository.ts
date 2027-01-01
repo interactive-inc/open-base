@@ -1,3 +1,4 @@
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { replayRevision } from "@open-base/core/lib/d1/replay-revision"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -19,6 +20,26 @@ import type { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/s
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+
+type ContractProof = Readonly<{
+  id: string
+  revision: number
+  customerId: string
+  from: string
+  to: string
+  pricing:
+    | { method: "none" }
+    | { method: "fixed"; currency: string; amount_minor: number }
+    | {
+        method: "recurring"
+        currency: string
+        amount_minor: number
+        interval: "monthly" | "quarterly" | "yearly"
+        anchor: string
+      }
+    | { method: "unit"; currency: string; unit_minor: number }
+  guard: D1PreparedStatement
+}>
 
 const storage = { table: invoices, target: "invoice" }
 
@@ -71,7 +92,16 @@ const rowSchema = z.strictObject({
   change: z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("drafted") }),
     z.strictObject({ type: z.literal("revised") }),
-    z.strictObject({ type: z.literal("issued"), application_number: z.number() }),
+    z.strictObject({
+      type: z.literal("issued"),
+      copy: z
+        .strictObject({
+          sha256: z.string().regex(/^[a-f0-9]{64}$/),
+          byte_size: z.number().int().positive(),
+        })
+        .optional(),
+      application_number: z.number(),
+    }),
     z.strictObject({ type: z.literal("voided"), application_number: z.number() }),
     z.strictObject({ type: z.literal("discarded") }),
   ]),
@@ -359,11 +389,48 @@ export class InvoiceRepository {
     entity: InvoiceEntity,
     key: string,
     journal: ReturnType<InvoiceJournal["invoice"]> | null,
+    contract?: ContractProof | null,
   ) {
     const db = this.c.env.DB
     const access = this.c.var.revisions.access
     const write = { destination: storage, key }
     const command = this.toRow(entity)
+    const contractGuards: D1PreparedStatement[] = []
+
+    if (contract) {
+      contractGuards.push(contract.guard)
+
+      if (contract.pricing.method === "fixed" || contract.pricing.method === "recurring") {
+        const cycle =
+          contract.pricing.method === "recurring"
+            ? entity.version.billingCycle(contract.pricing.anchor, contract.pricing.interval)
+            : null
+
+        if (contract.pricing.method === "recurring" && !cycle) {
+          return new ConflictError("invoice_contract_cycle_mismatch")
+        }
+
+        // 同一契約の有効な交付額を合算する。取消で枠を戻し、返還で再請求の枠は増やさない。
+        const room = BigInt(contract.pricing.amount_minor) - entity.version.linesTotal
+
+        const within = sql`(SELECT coalesce(sum(CASE WHEN json_extract(i.snapshot_json,'$.price_basis')=${entity.version.price_basis}
+          THEN CASE WHEN json_extract(i.snapshot_json,'$.price_basis')='inclusive' THEN json_extract(i.snapshot_json,'$.total_minor') ELSE json_extract(i.snapshot_json,'$.tax_result.consideration_minor') END
+          ELSE ${contract.pricing.amount_minor} END),0) FROM ${invoices} i
+          WHERE json_extract(i.snapshot_json,'$.basis.contract_id')=${contract.id}
+          ${cycle ? sql`AND json_extract(i.snapshot_json,'$.basis.period.ends_on')>=${cycle.from}` : sql``}
+          ${cycle?.next ? sql`AND json_extract(i.snapshot_json,'$.basis.period.starts_on')<${cycle.next}` : sql``}
+          AND i.record_id != ${entity.id}
+          AND json_extract(i.snapshot_json,'$.status')='issued'
+          AND i.revision=(SELECT max(revision) FROM ${invoices} WHERE record_id=i.record_id))<=${Number(room)}`
+
+        if (!(await checkCondition(db, within))) {
+          return new ConflictError("invoice_contract_amount_exceeded")
+        }
+
+        contractGuards.push(batchGuard(db, within))
+      }
+    }
+
     const billing = await this.prepareBilling(entity, key)
 
     if (billing instanceof ApplicationError) {
@@ -378,7 +445,7 @@ export class InvoiceRepository {
 
     const prepared = journal?.reverses
       ? await new JournalDrafts(this.c).prepareReversal(
-          { ...journal, reverses: journal.reverses },
+          { ...journal, reverses: journal.reverses, guardUnposted: true },
           key,
         )
       : journal
@@ -400,6 +467,7 @@ export class InvoiceRepository {
     try {
       await db.batch([
         ...access.guards,
+        ...contractGuards,
         revision.insert,
         ...revision.audit,
         ...billing,
@@ -419,10 +487,19 @@ export class InvoiceRepository {
       }
 
       const message = error instanceof Error ? error.message : ""
+
+      if (journal && "reverses" in journal && journal.reverses && /malformed JSON/i.test(message)) {
+        return new ConflictError("journal_source_changed", undefined, { cause: error })
+      }
+
       const failure = TRIGGER_FAILURES.find((code) => message.includes(code))
 
       if (failure) {
         return new ConflictError(failure, undefined, { cause: error })
+      }
+
+      if (contract && /malformed JSON/i.test(message)) {
+        return new ConflictError("invoice_contract_changed", undefined, { cause: error })
       }
 
       if (/constraint|catalog_revision_conflict/i.test(message)) {

@@ -1,3 +1,4 @@
+import { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-receivable.adapter"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -11,7 +12,7 @@ import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { readInvoiceJournal } from "@/api/http/accounting/read-invoice-journal"
 import { InvoiceIssuerAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-issuer.adapter"
 import { InvoiceTaxAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-tax.adapter"
-import { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
+import { ReadInvoiceContract } from "@open-base/core/commerce/contract/interface/queries/read-invoice-contract"
 import { ReadOrderAgreement } from "@open-base/core/commerce/order/interface/queries/read-order-agreement"
 import { IsSubjectContact } from "@open-base/core/external/contact/interface/queries/is-subject-contact"
 import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
@@ -33,14 +34,31 @@ const querySchema = catalogQuerySchema
   })
   .refine((query) => !query.from || !query.to || query.from <= query.to)
 
+const taxReport = z
+  .strictObject({
+    tax_groups: z.literal("1"),
+    from: z.iso.date(),
+    to: z.iso.date(),
+    counterparty_id: z.uuid().lowercase().optional(),
+    recorded_through: z.iso.datetime({ precision: 3 }).optional(),
+  })
+  .refine((query) => query.from <= query.to)
+
 // @authorization permission - 在籍と請求の参照権限を検査し、交付の日、取引先、状態、種類、番号で絞り込み、読んだ版を監査に残す
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", querySchema),
+  zValidator("query", z.union([taxReport, querySchema])),
   async (c) => {
     const actor = await c.var.requireEmployedActor("invoice:read")
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
+    if ("tax_groups" in query) {
+      const totals = await new InvoiceReceivableAdapter(context).taxGroups(query)
+      if (totals instanceof ApplicationError) {
+        throw toHttpException(totals)
+      }
+      return c.json({ ...query, tax_groups: totals })
+    }
     const invoiceRepository = new InvoiceRepository(context)
     const data = await invoiceRepository.list(query)
     return c.json({
@@ -121,13 +139,6 @@ export const POST = factory.createHandlers(
     const subject = contact
       ? await new ReadCounterpartySubject(context).execute({ id: customer.id })
       : null
-    const isActiveOn = async (date: string) =>
-      basis?.type === "contract" &&
-      new IsContractActive(context).execute({
-        contract: { id: basis.contract_id, revision: basis.contract_revision },
-        counterpartyId: customer.id,
-        date,
-      })
     const invoiceRepository = new InvoiceRepository(context)
     const recordInvoice = new RecordInvoice(context, {
       invoiceRepository,
@@ -163,10 +174,16 @@ export const POST = factory.createHandlers(
           revision: customer.revision,
           name: customer.name,
         })),
-      isContractActive:
-        basis?.type === "contract" &&
-        (await isActiveOn(basis.period.starts_on)) &&
-        (await isActiveOn(basis.period.ends_on)),
+      contractProof:
+        basis?.type === "contract"
+          ? await new ReadInvoiceContract(context).execute({
+              id: basis.contract_id,
+              revision: basis.contract_revision,
+              customerId: customer.id,
+              from: basis.period.starts_on,
+              to: basis.period.ends_on,
+            })
+          : null,
       journal,
     })
     if (result instanceof ApplicationError) {

@@ -64,7 +64,7 @@ export function registerRegulationTools(server: McpServer) {
   )
   server.tool(
     "regulation_event_record",
-    "Record a procedure fact for a rule or agreement only with explicit user intent. Notices (posting, delivery or electronic) and filings name an established revision and a date not after today; consultations may name a draft. A reminder notifies the renewal owner of the last established agreement, from notice_days before its end date until the end date. Retract a mistaken notice, filing or consultation with a reason; records are never edited. The base records facts and dates only and does not judge whether a procedure is sufficient. Retry with the same body and key.",
+    "Record a procedure fact for a rule or agreement only with explicit user intent. Notices (posting, delivery or electronic) and filings name an established revision and a date not after today; consultations may name a draft. Attach an optional original document to a filing or consultation. Only regulation readers can retrieve this evidence. Set target_employee_ids on a notice to fix its intended audience on the date, without changing access rights. A reminder notifies the renewal owner of the last established agreement, from notice_days before its end date until the end date. Retract a mistaken notice, filing or consultation with a reason; records are never edited. The base records facts and dates only and does not judge whether a procedure is sufficient. Retry with the same body and key.",
     {
       idempotency_key: z.uuid().lowercase(),
       id: z.uuid().lowercase(),
@@ -82,10 +82,14 @@ export function registerRegulationTools(server: McpServer) {
   )
   server.tool(
     "regulation_acknowledgments",
-    "Show, for readers of every version, which employees acknowledged which established version of a rule or agreement and when.",
-    { id: z.uuid().lowercase() },
+    "Show, for readers of every version, which employees acknowledged which established version of a rule or agreement and when. With coverage_revision return the counts and pending employee IDs for the explicit audience of notices still in effect for that revision.",
+    {
+      id: z.uuid().lowercase(),
+      coverage_revision: z.number().int().min(1).max(2147483647).optional(),
+    },
     toolAnnotations.readOnly,
-    async ({ id }) => jsonResult(await apiRequest(path(id, "acknowledgments"))),
+    async ({ id, ...query }) =>
+      jsonResult(await apiRequest(path(id, "acknowledgments"), { query })),
   )
   server.tool(
     "regulation_acknowledge",

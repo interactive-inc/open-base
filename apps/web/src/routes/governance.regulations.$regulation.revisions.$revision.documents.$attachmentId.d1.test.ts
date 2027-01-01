@@ -68,9 +68,13 @@ test("規程の原本は参照の権限で全ての版、確認の権限だけ�
     change: { type: "established", application_number: application.id },
     reason: "Approved",
   })
-  const open = async (revision: number, as: typeof person) => {
+  const open = async (
+    revision: number,
+    as: typeof person,
+    attachmentId = document.attachment_id,
+  ) => {
     const response = await call(
-      `${root}/${draft.id}/revisions/${revision}/documents/${document.attachment_id}`,
+      `${root}/${draft.id}/revisions/${revision}/documents/${attachmentId}`,
       undefined,
       undefined,
       undefined,
@@ -99,6 +103,21 @@ test("規程の原本は参照の権限で全ての版、確認の権限だけ�
     note: null,
   })
   expect(await open(2, employee)).toEqual(opened)
+  const receipt = await storage.store(db, {
+    ownerAccountId: person.accountId,
+    name: "receipt.pdf",
+    content: "%PDF-1.7 receipt",
+    at: fixture.at,
+  })
+  await send(events, {
+    kind: "filed",
+    revision: 2,
+    occurred_on: today,
+    note: null,
+    document: receipt,
+  })
+  expect(await open(2, employee, receipt.attachment_id)).toEqual(missing)
+  expect(await open(1, person, receipt.attachment_id)).toEqual(missing)
   expect(await open(1, employee)).toEqual(missing)
   // 周知を取り消すと、確認を記録できなくなるのと同じ時から開けない。
   await send(events, { kind: "retracted", event_id: notice.id, note: "Notified by mistake" })
@@ -121,5 +140,9 @@ test("規程の原本は参照の権限で全ての版、確認の権限だけ�
       revision,
       attachment_id: document.attachment_id,
     })),
+  })
+  expect(await open(2, person, receipt.attachment_id)).toEqual({
+    status: 200,
+    body: "%PDF-1.7 receipt",
   })
 })

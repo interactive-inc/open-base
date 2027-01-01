@@ -74,7 +74,7 @@ export const POST = factory.createHandlers(
     )
     const type = command.change.type
     const drafting = type === "drafted" || type === "revised"
-    const journal = type === "approved" || type === "reimbursed" ? readExpenseJournal(c) : null
+    const journal = type === "approved" || settling ? readExpenseJournal(c) : null
     if (drafting || (type === "approved" && journal)) {
       requireReadableFeature(c, actor, {
         key: "tax",

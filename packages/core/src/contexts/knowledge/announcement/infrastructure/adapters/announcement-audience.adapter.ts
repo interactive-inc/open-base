@@ -14,7 +14,11 @@ const MAX_CANDIDATES = 5000
 /** 告知の対象の指定。 */
 type Audience =
   | Readonly<{ type: "all" }>
-  | Readonly<{ type: "organization_units"; organization_unit_ids: readonly string[] }>
+  | Readonly<{
+      type: "organization_units"
+      organization_unit_ids: readonly string[]
+      position_titles?: readonly string[] | undefined
+    }>
   | Readonly<{ type: "employees"; employee_ids: readonly string[] }>
 
 /**
@@ -26,7 +30,12 @@ export class AnnouncementAudienceAdapter {
   async resolve(audience: Audience, date: string) {
     const today = CalendarDateValue.restore(date)
     const directory = new CompanyEmployeeDirectory(this.c)
-    const candidates: { employeeId: string; organizationUnitId: string | null }[] = []
+
+    const candidates: {
+      employeeId: string
+      organizationUnitId: string | null
+      positionTitle: string | null
+    }[] = []
 
     for (let offset = 0; ; offset += PAGE) {
       const page = await directory.list(
@@ -52,6 +61,7 @@ export class AnnouncementAudienceAdapter {
         if (employee.employment?.status === "ACTIVE") {
           candidates.push({
             employeeId: employee.id,
+            positionTitle: employee.primaryAssignment?.positionTitle ?? null,
             organizationUnitId: employee.primaryAssignment?.organizationUnitId ?? null,
           })
         }

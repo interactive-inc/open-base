@@ -1051,6 +1051,62 @@
       "when": 1700000149000,
       "tag": "0150_payment_installments",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "6",
+      "when": 1700000150000,
+      "tag": "0151_accounting_references",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "6",
+      "when": 1700000151000,
+      "tag": "0152_shareholder_certificates",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "6",
+      "when": 1700000152000,
+      "tag": "0153_regulation_audience",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "6",
+      "when": 1700000153000,
+      "tag": "0154_operation_control_chronology",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "6",
+      "when": 1700000154000,
+      "tag": "0155_driving_activities",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "6",
+      "when": 1700000155000,
+      "tag": "0156_operation_reason_presence",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "6",
+      "when": 1700000156000,
+      "tag": "0157_recruitment_erasure_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "6",
+      "when": 1700000157000,
+      "tag": "0158_operation_authority",
+      "breakpoints": true
     }
   ]
 }

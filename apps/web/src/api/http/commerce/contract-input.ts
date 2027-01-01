@@ -120,5 +120,7 @@ export const contractInputSchema = z
     termination: termination.nullable(),
     change: operation,
     reason: note,
+    prepare_approval: z.literal(true).optional(),
+    application_number: z.number().int().positive().optional(),
   })
   .refine(ContractChangeValue.isConsistent, "inconsistent contract")

@@ -83,6 +83,7 @@ const checkup = z.strictObject({
   ]),
   examined_on: date,
   submitted_on: date.nullable(),
+  result_notified_on: date.optional(),
   result: document,
   abnormal_finding: z.boolean(),
   opinion: opinion.nullable(),
@@ -95,6 +96,7 @@ const interview = z.strictObject({
   employee_id: id,
   basis: z.enum(["long_hours", "research_development", "high_professional", "stress"]),
   requested_on: date.nullable(),
+  working_time_notified_on: date.optional(),
   conducted_on: date,
   working_time: workingTime.nullable(),
   result: document,
@@ -170,7 +172,14 @@ type Row = Readonly<{
  * 暗号化する項目。理由、医師が異常の所見があると診断したか、医師の意見、就業上の措置。ほかの項目は一覧、版の固定、
  * 同意と実施の記録の確かめ、保存の期間のために平文で持つ。
  */
-const SEALED = ["reason", "abnormal_finding", "opinion", "measure"]
+const SEALED = [
+  "reason",
+  "abnormal_finding",
+  "opinion",
+  "measure",
+  "result_notified_on",
+  "working_time_notified_on",
+]
 
 /** 一覧に使う、平文で持つ項目。暗号化した項目を開かずに読む。 */
 type PlainRecord = Readonly<{

@@ -287,7 +287,7 @@ test("登録の履歴のない免税事業者は番号なしで申請して承�
 })
 
 test("税率の混在する請求書は税率ごとに一回だけ端数処理し、取引の日付で税率を選び、税額を固定する", async () => {
-  const { send, listed, issuing } = await setup()
+  const { send, listed, issuing, read, call } = await setup()
   const draft = invoice([
     line(1005),
     line(1005),
@@ -321,8 +321,32 @@ test("税率の混在する請求書は税率ごとに一回だけ端数処理�
     tax_minor: 110,
     total_minor: 2110,
   })
-  expect((await send("invoices", await issuing(draft))).status).toBe(200)
+  const issuingVersion = await issuing(draft)
+  const copy = { sha256: "a".repeat(64), byte_size: 3471 }
+  const issuedVersion = { ...issuingVersion, change: { ...issuingVersion.change, copy } }
+  expect(
+    (
+      await send("invoices", {
+        ...issuingVersion,
+        change: { ...issuedVersion.change, copy: { ...copy, sha256: "invalid" } },
+      })
+    ).status,
+  ).toBe(400)
+  expect((await send("invoices", issuedVersion)).status).toBe(200)
   const issued = await listed(draft.id)
+  expect(issued).toMatchObject({ change: { copy } })
+  const period = "?tax_groups=1&from=2027-04-01&to=2027-04-30"
+  expect(await read("invoices", period)).toMatchObject({
+    tax_groups: expect.arrayContaining([
+      expect.objectContaining({ side: "sales", rate_percent: 10, tax_minor: 201 }),
+      expect.objectContaining({ rate_percent: 8, tax_minor: 80 }),
+      expect.objectContaining({ rate_percent: 1, tax_minor: 21 }),
+    ]),
+  })
+  expect(
+    await read("invoices", period + "&recorded_through=2000-01-01T00:00:00.000Z"),
+  ).toMatchObject({ tax_groups: [] })
+  expect((await call(root + period + "&status=draft")).status).toBe(400)
   expect(issued).toMatchObject({ status: "issued", total_minor: 5413, issue: { number: 1 } })
   expect(issued.tax_result).toEqual(saved.tax_result)
   const mismatch = await send("invoices", invoice([{ ...line(1000), amount_minor: 999 }]))
@@ -509,7 +533,7 @@ test("交付した請求書の誤りは承認を受けた取消と、取り消�
 })
 
 test("返還の請求書は交付した元の請求書を指し、税率ごとに元の額を超えず、売掛金から引く", async () => {
-  const { send, issue, receivables, insert, db } = await setup()
+  const { send, issue, receivables, insert, db, read } = await setup()
   const original = await issue(invoice([line(10000), line(5000, "reduced_food")]))
   expect(original.total_minor).toBe(16050)
   const returning = (lines: Json[], extra: Json = {}) =>
@@ -527,6 +551,18 @@ test("返還の請求書は交付した元の請求書を指し、税率ごと�
       },
     )
   const first = await issue(returning([line(3000)]))
+  const report = await read("invoices", "?tax_groups=1&from=2027-04-01&to=2027-04-30")
+  expect(report.tax_groups).toContainEqual(
+    expect.objectContaining({
+      rate_percent: 10,
+      consideration_minor: 7000,
+      tax_minor: 700,
+      total_minor: 7700,
+    }),
+  )
+  expect(
+    (await read("invoices", "?tax_groups=1&from=2027-04-20&to=2027-04-20")).tax_groups,
+  ).toMatchObject([{ rate_percent: 10, tax_minor: -300, total_minor: -3300 }])
   expect(first).toMatchObject({ kind: "return", total_minor: 3300, issue: { number: 2 } })
   expect(await receivables("?as_of=2027-04-19")).toMatchObject([{ outstanding_minor: 16050 }])
   expect(await receivables("?as_of=2027-04-20")).toMatchObject([{ outstanding_minor: 12750 }])
@@ -985,6 +1021,77 @@ test("契約から作る請求書は請求する期間に有効な契約を指�
   const terminated = await send("invoices", billed("2027-06-01", "2027-06-30"))
   expect(terminated.status).toBe(409)
   expect(await terminated.text()).toContain("invoice_contract_inactive")
+})
+
+test("固定額は別期間の合計でも超えられず、通貨と単価は契約の版に合わせる", async () => {
+  const { send, issue, insert, issuing } = await setup()
+  const biller = async (pricing: Json) => {
+    const id = crypto.randomUUID()
+    await insert("contract_catalog_revisions", id, 1, {
+      id,
+      expected_revision: 0,
+      counterparty_id: customer.id,
+      counterparty_role: "customer",
+      owner_employee_id: null,
+      status: "active",
+      starts_on: "2027-04-01",
+      ends_on: null,
+      change: { type: "concluded" },
+      pricing,
+    })
+    return (date: string, amount: number) =>
+      invoice([line(amount)], {
+        basis: {
+          type: "contract",
+          contract_id: id,
+          contract_revision: 1,
+          period: { starts_on: date, ends_on: date },
+        },
+      })
+  }
+  const fixed = await biller({ method: "fixed", currency: "JPY", amount_minor: 10000 })
+  const draft = fixed("2027-05-01", 6000)
+  expect((await send("invoices", draft)).status).toBe(200)
+  await issue(fixed("2027-04-01", 5000))
+  const conflict = await send("invoices", await issuing(draft))
+  expect(conflict.status).toBe(409)
+  expect(await conflict.text()).toContain("invoice_contract_amount_exceeded")
+  expect((await issue(fixed("2027-06-01", 5000))).status).toBe("issued")
+  const unit = await biller({ method: "unit", currency: "JPY", unit_minor: 1000, unit: "piece" })
+  expect((await send("invoices", unit("2027-04-01", 1000))).status).toBe(200)
+  const recurring = await biller({
+    method: "recurring",
+    currency: "JPY",
+    amount_minor: 2000,
+    interval: "monthly",
+  })
+  const second = recurring("2027-04-16", 1500)
+  expect((await send("invoices", second)).status).toBe(200)
+  await issue(recurring("2027-04-01", 1000))
+  const excess = await send("invoices", await issuing(second))
+  expect(excess.status).toBe(409)
+  expect(await excess.text()).toContain("invoice_contract_amount_exceeded")
+  expect((await issue(recurring("2027-04-16", 1000))).status).toBe("issued")
+  expect((await issue(recurring("2027-05-01", 2000))).status).toBe("issued")
+  const spans = recurring("2027-06-30", 1000)
+  expect(
+    (
+      await send("invoices", {
+        ...spans,
+        basis: { ...spans.basis, period: { starts_on: "2027-06-30", ends_on: "2027-07-01" } },
+      })
+    ).status,
+  ).toBe(409)
+  const currency = await biller({ method: "fixed", currency: "USD", amount_minor: 10000 })
+  for (const bad of [
+    currency("2027-04-01", 900),
+    unit("2027-04-01", 999),
+    recurring("2027-04-01", 2001),
+  ]) {
+    const mismatch = await send("invoices", bad)
+    expect(mismatch.status).toBe(409)
+    expect(await mismatch.text()).toContain("invoice_contract_price_mismatch")
+  }
 })
 
 test("締結前の契約からは請求書を作れず、締結した後も締結前の版は指せない", async () => {

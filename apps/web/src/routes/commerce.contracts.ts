@@ -1,3 +1,4 @@
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -22,9 +23,27 @@ const querySchema = catalogQuerySchema
       .string()
       .regex(/^\S{1,128}$/)
       .optional(),
+    concluded_from: z.iso.date().optional(),
+    concluded_to: z.iso.date().optional(),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
+    min_amount_minor: z.coerce.number().int().nonnegative().optional(),
+    max_amount_minor: z.coerce.number().int().nonnegative().optional(),
     due_from: z.iso.date().optional(),
     due_by: z.iso.date().optional(),
   })
+  .refine(
+    (query) =>
+      !query.concluded_from || !query.concluded_to || query.concluded_from <= query.concluded_to,
+  )
+  .refine(
+    (query) =>
+      (query.min_amount_minor === undefined && query.max_amount_minor === undefined) ||
+      (query.currency !== undefined &&
+        (query.min_amount_minor ?? 0) <= (query.max_amount_minor ?? Number.MAX_SAFE_INTEGER)),
+  )
   .refine((query) => !query.due_from || !query.due_by || query.due_from <= query.due_by)
 
 // @authorization permission - 在籍と契約台帳の参照権限を検査する
@@ -74,6 +93,12 @@ export const POST = factory.createHandlers(
     })
     const result = await recordContract.execute({
       ...command,
+      accountId: actor.accountId,
+      procedure: c.env.CONTRACT_APPROVAL_PROCEDURE,
+      submission: await readRequestSubmission(c, {
+        procedure: c.env.CONTRACT_APPROVAL_PROCEDURE,
+        number: command.application_number ?? null,
+      }),
       key: key.data,
       isCounterpartyActive:
         checksCounterparty &&

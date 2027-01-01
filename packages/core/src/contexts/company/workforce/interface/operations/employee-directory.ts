@@ -44,6 +44,11 @@ export class EmployeeDirectory {
   readonly exists = async (id: string, on?: CalendarDate) =>
     (await this.entries([id], on)).length === 1
 
+  readonly allExistOn = async (ids: readonly string[], on: CalendarDate) => {
+    const found = new Set<string>((await this.entries(ids, on)).map((entry) => entry.id))
+    return ids.every((id) => found.has(id))
+  }
+
   readonly allActiveOn = async (ids: readonly string[], on: CalendarDate) => {
     const active = await this.activeOn(ids, on)
     return ids.every((id) => active.has(id))

@@ -88,6 +88,10 @@ test("複数資料の閲覧条件を本文、検索、履歴と検証に適用�
   expect((await call(path, verify, undefined, undefined, undefined, outsider)).status).toBe(409)
   expect((await call(path, verify, undefined, undefined, undefined, reader)).status).toBe(200)
   const query = "subject=Support&search=Derived"
+  const bySource = `source_id=${draft.id}&verification=verified`
+  expect(await read(reader, bySource)).toMatchObject([{ id: summary.id }])
+  expect(await read(reader, `source_id=${draft.id}&verification=unchecked`)).toEqual([])
+  expect(await read(outsider, bySource)).toEqual([])
   expect(await read(reader, query)).toMatchObject([{ id: summary.id, verification: "verified" }])
   expect(await read(reader, query + "&as_of=2019-01-01")).toEqual([])
   expect(await read(outsider, query)).toEqual([])
@@ -104,6 +108,7 @@ test("複数資料の閲覧条件を本文、検索、履歴と検証に適用�
   expect((await call(path, revision)).status).toBe(200)
   expect((await call(path, publish(draft.id, 3))).status).toBe(200)
   expect(await read(reader, query)).toEqual([])
+  expect(await read(reader, bySource)).toEqual([])
   expect(await read(reader, history)).toEqual([])
   expect(await read(outsider, history)).toEqual([])
   expect(await read(person, query)).toEqual([])

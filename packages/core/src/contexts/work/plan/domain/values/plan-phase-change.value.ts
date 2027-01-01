@@ -13,6 +13,13 @@ type Props = Readonly<{
   starts_on: string
   ends_on: string
   depends_on?: string[] | undefined
+  dependency_rules?:
+    | {
+        phase_id: string
+        relation: "finish_start" | "start_start" | "finish_finish" | "start_finish"
+        lag_days: number
+      }[]
+    | undefined
   progress: "in_progress" | "not_started" | "done"
   action: "register" | "cancel" | "revise"
   reason: string
@@ -52,12 +59,22 @@ const schema = z
     starts_on: date,
     /** 予定の終了日。 */
     ends_on: date,
-    /** 前に終える工程。終了から開始への依存だけを持つ。 */
+    /** 先行工程。個別に指定しなければ終了から開始、待ち日数はゼロ。 */
     depends_on: z
       .array(id)
       .max(MAX_PLAN_DEPENDENCIES)
       .refine(unique, "duplicate dependency")
       .default([]),
+    dependency_rules: z
+      .array(
+        z.strictObject({
+          phase_id: id,
+          relation: z.enum(["finish_start", "start_start", "finish_finish", "start_finish"]),
+          lag_days: z.number().int().nonnegative().max(3652058),
+        }),
+      )
+      .max(MAX_PLAN_DEPENDENCIES)
+      .optional(),
     progress: z.enum(["not_started", "in_progress", "done"]),
     action: z.enum(["register", "revise", "cancel"]),
     reason: reason,
@@ -76,6 +93,7 @@ export class PlanPhaseChangeValue {
   readonly starts_on
   readonly ends_on
   readonly depends_on
+  readonly dependency_rules
   readonly progress
   readonly action
   readonly reason
@@ -94,6 +112,7 @@ export class PlanPhaseChangeValue {
     this.starts_on = value.starts_on
     this.ends_on = value.ends_on
     this.depends_on = value.depends_on
+    this.dependency_rules = value.dependency_rules
     this.progress = value.progress
     this.action = value.action
     this.reason = value.reason
@@ -120,13 +139,17 @@ export class PlanPhaseChangeValue {
       starts_on: string
       ends_on: string
       depends_on: readonly string[]
+      dependency_rules?: readonly { phase_id: string }[] | undefined
     }>,
   ) {
     return (
       value.starts_on <= value.ends_on &&
       (value.kind === "phase" || value.starts_on === value.ends_on) &&
       value.parent_id !== value.id &&
-      !value.depends_on.includes(value.id)
+      !value.depends_on.includes(value.id) &&
+      (!value.dependency_rules ||
+        (unique(value.dependency_rules.map((rule) => rule.phase_id)) &&
+          value.dependency_rules.every((rule) => value.depends_on.includes(rule.phase_id))))
     )
   }
 
@@ -143,6 +166,7 @@ export class PlanPhaseChangeValue {
       this.starts_on === other.starts_on &&
       this.ends_on === other.ends_on &&
       sameJson(this.depends_on, other.depends_on) &&
+      sameJson(this.dependency_rules ?? [], other.dependency_rules ?? []) &&
       this.progress === other.progress
     )
   }

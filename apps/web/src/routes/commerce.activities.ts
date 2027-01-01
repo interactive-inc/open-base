@@ -57,7 +57,7 @@ export const POST = factory.createHandlers(
       isOwnerActive:
         command.owner_employee_id !== null &&
         (await c.var.employees.allActiveOn([command.owner_employee_id], today)),
-      areReferencesKnown: await areActivityReferencesKnown(c, actor, command.references),
+      areReferencesKnown: await areActivityReferencesKnown(c, actor, context, command.references),
       cancelledOpportunityIds: await new ReadCancelledOpportunityIds(context).execute({
         ids: command.references
           .filter((reference) => reference.type === "opportunity")

@@ -94,12 +94,13 @@ export function registerPrivacyTools(server: McpServer) {
   )
   server.tool(
     "compliance_privacy_provision_records",
-    "List records of personal data provided to or received from third parties: counterparty, representative, country, people concerned, data items, legal basis, recording method (each, bulk, or substituted by a contract with its reference), first and last dates, the provider's acquisition for receipts, and the retention date. High risk. Filter by person, employee, counterparty organization or direction; reads record the IDs and revisions in the audit.",
+    "List records of personal data provided to or received from third parties: counterparty, representative, country, people concerned, data items, legal basis, recording method (each, bulk, or substituted by a contract with its reference), first and last dates, the provider's acquisition for receipts, and the retention date. High risk. Filter by person, employee, counterparty organization, direction or retention_ended_before (exclusive); reads record the IDs and revisions in the audit.",
     {
       ...page,
       person_id: z.uuid().lowercase().optional(),
       employee_id: z.uuid().lowercase().optional(),
       organization_id: z.uuid().lowercase().optional(),
+      retention_ended_before: z.iso.date().optional(),
       direction: z.enum(["provided", "received"]).optional(),
     },
     toolAnnotations.readOnly,

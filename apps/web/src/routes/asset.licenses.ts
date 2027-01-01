@@ -1,3 +1,4 @@
+import { ReadLicenses } from "@open-base/core/asset/license/interface/queries/read-licenses"
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
@@ -11,6 +12,7 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { licenseInputSchema } from "@/api/http/asset/license-input"
 import { RecordLicense } from "@open-base/core/asset/license/application/record-license"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
 import { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
 
@@ -20,8 +22,11 @@ export const GET = factory.createHandlers(
   zValidator(
     "query",
     catalogQuerySchema
-      .safeExtend({ renews_by: z.iso.date().optional() })
-      .refine((query) => !query.history || query.renews_by === undefined),
+      .safeExtend({ renews_by: z.iso.date().optional(), review_on: z.iso.date().optional() })
+      .refine(
+        (query) =>
+          !query.history || (query.renews_by === undefined && query.review_on === undefined),
+      ),
   ),
   async (c) => {
     const actor = await c.var.requireEmployedActor("license:read")
@@ -29,17 +34,14 @@ export const GET = factory.createHandlers(
 
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const licenseRepository = new LicenseRepository(context)
-    const rows = await licenseRepository.list(query)
-    const licenseAssignmentRepository = new LicenseAssignmentRepository(context)
-    const assigned = await licenseAssignmentRepository.countActive(
-      query.history ? [] : rows.map((row) => row.id),
-    )
-    /** 割当の数は今の数なので、過去の版には付けない。 */
-    const data = rows.map((row) => ({
-      ...row,
-      assigned: query.history ? null : (assigned.get(row.id) ?? 0),
-    }))
+    if (query.review_on !== undefined && !CalendarDateValue.isValid(query.review_on)) {
+      throw new HTTPException(400, { message: "invalid_review_on" })
+    }
+    const data = await new ReadLicenses(context).execute({
+      query,
+      reviewOn: query.review_on,
+      activeOn: (ids, on) => c.var.employees.activeOn(ids, CalendarDateValue.restore(on)),
+    })
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,

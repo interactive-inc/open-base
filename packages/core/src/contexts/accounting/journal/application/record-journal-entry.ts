@@ -65,6 +65,7 @@ type Props = Readonly<{
   /** 下書きと訂正の版で取引先を指すとき、取引先の名称と版が最新か。 */
   isCounterpartyCurrent: boolean
   organizationActive?: boolean | undefined
+  sourceGuard?: Parameters<JournalEntryRepository["save"]>[2]
 }>
 
 /** 仕訳の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。 */
@@ -161,6 +162,6 @@ export class RecordJournalEntry {
       return new ConflictError("journal_counterparty_outdated")
     }
 
-    return this.deps.journalEntryRepository.save(entry, props.key)
+    return this.deps.journalEntryRepository.save(entry, props.key, props.sourceGuard)
   }
 }

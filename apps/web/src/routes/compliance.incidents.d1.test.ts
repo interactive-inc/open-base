@@ -208,6 +208,37 @@ test("参照の権限が無ければ書き込みの権限があっても拒否�
   ).toEqual({ status: 403, message: "permission_required" })
 })
 
+test("追加の閉庁日は確報だけに適用し、詳細・一覧・通知が同じ日を示す", async () => {
+  const { ok, register, employeeId } = await setup(everything, {
+    INCIDENT_CLOSED_DATES: "2025-04-15, 2025-05-12,2025-05-13",
+    INCIDENT_GDPR_APPLIES: "true",
+  })
+  const incident = await register({ assignee_employee_id: employeeId })
+  const detail = await ok(`${root}/${incident.id}`)
+  expect(detail).toMatchObject({
+    deadlines: {
+      final: {
+        statutory_on: "2025-05-11",
+        due_on: "2025-05-14",
+        additional_closed_dates: ["2025-05-12", "2025-05-13"],
+      },
+      gdpr: { due_on: "2025-04-15" },
+      preliminary: { from_on: "2025-04-15" },
+    },
+  })
+  expect(await ok(deadlines)).toMatchObject({
+    data: [{ deadlines: { final: { due_on: "2025-05-14" } } }],
+  })
+  expect(await ok(`${root}/${incident.id}/reminders`, { deadline: "final" })).toMatchObject({
+    due_on: "2025-05-14",
+  })
+  const broken = await setup(everything, { INCIDENT_CLOSED_DATES: "2025-02-30" })
+  expect(await broken.failure(deadlines)).toEqual({
+    status: 503,
+    message: "incident_closed_dates_invalid",
+  })
+})
+
 test("期限は発見した日時から判定の前でも求め、規則の版と出典を示し、送った記録で満たす", async () => {
   const { ok, register, reportOf, send } = await setup()
   const incident = await register()

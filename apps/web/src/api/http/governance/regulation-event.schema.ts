@@ -1,3 +1,4 @@
+import { regulationDocumentSchema } from "@/api/http/governance/regulation-document.schema"
 import { z } from "zod"
 
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
@@ -10,11 +11,24 @@ export const regulationEventCommandSchema = z.discriminatedUnion("kind", [
     revision,
     occurred_on: date,
     method: z.enum(["posting", "delivery", "electronic"]),
+    target_employee_ids: z
+      .array(z.string().regex(/^\S{1,128}$/))
+      .min(1)
+      .max(1000)
+      .refine((items) => new Set(items).size === items.length, "duplicate")
+      .optional(),
     note: note.nullable(),
   }),
-  z.strictObject({ kind: z.literal("filed"), revision, occurred_on: date, note: note.nullable() }),
+  z.strictObject({
+    kind: z.literal("filed"),
+    document: regulationDocumentSchema.optional(),
+    revision,
+    occurred_on: date,
+    note: note.nullable(),
+  }),
   z.strictObject({
     kind: z.literal("consulted"),
+    document: regulationDocumentSchema.optional(),
     revision,
     occurred_on: date,
     note: note.nullable(),

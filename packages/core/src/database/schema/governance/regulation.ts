@@ -45,6 +45,8 @@ export const regulationEvents = sqliteTable(
     kind: text("kind").notNull(),
     occurredOn: text("occurred_on").notNull(),
     method: text("method"),
+    targetEmployeeIdsJson: text("target_employee_ids_json"),
+    documentJson: text("document_json"),
     note: text("note"),
     employeeId: text("employee_id"),
     retractsId: text("retracts_id").references((): AnySQLiteColumn => regulationEvents.id, {

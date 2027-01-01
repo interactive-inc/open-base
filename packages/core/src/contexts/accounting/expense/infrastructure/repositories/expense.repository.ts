@@ -14,6 +14,7 @@ import { ExpenseTaxingValue } from "@open-base/core/accounting/expense/domain/va
 import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
 import type { ExpenseJournal } from "@open-base/core/accounting/expense/domain/services/expense-journal.service"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: expenses, target: "expense" }
@@ -277,6 +278,17 @@ export class ExpenseRepository {
     return row ? this.parse(row) : null
   }
 
+  private totalFromPayee(counterpartyId: string, from: string, to: string, excluding: string) {
+    return sql`SELECT coalesce(sum(json_extract(current.snapshot_json, '$.total_minor')), 0) AS total
+        FROM ${expenses} current
+        WHERE json_extract(current.snapshot_json, '$.payee.counterparty.id') = ${counterpartyId}
+          AND json_extract(current.snapshot_json, '$.spent_on') >= ${from}
+          AND json_extract(current.snapshot_json, '$.spent_on') <= ${to}
+          AND json_extract(current.snapshot_json, '$.status') NOT IN ('voided', 'discarded')
+          AND current.record_id != ${excluding}
+          AND current.revision = (SELECT max(other.revision) FROM ${expenses} other WHERE other.record_id = current.record_id)`
+  }
+
   /**
    * 課税期間の初日から支払った日までに、同じ取引先へ立て替えた他の経費の税込の合計。取り下げた経費と
    * 取り消した経費は数えない。登録の無い相手からの仕入の上限を数えるのに使う。
@@ -284,14 +296,7 @@ export class ExpenseRepository {
   async priorFromPayee(counterpartyId: string, from: string, to: string, excluding: string) {
     const statement = toD1Statement(
       this.c.env.DB,
-      sql`SELECT coalesce(sum(json_extract(current.snapshot_json, '$.total_minor')), 0) AS total
-        FROM ${expenses} current
-        WHERE json_extract(current.snapshot_json, '$.payee.counterparty.id') = ${counterpartyId}
-          AND json_extract(current.snapshot_json, '$.spent_on') >= ${from}
-          AND json_extract(current.snapshot_json, '$.spent_on') <= ${to}
-          AND json_extract(current.snapshot_json, '$.status') NOT IN ('voided', 'discarded')
-          AND current.record_id != ${excluding}
-          AND current.revision = (SELECT max(other.revision) FROM ${expenses} other WHERE other.record_id = current.record_id)`,
+      this.totalFromPayee(counterpartyId, from, to, excluding),
     )
 
     const result = (
@@ -312,7 +317,7 @@ export class ExpenseRepository {
   async save(
     entity: ExpenseEntity,
     key: string,
-    journal: ReturnType<ExpenseJournal["expense" | "reimbursement"]> | null,
+    journal: ReturnType<ExpenseJournal["expense" | "reimbursement" | "reversal"]> | null,
   ) {
     const evidence = await new ExpenseEvidenceAdapter(this.c).prepare(entity, journal !== null)
 
@@ -324,7 +329,13 @@ export class ExpenseRepository {
     const access = this.c.var.revisions.access
     const write = { destination: storage, key }
     const command = this.toRow(entity)
-    const prepared = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
+
+    const prepared =
+      journal && "reverses" in journal
+        ? await new JournalDrafts(this.c).prepareReversal({ ...journal, guardUnposted: true }, key)
+        : journal
+          ? await new JournalDrafts(this.c).prepare(journal, key)
+          : null
 
     if (prepared instanceof ApplicationError) {
       return (
@@ -337,10 +348,18 @@ export class ExpenseRepository {
     }
 
     const revision = prepareRevision(db, access, { ...write, command })
+    const period = entity.version.isDraft ? entity.taxing.tax_period : null
+    const supplier = entity.version.payee.counterparty
+
+    const cap =
+      period && supplier
+        ? this.totalFromPayee(supplier.id, period.starts_on, entity.version.spent_on, entity.id)
+        : null
 
     try {
       await db.batch([
         ...access.guards,
+        ...(period && cap ? [batchGuard(db, sql`(${cap})=${period.prior_inclusive_minor}`)] : []),
         ...evidence,
         revision.insert,
         ...revision.audit,
@@ -360,10 +379,29 @@ export class ExpenseRepository {
       }
 
       const message = error instanceof Error ? error.message : ""
+
+      if (journal && "reverses" in journal && journal.reverses && /malformed JSON/i.test(message)) {
+        return new ConflictError("journal_source_changed", undefined, { cause: error })
+      }
+
       const failure = TRIGGER_FAILURES.find((code) => message.includes(code))
 
       if (failure) {
         return new ConflictError(failure, undefined, { cause: error })
+      }
+
+      if (
+        period &&
+        supplier &&
+        /malformed JSON/i.test(message) &&
+        (await this.priorFromPayee(
+          supplier.id,
+          period.starts_on,
+          entity.version.spent_on,
+          entity.id,
+        )) !== period.prior_inclusive_minor
+      ) {
+        return new ConflictError("expense_tax_period_conflict", undefined, { cause: error })
       }
 
       if (evidence.length && /malformed JSON|integer overflow/i.test(message)) {

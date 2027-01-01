@@ -30,12 +30,28 @@ const rowSchema = z.strictObject({
     z.strictObject({ type: z.literal("all") }),
     z.strictObject({
       type: z.literal("organization_units"),
+      position_titles: z
+        .array(z.string().trim().min(1).max(200))
+        .min(1)
+        .max(20)
+        .refine((titles) => new Set(titles).size === titles.length, "duplicate title")
+        .optional(),
       organization_unit_ids: z.array(z.string()),
     }),
     z.strictObject({ type: z.literal("employees"), employee_ids: z.array(z.string()) }),
   ]),
   ends_on: z.string(),
   requires_acknowledgment: z.boolean(),
+  reminder_policy: z
+    .strictObject({
+      max_count: z.number().int().nonnegative().optional(),
+      min_interval_minutes: z.number().int().positive().optional(),
+    })
+    .refine(
+      (policy) => policy.max_count !== undefined || policy.min_interval_minutes !== undefined,
+      "missing reminder limit",
+    )
+    .optional(),
   change: z.strictObject({
     type: z.enum(["drafted", "revised", "published", "amended", "withdrawn"]),
   }),
@@ -97,6 +113,7 @@ export class AnnouncementRepository {
       const content = omitKeys(row, [
         "recipients",
         "audience",
+        "reminder_policy",
         "reason",
         "change",
         "actor_account_id",
@@ -114,6 +131,7 @@ export class AnnouncementRepository {
         ? {
             ...content,
             audience: row.audience,
+            reminder_policy: row.reminder_policy,
             reason: row.reason,
             change: row.change,
             actor_account_id: row.actor_account_id,
@@ -266,6 +284,7 @@ export class AnnouncementRepository {
       audience: announcement.version.audience,
       ends_on: announcement.version.ends_on,
       requires_acknowledgment: announcement.version.requires_acknowledgment,
+      reminder_policy: announcement.version.reminder_policy,
       change: announcement.version.change,
       status: announcement.status,
       published_on: announcement.publishedOn,

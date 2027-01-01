@@ -5,6 +5,7 @@ import { CompanyChangeRepository } from "@open-base/core/company/change/infrastr
 import { CreateOfficerTerms } from "@open-base/core/company/change/application/create-officer-terms"
 import { UpdateOfficerTerms } from "@open-base/core/company/change/application/update-officer-terms"
 import { DeleteOfficerTerms } from "@open-base/core/company/change/application/delete-officer-terms"
+import { OfficerTermValue } from "@open-base/core/company/officer/domain/values/officer-term.value"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
 import {
@@ -63,6 +64,7 @@ export const GET = companyFactory.createHandlers(
     z.object({
       id: z.union([identifier, z.array(identifier).max(100)]).optional(),
       kind: officerKind.optional(),
+      scheduled_end_by: date.optional(),
       organization_revision: z
         .string()
         .regex(/^(0|[1-9]\d*)$/)
@@ -126,10 +128,12 @@ export const GET = companyFactory.createHandlers(
       {
         organizationId,
         organizationRevision: result.organizationRevision,
-        resources:
-          query.kind === undefined
-            ? result.resources
-            : result.resources.filter((resource) => resource.attributes.kind === query.kind),
+        resources: result.resources.filter(
+          (resource) =>
+            (query.kind === undefined || resource.attributes.kind === query.kind) &&
+            (query.scheduled_end_by === undefined ||
+              OfficerTermValue.scheduledEndBy(resource, query.scheduled_end_by)),
+        ),
       },
       200,
     )

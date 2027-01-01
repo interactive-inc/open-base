@@ -1,3 +1,4 @@
+import { ReadTaxGroupTotals } from "@open-base/core/accounting/tax/interface/queries/read-tax-group-totals"
 import { FinancialStatementsService } from "@open-base/core/accounting/journal/domain/services/financial-statements.service"
 import {
   ApplicationError,
@@ -32,6 +33,8 @@ type JournalLedgerQuery = Readonly<{
 type JournalTrialBalanceQuery = Readonly<{
   from: string
   to: string
+  tax_groups?: "1" | undefined
+  organization_id?: string | undefined
   statements?: "1" | undefined
   transfer_to?: string | undefined
 }>
@@ -188,6 +191,14 @@ export class JournalBookAdapter {
    * 期間の試算表。科目ごとに期首の残高、期間の借方と貸方、期末の残高を返す。指定があれば同じ時点の計算書と振替案も返す。
    */
   async trialBalance(query: JournalTrialBalanceQuery) {
+    if (query.organization_id && query.transfer_to) {
+      return new ConflictError("journal_transfer_requires_company")
+    }
+
+    const organization = query.organization_id
+      ? sql`AND json_extract(e.snapshot_json, '$.organization_id') = ${query.organization_id}`
+      : sql``
+
     const reporting = Boolean(query.statements || query.transfer_to)
 
     const batch2 = await this.c.env.DB.batch([
@@ -200,8 +211,8 @@ export class JournalBookAdapter {
             CAST(coalesce(sum(CASE WHEN l.entry_date >= ${query.from} AND l.side = 'credit' THEN l.amount_minor END), 0) AS TEXT) AS credit
           ${reporting ? sql`, CAST(coalesce(sum(CASE WHEN l.entry_date >= ${query.from} AND json_type(e.snapshot_json,'$.fiscal_transfer') IS NULL THEN ${JournalBookAdapter.signed} END),0) AS TEXT) AS movement` : sql``}
           FROM ${lines} l
-          ${reporting ? sql`JOIN ${postings} p ON p.entry_id=l.entry_id JOIN ${entries} e ON e.record_id=p.entry_id AND e.revision=p.revision` : sql``}
-          WHERE l.entry_date <= ${query.to}
+          ${reporting || query.organization_id ? sql`JOIN ${postings} p ON p.entry_id=l.entry_id JOIN ${entries} e ON e.record_id=p.entry_id AND e.revision=p.revision` : sql``}
+          WHERE l.entry_date <= ${query.to} ${organization}
           GROUP BY l.journal_account_code ORDER BY l.journal_account_code`,
       ),
       ...(query.transfer_to
@@ -212,8 +223,17 @@ export class JournalBookAdapter {
             ),
           ]
         : []),
+      ...(query.tax_groups ? [this.taxGroups(query, organization)] : []),
       ...this.c.var.revisions.access.guards,
     ])
+
+    const groups = query.tax_groups
+      ? new ReadTaxGroupTotals(this.c).totals(batch2[query.transfer_to ? 3 : 2]?.results ?? [])
+      : null
+
+    if (groups instanceof ApplicationError) {
+      return groups
+    }
 
     const chart = batch2[0]
     const sums = batch2[1]
@@ -336,12 +356,27 @@ export class JournalBookAdapter {
     return {
       from: query.from,
       to: query.to,
+      ...(groups ? { tax_groups: groups } : {}),
+      ...(query.organization_id ? { organization_id: query.organization_id } : {}),
       accounts: listed.map((source) => omitKeys(source, ["id", "revision", "movement"])),
       ...(statements ? { statements } : {}),
       debit_minor: debit,
       credit_minor: credit,
       balanced: net === 0n && debitTotal === creditTotal,
     }
+  }
+
+  /** 計上日の範囲で集計する。取消は元の計上の版と貸借、税率別の端数処理を維持し、取消日に差し引く。 */
+  private taxGroups(query: JournalTrialBalanceQuery, organization: SQL) {
+    return new ReadTaxGroupTotals(this.c).statement(sql`
+        SELECT sides.name AS side, g.value AS part, CASE WHEN p.reverses_entry_id IS NULL THEN 1 ELSE -1 END AS sign
+        FROM ${postings} p
+        JOIN ${postings} source ON source.entry_id = coalesce(p.reverses_entry_id, p.entry_id)
+        JOIN ${entries} e ON e.record_id = source.entry_id AND e.revision = source.revision
+        CROSS JOIN (SELECT 'debit' AS name UNION ALL SELECT 'credit') sides
+        JOIN json_each(e.snapshot_json, '$.tax_result.' || sides.name || '.groups') g
+        WHERE p.entry_date BETWEEN ${query.from} AND ${query.to} ${organization}
+      `)
   }
 
   /** 勘定科目ごとの、取り消したものも含む最新の版。 */

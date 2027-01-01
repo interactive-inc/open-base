@@ -1,6 +1,7 @@
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
+import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireWhistleblowingHandler } from "@/api/http/compliance/require-whistleblowing-handler"
@@ -28,15 +29,30 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (c) => {
     const actor = await requireWhistleblowingHandler(c, "listed")
+    const days = z
+      .string()
+      .regex(/^[1-9][0-9]{0,4}$/u)
+      .transform(Number)
+      .optional()
+      .safeParse(c.env.WHISTLEBLOWING_RETENTION_REVIEW_DAYS)
+    if (!days.success) {
+      throw new HTTPException(503, { message: "whistleblowing_retention_configuration_invalid" })
+    }
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
     const whistleblowingReportRevisionRepository = new WhistleblowingReportRevisionRepository(
       context,
     )
-    const data = await whistleblowingReportRevisionRepository.list(query, {
-      ...actor.handler,
-      contents: actor.contents,
-    })
+    const data = await whistleblowingReportRevisionRepository.list(
+      query,
+      {
+        ...actor.handler,
+        contents: actor.contents,
+      },
+      days.data === undefined
+        ? undefined
+        : { days: days.data, businessDateOf: c.var.businessDateOf },
+    )
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,

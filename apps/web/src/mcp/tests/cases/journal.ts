@@ -96,10 +96,10 @@ export const journalCases: ToolCase[] = [
   },
   {
     tool: "journal_trial_balance",
-    args: { from: "2027-04-01", to: "2027-04-30" },
+    args: { from: "2027-04-01", to: "2027-04-30", tax_groups: "1", organization_id: entry.id },
     method: "GET",
     path: "/accounting/journals/trial-balances",
-    query: { from: "2027-04-01", to: "2027-04-30" },
+    query: { from: "2027-04-01", to: "2027-04-30", tax_groups: "1", organization_id: entry.id },
   },
   {
     tool: "journal_period_records",

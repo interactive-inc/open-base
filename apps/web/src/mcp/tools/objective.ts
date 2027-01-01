@@ -67,11 +67,12 @@ export function registerObjectiveTools(server: McpServer) {
   )
   server.tool(
     "objective_measurement_records",
-    "List measured values of indicators of objectives the caller may see. Each version shows who recorded it, its evidence and source, and the indicator definition at the revision it was recorded against. Filter by objective_id or indicator_id, and by measured date with from and to.",
+    "List measured values of indicators of objectives the caller may see. Each version shows who recorded it, its evidence and source, and the indicator definition at the revision it was recorded against. Filter by objective_id or indicator_id, and by measured date with from and to. With summary=true, pass only indicator_id and optional date bounds to aggregate current non-void values by definition revision, with sum, average and percentages of target.",
     {
       ...page,
       objective_id: z.uuid().lowercase().optional(),
       indicator_id: z.uuid().lowercase().optional(),
+      summary: z.literal(true).optional(),
       from: z.iso.date().optional(),
       to: z.iso.date().optional(),
     },

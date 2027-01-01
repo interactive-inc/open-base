@@ -98,7 +98,7 @@ const dependencies: Record<string, readonly string[]> = {
   "commerce/opportunity": [],
   "commerce/quotation": ["external/counterparty", "catalog/offering", "commerce/opportunity"],
   "commerce/order": ["system/workflow", "commerce/quotation"],
-  "commerce/contract": ["system/attachment"],
+  "commerce/contract": ["system/attachment", "system/workflow"],
   "commerce/activity": [],
   "commerce/purchase": ["system/workflow"],
   "commerce/signature": ["system/attachment"],
@@ -167,7 +167,7 @@ const dependencies: Record<string, readonly string[]> = {
   "attendance/schedule": ["system/workflow"],
   "attendance/shift": ["system/workflow"],
   "talent/recognition": [],
-  "talent/recruitment": ["system/workflow"],
+  "talent/recruitment": ["system/attachment", "system/workflow"],
   "work/task": ["system/identity", "system/workflow", "system/attachment"],
   "work/routine": ["system/authorization", "system/identity"],
   "governance/regulation": [

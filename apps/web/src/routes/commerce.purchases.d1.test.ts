@@ -740,3 +740,71 @@ test("宛先は人物の台帳を読める人だけが入れ、読めない人�
     error: "person_referenced",
   })
 })
+
+test("分納は明細ごとの未検収数量と期限を持ち、超過受領と検収の重複を拒否する", async () => {
+  const { subjectOf, call, fixture } = await setup()
+  expect((await call("external/counterparties", await subjectOf(supplier))).status).toBe(200)
+  const { submit, approve } = await prepareReview(fixture, call, "purchase_review")
+  const req = { ...request, lines: [{ ...request.lines[0]!, quantity: 5, unit_minor: 100000 }] }
+  expect((await call(path, req)).status).toBe(200)
+  const [pending] = await listed(call, "?id=" + req.id)
+  const application = await submit(pending!.approval_payload!)
+  await approve(application, 1)
+  await approve(application, 2)
+  const order = {
+    ...req,
+    expected_revision: 1,
+    notice: {
+      ...notice,
+      delivery_place: null,
+      pending: [{ item: "delivery_place", reason: "To confirm", scheduled_on: "2026-06-04" }],
+    },
+    status: "ordered",
+    change: { type: "ordered", application_number: application.id },
+  }
+  expect((await call(path, order, undefined, undefined, procedure)).status).toBe(200)
+  expect(await listed(call, "?pending_by=2026-06-03")).toEqual([])
+  expect(await listed(call, "?pending_by=2026-06-04")).toHaveLength(1)
+  const receipt = { received_on: "2026-06-10", note: null, quantities: [2] }
+  const received = {
+    ...order,
+    expected_revision: 2,
+    status: "received",
+    receipts: [receipt],
+    change: { type: "received" },
+  }
+  expect((await call(path, received)).status).toBe(200)
+  expect(await listed(call, "?inspection_by=2026-07-10")).toHaveLength(1)
+  const inspection = { inspected_on: "2026-06-11", result: "accepted", note: null }
+  const first = {
+    ...received,
+    expected_revision: 3,
+    inspections: [inspection],
+    change: { type: "inspected" },
+  }
+  expect((await call(path, { ...first, status: "accepted" })).status).toBe(400)
+  expect((await call(path, first)).status).toBe(200)
+  expect(await listed(call, "?inspection_by=2026-07-10")).toEqual([])
+  expect(await listed(call, "?id=" + req.id)).toMatchObject([
+    { remaining_acceptance_quantities: [3] },
+  ])
+  const next = (quantity: number) => ({
+    ...first,
+    expected_revision: 4,
+    receipts: [receipt, { ...receipt, received_on: "2026-06-15", quantities: [quantity] }],
+    change: { type: "received" },
+  })
+  expect((await call(path, next(4))).status).toBe(400)
+  expect((await call(path, next(3))).status).toBe(200)
+  const accepted = {
+    ...next(3),
+    expected_revision: 5,
+    status: "accepted",
+    inspections: [inspection, { ...inspection, inspected_on: "2026-06-16" }],
+    change: { type: "inspected" },
+  }
+  expect((await call(path, accepted)).status).toBe(200)
+  expect(await listed(call, "?id=" + req.id)).toMatchObject([
+    { remaining_acceptance_quantities: [0], status: "accepted" },
+  ])
+})

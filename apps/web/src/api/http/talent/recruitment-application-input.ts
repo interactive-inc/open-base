@@ -76,6 +76,20 @@ export const recruitmentApplicationInputSchema = z
     posting_id: z.uuid().lowercase(),
     posting_revision: z.number().int().min(1).max(2147483647),
     candidate_id: z.uuid().lowercase(),
+    documents: z
+      .array(
+        z.strictObject({
+          attachment_id: z.uuid().lowercase(),
+          sha256: z.string().regex(/^[a-f0-9]{64}$/),
+        }),
+      )
+      .min(1)
+      .max(10)
+      .refine(
+        (items) => new Set(items.map((item) => item.attachment_id)).size === items.length,
+        "duplicate document",
+      )
+      .optional(),
     candidate: candidateSchema,
     applied_on: date,
     stage: z.string().trim().min(1).max(100),

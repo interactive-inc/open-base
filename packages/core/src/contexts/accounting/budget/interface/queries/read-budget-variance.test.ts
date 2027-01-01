@@ -119,3 +119,37 @@ test("無い予算と未確定の版は実績を読まず、組織の予算は�
   expect([...missing.reads, ...unconfirmed.reads, ...chosenDraft.reads]).toEqual([])
   expect(unit.reads).toMatchObject([{ organizationId: unitId }])
 })
+
+test("親から孫までの所属だけを集計し、循環や親の不在を拒否する", async () => {
+  const confirmed = confirmedOf(
+    openOf(draftOf({ scope: { kind: "organization", organization_id: unitId } })),
+  )
+  const scenario = fake(confirmed, confirmed)
+  const branch = (organizationUnitId: string, parentOrganizationUnitId: string | null) => ({
+    organizationUnitId,
+    parentOrganizationUnitId,
+  })
+  const execute = (units: ReturnType<typeof branch>[]) =>
+    scenario.query.execute({
+      asOf,
+      id: confirmed.id,
+      revision: undefined,
+      tree: { on: "2027-04-10", revision: 2, units },
+    })
+  await execute([
+    branch("B", "A"),
+    branch("A", unitId),
+    branch(unitId, null),
+    branch("Other", null),
+  ])
+  expect(scenario.reads).toMatchObject([
+    { organizationId: unitId, organizationIds: [unitId, "A", "B"] },
+  ])
+  expect(await execute([branch(unitId, "A"), branch("A", unitId)])).toMatchObject({
+    code: "budget_organization_unavailable",
+  })
+  expect(await execute([branch("B", null)])).toMatchObject({
+    code: "budget_organization_unavailable",
+  })
+  expect(scenario.reads).toHaveLength(1)
+})

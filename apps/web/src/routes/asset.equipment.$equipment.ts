@@ -1,3 +1,4 @@
+import { CheckEquipmentRelease } from "@open-base/core/accounting/fixed-asset/interface/queries/check-equipment-release"
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { IsFacilityReferencedByBookings } from "@open-base/core/asset/booking/interface/queries/is-facility-referenced-by-bookings"
@@ -15,7 +16,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と備品台帳の変更権限を検査し、備品か施設を読んだ最新の版で全ての版ごと消す。予約のどれかの版が施設を指しているか、ファイルが付いていれば断る
+// @authorization permission - 在籍と備品台帳の変更権限を検査し、備品か施設を読んだ最新の版で全ての版ごと消す。予約か固定資産のどれかの版が指しているか、ファイルが付いていれば断る
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -30,10 +31,14 @@ export const DELETE = factory.createHandlers(
     const deleteAsset = new DeleteAsset(context, {
       assetRepository,
     })
+    const checkEquipmentRelease = new CheckEquipmentRelease(context)
+    const release = await checkEquipmentRelease.execute({ id })
     const result = await deleteAsset.execute({
+      fixedAssetGuard: release.guard,
       id,
       expected_revision,
       isReferenced:
+        release.referenced ||
         (await new IsFacilityReferencedByBookings(context).execute({ facilityId: id })) ||
         (await new IsReferencedByFiles(context).execute({ type: "equipment", id })),
     })

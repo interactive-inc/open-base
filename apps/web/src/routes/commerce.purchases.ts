@@ -25,8 +25,18 @@ export const GET = factory.createHandlers(
   zValidator(
     "query",
     catalogQuerySchema
-      .safeExtend({ due_by: z.iso.date().optional() })
-      .refine((query) => !query.history || query.due_by === undefined),
+      .safeExtend({
+        due_by: z.iso.date().optional(),
+        pending_by: z.iso.date().optional(),
+        inspection_by: z.iso.date().optional(),
+      })
+      .refine(
+        (query) =>
+          !query.history ||
+          (query.due_by === undefined &&
+            query.pending_by === undefined &&
+            query.inspection_by === undefined),
+      ),
   ),
   async (c) => {
     const actor = await c.var.requireEmployedActor("purchase:read")

@@ -28,13 +28,13 @@ const range = {
   limit: z.number().int().min(1).max(100).optional(),
 }
 
-/** 株主総会と取締役会。会議、議題の結果、議事録と署名、決議の省略、定款の定め、閲覧と謄写の請求。 */
+/** 株主総会、取締役会、監査役会。会議、議題の結果、議事録と署名、決議の省略、定款の定め、閲覧と謄写の請求。 */
 export function registerResolutionTools(server: McpServer) {
   const post = (target: string, idempotencyKey: string, json: unknown) =>
     apiRequest(target, { method: "POST", json, idempotencyKey })
   server.tool(
     "resolution_meetings",
-    "List the latest version of shareholders' meetings and board meetings with date, place or online method, chair, attendees with their frozen officer term or register versions (kind, outside flag, representative director term) and agenda. Filter by body and status. Reads record the IDs and revisions in the audit.",
+    "List the latest version of shareholders' meetings, board meetings and audit board meetings with date, place or online method, chair, attendees with their frozen officer term or register versions (kind, outside flag, representative director term) and agenda. Filter by body and status. Reads record the IDs and revisions in the audit.",
     {
       body: meetingBodySchema.optional(),
       status: meetingStatusSchema.optional(),
@@ -45,7 +45,7 @@ export function registerResolutionTools(server: McpServer) {
   )
   server.tool(
     "resolution_meeting_detail",
-    "Read one meeting: every version, the result versions per agenda item, the minutes versions, signature records, the last day to keep the minutes at the head office and branches, and the directors and auditors who still lack a verified signature on the current draft. Reads record the IDs and revisions in the audit.",
+    "Read one meeting: every version, the result versions per agenda item, the minutes versions, signature records, the last day to keep the minutes at the head office and branches, and the directors and auditors who still lack a verified signature on the current draft. Recorded audit board votes are compared with the number of auditors frozen on the referenced meeting version. Validity is never judged. Reads record the IDs and revisions in the audit.",
     { meeting_id: z.uuid().lowercase() },
     toolAnnotations.readOnly,
     async ({ meeting_id }) =>
@@ -53,7 +53,7 @@ export function registerResolutionTools(server: McpServer) {
   )
   server.tool(
     "resolution_meeting_save",
-    "Record a shareholders' or board meeting or a new version only with explicit user intent: body (fixed), date and times, place or online method, chair, attendees and agenda, and status scheduled, held or cancelled. Directors, auditors and accounting advisors point to Company officer terms (officer_id; outside directors and auditors need not be employees) and shareholders to register entries; their versions on the meeting date are frozen with the officer kind and outside flag. A representative director attends on their director term. One person attends once: on a re-election day do not list both the ending and the new term. Shareholder attendees need the shareholder register feature and its read permission. Cancelled meetings take no versions and held meetings never go back. Notice, quorum and validity are not judged. Retry with the same body and key.",
+    "Record a shareholders', board or audit board meeting or a new version only with explicit user intent: body (fixed), date and times, place or online method, chair, attendees and agenda, and status scheduled, held or cancelled. Directors, auditors and accounting advisors point to Company officer terms (officer_id; outside directors and auditors need not be employees) and shareholders to register entries; their versions on the meeting date are frozen with the officer kind and outside flag. A representative director attends on their director term. One person attends once: on a re-election day do not list both the ending and the new term. Shareholder attendees need the shareholder register feature and its read permission. Cancelled meetings take no versions and held meetings never go back. Notice, quorum and validity are not judged. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: meetingInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -75,7 +75,7 @@ export function registerResolutionTools(server: McpServer) {
   )
   server.tool(
     "resolution_minutes_save",
-    "Record a minutes version for a held meeting only with explicit user intent. Drafts may change freely. Confirming repeats the latest draft unchanged, needs a result for every agenda item, and for a board meeting a verified signature record of every attending director and auditor on that draft; a person confirms in their own session and agents are refused (high risk). Confirmed minutes never change: correct them with a new draft carrying a correction reason. Retry with the same body and key.",
+    "Record a minutes version for a held meeting only with explicit user intent. Drafts may change freely. Confirming repeats the latest draft unchanged, needs a result for every agenda item, and for a board meeting a verified signature record of every attending director and auditor on that draft. Audit boards need every attending auditor’s verified signature. A person confirms in their own session and agents are refused (high risk). Confirmed minutes never change: correct them with a new draft carrying a correction reason. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: minutesInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

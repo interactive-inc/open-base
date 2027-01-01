@@ -1,3 +1,5 @@
+import { PrepareApprovedAttachmentDestruction } from "@open-base/core/system/attachment/interface/operations/prepare-approved-attachment-destruction"
+import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
@@ -17,10 +19,15 @@ type ErasureRow = Readonly<{
   candidate_id: string
   basis: string
   erased_at: string
+  approval_number?: number | null
   application_ids_json: string
 }>
 const targetSchema = z.strictObject({
   id: z.uuid(),
+  documents: z
+    .array(z.strictObject({ attachment_id: z.uuid(), sha256: z.string().regex(/^[a-f0-9]{64}$/) }))
+    .optional(),
+  recordedAt: z.string(),
   revision: z.number().int().positive(),
   status: z.enum([
     "screening",
@@ -39,6 +46,7 @@ const CLOSED = sql`('rejected', 'declined', 'withdrawn', 'cancelled')`
 
 function erasureOf(row: ErasureRow) {
   return {
+    ...(row.approval_number ? { application_number: row.approval_number } : {}),
     candidate_id: row.candidate_id,
     basis: row.basis,
     erased_at: row.erased_at,
@@ -51,6 +59,8 @@ function latestApplications(candidate?: string) {
   return sql`SELECT current.record_id AS id, current.revision AS revision,
       json_extract(current.snapshot_json, '$.candidate_id') AS candidate_id,
       json_extract(current.snapshot_json, '$.status') AS status,
+      current.recorded_at AS recordedAt,
+      json_extract(current.snapshot_json, '$.documents') AS documents_json,
       json_extract(current.snapshot_json, '$.erase_due_on') AS erase_due_on
     FROM ${applications} current
     WHERE current.revision = (
@@ -123,6 +133,7 @@ export class CandidateErasureRepository {
       basis: erasures.basis,
       erased_at: erasures.erasedAt,
       application_ids_json: erasures.applicationIdsJson,
+      approval_number: erasures.approvalNumber,
     }
 
     const batch2 = await this.c.env.DB.batch([
@@ -160,14 +171,42 @@ export class CandidateErasureRepository {
       replay: replayed ? erasureOf(replayed) : null,
       erased: existing ? erasureOf(existing) : null,
       targets: (targets?.results ?? []).map((row) => {
-        const target = omitKeys(row as Record<string, unknown>, ["candidate_id"])
+        const raw = row as Record<string, unknown>
+
+        const target = {
+          ...omitKeys(raw, ["candidate_id", "documents_json"]),
+          documents:
+            raw.documents_json === null
+              ? undefined
+              : (JSON.parse(z.string().parse(raw.documents_json)) as unknown),
+        }
 
         return new ApplicationRetentionValue(targetSchema.parse(target))
       }),
     }
   }
 
-  async save(erasure: CandidateErasureEntity, key: string) {
+  async save(
+    erasure: CandidateErasureEntity,
+    key: string,
+    grant?: { approval: ApprovedSubmission; payload: Readonly<Record<string, string | number>> },
+  ) {
+    if (erasure.documents.length > 0 !== Boolean(grant)) {
+      return new ConflictError("recruitment_erasure_approval_required")
+    }
+
+    const destroy = grant
+      ? await new PrepareApprovedAttachmentDestruction(this.c).execute({
+          documents: erasure.documents,
+          approval: grant.approval,
+          payload: grant.payload,
+        })
+      : []
+
+    if (destroy instanceof Error) {
+      return destroy
+    }
+
     const expected = JSON.stringify(
       erasure.applications.map((target) => ({ id: target.id, revision: target.revision })),
     )
@@ -200,9 +239,10 @@ export class CandidateErasureRepository {
           erasures.erasedAt,
           erasures.basis,
           erasures.applicationIdsJson,
+          erasures.approvalNumber,
         ].map((column) => sql.identifier(column.name)),
         sql`, `,
-      )}) VALUES (${erasure.version.candidate_id}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${erasedAt}, ${erasure.version.basis}, ${ids})`,
+      )}) VALUES (${erasure.version.candidate_id}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${erasedAt}, ${erasure.version.basis}, ${ids},${grant?.approval.number ?? null})`,
     )
 
     const remove = toD1Statement(
@@ -215,16 +255,26 @@ export class CandidateErasureRepository {
         ...this.c.var.revisions.access.guards,
         unchanged,
         insert,
+        ...destroy,
         remove,
         ...this.c.var.revisions.access.audit({
           targetType: "recruitment_erasure",
           targetId: erasure.version.candidate_id,
           revision: 1,
           action: "recruitment_erasure.record.saved",
+          ...(grant
+            ? {
+                metadata: {
+                  applicationNumber: grant.approval.number,
+                  documentCount: erasure.documents.length,
+                },
+              }
+            : {}),
         }),
       ])
 
       return {
+        ...(grant ? { application_number: grant.approval.number } : {}),
         candidate_id: erasure.version.candidate_id,
         basis: erasure.version.basis,
         erased_at: erasedAt,
@@ -235,6 +285,7 @@ export class CandidateErasureRepository {
 
       if (loaded.replay) {
         return loaded.replay.candidate_id === erasure.version.candidate_id &&
+          loaded.replay.application_number === grant?.approval.number &&
           loaded.replay.basis === erasure.version.basis
           ? loaded.replay
           : new ConflictError("idempotency_key_reused")
@@ -244,7 +295,14 @@ export class CandidateErasureRepository {
         return new ConflictError("recruitment_candidate_erased")
       }
 
-      if (error instanceof Error && /malformed JSON|constraint/i.test(error.message)) {
+      if (error instanceof Error && /attachment_preserved/i.test(error.message)) {
+        return new ConflictError("recruitment_document_preserved", undefined, { cause: error })
+      }
+
+      if (
+        error instanceof Error &&
+        /malformed JSON|constraint|attachment_key_destruction_incomplete/i.test(error.message)
+      ) {
         return new ConflictError("recruitment_erasure_conflict")
       }
 

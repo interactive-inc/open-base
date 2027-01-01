@@ -52,8 +52,13 @@ export const companyRecordCases: ReadonlyArray<ToolCase> = [
   saveCase("company_employees_save", "/company/employees", "employee", { personId: "person-1" }),
   {
     ...listCase("company_officers_list", "/company/officers"),
-    args: { organization_id: ids.organization, kind: "auditor", effective_on: "2026-11-01" },
-    query: { kind: "auditor", effective_on: "2026-11-01" },
+    args: {
+      organization_id: ids.organization,
+      kind: "auditor",
+      effective_on: "2026-11-01",
+      scheduled_end_by: "2027-05-01",
+    },
+    query: { kind: "auditor", effective_on: "2026-11-01", scheduled_end_by: "2027-05-01" },
   },
   (() => {
     const officer = resource("officer", {

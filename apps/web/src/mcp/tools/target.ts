@@ -26,6 +26,13 @@ export function registerTargetTools(server: McpServer) {
       organization_id: z.uuid().lowercase().optional(),
       employee_id: z.uuid().lowercase().optional(),
       active_on: z.iso.date().optional(),
+      allocation_ids: z
+        .string()
+        .max(3700)
+        .optional()
+        .describe(
+          "Compare a company target (id) with an explicit comma-separated list of organization or employee targets for the same period. Omit other filters. Returns the balance and an equal split in this order, without changing any targets.",
+        ),
     },
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/commerce/targets", { query })),

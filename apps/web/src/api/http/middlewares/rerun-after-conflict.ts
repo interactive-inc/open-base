@@ -1,15 +1,5 @@
 import type { Context } from "hono"
-import { ApplicationError } from "@open-base/core/lib/errors"
-import { HTTPException } from "hono/http-exception"
-import { toHttpException } from "@/lib/to-http-exception"
-
-function statusOf(error: unknown) {
-  if (error instanceof ApplicationError) {
-    return toHttpException(error).status
-  }
-
-  return error instanceof HTTPException ? error.status : 500
-}
+import { httpFailureStatus } from "@/lib/http-failure-status"
 
 /**
  * 断られた書き込みを、一度だけ実行し直す。
@@ -40,7 +30,7 @@ export async function rerunAfterConflict(c: Context, run: () => unknown) {
       return response
     }
   } catch (error) {
-    if (!isRerun(statusOf(error))) {
+    if (!isRerun(httpFailureStatus(error))) {
       throw error
     }
   }

@@ -9,7 +9,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
+import { AreKnownPeople } from "@open-base/core/external/person/interface/queries/are-known-people"
 import { RecordPrivacyProvision } from "@open-base/core/compliance/privacy/application/record-privacy-provision"
 import { PrivacyProvisionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-provision.repository"
 
@@ -26,6 +26,7 @@ const querySchema = z
     person_id: uuid,
     employee_id: uuid,
     organization_id: uuid,
+    retention_ended_before: z.iso.date().optional(),
     direction: z.enum(["provided", "received"]).optional(),
   })
   .refine((query) => !query.history || query.id !== undefined)
@@ -76,17 +77,15 @@ export const POST = factory.createHandlers(
     if (personIds.size > 0) {
       requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
     }
-    const employees = await Promise.all(
-      command.subjects.flatMap((subject) =>
-        subject.type === "employee" ? [c.var.employees.exists(subject.employee_id, today)] : [],
-      ),
+    const employees = command.subjects.flatMap((subject) =>
+      subject.type === "employee" ? [subject.employee_id] : [],
     )
     const context = withRevisionAccess(c, actor)
     const isCounterpartyOrganizationKnown =
       command.counterparty.type === "organization" &&
       (await new IsKnownOrganization(context).execute({ id: command.counterparty.organization_id }))
-    const isKnownPerson = new IsKnownPerson(context)
-    const people = await Promise.all([...personIds].map((id) => isKnownPerson.execute({ id })))
+    const arePeopleKnown =
+      !personIds.size || (await new AreKnownPeople(context).execute({ ids: [...personIds] }))
     const provisionsRepository = new PrivacyProvisionRepository(context)
     const recordPrivacyProvision = new RecordPrivacyProvision(context, {
       provisionsRepository,
@@ -96,8 +95,9 @@ export const POST = factory.createHandlers(
       key: key.data,
       today,
       isCounterpartyOrganizationKnown,
-      arePeopleKnown: people.every((known) => known),
-      areSubjectEmployeesKnown: employees.every((known) => known),
+      arePeopleKnown,
+      areSubjectEmployeesKnown:
+        !employees.length || (await c.var.employees.allExistOn(employees, today)),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

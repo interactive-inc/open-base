@@ -9,6 +9,7 @@ import { createSystemSessionApplications } from "@tests/system/create-system-ses
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { GET as READ_POLICY, POST as PUBLISH } from "@/routes/system.audit-disclosure-policies"
+import { GET as CONTROLS } from "@/routes/system.operation-controls"
 import { GET as LIST } from "@/routes/system.audit-events"
 import { GET as DETAIL } from "@/routes/system.audit-events.$eventId"
 import { SystemAuditEventQuery } from "@open-base/core/system/audit/interface/queries/system-audit-event-query"
@@ -92,6 +93,7 @@ async function fixture(requestedAt = at) {
     })
     .get("/system/audit-disclosure-policies", ...READ_POLICY)
     .post("/system/audit-disclosure-policies", ...PUBLISH)
+    .get("/system/operation-controls", ...CONTROLS)
     .get("/system/audit-events", ...LIST)
     .get("/system/audit-events/:eventId", ...DETAIL)
   const jwtSecret = "audit-disclosure-test-jwt-secret"
@@ -308,6 +310,10 @@ test("一覧・詳細・検索件数へ開示制御を適用し、目的省略�
   ).toBe(201)
   expect((await f.read()).status).toBe(403)
   expect((await f.read("&purpose=other")).status).toBe(403)
+  // 部分開示で通常の監査は読めても、全件が前提の操作記録は読めない。
+  expect(
+    (await f.request("/system/operation-controls?purpose=review", { headers: f.reader })).status,
+  ).toBe(403)
   const response = await f.read("&purpose=review")
   expect(response.status).toBe(200)
   expect(response.headers.get("cache-control")).toBe("no-store")

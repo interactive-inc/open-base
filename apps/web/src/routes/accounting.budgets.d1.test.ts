@@ -199,6 +199,12 @@ test("予算は仕訳の機能を前提にし、予算と仕訳の参照の権�
 test("下書きは取り消していない科目だけを指し、重なる年度を拒否し、再送は同じ版を返す", async () => {
   const { send, register, listed, ledger, read } = await setup()
   await register()
+  const expires = { ...account("780", "Former", "expense"), valid_until: "2027-04-01" }
+  expect((await ledger("accounts", expires)).status).toBe(200)
+  expect(
+    (await send(budget({ lines: [{ account_id: expires.id, month: "2027-04", amount_yen: 1 }] })))
+      .status,
+  ).toBe(409)
   const unknown = await send(
     budget({ lines: [{ account_id: crypto.randomUUID(), month: "2027-04", amount_yen: 1 }] }),
   )
@@ -250,7 +256,7 @@ test("下書きは取り消していない科目だけを指し、重なる年�
 })
 
 test("確定は直前の下書きの版を本人以外が承認したときだけで、補正は承認まで前の確定の版を残す", async () => {
-  const { send, register, listed, approved, confirm } = await setup()
+  const { send, register, listed, approved, confirm, read, call } = await setup()
   await register()
   const draft = budget()
   expect((await send(draft)).status).toBe(200)
@@ -303,6 +309,19 @@ test("確定は直前の下書きの版を本人以外が承認したときだ�
     confirmation: { revision: 5 },
     total_yen: 2310000,
   })
+  const path = `${budgets}/${draft.id}/variance`
+  expect(await read(`${path}?compare_revision=3`)).toMatchObject({
+    changes: {
+      base_revision: 3,
+      delta_yen: 60000,
+      lines: [{ account_id: supplies.id, month: "2027-05", before_yen: 0, after_yen: 60000 }],
+    },
+  })
+  expect(await read(`${path}?revision=3&compare_revision=5`)).toMatchObject({
+    changes: { delta_yen: -60000 },
+  })
+  expect((await call(`${path}?compare_revision=4`)).status).toBe(409)
+  expect((await call(`${path}?descendants_on=2027-04-10`)).status).toBe(409)
 })
 
 test("確定していない予算だけを取り消し、取り消した予算には版を足さず、データベースも版の書き換えを拒否する", async () => {
@@ -422,6 +441,10 @@ test("組織の単位の予算は確定する日の組織の単位の版を固�
   await close("2027-04")
   const compared = await read<{ accounts: Json[] }>(`${budgets}/${draft.id}/variance`)
   expect(compared.accounts[0]).toMatchObject({ actual_yen: 300 })
+  expect(await read(`${budgets}/${draft.id}/variance?descendants_on=2027-04-10`)).toMatchObject({
+    organization_scope: { on: "2027-04-10", unit_count: 1, revision: expect.any(Number) },
+    accounts: [expect.objectContaining({ actual_yen: 300 }), expect.anything()],
+  })
   expect((await read<{ data: Json[] }>(`${budgets}?scope=organization`)).data).toHaveLength(1)
 })
 

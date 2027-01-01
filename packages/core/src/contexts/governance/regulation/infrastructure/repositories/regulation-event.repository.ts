@@ -1,3 +1,4 @@
+import { RegulationAttachmentAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-attachment.adapter"
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, sql } from "drizzle-orm"
@@ -19,6 +20,8 @@ const columns = {
   kind: events.kind,
   occurred_on: events.occurredOn,
   method: events.method,
+  target_employee_ids_json: events.targetEmployeeIdsJson,
+  document_json: events.documentJson,
   note: events.note,
   employee_id: events.employeeId,
   retracts_id: events.retractsId,
@@ -32,6 +35,8 @@ type Row = Readonly<{
   revision: number
   kind: "notified" | "filed" | "consulted" | "reminded" | "retracted"
   occurred_on: string
+  target_employee_ids_json: string | null
+  document_json: string | null
   method: "posting" | "delivery" | "electronic" | null
   note: string | null
   employee_id: string | null
@@ -63,7 +68,20 @@ export class RegulationEventRepository {
       throw new Error("regulation_events_unavailable")
     }
 
-    return result.results.map((row) => new RegulationEventEntity(row))
+    return result.results.map((row) => this.restore(row))
+  }
+
+  private restore(row: Row) {
+    return new RegulationEventEntity({
+      ...row,
+      document: row.document_json
+        ? (JSON.parse(row.document_json) as RegulationEventEntity["document"])
+        : undefined,
+      target_employee_ids:
+        row.target_employee_ids_json === null
+          ? undefined
+          : (JSON.parse(row.target_employee_ids_json) as string[]),
+    })
   }
 
   /** 同じ冪等キーで記録した手続きの記録。 */
@@ -88,7 +106,7 @@ export class RegulationEventRepository {
 
     const row = result?.results[0]
 
-    return row ? new RegulationEventEntity(row) : null
+    return row ? this.restore(row) : null
   }
 
   /**
@@ -117,6 +135,18 @@ export class RegulationEventRepository {
       })
     }
 
+    const document = event.document
+      ? await new RegulationAttachmentAdapter(this.c).documents({
+          added: [event.document],
+          accountId: this.c.var.revisions.access.accountId,
+          now: this.c.var.revisions.access.now,
+        })
+      : []
+
+    if (document instanceof Error) {
+      return document
+    }
+
     const unchanged = batchGuard(
       this.c.env.DB,
       sql`(SELECT max(${regulations.revision}) FROM ${regulations} WHERE ${regulations.recordId} = ${event.regulation_id}) = ${headRevision}`,
@@ -129,6 +159,8 @@ export class RegulationEventRepository {
       events.kind,
       events.occurredOn,
       events.method,
+      events.targetEmployeeIdsJson,
+      events.documentJson,
       events.note,
       events.employeeId,
       events.retractsId,
@@ -145,6 +177,8 @@ export class RegulationEventRepository {
       event.kind,
       event.occurred_on,
       event.method,
+      event.target_employee_ids ? JSON.stringify(event.target_employee_ids) : null,
+      event.document ? JSON.stringify(event.document) : null,
       event.note,
       event.employee_id,
       event.retracts_id,
@@ -166,6 +200,7 @@ export class RegulationEventRepository {
       await this.c.env.DB.batch([
         ...this.c.var.revisions.access.guards,
         unchanged,
+        ...document,
         insert,
         ...notification.map((statement) => toD1Statement(this.c.env.DB, statement)),
         ...this.c.var.revisions.access.audit({

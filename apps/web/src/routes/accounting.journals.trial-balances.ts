@@ -11,13 +11,15 @@ const querySchema = z
   .strictObject({
     from: z.iso.date(),
     to: z.iso.date(),
+    organization_id: z.uuid().lowercase().optional(),
+    tax_groups: z.literal("1").optional(),
     statements: z.literal("1").optional(),
     transfer_to: z
       .string()
       .regex(/^[0-9A-Za-z][0-9A-Za-z_.-]{0,19}$/)
       .optional(),
   })
-  .refine((query) => query.from <= query.to)
+  .refine((query) => query.from <= query.to && !(query.organization_id && query.transfer_to))
 
 // @authorization permission - 在籍と仕訳の参照権限を検査し、計上した仕訳だけを集計して、読んだ科目の版を監査に残す
 export const GET = factory.createHandlers(

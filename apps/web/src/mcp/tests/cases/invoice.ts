@@ -59,6 +59,13 @@ export const invoiceCases: ToolCase[] = [
     query: { from: "2027-04-01", status: "issued", kind: "invoice", number: invoice.number },
   },
   {
+    tool: "invoice_records",
+    args: { tax_groups: "1", from: "2027-04-01", to: "2027-04-30" },
+    method: "GET",
+    path: "/accounting/invoices",
+    query: { tax_groups: "1", from: "2027-04-01", to: "2027-04-30" },
+  },
+  {
     tool: "invoice_approval_lines",
     args: { invoice_record_id: invoice.id, invoice_record_revision: 2, application_number: 9 },
     method: "GET",

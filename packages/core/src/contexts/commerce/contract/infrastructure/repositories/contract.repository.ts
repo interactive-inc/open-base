@@ -105,6 +105,9 @@ const rowSchema = z.strictObject({
   reason: z.string(),
   /** 次に判断が要る日。無ければ null。 */
   deadline_on: z.string().nullable(),
+  approval: z
+    .strictObject({ procedure: z.string(), application_number: z.number().int().positive() })
+    .optional(),
 })
 
 const storage = { table: contractCatalogRevisions, target: "contract" }
@@ -114,6 +117,11 @@ type ContractQuery = CatalogQuery &
   Readonly<{
     status?: "draft" | "active" | "terminated" | "voided"
     owner_employee_id?: string
+    concluded_from?: string
+    concluded_to?: string
+    currency?: string
+    min_amount_minor?: number
+    max_amount_minor?: number
     due_from?: string
     due_by?: string
   }>
@@ -138,6 +146,21 @@ export class ContractRepository {
           query.owner_employee_id === undefined
             ? undefined
             : sql`json_extract(current.snapshot_json,'$.owner_employee_id')=${query.owner_employee_id}`,
+          query.concluded_from === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.concluded_on')>=${query.concluded_from}`,
+          query.concluded_to === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.concluded_on')<=${query.concluded_to}`,
+          query.currency === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.pricing.currency')=${query.currency}`,
+          query.min_amount_minor === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.pricing.amount_minor')>=${query.min_amount_minor}`,
+          query.max_amount_minor === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.pricing.amount_minor')<=${query.max_amount_minor}`,
           query.due_from === undefined
             ? undefined
             : sql`json_extract(current.snapshot_json,'$.deadline_on')>=${query.due_from}`,
@@ -163,6 +186,7 @@ export class ContractRepository {
     })
 
     return {
+      recordedAt: loaded.current?.recorded_at ?? null,
       replay: loaded.replay ? this.restore(loaded.replay) : null,
       latest: loaded.current ? this.restore(loaded.current) : null,
     }
@@ -185,6 +209,7 @@ export class ContractRepository {
 
   private toRow(contract: ContractEntity): z.infer<typeof rowSchema> {
     return {
+      ...(contract.approval ? { approval: contract.approval } : {}),
       id: contract.id,
       expected_revision: contract.version.expected_revision,
       name: contract.version.name,
@@ -219,12 +244,12 @@ export class ContractRepository {
   /** 保存したJSONから契約の版を組み立てる。判断の日は版から決まるので、食い違う行は壊れた記録として断る。 */
   private restore(stored: Readonly<{ snapshot_json: string }>) {
     const row = rowSchema.parse(JSON.parse(stored.snapshot_json))
-    const command = new ContractChangeValue(omitKeys(row, ["deadline_on"]))
+    const command = new ContractChangeValue(omitKeys(row, ["deadline_on", "approval"]))
 
     if (command.deadlineOn !== row.deadline_on) {
       throw new Error("inconsistent contract")
     }
 
-    return new ContractEntity({ version: command, addedDocuments: [] })
+    return new ContractEntity({ version: command, addedDocuments: [], approval: row.approval })
   }
 }

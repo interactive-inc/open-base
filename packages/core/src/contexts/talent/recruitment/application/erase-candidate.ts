@@ -1,4 +1,7 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
+import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import { ErasureChangeValue } from "@open-base/core/talent/recruitment/domain/values/erasure-change.value"
 import type { CandidateErasureRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/candidate-erasure.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -12,6 +15,11 @@ type Props = Readonly<{
   candidate_id: string
   basis: "retention_expired" | "candidate_request"
   key: string
+  application_number?: number | undefined
+  prepare_approval?: true | undefined
+  procedure?: string | undefined
+  accountId?: string | undefined
+  submission?: SubmissionEvidence | ApplicationError | null
   today: string
 }>
 
@@ -31,7 +39,9 @@ export class EraseCandidate {
     const loaded = await this.deps.candidateErasureRepository.load(props.candidate_id, props.key)
 
     if (loaded.replay) {
-      return loaded.replay.candidate_id === props.candidate_id &&
+      return !props.prepare_approval &&
+        loaded.replay.application_number === props.application_number &&
+        loaded.replay.candidate_id === props.candidate_id &&
         loaded.replay.basis === props.basis
         ? loaded.replay
         : new ConflictError("idempotency_key_reused")
@@ -51,6 +61,65 @@ export class EraseCandidate {
       return erasure
     }
 
-    return this.deps.candidateErasureRepository.save(erasure, props.key)
+    if (!erasure.documents.length) {
+      if (props.prepare_approval || props.application_number !== undefined) {
+        return new ConflictError("recruitment_erasure_approval_not_applicable")
+      }
+
+      return this.deps.candidateErasureRepository.save(erasure, props.key)
+    }
+
+    if (!props.accountId || (!props.prepare_approval && props.application_number === undefined)) {
+      return new ConflictError("recruitment_erasure_approval_required")
+    }
+
+    if (!props.procedure) {
+      return new UnavailableError("recruitment_erasure_approval_unavailable")
+    }
+
+    const targets = erasure.applications
+      .map((item) => ({ id: item.id, revision: item.revision }))
+      .sort((a, b) => a.id.localeCompare(b.id))
+
+    const payload = {
+      candidate_id: props.candidate_id,
+      erasure_basis: props.basis,
+      applications_hash: await toSha256Hex(JSON.stringify(targets)),
+      documents_hash: await toSha256Hex(JSON.stringify(erasure.documents)),
+    }
+
+    if (props.prepare_approval) {
+      return {
+        procedure: props.procedure,
+        approval_payload: payload,
+        document_count: erasure.documents.length,
+      }
+    }
+
+    const submittedAt = erasure.applications
+      .map((item) => item.recordedAt ?? "")
+      .sort((a, b) => a.localeCompare(b))
+      .at(-1)
+
+    if (!submittedAt) {
+      return new ConflictError("recruitment_erasure_approval_invalid")
+    }
+
+    const approval = ApprovedSubmission.verify({
+      submission: props.submission ?? null,
+      procedure: props.procedure,
+      author: props.accountId,
+      submittedAt,
+    })
+
+    if (approval instanceof ApplicationError) {
+      return approval
+    }
+
+    if (!approval.matches(props.application_number, payload)) {
+      return new ConflictError("recruitment_erasure_approval_invalid")
+    }
+
+    return this.deps.candidateErasureRepository.save(erasure, props.key, { approval, payload })
   }
 }

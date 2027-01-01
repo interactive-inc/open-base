@@ -16,6 +16,7 @@ const rowSchema = z.strictObject({
   stage_id: z.string(),
   close_on: z.string().nullable(),
   amount_yen: z.number().nullable(),
+  partial_won_yen: z.number().optional(),
   owner_employee_id: z.string().nullable(),
   organization_unit_id: z.string().nullable(),
   stakeholders: z.array(z.strictObject({ person_id: z.string(), role: z.string().nullable() })),
@@ -93,8 +94,21 @@ export class OpportunityRepository {
       compare: "latest",
     })
 
+    const replay = loaded.replay ? this.restore(JSON.parse(loaded.replay.snapshot_json)) : null
+
+    // 省略時に引き継いだ値は、再送したときだけ元の版から確かめる。
+    const beforeReplay =
+      replay && replay.id === id && replay.revision > 1
+        ? await this.c.var.revisions.snapshot(
+            opportunityCatalogRevisions,
+            { id, revision: replay.revision - 1 },
+            (stored) => this.restore(stored),
+          )
+        : null
+
     return {
-      replay: loaded.replay ? this.restore(JSON.parse(loaded.replay.snapshot_json)) : null,
+      replay,
+      beforeReplay,
       latest: loaded.current ? this.restore(JSON.parse(loaded.current.snapshot_json)) : null,
     }
   }
@@ -154,6 +168,7 @@ export class OpportunityRepository {
       stage_id: opportunity.version.stage_id,
       close_on: opportunity.version.close_on,
       amount_yen: opportunity.version.amount_yen,
+      partial_won_yen: opportunity.version.partial_won_yen ?? undefined,
       owner_employee_id: opportunity.version.owner_employee_id,
       organization_unit_id: opportunity.version.organization_unit_id,
       stakeholders: opportunity.version.stakeholders,

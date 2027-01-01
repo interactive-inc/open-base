@@ -16,7 +16,22 @@ import { PostingRepository } from "@open-base/core/talent/recruitment/infrastruc
 // @authorization permission - 在籍と採用の参照権限を検査し、応募が属する求人で選考に関わる人の応募だけを、閲覧を監査に記録してから返す
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", catalogQuerySchema),
+  zValidator(
+    "query",
+    catalogQuerySchema
+      .safeExtend({
+        response_due_by: z.iso.date().optional(),
+        handover_due_by: z.iso.date().optional(),
+        disclosure_candidate_id: z.uuid().lowercase().optional(),
+      })
+      .refine(
+        (q) =>
+          [q.response_due_by, q.handover_due_by, q.history, q.disclosure_candidate_id].filter(
+            Boolean,
+          ).length <= 1 &&
+          (!q.disclosure_candidate_id || (!q.search && !q.id)),
+      ),
+  ),
   async (c) => {
     const actor = await c.var.requireEmployedActor("recruitment:read")
     c.var.businessDateOf(actor.now.toISOString())
@@ -24,7 +39,9 @@ export const GET = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
     const applicationRepository = new ApplicationRepository(context)
-    const data = await applicationRepository.list(query)
+    const data = query.disclosure_candidate_id
+      ? await applicationRepository.candidateDisclosure(query.disclosure_candidate_id, query)
+      : await applicationRepository.list(query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -58,6 +75,7 @@ export const POST = factory.createHandlers(
       accountId: actor.accountId,
       employeeId: actor.employeeId,
       procedure: c.env.RECRUITMENT_OFFER_PROCEDURE,
+      erasureProcedure: c.env.RECRUITMENT_ERASURE_PROCEDURE,
       submission: await readRequestSubmission(c, {
         number: "application_number" in command.change ? command.change.application_number : null,
         procedure: c.env.RECRUITMENT_OFFER_PROCEDURE,

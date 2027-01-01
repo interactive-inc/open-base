@@ -10,9 +10,12 @@ import { vehicleInputSchema } from "@/api/http/asset/vehicle-input"
 export function registerVehicleTools(server: McpServer) {
   server.tool(
     "vehicle_records",
-    "List company vehicles with their registration number, kind, capacity, home base, holding, status and the expiry dates of the inspection and insurances. Expiry dates are recorded facts; this tool does not judge whether a vehicle may be used. Set history with an ID to read every version.",
+    "Use expires_by for retained vehicles with inspection or insurance due by that day, home_base for an exact base, or group_by=home_base with pagination alone to count all retained vehicles by base. List company vehicles with their registration number, kind, capacity, home base, holding, status and the expiry dates of the inspection and insurances. Expiry dates are recorded facts; this tool does not judge whether a vehicle may be used. Set history with an ID to read every version.",
     {
       id: z.uuid().lowercase().optional(),
+      home_base: z.string().trim().min(1).max(200).optional(),
+      expires_by: z.iso.date().optional(),
+      group_by: z.literal("home_base").optional(),
       search: z.string().trim().min(1).max(200).optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),

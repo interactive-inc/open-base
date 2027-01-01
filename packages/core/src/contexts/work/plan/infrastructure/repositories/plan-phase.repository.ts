@@ -25,6 +25,15 @@ const rowSchema = z.strictObject({
   starts_on: z.string(),
   ends_on: z.string(),
   depends_on: z.array(z.string()).default([]),
+  dependency_rules: z
+    .array(
+      z.strictObject({
+        phase_id: z.string(),
+        relation: z.enum(["finish_start", "start_start", "finish_finish", "start_finish"]),
+        lag_days: z.number(),
+      }),
+    )
+    .optional(),
   progress: z.enum(["not_started", "in_progress", "done"]),
   action: z.enum(["register", "revise", "cancel"]),
   reason: z.string(),
@@ -34,7 +43,13 @@ const rowSchema = z.strictObject({
 
 const storage = { table: phases, target: null }
 
-type PlanPhaseQuery = CatalogQuery & Readonly<{ project_id?: string; parent_id?: string }>
+type PlanPhaseQuery = CatalogQuery &
+  Readonly<{
+    project_id?: string
+    parent_id?: string
+    overdue_on?: string | undefined
+    baseline_revision?: number | undefined
+  }>
 
 /** 最新の版の条件。表の別名 `alias` の行が、その記録の最新の版か。 */
 const latest = (name: string) =>
@@ -64,6 +79,11 @@ export class PlanPhaseRepository {
       query.search === undefined
         ? undefined
         : sql`instr(lower(json_extract(${current.snapshotJson}, '$.name')), lower(${query.search})) > 0`,
+      query.overdue_on === undefined
+        ? undefined
+        : sql`json_extract(${current.snapshotJson},'$.ends_on') < ${query.overdue_on}
+        AND json_extract(${current.snapshotJson},'$.status')='active'
+        AND json_extract(${current.snapshotJson},'$.progress')<>'done'`,
       query.history ? undefined : latest("current"),
     ]
 
@@ -85,7 +105,13 @@ export class PlanPhaseRepository {
           ),
         })
         .from(current)
-        .innerJoin(first, and(eq(first.recordId, current.recordId), eq(first.revision, 1)))
+        .innerJoin(
+          first,
+          and(
+            eq(first.recordId, current.recordId),
+            eq(first.revision, query.baseline_revision ?? 1),
+          ),
+        )
         .where(and(...conditions))
         .orderBy(asc(current.recordId), desc(current.revision))
         .limit(query.limit)
@@ -119,6 +145,9 @@ export class PlanPhaseRepository {
 
       return {
         ...record,
+        ...(query.baseline_revision === undefined
+          ? {}
+          : { baseline_revision: query.baseline_revision }),
         record_id: row.record_id,
         revision: row.revision,
         actor_account_id: row.actor_account_id,
@@ -216,6 +245,7 @@ export class PlanPhaseRepository {
       starts_on: phase.version.starts_on,
       ends_on: phase.version.ends_on,
       depends_on: phase.version.depends_on,
+      dependency_rules: phase.version.dependency_rules,
       progress: phase.version.progress,
       action: phase.version.action,
       reason: phase.version.reason,

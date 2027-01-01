@@ -110,10 +110,12 @@ export function registerJournalTools(server: McpServer) {
   )
   server.tool(
     "journal_trial_balance",
-    "Show the trial balance of posted entries for a date range: opening, debit, credit and closing per account, and whether debits equal credits. Set statements to 1 for the balance sheet and profit and loss, or transfer_to to the equity account code for a fiscal period transfer proposal. Add a fresh id and use journal_entry_save with explicit user intent for a draft. Posting requires independent approval before closing the final month.",
+    "Show the trial balance of posted entries for a date range: opening, debit, credit and closing per account, and whether debits equal credits. Filter by exact organization_id or set tax_groups to 1 for posted tax totals by debit/credit, category and rate. Transfers require company-wide figures. Set statements to 1 for the balance sheet and profit and loss, or transfer_to to the equity account code for a fiscal period transfer proposal. Add a fresh id and use journal_entry_save with explicit user intent for a draft. Posting requires independent approval before closing the final month.",
     {
       from: z.iso.date(),
       to: z.iso.date(),
+      organization_id: z.uuid().lowercase().optional(),
+      tax_groups: z.literal("1").optional(),
       statements: z.literal("1").optional(),
       transfer_to: z
         .string()

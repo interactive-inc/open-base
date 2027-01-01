@@ -4,18 +4,19 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { deleteRecord } from "@tests/delete-record"
+import { prepareReview } from "@tests/prepare-review"
 import { employedApiFixture } from "@tests/employed-api"
 import { insertPendingAttachment } from "@tests/system/insert-pending-attachment.test-support"
 import { insertPendingAttachments } from "@tests/system/insert-pending-attachments.test-support"
 import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 
-async function setup() {
-  const api = await employedApiFixture("/", "counterparty,organization,contract", [
-    "counterparty:write",
-    "organization:read",
-    "contract:read",
-    "contract:write",
-  ])
+async function setup(personIndex = 1) {
+  const api = await employedApiFixture(
+    "/",
+    "counterparty,organization,contract",
+    ["counterparty:write", "organization:read", "contract:read", "contract:write"],
+    personIndex,
+  )
   const attachments = new AttachmentRepository(createContext(api.db))
   const upload = async (name: string, owner = api.person.accountId) => {
     const id = crypto.randomUUID()
@@ -478,7 +479,12 @@ test("担当の従業員で契約を絞り、担当を変えるときだけ在�
   const dayAfter = (days: number) => new Date(fixture.at.getTime() + days * 86400000).toISOString()
   await fixture.write([
     {
-      ...employment,
+      organizationId: employment.organizationId,
+      type: employment.type,
+      id: employment.id,
+      state: employment.state,
+      effectiveFrom: employment.effectiveFrom,
+      attributes: employment.attributes,
       revision: employment.revision + 1,
       effectiveTo: CalendarDateValue.restore(dayAfter(10).slice(0, 10)),
     },
@@ -564,4 +570,46 @@ test("相手の担当は書いた版でだけ権限と記録を確かめ、担�
     status: 409,
     error: "person_referenced",
   })
+})
+
+test("契約の承認を設定すると締結する条件と手続きの版を照合し、承認番号を保存する", async () => {
+  const { subjectOf, call, grant, fixture } = await setup(0)
+  await grant("counterparty:read").run()
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
+  const { submit, approve } = await prepareReview(fixture, call, "contract_review")
+  const procedure = "contract_review@1"
+  const save = (body: unknown, key = crypto.randomUUID(), setting = procedure) =>
+    call(path, body, key, undefined, setting)
+  expect((await save(contract)).status).toBe(409)
+  expect((await save(contract, undefined, "")).status).toBe(503)
+  const prepared = await save({ ...contract, prepare_approval: true })
+  expect(prepared.status).toBe(200)
+  const preview: { approval_payload: Record<string, unknown> } = await prepared.json()
+  expect(await (await call(path)).json()).toMatchObject({ data: [] })
+  const application = await submit(preview.approval_payload)
+  const body = { ...contract, application_number: application.id }
+  await approve(application, 1)
+  expect((await save(body)).status).toBe(409)
+  await approve(application, 2)
+  expect(
+    (await save({ ...body, pricing: { ...contract.pricing, amount_minor: 50001 } })).status,
+  ).toBe(409)
+  expect((await save(body, undefined, "contract_review@2")).status).toBe(409)
+  const key = crypto.randomUUID()
+  expect((await save(body, key)).status).toBe(200)
+  expect((await save(body, key)).status).toBe(200)
+  expect((await save(contract, key)).status).toBe(409)
+  const query =
+    "?concluded_from=2026-03-20&concluded_to=2026-03-20&currency=JPY&min_amount_minor=50000&max_amount_minor=50000"
+  expect(await (await call(path + query)).json()).toMatchObject({
+    data: [{ approval: { procedure, application_number: application.id } }],
+  })
+  for (const mismatch of [
+    "?concluded_to=2026-03-19",
+    "?currency=JPY&min_amount_minor=50001",
+    "?currency=USD&max_amount_minor=50000",
+  ]) {
+    expect(await (await call(path + mismatch)).json()).toMatchObject({ data: [] })
+  }
+  expect((await call(path + "?min_amount_minor=1")).status).toBe(400)
 })

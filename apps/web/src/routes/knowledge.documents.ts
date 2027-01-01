@@ -19,6 +19,8 @@ export const GET = factory.createHandlers(
     catalogQuerySchema.safeExtend({
       as_of: z.iso.date().optional(),
       subject: z.string().trim().min(1).max(200).optional(),
+      verification: z.enum(["verified", "disputed", "unchecked"]).optional(),
+      source_id: z.uuid().lowercase().optional(),
     }),
   ),
   async (c) => {

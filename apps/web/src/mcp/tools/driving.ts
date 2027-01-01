@@ -6,6 +6,7 @@ import { apiRequest } from "@/mcp/lib/api-request"
 import { alcoholCheckInputSchema } from "@/api/http/safety/alcohol-check-input"
 import { alcoholDetectorInputSchema } from "@/api/http/safety/alcohol-detector-input"
 import { detectorMaintenanceInputSchema } from "@/api/http/safety/detector-maintenance-input"
+import { drivingActivityInputSchema } from "@/api/http/safety/driving-activity-input"
 import { drivingLogInputSchema } from "@/api/http/safety/driving-log-input"
 import { drivingManagerInputSchema } from "@/api/http/safety/driving-manager-input"
 
@@ -94,10 +95,11 @@ export function registerDrivingTools(server: McpServer) {
   )
   server.tool(
     "driving_alcohol_check_records",
-    "List alcohol checks before and after driving, with the last date each record must be kept. Only an appointed manager in term or a holder of driving:read:all sees every driver; anyone else sees only their own checks. Filter by driver_employee_id. Treat the results as sensitive. Set history with an ID to read every version.",
+    "List alcohol checks before and after driving, with the last date each record must be kept. Only an appointed manager in term or a holder of driving:read:all sees every driver; anyone else sees only their own checks. Filter by driver_employee_id. Set retention_ended_before to a date through today to review latest revisions whose last retention day has passed. Do not combine with history. This does not permit deletion. Treat the results as sensitive. Set history with an ID to read every version.",
     {
       id: z.uuid().lowercase().optional(),
       driver_employee_id: z.uuid().lowercase().optional(),
+      retention_ended_before: z.iso.date().optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
@@ -120,10 +122,39 @@ export function registerDrivingTools(server: McpServer) {
       ),
   )
   server.tool(
-    "driving_log_records",
-    "List driving logs. Filter by vehicle_id. Set history with an ID to read every version.",
+    "driving_activity_records",
+    "List route plans, roll calls and driver training visible to the caller. Set history with one ID to read past revisions.",
     {
       id: z.uuid().lowercase().optional(),
+      kind: z.enum(["plan", "roll_call", "training"]).optional(),
+      vehicle_id: z.uuid().lowercase().optional(),
+      history: z.boolean().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    toolAnnotations.readOnly,
+    async (query) => jsonResult(await apiRequest("/safety/driving/activities", { query })),
+  )
+  server.tool(
+    "driving_activity_save",
+    "As a designated driving manager, record a trip plan and optional relief driver, a roll call decision already made by a person, or completed safety training. Only record with explicit user intent. Do not include health or alcohol test details. Use today's company date, revision 0 with null reason for a new record, and a reason to correct or void a record. Retry with the same key.",
+    { idempotency_key: z.uuid().lowercase(), record: drivingActivityInputSchema },
+    { ...toolAnnotations.write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/safety/driving/activities", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "driving_log_records",
+    "List driving logs. Use missing_check to find logs with no matching check for the same driver, vehicle and local start or end date. Filter by vehicle_id. Set history with an ID to read every version.",
+    {
+      id: z.uuid().lowercase().optional(),
+      missing_check: z.enum(["before", "after"]).optional(),
       vehicle_id: z.uuid().lowercase().optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),

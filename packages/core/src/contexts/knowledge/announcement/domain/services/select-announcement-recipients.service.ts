@@ -4,13 +4,18 @@ import { AnnouncementEntity } from "@open-base/core/knowledge/announcement/domai
 /** 告知の対象の指定。 */
 type Audience =
   | Readonly<{ type: "all" }>
-  | Readonly<{ type: "organization_units"; organization_unit_ids: readonly string[] }>
+  | Readonly<{
+      type: "organization_units"
+      organization_unit_ids: readonly string[]
+      position_titles?: readonly string[] | undefined
+    }>
   | Readonly<{ type: "employees"; employee_ids: readonly string[] }>
 
 /** 掲載した日に在籍する従業員と主務の組織。Company の公開操作から合成側が渡す。 */
 type Candidate = Readonly<{
   employeeId: string
   organizationUnitId: string | null
+  positionTitle?: string | null
 }>
 
 export class SelectAnnouncementRecipientsService {
@@ -28,10 +33,14 @@ export class SelectAnnouncementRecipientsService {
           return candidates
         case "organization_units": {
           const units = new Set(audience.organization_unit_ids)
+          const positions = audience.position_titles ? new Set(audience.position_titles) : null
 
           return candidates.filter(
             (candidate) =>
-              candidate.organizationUnitId !== null && units.has(candidate.organizationUnitId),
+              candidate.organizationUnitId !== null &&
+              units.has(candidate.organizationUnitId) &&
+              (!positions ||
+                (candidate.positionTitle != null && positions.has(candidate.positionTitle))),
           )
         }
         case "employees": {

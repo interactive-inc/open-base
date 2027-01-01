@@ -143,7 +143,7 @@ test("未確認の人だけに知らせ、同じ冪等キーの再送では二�
   const store = {
     ...base,
     remindersRepository: repositoryFake(AnnouncementReminderRepository, {
-      replay: async () => replay,
+      load: async () => ({ prior: replay, count: 0, lastSentAt: null }),
       save: async (reminder: Omit<AnnouncementReminder, "sent_at">) => {
         saved.push(reminder)
         return { ...reminder, sent_at: "2027-04-10T00:00:00.000Z" }

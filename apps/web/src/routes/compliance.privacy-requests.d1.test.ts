@@ -596,6 +596,12 @@ test("提供の記録は作成の方法から保存期限を決め、規則に�
   expect((await ok<Saved>(provisions, contract)).retain_until).toBe(addYears(today, 1))
   const bulk = save({ recording_method: "bulk" })
   expect((await ok<Saved>(provisions, bulk)).retain_until).toBe(addYears(today, 3))
+  expect(await ok(`${provisions}?retention_ended_before=${addYears(today, 1)}`)).toMatchObject({
+    data: [],
+  })
+  expect(await ok(`${provisions}?retention_ended_before=${addYears(today, 2)}`)).toMatchObject({
+    data: [{ id: contract.id }],
+  })
   // 台帳を指す相手と本人は、記録されていなければ理由ごとの符号で断る。
   const unknownPerson = { type: "person", person_id: crypto.randomUUID() }
   const unknownOrganization = { type: "organization", organization_id: crypto.randomUUID() }
@@ -849,4 +855,49 @@ test("従業員の添付がすべて保全されていれば、消去の申請�
     .bind(attachmentId)
     .first<{ status: string; wrapped_dek: string | null }>()
   expect(kept).toEqual({ status: "linked", wrapped_dek: "dek" })
+})
+
+test("本人請求は請求者以外の問い合わせを消せず、本人でも保存期間を守る", async () => {
+  const { failure, ok, person, receive } = await setup()
+  const request = await receive({ kind: "erasure" })
+  const own = (request.record().requester as { person_id: string }).person_id
+  const other = await person()
+  expect((await request.verify()).status).toBe(200)
+  await request.advance({ status: "in_progress" })
+  const path = `${root}/${request.id}/erasures`
+  for (const personId of [own, other]) {
+    const id = crypto.randomUUID()
+    await ok("support/inquiries", {
+      id,
+      expected_revision: 0,
+      subject: "Service",
+      body: "Request details",
+      channel: "email",
+      received_at: request.record().received_at,
+      requester: { type: "person", person_id: personId, contact_id: null },
+      customer_type: null,
+      assignee_id: null,
+      status: "new",
+      reason: "Received",
+    })
+    const erase = (basis: string) => ({
+      id: crypto.randomUUID(),
+      request_id: request.id,
+      target: { type: "inquiry", inquiry_id: id, basis },
+      blocked: null,
+    })
+    if (personId === own) {
+      expect(await ok(path, erase("requester_request"))).toMatchObject({
+        outcome: { type: "blocked", reason_kind: "retention_period" },
+      })
+    } else {
+      for (const basis of ["requester_request", "individual_number", "retention_expired"]) {
+        expect(await failure(path, erase(basis))).toEqual({
+          status: 404,
+          message: "inquiry_not_found",
+        })
+      }
+    }
+    expect(JSON.stringify(await ok(`support/inquiries?id=${id}`))).toContain("Request details")
+  }
 })
