@@ -81,7 +81,14 @@ function sourcesVisible(sources: SQL, who: string, day: string) {
 export class ArticleRepository {
   constructor(private readonly c: Context) {}
 
-  async list(query: CatalogQuery & { as_of?: string; subject?: string }) {
+  async list(
+    query: CatalogQuery & {
+      as_of?: string
+      subject?: string
+      verification?: "verified" | "disputed" | "unchecked"
+      source_id?: string
+    },
+  ) {
     const day = query.as_of ?? this.c.var.revisions.today
     const who = this.c.var.revisions.employeeId
     const subject = query.subject ?? ""
@@ -97,6 +104,8 @@ export class ArticleRepository {
  AND EXISTS(SELECT 1 FROM ${documentCatalogRevisions} head WHERE head.record_id=current.record_id
  AND head.revision=(SELECT max(revision) FROM ${documentCatalogRevisions} x WHERE x.record_id=head.record_id)
  AND ${audience("head", who)})
+ ${query.verification ? sql`AND json_extract(current.snapshot_json,'$.verification')=${query.verification}` : sql``}
+ ${query.source_id ? sql`AND EXISTS (SELECT 1 FROM json_each(current.snapshot_json,'$.content.sources') cited WHERE json_extract(cited.value,'$.id')=${query.source_id})` : sql``}
  AND (${subject}='' OR json_extract(current.snapshot_json,'$.content.subject')=${subject})
  AND ((${query.id ?? null} IS NOT NULL AND json_extract(current.snapshot_json,'$.owner_id')=${who}) OR
  (json_extract(current.snapshot_json,'$.status')='published' AND ${effective("current", day)}))

@@ -12,10 +12,17 @@ type Props = Readonly<{
    */
   audience:
     | { type: "all" }
-    | { type: "organization_units"; organization_unit_ids: string[] }
+    | {
+        type: "organization_units"
+        organization_unit_ids: string[]
+        position_titles?: string[] | undefined
+      }
     | { type: "employees"; employee_ids: string[] }
   ends_on: string
   requires_acknowledgment: boolean
+  reminder_policy?:
+    | { max_count?: number | undefined; min_interval_minutes?: number | undefined }
+    | undefined
   change: { type: "drafted" | "revised" | "published" | "amended" | "withdrawn" }
   reason?: string | undefined
 }>
@@ -27,44 +34,65 @@ type Props = Readonly<{
 export class AnnouncementChangeValue {
   private static readonly id = z.uuid().lowercase()
 
-  private static readonly schema = z.strictObject({
-    id: AnnouncementChangeValue.id,
-    expected_revision: z.number().int().min(0).max(2147483646),
-    /** 通知の題名にもなるため、改行などの制御文字を含めない。 */
-    title: z
-      .string()
-      .trim()
-      .min(1)
-      .max(200)
-      .regex(/^\P{Cc}+$/u, "control characters are not allowed"),
-    body: z.string().trim().min(1).max(10000),
-    audience: z.discriminatedUnion("type", [
-      z.strictObject({ type: z.literal("all") }),
-      z.strictObject({
-        type: z.literal("organization_units"),
-        organization_unit_ids: z
-          .array(AnnouncementChangeValue.id)
-          .min(1)
-          .max(20)
-          .refine((ids) => new Set(ids).size === ids.length, "duplicate unit"),
+  private static readonly schema = z
+    .strictObject({
+      id: AnnouncementChangeValue.id,
+      expected_revision: z.number().int().min(0).max(2147483646),
+      /** 通知の題名にもなるため、改行などの制御文字を含めない。 */
+      title: z
+        .string()
+        .trim()
+        .min(1)
+        .max(200)
+        .regex(/^\P{Cc}+$/u, "control characters are not allowed"),
+      body: z.string().trim().min(1).max(10000),
+      audience: z.discriminatedUnion("type", [
+        z.strictObject({ type: z.literal("all") }),
+        z.strictObject({
+          type: z.literal("organization_units"),
+          position_titles: z
+            .array(z.string().trim().min(1).max(200))
+            .min(1)
+            .max(20)
+            .refine((titles) => new Set(titles).size === titles.length, "duplicate title")
+            .optional(),
+          organization_unit_ids: z
+            .array(AnnouncementChangeValue.id)
+            .min(1)
+            .max(20)
+            .refine((ids) => new Set(ids).size === ids.length, "duplicate unit"),
+        }),
+        z.strictObject({
+          type: z.literal("employees"),
+          employee_ids: z
+            .array(AnnouncementChangeValue.id)
+            .min(1)
+            .max(200)
+            .refine((ids) => new Set(ids).size === ids.length, "duplicate employee"),
+        }),
+      ]),
+      ends_on: z.iso.date().refine((value) => value >= "1900-01-01", "date out of range"),
+      requires_acknowledgment: z.boolean(),
+      reminder_policy: z
+        .strictObject({
+          max_count: z.number().int().nonnegative().optional(),
+          min_interval_minutes: z.number().int().positive().optional(),
+        })
+        .refine(
+          (policy) => policy.max_count !== undefined || policy.min_interval_minutes !== undefined,
+          "missing reminder limit",
+        )
+        .optional(),
+      change: z.strictObject({
+        type: z.enum(["drafted", "revised", "published", "amended", "withdrawn"]),
       }),
-      z.strictObject({
-        type: z.literal("employees"),
-        employee_ids: z
-          .array(AnnouncementChangeValue.id)
-          .min(1)
-          .max(200)
-          .refine((ids) => new Set(ids).size === ids.length, "duplicate employee"),
-      }),
-    ]),
-    ends_on: z.iso.date().refine((value) => value >= "1900-01-01", "date out of range"),
-    requires_acknowledgment: z.boolean(),
-    change: z.strictObject({
-      type: z.enum(["drafted", "revised", "published", "amended", "withdrawn"]),
-    }),
-    /** 変えた理由。告知は危険度が低いので省ける。書いたときは版に残す。 */
-    reason: z.string().trim().min(1).max(1000).optional(),
-  })
+      /** 変えた理由。告知は危険度が低いので省ける。書いたときは版に残す。 */
+      reason: z.string().trim().min(1).max(1000).optional(),
+    })
+    .refine(
+      (record) => record.requires_acknowledgment || record.reminder_policy === undefined,
+      "reminder policy requires acknowledgment",
+    )
 
   readonly id
   readonly expected_revision
@@ -72,6 +100,7 @@ export class AnnouncementChangeValue {
   readonly body
   readonly audience
   readonly ends_on
+  declare readonly reminder_policy?: Props["reminder_policy"]
   readonly requires_acknowledgment
   readonly change
   declare readonly reason?: Props["reason"]
@@ -88,6 +117,10 @@ export class AnnouncementChangeValue {
     this.requires_acknowledgment = value.requires_acknowledgment
     this.change = value.change
 
+    if (value.reminder_policy !== undefined) {
+      this.reminder_policy = Object.freeze(value.reminder_policy)
+    }
+
     if (value.reason !== undefined) {
       this.reason = value.reason
     }
@@ -100,10 +133,11 @@ export class AnnouncementChangeValue {
     return this.expected_revision + 1
   }
 
-  /** 対象と確認の要否が同じか。掲載した後は、これらを変えられない。 */
+  /** 対象、確認の要否と督促の制限が同じか。掲載した後は、これらを変えられない。 */
   hasSameReach(other: AnnouncementChangeValue) {
     return (
       sameJson(this.audience, other.audience) &&
+      sameJson(this.reminder_policy ?? null, other.reminder_policy ?? null) &&
       this.requires_acknowledgment === other.requires_acknowledgment
     )
   }

@@ -436,6 +436,55 @@ test("従業員は周知を記録した確定の版だけを一度確認し、�
   expect((await read<{ data: Json[] }>(path)).data).toEqual([acknowledged])
 })
 
+test("周知ごとの対象者を日付で固定し、取り消していない対象者だけで確認済みと未確認を集計する", async () => {
+  const { save, establish, send, event, read, today, person, employee } = await setup()
+  const draft = rules(today)
+  expect((await save(draft)).status).toBe(200)
+  expect((await establish(draft, 1)).status).toBe(200)
+  const path = `${root}/${draft.id}/acknowledgments`
+  const coverage = `${path}?coverage_revision=2`
+  expect((await send(`${path}?coverage_revision=1`, undefined)).status).toBe(404)
+  expect((await send(`${path}?coverage_revision=9`, undefined)).status).toBe(404)
+  const notify = (ids: string[], key = crypto.randomUUID()) =>
+    event(
+      draft.id,
+      {
+        kind: "notified",
+        revision: 2,
+        occurred_on: today,
+        method: "delivery",
+        note: null,
+        target_employee_ids: ids,
+      },
+      { key },
+    )
+  const targets = [person.employeeId, employee.employeeId]
+  expect((await notify([crypto.randomUUID()])).status).toBe(409)
+  expect((await notify([employee.employeeId, employee.employeeId])).status).toBe(400)
+  const key = crypto.randomUUID()
+  const notice = await notify(targets, key)
+  expect(notice.status).toBe(200)
+  const original = (await notice.json()) as Json
+  expect(await (await notify(targets.toReversed(), key)).json()).toEqual(original)
+  expect((await notify([employee.employeeId], key)).status).toBe(409)
+  expect((await notify([employee.employeeId])).status).toBe(200)
+  expect((await send(coverage, undefined, { as: employee })).status).toBe(403)
+  expect(await read(coverage)).toMatchObject({
+    coverage: { target_count: 2, pending_employee_ids: targets.toSorted() },
+  })
+  expect((await send(path, { revision: 2 }, { as: employee })).status).toBe(200)
+  expect(await read(coverage)).toMatchObject({
+    coverage: { acknowledged_count: 1, pending_employee_ids: [person.employeeId] },
+  })
+  expect(
+    (await event(draft.id, { kind: "retracted", event_id: original.id, note: "Correction" }))
+      .status,
+  ).toBe(200)
+  expect(await read(coverage)).toMatchObject({
+    coverage: { target_count: 1, acknowledged_count: 1, pending_employee_ids: [] },
+  })
+})
+
 test("原本はSystemの添付の内容と名前で固定し、版と同じバッチで紐付ける", async () => {
   const api = await setup()
   const attachments = new AttachmentRepository(createContext(api.db))
@@ -464,6 +513,21 @@ test("原本はSystemの添付の内容と名前で固定し、版と同じバ�
   expect((await api.save({ ...draft, documents: [original] })).status).toBe(200)
   expect(await attachments.findById(original.attachment_id)).toMatchObject({ status: "linked" })
   expect((await api.establish({ ...draft, documents: [original] }, 1)).status).toBe(200)
+  const document = await upload("receipt")
+  const filing = { kind: "filed", revision: 2, occurred_on: api.today, note: null, document }
+  const key = crypto.randomUUID()
+  const wrongFile = await api.event(
+    draft.id,
+    { ...filing, document: { ...document, file_name: "altered.pdf" } },
+    { key },
+  )
+  expect(wrongFile.status).toBe(409)
+  expect(await attachments.findById(document.attachment_id)).toMatchObject({ status: "pending" })
+  const filed = await api.event(draft.id, filing, { key })
+  expect(filed.status).toBe(200)
+  expect(await attachments.findById(document.attachment_id)).toMatchObject({ status: "linked" })
+  expect(await (await api.event(draft.id, filing, { key })).json()).toEqual(await filed.json())
+  expect((await api.event(draft.id, { ...filing, document: original }, { key })).status).toBe(409)
 })
 
 test("合計の上限までの原本を、1回で紐付ける", async () => {
@@ -536,7 +600,7 @@ test("周知を記録した有効な規程が100件を超えても一覧を返�
       .prepare(
         `INSERT INTO regulation_events
           SELECT item.value, item.value, revision, kind, occurred_on, method, note, employee_id,
-            retracts_id, actor_account_id, request_id, item.value, recorded_at
+            retracts_id, actor_account_id, request_id, item.value, recorded_at, target_employee_ids_json, document_json
           FROM regulation_events, json_each(?) item WHERE regulation_id = ?`,
       )
       .bind(ids, draft.id),

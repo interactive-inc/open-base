@@ -47,6 +47,28 @@ export class MeetingEntity {
     return this.version.revision
   }
 
+  /** 記録した賛否を開催日の在任人数と照合する。決議の成否は変更しない。 */
+  auditBoardTally(votes: Readonly<{ for: number; against: number; abstained: number }> | null) {
+    if (
+      this.version.body !== "audit_board" ||
+      this.frozen.audit_board_size === undefined ||
+      votes === null
+    ) {
+      return null
+    }
+
+    const total = votes.for + votes.against + votes.abstained
+    const attending = this.frozen.officers.length
+
+    return {
+      members: this.frozen.audit_board_size,
+      attending,
+      total,
+      exceeds_attendance: total > attending,
+      for_over_half: total > attending ? null : votes.for * 2 > this.frozen.audit_board_size,
+    }
+  }
+
   /** 議事録を備え置く期間。開催した会議だけが持つ。支店の写しが要らない場合（会社法318条3項ただし書）かは判定しない。 */
   get retention() {
     if (this.version.status !== "held") {

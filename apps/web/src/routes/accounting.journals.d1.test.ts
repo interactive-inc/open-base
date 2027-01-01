@@ -672,6 +672,67 @@ test("消費税は公開操作で計算して仕訳に固定し、消費税の�
   })
 })
 
+test("税率ごとの期間計は計上分だけ、取消は元の税額を取消日に一度だけ差し引く", async () => {
+  const { send, post, register, read, call } = await setup()
+  await register()
+  const lines = [
+    line("debit", "100", 1105),
+    line("credit", "400", 1005, {
+      tax: {
+        category: "standard",
+        taxed_on: "2027-04-10",
+        date_basis: "delivery",
+        transitional: null,
+      },
+    }),
+    line("credit", "240", 100, { role: "tax" }),
+  ]
+  const tax = { price_basis: "exclusive", rounding: "floor" }
+  const original = entry(lines, { tax })
+  const period = "?from=2027-04-01&to=2027-04-30&tax_groups=1"
+  expect((await send("entries", original)).status).toBe(200)
+  expect(await read("trial-balances", period)).toMatchObject({ tax_groups: [] })
+  expect((await post(original)).status).toBe(200)
+  expect(await read("trial-balances", period)).toMatchObject({
+    tax_groups: [
+      {
+        kind: "taxable",
+        side: "credit",
+        reduced: false,
+        rate_percent: 10,
+        consideration_minor: 1005,
+        tax_minor: 100,
+        total_minor: 1105,
+      },
+    ],
+  })
+  const unit = crypto.randomUUID()
+  expect(await read("trial-balances", period + "&organization_id=" + unit)).toMatchObject({
+    organization_id: unit,
+    accounts: [],
+    tax_groups: [],
+  })
+  expect(
+    (await call(`${root}/trial-balances${period}&organization_id=${unit}&transfer_to=300`)).status,
+  ).toBe(400)
+  const reversal = entry(
+    lines.map((row) => ({ ...row, side: row.side === "debit" ? "credit" : "debit" })),
+    {
+      entry_date: "2027-05-10",
+      tax,
+      corrects: { entry_id: original.id, kind: "reversal" },
+    },
+  )
+  expect((await send("entries", reversal)).status).toBe(200)
+  expect((await post(reversal, { stepUp: true })).status).toBe(200)
+  expect(await read("trial-balances", "?from=2027-05-01&to=2027-05-31&tax_groups=1")).toMatchObject(
+    { tax_groups: [{ side: "credit", tax_minor: -100, total_minor: -1105 }] },
+  )
+  expect(await read("trial-balances", "?from=2027-04-01&to=2027-05-31&tax_groups=1")).toMatchObject(
+    { tax_groups: [{ side: "credit", tax_minor: 0, total_minor: 0 }] },
+  )
+})
+
 test("計上した仕訳は反対仕訳で一度だけ取り消し、新しい仕訳は取消の後に計上し、元の仕訳に結ぶ", async () => {
   const { db, send, register, post, read } = await setup()
   await register()

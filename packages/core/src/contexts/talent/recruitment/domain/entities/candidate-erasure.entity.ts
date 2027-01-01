@@ -15,10 +15,16 @@ type Props = Readonly<{
 export class CandidateErasureEntity {
   readonly version
   readonly applications
+  readonly documents
 
   constructor(props: Props) {
     this.version = props.version
     this.applications = props.applications
+
+    this.documents = this.applications
+      .flatMap((item) => item.documents)
+      .sort((a, b) => a.attachment_id.localeCompare(b.attachment_id))
+
     Object.freeze(this)
   }
 

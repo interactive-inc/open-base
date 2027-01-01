@@ -1,4 +1,9 @@
-import { type ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import {
+  type ApplicationError,
+  ConflictError,
+  NotFoundError,
+  TooManyRequestsError,
+} from "@open-base/core/lib/errors"
 import type { AnnouncementChangeValue } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 
 /** 掲載した日に固定した対象者。アカウントの無い従業員も対象者に入り、通知だけが届かない。 */
@@ -82,6 +87,25 @@ export class AnnouncementEntity {
     }
 
     return this.version.change.type === "published" ? "published" : "amended"
+  }
+
+  /** 掲載や本文訂正の通知は回数に含めず、同じ本文の版についての督促だけを数える。 */
+  checkReminder(count: number, lastSentAt: string | null, now: Date) {
+    const policy = this.version.reminder_policy
+
+    if (policy?.max_count !== undefined && count >= policy.max_count) {
+      return new TooManyRequestsError("announcement_reminder_limit")
+    }
+
+    if (
+      policy?.min_interval_minutes !== undefined &&
+      lastSentAt !== null &&
+      !(now.getTime() - Date.parse(lastSentAt) >= policy.min_interval_minutes * 60000)
+    ) {
+      return new TooManyRequestsError("announcement_reminder_too_soon")
+    }
+
+    return null
   }
 
   /** 掲載時は全対象者、本文の訂正時は過去の版を確認済みの対象者に通知する。 */

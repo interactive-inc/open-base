@@ -28,6 +28,7 @@ export const GET = factory.createHandlers(
       offset: query.offset,
       limit: query.limit,
       gdprApplies: calendar.gdprApplies,
+      additionalClosedDates: calendar.additionalClosedDates,
       dateOf: calendar.dateOf,
       until,
     })

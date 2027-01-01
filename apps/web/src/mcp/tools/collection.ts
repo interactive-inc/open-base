@@ -56,7 +56,7 @@ export function registerCollectionTools(server: McpServer) {
   registerApiTool(server, {
     name: "collection_history_exception",
     description:
-      "Issue one exceptional read of the latest 20 revisions of one record to another person for up to 15 minutes, use it once, revoke it or review it. " +
+      "Issue one exceptional read of the latest 20 revisions of one record to another person for up to 15 minutes, use it once, revoke it or review it. As a human manager, use action pending with appId and reason to list exceptions you can review, without reading history. Optionally filter by collectionId and status (used, revoked, expired). Continue with after and the same filters, up to 100 items per page. " +
       intentNote +
       " " +
       stepUpNote,

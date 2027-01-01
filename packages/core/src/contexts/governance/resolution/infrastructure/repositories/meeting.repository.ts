@@ -15,6 +15,7 @@ const methodSchema = z.enum(["in_person", "online", "phone", "proxy", "other"])
 /** 保存した会議の版のJSONの形。内容の規則は `MeetingChangeValue` が確かめる。 */
 const rowSchema = z.strictObject({
   frozen: z.strictObject({
+    audit_board_size: z.number().int().positive().optional(),
     officers: z.array(
       z.strictObject({
         attendee_id: z.string(),
@@ -213,7 +214,13 @@ export class MeetingRepository {
 
   private toRow(meeting: MeetingEntity): z.infer<typeof rowSchema> {
     return {
-      frozen: { officers: meeting.frozen.officers, shareholders: meeting.frozen.shareholders },
+      frozen: {
+        officers: meeting.frozen.officers,
+        shareholders: meeting.frozen.shareholders,
+        ...(meeting.frozen.audit_board_size === undefined
+          ? {}
+          : { audit_board_size: meeting.frozen.audit_board_size }),
+      },
       id: meeting.version.id,
       expected_revision: meeting.version.expected_revision,
       body: meeting.version.body,

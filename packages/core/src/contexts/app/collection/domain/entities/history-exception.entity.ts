@@ -66,12 +66,16 @@ export class HistoryExceptionEntity {
     this.recordSequence = props.recordSequence
     Object.freeze(this)
   }
+  /** 発行と取消、事後確認とその一覧は管理担当の社員に限る。 */
+  static canManage(actor: AppActor) {
+    return actor.canManage && !!actor.employeeId && !actor.credentialId
+  }
   static authorize(command: Command, actor: AppActor, now: number) {
-    if (actor.credentialId || !actor.employeeId) {
-      return null
-    }
-
-    if (command.action === "read" ? actor.canManage : !actor.canManage) {
+    if (
+      command.action === "read"
+        ? actor.credentialId || !actor.employeeId || actor.canManage
+        : !HistoryExceptionEntity.canManage(actor)
+    ) {
       return null
     }
 

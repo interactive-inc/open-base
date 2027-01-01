@@ -59,6 +59,12 @@ const change = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("revised") }),
   z.strictObject({
     type: z.literal("issued"),
+    copy: z
+      .strictObject({
+        sha256: z.string().regex(/^[a-f0-9]{64}$/),
+        byte_size: z.number().int().positive(),
+      })
+      .optional(),
     application_number: applicationNumber,
   }),
   z.strictObject({

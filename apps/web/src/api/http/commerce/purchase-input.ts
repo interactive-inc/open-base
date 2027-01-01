@@ -115,6 +115,8 @@ const notice = z
 
 const receipt = z.strictObject({
   received_on: date,
+  /** 発注明細の順に今回受領した数量。省いた場合は全量を一度に受領する。 */
+  quantities: z.array(z.number().int().nonnegative()).optional(),
   note: note.nullable(),
 })
 const inspection = z

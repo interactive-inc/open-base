@@ -1,4 +1,5 @@
 import type { Context } from "hono"
+import type { Context as CoreContext } from "@open-base/core/lib/database/execution-context"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
@@ -34,6 +35,7 @@ const readers = {
 export async function areActivityReferencesKnown(
   c: Context<HonoEnv>,
   actor: Actor,
+  context: CoreContext,
   references: ReadonlyArray<Reference>,
 ) {
   const idsOf = (type: Reference["type"]) =>
@@ -48,12 +50,12 @@ export async function areActivityReferencesKnown(
   }
 
   const known = await Promise.all(
-    types.map((type) => new readers[type](c).execute({ ids: idsOf(type) })),
+    types.map((type) => new readers[type](context).execute({ ids: idsOf(type) })),
   )
 
   const employeeIds = idsOf("employee")
 
-  const employees = await new CompanyEmployeeDirectory(c).findForEmployeeIds(
+  const employees = await new CompanyEmployeeDirectory(context).findForEmployeeIds(
     employeeIds.map((id) => WorkforceIdValue.restore("employee", id)),
   )
 

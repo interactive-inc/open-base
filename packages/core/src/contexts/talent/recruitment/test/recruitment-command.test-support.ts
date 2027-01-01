@@ -85,6 +85,6 @@ export function next(
     ...fields,
     expected_revision: previous.expected_revision + 1,
     change,
-    reason: "Step",
+    reason: fields.reason ?? "Step",
   }
 }

@@ -10,6 +10,7 @@ type Props = Readonly<{
   stage_id: string
   close_on: string | null
   amount_yen: number | null
+  partial_won_yen?: number | null | undefined
   owner_employee_id: string | null
   organization_unit_id: string | null
   stakeholders: ReadonlyArray<Readonly<{ person_id: string; role: string | null }>>
@@ -32,6 +33,8 @@ const schema = z.strictObject({
   customer_id: z.uuid().nullable(),
   /** 今いる段階。 */
   stage_id: z.uuid().lowercase(),
+  /** 総額のうち、既に決まった円の額。進行中のみ。省略時は引き継ぎ、null で解除する。 */
+  partial_won_yen: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable().optional(),
   /** 進行中の商談では受注か失注になる見込みの日、終わった商談ではその日。 */
   close_on: z.iso.date().nullable(),
   /** 見込みの金額。円の整数。未定なら null。営業目標の見込みは、この額に段階の確度を掛けて数える。 */
@@ -74,6 +77,7 @@ export class OpportunityChangeValue {
   readonly stage_id
   readonly close_on
   readonly amount_yen
+  readonly partial_won_yen
   readonly owner_employee_id
   readonly organization_unit_id
   readonly stakeholders
@@ -95,6 +99,7 @@ export class OpportunityChangeValue {
     this.stage_id = value.stage_id
     this.close_on = value.close_on
     this.amount_yen = value.amount_yen
+    this.partial_won_yen = value.partial_won_yen
     this.owner_employee_id = value.owner_employee_id
     this.organization_unit_id = value.organization_unit_id
     this.stakeholders = value.stakeholders
@@ -153,6 +158,10 @@ export class OpportunityChangeValue {
       stage_id: this.stage_id,
       close_on: this.close_on,
       amount_yen: this.amount_yen,
+      partial_won_yen:
+        this.partial_won_yen === undefined
+          ? previous?.partial_won_yen
+          : (this.partial_won_yen ?? undefined),
       owner_employee_id: this.owner_employee_id,
       organization_unit_id: this.organization_unit_id,
       stakeholders: this.stakeholders,

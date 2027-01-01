@@ -63,7 +63,11 @@ type Props = Readonly<{
   change:
     | { type: "drafted" }
     | { type: "revised" }
-    | { type: "issued"; application_number: number }
+    | {
+        type: "issued"
+        application_number: number
+        copy?: { sha256: string; byte_size: number } | undefined
+      }
     | { type: "voided"; application_number: number }
     | { type: "discarded" }
   reason: string
@@ -88,7 +92,7 @@ type Props = Readonly<{
   /** 下書き、訂正、交付の版で、取引先の名称と版が最新か。 */
   isCustomerCurrent: boolean
   /** 契約から作る下書き、訂正、交付の版で、請求する期間の最初と最後の日に契約が有効か。 */
-  isContractActive: boolean
+  contractProof?: Parameters<InvoiceRepository["save"]>[3]
   /** 交付の版で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
   journal: {
     entryId: string
@@ -203,7 +207,14 @@ export class RecordInvoice {
         ? new InvoiceJournal().invoice(invoice, props.journal.accounts, props.journal.entryId)
         : null
 
-    return this.deps.invoiceRepository.save(invoice, props.key, entry)
+    return this.deps.invoiceRepository.save(
+      invoice,
+      props.key,
+      entry,
+      invoice.checksReferences && invoice.version.basis?.type === "contract"
+        ? props.contractProof
+        : null,
+    )
   }
 
   /** 送る相手の連絡先、取引先、発行者の登録情報、契約、番号の重なりを確かめる。 */
@@ -228,8 +239,23 @@ export class RecordInvoice {
       return new ConflictError("invoice_issuer_outdated")
     }
 
-    if (invoice.version.basis?.type === "contract" && !props.isContractActive) {
-      return new ConflictError("invoice_contract_inactive")
+    const basis = invoice.version.basis
+
+    if (basis?.type === "contract") {
+      if (
+        !props.contractProof ||
+        props.contractProof.id !== basis.contract_id ||
+        props.contractProof.revision !== basis.contract_revision ||
+        props.contractProof.customerId !== invoice.version.counterparty.id ||
+        props.contractProof.from !== basis.period.starts_on ||
+        props.contractProof.to !== basis.period.ends_on
+      ) {
+        return new ConflictError("invoice_contract_inactive")
+      }
+
+      if (!invoice.version.matchesContract(props.contractProof.pricing)) {
+        return new ConflictError("invoice_contract_price_mismatch")
+      }
     }
 
     if (

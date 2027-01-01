@@ -19,6 +19,8 @@ export type SystemOperationControlRecord = Readonly<{
   stepUp: "verified" | "not_required" | "missing"
   approval: "not_required" | "required" | "verified" | "not_verified"
   reasonCode: string | null
+  authorityJson?: string | null
+  reasonPresence?: "provided" | "absent" | null
   status: number | null
   target: Readonly<Record<string, string>>
   recordedAt: Date

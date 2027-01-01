@@ -4,6 +4,8 @@ import type { featureSlugs } from "@/api/http/risk/feature-slugs"
 /** 検証済みの本文の値で段階を上げる条件。キーは `.` で区切った項目の経路、値は一致を許す値の一覧。 */
 type OperationRiskVariant = Readonly<{
   match: Readonly<Record<string, ReadonlyArray<string>>>
+  /** 番号など、値によらず指定されたときにだけ適用する項目。 */
+  present?: string
   level: RiskLevelValue["name"]
   /** Systemの申請と判断の承認を、業務が同じ保存の単位で確かめる。 */
   approval?: true

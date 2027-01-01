@@ -24,6 +24,7 @@ type Props = Readonly<{
   posting_id: string
   posting_revision: number
   candidate_id: string
+  documents?: { attachment_id: string; sha256: string }[] | undefined
   candidate: { name: string; email: string | null; phone: string | null; note: string | null }
   applied_on: string
   stage: string
@@ -95,6 +96,7 @@ type Props = Readonly<{
     | { type: "corrected" }
     | { type: "cancelled" }
   reason: string
+  erasureProcedure?: string | undefined
   key: string
   accountId: string
   employeeId: string
@@ -118,6 +120,8 @@ export class RecordApplication {
   }
 
   async execute(props: Props) {
+    const loaded = await this.deps.applicationsRepository.load(props.id, props.key)
+
     const command = new ApplicationChangeValue({
       id: props.id,
       expected_revision: props.expected_revision,
@@ -125,6 +129,11 @@ export class RecordApplication {
       posting_revision: props.posting_revision,
       candidate_id: props.candidate_id,
       candidate: props.candidate,
+      documents:
+        props.documents ??
+        (props.expected_revision > 0
+          ? (loaded.replay ?? loaded.latest)?.version.documents
+          : undefined),
       applied_on: props.applied_on,
       stage: props.stage,
       status: props.status,
@@ -136,8 +145,6 @@ export class RecordApplication {
       change: props.change,
       reason: props.reason,
     })
-
-    const loaded = await this.deps.applicationsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
       return loaded.replay.version.equals(command)
@@ -160,6 +167,14 @@ export class RecordApplication {
 
     if (!posting.latest.isSelectedBy(props.employeeId)) {
       return new ForbiddenError("recruitment_selector_required")
+    }
+
+    if (
+      !loaded.latest &&
+      command.documents &&
+      !props.erasureProcedure?.match(/^[^@\s]+@[1-9][0-9]*$/)
+    ) {
+      return new UnavailableError("recruitment_erasure_approval_unavailable")
     }
 
     const approval =

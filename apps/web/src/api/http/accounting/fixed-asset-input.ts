@@ -22,6 +22,9 @@ const content = z.strictObject({
     .enum(["structure", "machinery", "vessel", "aircraft", "vehicle", "tools_furniture"])
     .nullable(),
   organization_unit_id: id.nullable(),
+  equipment: z
+    .strictObject({ id, revision: z.number().int().positive().max(2147483647) })
+    .optional(),
   location: z.strictObject({ municipality: text(100), detail: text(200).nullable() }),
   opening: z
     .strictObject({

@@ -61,6 +61,7 @@ export class JournalDrafts {
   async prepareReversal(
     input: Readonly<{
       id: string
+      guardUnposted?: boolean
       reverses: { context: string; record_id: string; revision: number | null }
       source: { context: string; record_id: string; revision: number }
     }>,
@@ -70,7 +71,9 @@ export class JournalDrafts {
 
     return original
       ? this.statements(original.version.reversalDraft(input.id, input.source), key)
-      : null
+      : input.guardUnposted
+        ? { statements: [this.entries.guardUnposted(input.reverses)] }
+        : null
   }
 
   private async statements(command: EntryChangeValue, key: string) {

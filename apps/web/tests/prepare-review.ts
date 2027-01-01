@@ -15,6 +15,7 @@ const fieldsOf = {
     "total_minor",
     "currency",
   ],
+  contract_review: ["contract_id", "contract_revision", "contract_action", "contract_terms"],
   purchase_review: [
     "purchase_id",
     "purchase_revision",
@@ -29,6 +30,7 @@ const fieldsOf = {
     "limit_minor",
     "currency",
   ],
+  recruitment_erasure: ["candidate_id", "erasure_basis", "applications_hash", "documents_hash"],
   offer_review: ["application_id", "application_revision", "offer_terms"],
   journal_review: [
     "journal_action",
@@ -97,8 +99,10 @@ export async function prepareReview(
   key:
     | "quotation_review"
     | "attendance_review"
+    | "contract_review"
     | "purchase_review"
     | "credit_limit_review"
+    | "recruitment_erasure"
     | "offer_review"
     | "journal_review"
     | "invoice_review"
@@ -174,7 +178,13 @@ export async function prepareReview(
               required: true,
             })),
     },
-    decisionPolicy: { ...policy },
+    decisionPolicy: {
+      schemaVersion: policy.schemaVersion,
+      qualificationContext: policy.qualificationContext,
+      approverRoles: policy.approverRoles,
+      workflow: policy.workflow,
+      workflowRevision: policy.workflowRevision,
+    },
     completionOperationKey: key === "privacy_erasure" ? "system.attachment.erase" : null,
     createdByAccountId: fixture.creator.accountId,
     createdAt: fixture.at,

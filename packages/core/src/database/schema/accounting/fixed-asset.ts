@@ -30,6 +30,13 @@ export const fixedAssetRevisions = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.recordId, t.revision] }),
     unique().on(t.actorAccountId, t.idempotencyKey),
+    index("fixed_asset_equipment").on(
+      sql`json_extract(${t.snapshotJson}, '$.equipment.id')`,
+      t.recordId,
+    ),
+    index("fixed_asset_correction_equipment").on(
+      sql`json_extract(${t.snapshotJson}, '$.correction.equipment.id')`,
+    ),
     index("fixed_asset_status").on(sql`json_extract(${t.snapshotJson}, '$.status')`),
   ],
 )

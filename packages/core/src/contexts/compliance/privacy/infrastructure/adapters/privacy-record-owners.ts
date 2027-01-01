@@ -23,7 +23,8 @@ export interface PrivacyRecordOwners {
   eraseInquiry(
     props: Readonly<{
       inquiryId: string
-      basis: "retention_expired" | "individual_number"
+      requester: { type: "person"; person_id: string } | { type: "employee"; employee_id: string }
+      basis: "retention_expired" | "individual_number" | "requester_request"
       actionId: string
     }>,
   ): Promise<PrivacyErasureOutcome | ApplicationError>

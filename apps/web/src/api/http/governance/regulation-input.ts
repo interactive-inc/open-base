@@ -1,3 +1,4 @@
+import { regulationDocumentSchema } from "@/api/http/governance/regulation-document.schema"
 import { z } from "zod"
 import { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 
@@ -17,15 +18,6 @@ const limitSchema = z.strictObject({
   label: z.string().trim().min(1).max(200),
   value: z.number().int().nonnegative().max(1000000),
   unit: z.enum(["minutes", "hours", "days", "times"]),
-})
-
-/** 原本の添付。Systemの添付の内容のハッシュと名前で版に固定する。 */
-const documentSchema = z.strictObject({
-  attachment_id: z.uuid().lowercase(),
-  sha256: z.string().regex(/^[a-f0-9]{64}$/),
-  file_name: z.string().min(1).max(255),
-  content_type: z.string().min(1).max(255),
-  byte_size: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
 })
 
 /** 協定の更新の担当者。有効期間の終わりの何日前から知らせるかを持つ。担当者はCompanyの従業員。 */
@@ -64,7 +56,7 @@ export const regulationInputSchema = z
     /** 終了日。この日まで有効で、無ければ次の版の施行日まで続く。時間外・休日労働の協定では必須。 */
     effective_until: dateSchema.nullable(),
     limits: z.array(limitSchema).max(50),
-    documents: z.array(documentSchema).max(20),
+    documents: z.array(regulationDocumentSchema).max(20),
     renewal: renewalSchema.nullable(),
     /** 改定の要点。確定した版のある規程の下書きで必須にし、最初の版では持たない。 */
     amendment_summary: z.string().trim().min(1).max(2000).nullable(),

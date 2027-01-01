@@ -8,6 +8,7 @@ type Props = Readonly<{
   posting_id: string
   posting_revision: number
   candidate_id: string
+  documents?: { attachment_id: string; sha256: string }[] | undefined
   candidate: { name: string; email: string | null; phone: string | null; note: string | null }
   applied_on: string
   stage: string
@@ -186,6 +187,20 @@ const schema = z
     posting_id: z.uuid().lowercase(),
     posting_revision: z.number().int().min(1).max(2147483647),
     candidate_id: z.uuid().lowercase(),
+    documents: z
+      .array(
+        z.strictObject({
+          attachment_id: z.uuid().lowercase(),
+          sha256: z.string().regex(/^[a-f0-9]{64}$/),
+        }),
+      )
+      .min(1)
+      .max(10)
+      .refine(
+        (items) => new Set(items.map((item) => item.attachment_id)).size === items.length,
+        "duplicate document",
+      )
+      .optional(),
     candidate: candidateSchema,
     applied_on: date,
     stage: z.string().trim().min(1).max(100),
@@ -229,6 +244,7 @@ export class ApplicationChangeValue {
   readonly expected_revision
   readonly posting_id
   readonly posting_revision
+  declare readonly documents?: Props["documents"]
   readonly candidate_id
   readonly candidate
   readonly applied_on
@@ -253,6 +269,11 @@ export class ApplicationChangeValue {
     this.posting_id = value.posting_id
     this.posting_revision = value.posting_revision
     this.candidate_id = value.candidate_id
+
+    if (value.documents) {
+      this.documents = value.documents
+    }
+
     this.candidate = value.candidate
     this.applied_on = value.applied_on
     this.stage = value.stage

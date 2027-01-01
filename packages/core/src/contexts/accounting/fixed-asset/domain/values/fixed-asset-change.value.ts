@@ -19,6 +19,7 @@ type Props = Readonly<{
     | "tools_furniture"
     | null
   organization_unit_id: string | null
+  equipment?: { id: string; revision: number } | undefined
   location: { municipality: string; detail: string | null }
   opening: { on: string; accumulated_yen: number; revised_base_yen: number | null } | null
   id: string
@@ -40,6 +41,7 @@ type Props = Readonly<{
       | "tools_furniture"
       | null
     organization_unit_id: string | null
+    equipment?: { id: string; revision: number } | undefined
     location: { municipality: string; detail: string | null }
     opening: { on: string; accumulated_yen: number; revised_base_yen: number | null } | null
     non_core_lending?: true | undefined
@@ -121,6 +123,12 @@ export class FixedAssetChangeValue {
       .nullable(),
     /** Companyの組織の単位。登録と訂正の時に今日あることを確かめる。 */
     organization_unit_id: FixedAssetChangeValue.id.nullable(),
+    equipment: z
+      .strictObject({
+        id: FixedAssetChangeValue.id,
+        revision: z.number().int().positive().max(2147483647),
+      })
+      .optional(),
     /** 所在の市町村と、その中の場所。償却資産の申告は市町村ごとに分ける。 */
     location: z.strictObject({
       municipality: FixedAssetChangeValue.text(100),
@@ -195,6 +203,7 @@ export class FixedAssetChangeValue {
   readonly method
   readonly useful_life_years
   readonly property_tax_class
+  declare readonly equipment?: Props["equipment"]
   readonly organization_unit_id
   readonly location
   readonly opening
@@ -217,6 +226,11 @@ export class FixedAssetChangeValue {
     this.method = fields.method
     this.useful_life_years = fields.useful_life_years
     this.property_tax_class = fields.property_tax_class
+
+    if (fields.equipment) {
+      this.equipment = fields.equipment
+    }
+
     this.organization_unit_id = fields.organization_unit_id
     this.location = fields.location
     this.opening = fields.opening

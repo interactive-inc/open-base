@@ -8,8 +8,19 @@ const common = {
   reason: z.string().trim().min(1).max(500),
 }
 
-/** 履歴の例外の発行、一度限りの閲覧、取消、確認の依頼。 */
+/** 履歴の例外の発行、一度限りの閲覧、取消、未確認の照会、確認の依頼。 */
 export const historyExceptionInputSchema = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("pending"),
+    appId: common.appId,
+    reason: common.reason,
+    collectionId: appKeySchema.optional(),
+    status: z.enum(["used", "revoked", "expired"]).optional(),
+    after: z
+      .strictObject({ expiresAt: z.int().positive(), exceptionId: common.exceptionId })
+      .optional(),
+    limit: z.int().min(1).max(100).default(25),
+  }),
   z.strictObject({
     ...common,
     action: z.literal("issue"),

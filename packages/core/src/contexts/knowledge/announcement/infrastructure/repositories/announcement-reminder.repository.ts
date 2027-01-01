@@ -1,4 +1,4 @@
-import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
+import { ConflictError, UnavailableError, TooManyRequestsError } from "@open-base/core/lib/errors"
 import { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, desc, eq, sql } from "drizzle-orm"
@@ -60,28 +60,43 @@ const toReminder = (row: Row): AnnouncementReminder => ({
 export class AnnouncementReminderRepository {
   constructor(private readonly c: Context) {}
 
-  async replay(key: string) {
-    const result = (
-      await this.c.env.DB.batch<Row>([
-        toD1Statement(
-          this.c.env.DB,
-          new QueryBuilder()
-            .select(columns)
-            .from(table)
-            .where(
-              and(
-                eq(table.actorAccountId, this.c.var.revisions.access.accountId),
-                eq(table.idempotencyKey, key),
-              ),
+  /** 再送の記録と、同じ本文について管理者全員が送った督促の実績を同時に読む。 */
+  async load(key: string, id: string, revision: number) {
+    const result = await this.c.env.DB.batch<Row>([
+      toD1Statement(
+        this.c.env.DB,
+        new QueryBuilder()
+          .select(columns)
+          .from(table)
+          .where(
+            and(
+              eq(table.actorAccountId, this.c.var.revisions.access.accountId),
+              eq(table.idempotencyKey, key),
             ),
-        ),
-        ...this.c.var.revisions.access.guards,
-      ])
-    )[0]
+          ),
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT count(*) AS sent_count, max(${table.sentAt}) AS last_sent_at FROM ${table}
+            WHERE ${table.announcementId}=${id} AND ${table.contentRevision}=${revision}`,
+      ),
+      ...this.c.var.revisions.access.guards,
+    ])
 
-    const row = result?.results[0]
+    const row = result[0]?.results[0]
 
-    return row ? toReminder(row) : null
+    const history = z
+      .strictObject({
+        sent_count: z.number().int().nonnegative(),
+        last_sent_at: z.string().nullable(),
+      })
+      .parse(result[1]?.results[0])
+
+    return {
+      prior: row ? toReminder(row) : null,
+      count: history.sent_count,
+      lastSentAt: history.last_sent_at,
+    }
   }
 
   /** 告知に送った通知の記録。新しい順。 */
@@ -116,8 +131,8 @@ export class AnnouncementReminderRepository {
    */
   async save(
     reminder: Omit<AnnouncementReminder, "sent_at">,
-    input: Readonly<{ key: string; today: string; title: string }>,
-  ): Promise<AnnouncementReminder | ConflictError | UnavailableError> {
+    input: Readonly<{ key: string; today: string; title: string; previousCount: number }>,
+  ): Promise<AnnouncementReminder | ConflictError | UnavailableError | TooManyRequestsError> {
     const notifications = new AnnouncementNotificationAdapter(this.c).notify(
       this.c.var.revisions.access.now,
       {
@@ -147,6 +162,8 @@ export class AnnouncementReminderRepository {
           AND json_extract(${head.snapshotJson}, '$.content_revision') = ${reminder.revision}
           AND json_extract(${head.snapshotJson}, '$.published_on') <= ${input.today}
           AND json_extract(${head.snapshotJson}, '$.ends_on') >= ${input.today})
+        AND (SELECT count(*) FROM ${table} WHERE ${table.announcementId}=${reminder.announcement_id}
+             AND ${table.contentRevision}=${reminder.revision})=${input.previousCount}
         AND NOT EXISTS (SELECT 1 FROM ${ack}
           WHERE ${ack.announcementId} = ${reminder.announcement_id}
             AND ${ack.contentRevision} = ${reminder.revision}
@@ -197,14 +214,21 @@ export class AnnouncementReminderRepository {
 
       return { ...reminder, sent_at: sentAt }
     } catch (error) {
-      const prior = await this.replay(input.key)
+      const saved = await this.load(input.key, reminder.announcement_id, reminder.revision)
 
-      if (prior) {
-        return prior.announcement_id === reminder.announcement_id &&
-          prior.revision === reminder.revision &&
-          prior.reason === reminder.reason
-          ? prior
+      if (saved.prior) {
+        return saved.prior.announcement_id === reminder.announcement_id &&
+          saved.prior.revision === reminder.revision &&
+          saved.prior.reason === reminder.reason
+          ? saved.prior
           : new ConflictError("idempotency_key_reused")
+      }
+
+      // 同じ本文に別の要求が先に通知した。通常の版競合として自動再実行すると二重に送ってしまう。
+      if (saved.count > input.previousCount && isAbortedByGuard(error, undefined, "causes")) {
+        return new TooManyRequestsError("announcement_reminder_concurrent", undefined, {
+          cause: error,
+        })
       }
 
       if (isAbortedByGuard(error, "recipient_not_found")) {

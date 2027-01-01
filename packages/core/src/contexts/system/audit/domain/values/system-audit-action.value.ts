@@ -20,6 +20,7 @@ const actions = Object.freeze({
   systemAttachmentKeyDestroyed: "system.attachment.key.destroyed",
   systemAttachmentPreservationCreated: "system.attachment.preservation.created",
   systemAttachmentPreservationReleased: "system.attachment.preservation.released",
+  systemAuditControls: "system.audit.controls",
   systemAuditDetail: "system.audit.detail",
   systemAuditDisclosurePublished: "system.audit.disclosure.published",
   systemAuditList: "system.audit.list",

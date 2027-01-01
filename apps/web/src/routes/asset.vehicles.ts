@@ -9,18 +9,34 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { vehicleInputSchema } from "@/api/http/asset/vehicle-input"
 import { RecordVehicle } from "@open-base/core/asset/vehicle/application/record-vehicle"
+import { CountVehiclesByBase } from "@open-base/core/asset/vehicle/interface/queries/count-vehicles-by-base"
 import { VehicleRepository } from "@open-base/core/asset/vehicle/infrastructure/repositories/vehicle.repository"
 
 // @authorization permission - 在籍と社用車の台帳の参照権限を検査する
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", catalogQuerySchema),
+  zValidator(
+    "query",
+    catalogQuerySchema
+      .safeExtend({
+        home_base: z.string().trim().min(1).max(200).optional(),
+        expires_by: z.iso.date().optional(),
+        group_by: z.literal("home_base").optional(),
+      })
+      .refine((q) => !q.history || (!q.home_base && !q.expires_by))
+      .refine(
+        (q) => !q.group_by || (!q.id && !q.search && !q.home_base && !q.expires_by && !q.history),
+      ),
+  ),
   async (c) => {
     const actor = await c.var.requireEmployedActor("vehicle:read")
     const context = withRevisionAccess(c, actor)
     const vehicleRepository = new VehicleRepository(context)
     const query = c.req.valid("query")
-    const data = await vehicleRepository.list(query)
+    const countVehicles = new CountVehiclesByBase(context)
+    const data = query.group_by
+      ? await countVehicles.execute(query)
+      : await vehicleRepository.list(query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,

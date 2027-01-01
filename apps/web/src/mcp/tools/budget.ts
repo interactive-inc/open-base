@@ -57,13 +57,18 @@ export function registerBudgetTools(server: McpServer) {
   )
   server.tool(
     "budget_variance",
-    "Compare a confirmed company-wide budget with the actuals of posted journal entries for each account and month. Only closed months have an actual, which is the month's movement on the account's normal side (debit minus credit for assets and expenses, credit minus debit for the others); open months show null. Variance is actual minus budget, and the totals add closed months only. The result names the budget revision and application number, the journal date range, the closed months, the last posting number and the time read. Omit revision to use the last confirmed revision. Organization budgets count only entries assigned to that exact organization_id. Unassigned entries and child units are excluded. No match for the budget accounts and months returns budget_actuals_unattributed. Requires journal read access.",
-    { budget_id: z.uuid().lowercase(), revision: z.number().int().min(1).optional() },
+    "Compare a confirmed company-wide budget with the actuals of posted journal entries for each account and month. Only closed months have an actual, which is the month's movement on the account's normal side (debit minus credit for assets and expenses, credit minus debit for the others); open months show null. Variance is actual minus budget, and the totals add closed months only. The result names the budget revision and application number, the journal date range, the closed months, the last posting number and the time read. Omit revision to use the last confirmed revision. Organization budgets count only entries assigned to that exact organization_id. Unassigned entries are excluded. Set descendants_on to an explicit date to include child units active under that organization on the given date for all months. Set compare_revision to compare planned amounts against another confirmed revision of the same budget. No match for the budget accounts and months returns budget_actuals_unattributed. Requires journal read access.",
+    {
+      budget_id: z.uuid().lowercase(),
+      descendants_on: z.iso.date().optional(),
+      compare_revision: z.number().int().positive().max(2147483647).optional(),
+      revision: z.number().int().min(1).optional(),
+    },
     toolAnnotations.readOnly,
-    async ({ budget_id, revision }) =>
+    async ({ budget_id, ...query }) =>
       jsonResult(
         await apiRequest(`/accounting/budgets/${segment(budget_id)}/variance`, {
-          query: { revision },
+          query,
         }),
       ),
   )

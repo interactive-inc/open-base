@@ -1,3 +1,4 @@
+import { groupBy } from "@open-base/core/lib/utils"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import { IncidentReportRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-report.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -5,6 +6,7 @@ import { IncidentDeadlinesValue } from "@open-base/core/compliance/incident/doma
 
 type Props = Readonly<{
   gdprApplies: boolean
+  additionalClosedDates?: ReadonlySet<string> | undefined
   dateOf: (instant: string) => string
   until: string
   offset: number
@@ -33,11 +35,14 @@ export class ListDueIncidentDeadlines {
 
     const found = await this.reportsRepository.listFor(incidents.map((incident) => incident.id))
 
+    const reports = groupBy(found.reports, (report) => report.incidentId)
+
     const data = incidents.flatMap((incident) => {
       const computed = new IncidentDeadlinesValue({
         incident,
-        reports: found.reports.filter((report) => report.incidentId === incident.id),
+        reports: reports.get(incident.id) ?? [],
         gdprApplies: props.gdprApplies,
+        additionalClosedDates: props.additionalClosedDates,
         dateOf: props.dateOf,
       })
 

@@ -148,6 +148,8 @@ export class PurchaseTransitionService {
           previous.payment === null &&
           approvedTotal !== null &&
           next.total_minor <= approvedTotal &&
+          (!previous.receipts.some((item) => item.quantities !== undefined) ||
+            PurchaseTransitionService.same(previous.lines, next.lines)) &&
           next.notice !== null &&
           next.notice.ordered_on === previous.notice?.ordered_on &&
           next.change.agreed_on >= next.notice.ordered_on &&
@@ -156,7 +158,10 @@ export class PurchaseTransitionService {
         )
       case "received":
         return (
-          (previous.status === "ordered" || previous.status === "redo") &&
+          (previous.status === "ordered" ||
+            previous.status === "redo" ||
+            (previous.status === "received" &&
+              previous.receipts.length === previous.inspections.length)) &&
           PurchaseTransitionService.appendsOne(previous.receipts, next.receipts) &&
           PurchaseTransitionService.advancesPaymentDue(previous.notice, next.notice) &&
           this.sameTerms(previous, next, ["receipts", "notice"])
@@ -164,6 +169,7 @@ export class PurchaseTransitionService {
       case "inspected":
         return (
           previous.status === "received" &&
+          previous.receipts.length === previous.inspections.length + 1 &&
           PurchaseTransitionService.appendsOne(previous.inspections, next.inspections) &&
           this.sameTerms(previous, next, ["inspections"])
         )
@@ -205,6 +211,7 @@ export class PurchaseTransitionService {
       case "corrected":
         return (
           active &&
+          previous.status === next.status &&
           PurchaseTransitionService.keepsShape(previous, next) &&
           this.sameTerms(previous, next, [
             "name",

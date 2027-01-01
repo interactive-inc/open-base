@@ -30,10 +30,22 @@ export class ReadRegulationDocument {
     const isReadable =
       regulation !== null && (props.readsEveryRevision || (await this.isNoticed(regulation)))
 
+    let reference = isReadable
+      ? regulation.version.documents.find((item) => item.attachment_id === props.attachmentId)
+      : undefined
+
+    // 届出と意見の原本は、周知の対象者にも公開しない。
+    if (!reference && regulation && props.readsEveryRevision) {
+      const events = await new RegulationEventRepository(this.c).list(props.regulationId)
+
+      reference = events.find(
+        (event) =>
+          event.revision === props.revision && event.document?.attachment_id === props.attachmentId,
+      )?.document
+    }
+
     return new ReadLinkedAttachment(this.c).execute({
-      reference: isReadable
-        ? regulation.version.documents.find((item) => item.attachment_id === props.attachmentId)
-        : undefined,
+      reference,
       audit: {
         targetType: "regulation",
         targetId: props.regulationId,

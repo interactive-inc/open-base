@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import {
@@ -119,28 +120,53 @@ export class LicenseAssignmentRepository {
   }
 
   /** 契約ごとの、回収していない割当の数。 */
-  async countActive(licenseIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+  async countActive(
+    licenseIds: readonly string[],
+    current?: readonly { id: string; revision: number }[],
+  ): Promise<ReadonlyMap<string, number>> {
     const unique = [...new Set(licenseIds)]
 
     if (unique.length === 0) {
       return new Map()
     }
 
-    const result = (
-      await this.c.env.DB.batch<{ license_id: string; assigned: number }>([
-        toD1Statement(
-          this.c.env.DB,
-          sql`SELECT json_extract(held.snapshot_json, '$.license_id') AS license_id, count(*) AS assigned
+    const versions = current?.map((row) => [row.id, row.revision])
+
+    const batch = await this.c.env.DB.batch<{ license_id: string; assigned: number }>([
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT json_extract(held.snapshot_json, '$.license_id') AS license_id, count(*) AS assigned
           FROM ${assignments} held
           WHERE json_extract(held.snapshot_json, '$.license_id') IN (SELECT value FROM json_each(${JSON.stringify(unique)}))
             AND ${this.unrevoked("held")}
           GROUP BY 1`,
-        ),
-        ...this.c.var.revisions.access.guards,
-      ])
-    )[0]
+      ),
+      ...(versions
+        ? [
+            toD1Statement(
+              this.c.env.DB,
+              sql`SELECT 1 FROM json_each(${JSON.stringify(versions)}) wanted
+          WHERE (SELECT MAX(revision) FROM ${licenses} WHERE record_id=wanted.value->>0) IS NOT (wanted.value->>1)
+          LIMIT 1`,
+            ),
+          ]
+        : []),
+      ...this.c.var.revisions.access.guards,
+    ])
 
-    return new Map((result?.results ?? []).map((row) => [row.license_id, Number(row.assigned)]))
+    if (
+      !batch[0]?.success ||
+      (versions && !batch[1]?.success) ||
+      batch.some((item) => !item.success)
+    ) {
+      throw new Error("license_counts_unavailable")
+    }
+
+    if (versions && batch[1]?.results.length) {
+      throw new ConflictError("license_revision_conflict")
+    }
+
+    return new Map(batch[0].results.map((row) => [row.license_id, Number(row.assigned)]))
   }
 
   save(assignment: LicenseAssignmentEntity, key: string) {

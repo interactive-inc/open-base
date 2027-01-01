@@ -18,6 +18,7 @@ type Props = Readonly<{
   today: string
   timeZone: string | undefined
   gdprApplies: boolean
+  additionalClosedDates?: ReadonlySet<string> | undefined
 }>
 
 /**
@@ -61,6 +62,7 @@ export class RemindIncidentDeadline {
       reports: found.reports,
       dateOf: (instant) => calendarDate(instant, timeZone),
       gdprApplies: props.gdprApplies,
+      additionalClosedDates: props.additionalClosedDates,
     })
 
     const due = deadlines.open().find((item) => item.deadline === props.deadline)

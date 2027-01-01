@@ -1,3 +1,4 @@
+import { sameJson } from "@open-base/core/lib/utils"
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 
@@ -12,6 +13,8 @@ type Props = Readonly<{
    * （electronic）。周知の記録だけが持つ。方法が法令に足りるかは判定しない。
    */
   method: "posting" | "delivery" | "electronic" | null
+  target_employee_ids?: readonly string[] | undefined
+  document?: RegulationChangeValue["documents"][number] | undefined
   note: string | null
   /** 知らせた更新の担当者。知らせた記録だけが持つ。 */
   employee_id: string | null
@@ -27,10 +30,12 @@ type Command =
       revision: number
       occurred_on: string
       method: "posting" | "delivery" | "electronic"
+      target_employee_ids?: readonly string[] | undefined
       note: string | null
     }>
   | Readonly<{
       kind: "filed" | "consulted"
+      document?: RegulationChangeValue["documents"][number] | undefined
       revision: number
       occurred_on: string
       note: string | null
@@ -50,6 +55,8 @@ export class RegulationEventEntity {
   readonly kind
   readonly occurred_on
   readonly method
+  readonly target_employee_ids
+  readonly document
   readonly note
   readonly employee_id
   readonly retracts_id
@@ -62,6 +69,11 @@ export class RegulationEventEntity {
     this.kind = props.kind
     this.occurred_on = props.occurred_on
     this.method = props.method
+
+    this.target_employee_ids =
+      props.target_employee_ids && Object.freeze(props.target_employee_ids.toSorted())
+
+    this.document = props.document && Object.freeze({ ...props.document })
     this.note = props.note
     this.employee_id = props.employee_id
     this.retracts_id = props.retracts_id
@@ -161,6 +173,8 @@ export class RegulationEventEntity {
       revision: command.revision,
       occurred_on: command.occurred_on,
       method: command.kind === "notified" ? command.method : null,
+      document: command.kind === "notified" ? undefined : command.document,
+      target_employee_ids: command.kind === "notified" ? command.target_employee_ids : undefined,
     })
   }
 
@@ -188,7 +202,11 @@ export class RegulationEventEntity {
 
     return (
       this.occurred_on === command.occurred_on &&
-      (command.kind !== "notified" || this.method === command.method)
+      (command.kind === "notified" || sameJson(this.document, command.document)) &&
+      (command.kind !== "notified" ||
+        (this.method === command.method &&
+          JSON.stringify(this.target_employee_ids) ===
+            JSON.stringify(command.target_employee_ids?.toSorted())))
     )
   }
 

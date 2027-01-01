@@ -31,6 +31,7 @@ type Props = Readonly<{
     | "tools_furniture"
     | null
   organization_unit_id: string | null
+  equipment?: { id: string; revision: number } | undefined
   location: { municipality: string; detail: string | null }
   opening: { on: string; accumulated_yen: number; revised_base_yen: number | null } | null
   id: string
@@ -52,6 +53,7 @@ type Props = Readonly<{
       | "tools_furniture"
       | null
     organization_unit_id: string | null
+    equipment?: { id: string; revision: number } | undefined
     location: { municipality: string; detail: string | null }
     opening: { on: string; accumulated_yen: number; revised_base_yen: number | null } | null
     non_core_lending?: true | undefined
@@ -82,6 +84,7 @@ type Props = Readonly<{
   thresholdYen: number
   /** 内容か訂正の内容が指す組織の単位が、今日あるか。指していなければ使わない。 */
   isOrganizationUnitActive: boolean
+  equipmentProof?: Parameters<FixedAssetRepository["save"]>[3]
   /** 除却と売却の記録で、除却の日を含む仕訳の月か年度を締めてあるか。ほかの版では使わない。 */
   isDisposalPeriodClosed: boolean
   /** 除却の記録で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
@@ -123,6 +126,7 @@ export class RecordFixedAsset {
       useful_life_years: props.useful_life_years,
       property_tax_class: props.property_tax_class,
       organization_unit_id: props.organization_unit_id,
+      equipment: props.equipment,
       location: props.location,
       opening: props.opening,
       id: props.id,
@@ -148,6 +152,14 @@ export class RecordFixedAsset {
 
     const target =
       props.change.type === "correction_requested" ? (props.correction ?? command) : command
+
+    if (
+      target.equipment &&
+      (target.equipment.id !== props.equipmentProof?.id ||
+        target.equipment.revision !== props.equipmentProof.revision)
+    ) {
+      return new ConflictError("fixed_asset_equipment_unavailable")
+    }
 
     const unit = target.organization_unit_id
 
@@ -218,6 +230,6 @@ export class RecordFixedAsset {
       ? new FixedAssetJournal().disposal(asset, props.journal.accounts)
       : null
 
-    return this.deps.fixedAssetRepository.save(asset, props.key, entry)
+    return this.deps.fixedAssetRepository.save(asset, props.key, entry, props.equipmentProof)
   }
 }

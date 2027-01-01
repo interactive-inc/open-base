@@ -23,7 +23,11 @@ type Props = Readonly<{
   request_id: string
   target:
     | { type: "employee"; employee_id: string; template_code: string }
-    | { type: "inquiry"; inquiry_id: string; basis: "retention_expired" | "individual_number" }
+    | {
+        type: "inquiry"
+        inquiry_id: string
+        basis: "retention_expired" | "individual_number" | "requester_request"
+      }
     | { type: "shareholder"; shareholder_id: string }
     | { type: "other"; owner: string; description: string }
   blocked: { reason_kind: "other" | "legal_hold" | "statutory_retention"; detail: string } | null
@@ -83,6 +87,14 @@ export class HandOffPrivacyErasure {
       return new ConflictError("privacy_erasure_target_mismatch")
     }
 
+    if (
+      props.target.type === "inquiry" &&
+      props.blocked === null &&
+      !state.request.scope.categories.includes("inquiry")
+    ) {
+      return new ConflictError("privacy_erasure_target_mismatch")
+    }
+
     if (props.target.type === "shareholder" && requester.type !== "person") {
       return new ConflictError("privacy_erasure_target_mismatch")
     }
@@ -133,7 +145,12 @@ export class HandOffPrivacyErasure {
           actionId,
         })
       case "inquiry":
+        if (requester.type === "unknown") {
+          return new ConflictError("privacy_erasure_target_mismatch")
+        }
+
         return this.deps.recordOwners.eraseInquiry({
+          requester,
           inquiryId: target.inquiry_id,
           basis: target.basis,
           actionId,

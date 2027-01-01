@@ -1,4 +1,6 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
+import { AuthorizeEquipmentReference } from "@open-base/core/asset/equipment/interface/queries/authorize-equipment-reference"
+import { isFeatureReadable } from "@/api/http/features/is-feature-readable"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
@@ -23,6 +25,7 @@ const querySchema = catalogQuerySchema.safeExtend({
     .enum(["straight_line", "declining_balance", "lump_sum", "immediate", "immediate_sme"])
     .optional(),
   organization_unit_id: z.uuid().lowercase().optional(),
+  equipment_id: z.uuid().lowercase().optional(),
   municipality: z.string().trim().min(1).max(100).optional(),
 })
 
@@ -35,9 +38,24 @@ export const GET = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
     const fixedAssetRepository = new FixedAssetRepository(context)
+    const equipmentVisible = isFeatureReadable(c, actor, "equipment")
+    if (query.equipment_id && !equipmentVisible) {
+      throw new HTTPException(403, { message: "equipment_reference_forbidden" })
+    }
     const data = await fixedAssetRepository.list(query)
     return c.json({
-      data,
+      data: equipmentVisible
+        ? data
+        : data.map((row) =>
+            row.equipment || row.correction?.equipment
+              ? {
+                  ...row,
+                  equipment: undefined,
+                  correction: row.correction ? { ...row.correction, equipment: undefined } : null,
+                  approval_payload: null,
+                }
+              : row,
+          ),
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
     })
   },
@@ -68,6 +86,15 @@ export const POST = factory.createHandlers(
     const unit = (type === "correction_requested" ? (command.correction ?? command) : command)
       .organization_unit_id
     const context = withRevisionAccess(c, actor)
+    const equipment = (type === "correction_requested" ? (command.correction ?? command) : command)
+      .equipment
+    if (command.equipment || equipment) {
+      requireReadableFeature(c, actor, {
+        key: "equipment",
+        message: "equipment_reference_forbidden",
+      })
+    }
+    const authorizeEquipmentReference = new AuthorizeEquipmentReference(context)
     const closure =
       type === "disposed" && command.disposal
         ? await new ReadJournalDateClosure(context).execute({ date: command.disposal.on })
@@ -86,6 +113,7 @@ export const POST = factory.createHandlers(
         procedure: c.env.FIXED_ASSET_APPROVAL_PROCEDURE,
       }),
       thresholdYen: parseFixedAssetApprovalThreshold(c.env.FIXED_ASSET_APPROVAL_THRESHOLD_YEN),
+      equipmentProof: equipment ? await authorizeEquipmentReference.execute(equipment) : null,
       isOrganizationUnitActive:
         unit !== null &&
         (await new ReadOrganizationUnits(c).isActiveOn(

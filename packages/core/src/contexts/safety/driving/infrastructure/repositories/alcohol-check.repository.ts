@@ -1,6 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { sql } from "drizzle-orm"
+import { DrivingRetentionValue } from "@open-base/core/safety/driving/domain/values/driving-retention.value"
+import { DrivingManagerRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-manager.repository"
+import { and, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import { drivingAlcoholCheckRevisions as records } from "@open-base/core/database/schema/safety/driving"
 import { AlcoholCheckEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-check.entity"
@@ -43,22 +45,42 @@ export class AlcoholCheckRepository {
     query: Readonly<{
       id?: string
       driverEmployeeId?: string
+      retentionBefore?: string
+      manager?: Readonly<{ employeeId: string; date: string }>
       history: boolean
       offset: number
       limit: number
     }>,
   ) {
     const filter = query.driverEmployeeId
-    const page = omitKeys(query, ["driverEmployeeId"])
+    const page = omitKeys(query, ["driverEmployeeId", "retentionBefore", "manager"])
+    const driver = sql`json_extract(current.snapshot_json,'$.driver_employee_id')`
+    const day = sql`json_extract(current.snapshot_json,'$.recorded_on')`
+
+    const expired = query.retentionBefore
+      ? DrivingRetentionValue.periods("alcohol_check").map((period) =>
+          and(
+            period.starts_on ? sql`${day} >= ${period.starts_on}` : undefined,
+            period.ends_on ? sql`${day} <= ${period.ends_on}` : undefined,
+            sql`date(${day},${`+${period.years} years`}) < ${query.retentionBefore}`,
+          ),
+        )
+      : null
 
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
-        scope:
-          filter === undefined
-            ? undefined
-            : sql`json_extract(current.snapshot_json, '$.driver_employee_id') = ${filter}`,
+        scope: and(
+          filter === undefined ? undefined : sql`${driver}=${filter}`,
+          query.manager
+            ? or(
+                sql`${driver}=${query.manager.employeeId}`,
+                DrivingManagerRepository.activeOn(query.manager.employeeId, query.manager.date),
+              )
+            : undefined,
+          expired ? (or(...expired) ?? sql`0`) : undefined,
+        ),
       },
       page,
     )

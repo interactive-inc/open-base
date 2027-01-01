@@ -15,6 +15,7 @@ type FeatureKey =
   | "lead"
   | "tax"
   | "counterparty"
+  | "equipment"
   | "inquiry"
   | "objective"
   | "offering"

@@ -26,6 +26,7 @@ export function registerFixedAssetTools(server: McpServer) {
         .enum(["straight_line", "declining_balance", "lump_sum", "immediate", "immediate_sme"])
         .optional(),
       organization_unit_id: z.uuid().lowercase().optional(),
+      equipment_id: z.uuid().lowercase().optional(),
       municipality: z.string().trim().min(1).max(100).optional(),
     },
     toolAnnotations.readOnly,
@@ -33,7 +34,7 @@ export function registerFixedAssetTools(server: McpServer) {
   )
   server.tool(
     "fixed_asset_save",
-    "Register, correct, dispose of or sell a fixed asset only with explicit user intent. Expected revision 0 registers it directly when the cost is below the approval threshold; otherwise save a drafted revision, have another person approve its approval_payload and then save registered with the application number. Corrections that change the cost, dates, method, useful life or opening balance need the same approval when either cost reaches the threshold: save correction_requested with the corrected content, then corrected with the application number. Once depreciation is recorded the acquisition and service dates, method and opening balance never change. Disposal and sale always need approval: save disposal_requested with the date, fiscal year, proceeds and reason, then disposed with the application number; recording depreciates through the disposal month, fixes the gain or loss and opens a journal draft when accounts are configured, and is refused in a closed journal period. withdrawn cancels a pending request. This tool cannot approve. Retry with the same body and key.",
+    "Register, correct, dispose of or sell a fixed asset only with explicit user intent. Optionally link an equipment record by id and revision with equipment:read. Expected revision 0 registers it directly when the cost is below the approval threshold; otherwise save a drafted revision, have another person approve its approval_payload and then save registered with the application number. Corrections that change the cost, dates, method, useful life or opening balance need the same approval when either cost reaches the threshold: save correction_requested with the corrected content, then corrected with the application number. Once depreciation is recorded the acquisition and service dates, method and opening balance never change. Disposal and sale always need approval: save disposal_requested with the date, fiscal year, proceeds and reason, then disposed with the application number; recording depreciates through the disposal month, fixes the gain or loss and opens a journal draft when accounts are configured, and is refused in a closed journal period. withdrawn cancels a pending request. This tool cannot approve. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: fixedAssetInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

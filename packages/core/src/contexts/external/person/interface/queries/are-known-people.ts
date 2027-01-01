@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { personRevisions as people } from "@open-base/core/database/schema/external/person"
-import { checkCondition } from "@open-base/core/lib/d1/check-condition"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Props = Readonly<{ ids: readonly string[] }>
 
@@ -11,10 +11,17 @@ export class AreKnownPeople {
     Object.freeze(this)
   }
   async execute(props: Props): Promise<boolean> {
-    return checkCondition(
-      this.c.env.DB,
-      sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(props.ids)}) wanted
-      WHERE NOT EXISTS (SELECT 1 FROM ${people} WHERE ${people.recordId} = wanted.value))`,
-    )
+    const result = await this.c.env.DB.batch<{ matched: number }>([
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT NOT EXISTS (
+        SELECT 1 FROM json_each(${JSON.stringify(props.ids)}) wanted
+        WHERE NOT EXISTS (SELECT 1 FROM ${people} WHERE ${people.recordId} = wanted.value)
+      ) AS matched`,
+      ),
+      ...this.c.var.revisions.access.guards,
+    ])
+
+    return result[0]?.results[0]?.matched === 1
   }
 }

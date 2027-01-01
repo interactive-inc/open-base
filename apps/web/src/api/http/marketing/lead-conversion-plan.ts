@@ -352,7 +352,7 @@ export class LeadConversionPlan {
 
     if (recorded !== null) {
       // 途中で止まった依頼が作った商談と違う内容を、黙って捨てない。
-      if (!recorded.isRecordOf(requested)) {
+      if (!recorded.isRecordOf(requested, null)) {
         throw toHttpException(new ConflictError("lead_opportunity_recorded"))
       }
 
@@ -406,7 +406,7 @@ export class LeadConversionPlan {
       isRecorded: async () => {
         const first = await new OpportunityRepository(this.props.context).first(requested.id)
 
-        return first?.isRecordOf(requested) ?? false
+        return first?.isRecordOf(requested, null) ?? false
       },
     }
   }

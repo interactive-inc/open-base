@@ -176,7 +176,8 @@ function readFeatures() {
     if (basename(file) === "index.md") {
       continue
     }
-    const header = readFileSync(resolve(FEATURES, file), "utf8").split(/^---\s*$/m)[1] ?? ""
+    const document = readFileSync(resolve(FEATURES, file), "utf8")
+    const header = document.split(/^---\s*$/m)[1] ?? ""
     const field = (key: string) => {
       const value = header.match(new RegExp(`^${key}: +(.+)$`, "m"))?.[1]?.trim()
       if (!value) {
@@ -194,6 +195,10 @@ function readFeatures() {
       !["実装済", "一部", "未着手"].includes(status)
     ) {
       throw new Error(`${file} の slug、risk、status を確認してください`)
+    }
+    const remaining = document.split(/^## まだ持たないこと\s*$/m)[1]?.split(/^## /m)[0]
+    if (status === "一部" && !remaining?.match(/^- \S/m)) {
+      throw new Error(`${file} の「まだ持たないこと」に基盤に残る作業を列挙してください`)
     }
     features.set(slug, risk.name)
     statuses.push(status)

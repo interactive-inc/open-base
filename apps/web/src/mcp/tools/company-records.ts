@@ -201,6 +201,10 @@ export function registerCompanyRecordTools(server: McpServer) {
       "Company officer terms (directors, auditors, accounting advisors, executive officers, accounting auditors)",
     types: ["officer"],
     query: {
+      scheduled_end_by: z.iso
+        .date()
+        .optional()
+        .describe("Only terms with an expected end on or before this date and no recorded end."),
       kind: z
         .enum([
           "director",

@@ -56,18 +56,29 @@ export class DrivingRetentionValue {
     Object.freeze(this)
   }
 
+  /** 一覧と一件の計算が同じ版の期間と年数を使う。保存の年数が未定の記録は候補にしない。 */
+  static periods(target: Props["target"]) {
+    return RETENTION_RULE_VERSIONS.flatMap((version) => {
+      const years = version.years[target]
+
+      return years === null
+        ? []
+        : [{ starts_on: version.starts_on, ends_on: version.ends_on, years }]
+    })
+  }
+
   /**
    * 記録を保存する最後の日。最後の版を記録した日に年数を足した同じ月日にし、「一年間保存」より一日長く残す側に倒す。
    * 当てる規則が無いか、期間の定めが無ければ null。
    */
   get retainUntil() {
-    const rule = RETENTION_RULE_VERSIONS.find(
+    const rule = DrivingRetentionValue.periods(this.target).find(
       (version) =>
         (version.starts_on === null || version.starts_on <= this.last_recorded_on) &&
         (version.ends_on === null || this.last_recorded_on <= version.ends_on),
     )
 
-    const years = rule?.years[this.target] ?? null
+    const years = rule?.years ?? null
 
     if (years === null) {
       return null

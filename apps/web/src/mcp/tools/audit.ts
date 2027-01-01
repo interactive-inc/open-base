@@ -1,3 +1,4 @@
+import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { registerApiTool } from "@/mcp/lib/api-tool"
@@ -47,6 +48,28 @@ export function registerAuditTools(server: McpServer) {
     annotations: { ...toolAnnotations.write, idempotentHint: true },
     input: { ...companyFilters, from: exactSecond, to: exactSecond },
     request: (body) => ({ path: "/company/audit-event-exports", method: "POST", json: body }),
+  })
+  registerApiTool(server, {
+    name: "system_operation_controls_list",
+    description:
+      "Read authorization, denial, completion and failure records for audited operations. Requires full audit disclosure and a purpose. Supply request_id and check_permission to replay the recorded technical permission, optionally for a resource_type and resource_id pair. Without a resource this checks any scope. Null means no evidence. Phase unresolved means an authorization without a recorded result, never proof of failure. Use next_cursor to continue.",
+    annotations: toolAnnotations.readOnly,
+    input: {
+      purpose: z.string().trim().min(1).max(100),
+      request_id: z.uuid().lowercase().optional(),
+      principal_kind: z
+        .enum(["human", "delegated_agent", "autonomous_agent", "service", "anonymous"])
+        .optional(),
+      phase: z.enum(["authorized", "completed", "denied", "failed", "unresolved"]).optional(),
+      level: z.enum(["low", "medium", "high", "critical"]).optional(),
+      check_permission: permissionKeySchema.optional(),
+      resource_type: permissionKeySchema.optional(),
+      resource_id: z.string().min(1).max(255).optional(),
+      reason_presence: z.enum(["provided", "absent"]).optional(),
+      cursor: z.string().max(64).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    request: (query) => ({ path: "/system/operation-controls", query }),
   })
   registerApiTool(server, {
     name: "system_audit_events_list",

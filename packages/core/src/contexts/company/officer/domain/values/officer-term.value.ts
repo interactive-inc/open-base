@@ -59,6 +59,18 @@ export class OfficerTermValue {
     Object.freeze(this)
   }
 
+  /** 届け出た予定日が指定日までに来て、退任を記録していない任期。任期満了による自動の退任はしない。 */
+  static scheduledEndBy(resource: ResourceRevisionValue, day: string) {
+    const term = OfficerTermValue.fromRecord(resource)
+
+    return (
+      term !== null &&
+      term.ended_on === null &&
+      term.scheduled_end_on !== null &&
+      term.scheduled_end_on <= day
+    )
+  }
+
   /** 有効な任期の版を読み取りの形にする。取り消した版と属性が読めない版は返さない。 */
   static fromRecord(resource: ResourceRevisionValue): OfficerTermValue | null {
     if (resource.type !== "officer" || resource.state !== "active") {

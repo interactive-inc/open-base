@@ -46,9 +46,14 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,ord
 
 ## 承認と運用の設定
 
+- 閲覧の統制を記録する下限は `OPERATION_READ_AUDIT_FROM` で指定できます。未指定では業務ごとの監査に従います。当時の技術権限の点検が必要な場合だけ `RECORD_OPERATION_AUTHORITY=true` を指定します。
+- 自律実行の書き込みを限定するには[[features/system/ai-authority|機械資格ごとの設定]]に従い `AUTONOMOUS_WRITE_SCOPES` を指定します。本人の代理には `DELEGATED_WRITE_SCOPES` を使います。未設定と空配列で動作が異なります。
+- [[features/system/risk-levels|重大な変更の独立保管]]には添付用と分けた R2 の `OPERATION_INTENT_ARCHIVE` を使います。必須の場合は `REQUIRE_OPERATION_INTENT=true` も指定します。
+- [[features/commerce/contracts|契約]]の承認を求める場合は `CONTRACT_APPROVAL_PROCEDURE` に手続きのキーと版を `key@revision` の形で指定します。
+
 ### 人事と勤怠
 
-- 採用時の内定には `RECRUITMENT_OFFER_PROCEDURE` で承認手続きを指定します。
+- 採用時の内定には `RECRUITMENT_OFFER_PROCEDURE` で承認手続きを指定します。応募書類を受け付ける場合は、消去の承認手続き `RECRUITMENT_ERASURE_PROCEDURE` も先に設定します。
 - 勤務日の基準は `COMPANY_TIME_ZONE` です。勤務の締めと訂正には `SHIFT_APPROVAL_PROCEDURE`、残業申請には `SCHEDULE_APPROVAL_PROCEDURE` を使います。
 - 健康情報の担当者の指定には `HEALTH_DESIGNATION_APPROVAL_PROCEDURE` を使います。
 

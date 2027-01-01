@@ -18,10 +18,17 @@ type Props = Readonly<{
   body: string
   audience:
     | { type: "all" }
-    | { type: "organization_units"; organization_unit_ids: string[] }
+    | {
+        type: "organization_units"
+        organization_unit_ids: string[]
+        position_titles?: string[] | undefined
+      }
     | { type: "employees"; employee_ids: string[] }
   ends_on: string
   requires_acknowledgment: boolean
+  reminder_policy?:
+    | { max_count?: number | undefined; min_interval_minutes?: number | undefined }
+    | undefined
   change: { type: "revised" | "amended" | "drafted" | "withdrawn" | "published" }
   reason?: string | undefined
   key: string
@@ -49,6 +56,7 @@ export class RecordAnnouncement {
       audience: props.audience,
       ends_on: props.ends_on,
       requires_acknowledgment: props.requires_acknowledgment,
+      reminder_policy: props.reminder_policy,
       change: props.change,
       reason: props.reason,
     })

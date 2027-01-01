@@ -72,7 +72,7 @@ type Props = Readonly<{
   isSupplierActive: boolean
   /** 下書きと訂正の版で取引先を指すとき、取引先の名称と版が最新か。 */
   isSupplierCurrent: boolean
-  /** 承認と払い戻しの版で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
+  /** 承認、取消、払い戻しの版で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
   journal: {
     entryId: string
     accounts: { expense: string; payable: string; cash: string }
@@ -189,10 +189,14 @@ export class RecordExpense {
     return this.deps.expenseRepository.save(expense, props.key, entry)
   }
 
-  /** 承認の版は経費の計上、払い戻しの版は未払金の支払の下書きを起こす。ほかの版では作らない。 */
+  /** 承認の版は経費の計上、払い戻しの版は未払金の支払の下書きを起こす。取消は元が計上済みの場合に限り逆仕訳の下書きを作る。 */
   private journalOf(expense: ExpenseEntity, journal: NonNullable<Props["journal"]>) {
     if (expense.version.status === "approved") {
       return new ExpenseJournal().expense(expense, journal.accounts, journal.entryId)
+    }
+
+    if (expense.version.status === "voided") {
+      return new ExpenseJournal().reversal(expense, journal.entryId)
     }
 
     if (expense.version.status === "reimbursed") {

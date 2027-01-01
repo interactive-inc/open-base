@@ -16,6 +16,8 @@ type Deps = Readonly<{
 type Props = Readonly<{
   inquiry_id: string
   basis: "retention_expired" | "individual_number"
+  /** 本人確認を済ませた消去の請求から引き渡す場合だけ、請求の本人を照合する。 */
+  requester?: { type: "person"; person_id: string } | { type: "employee"; employee_id: string }
   key: string
   canReadEscalated: boolean
   /** 会社の営業日。 */
@@ -44,6 +46,10 @@ export class EraseInquiry {
     const state = await this.deps.inquiriesRepository.readState(props.inquiry_id)
 
     if (!state || !isInquiryVisibleService.isInquiryVisible(state, props.canReadEscalated)) {
+      return new NotFoundError("inquiry_not_found")
+    }
+
+    if (props.requester && !state.inquiry.isFrom(props.requester)) {
       return new NotFoundError("inquiry_not_found")
     }
 

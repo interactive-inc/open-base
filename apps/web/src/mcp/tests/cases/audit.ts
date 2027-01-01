@@ -36,6 +36,13 @@ export const auditCases: ReadonlyArray<ToolCase> = [
     body: { outcome: "denied", ...range },
   },
   {
+    tool: "system_operation_controls_list",
+    args: { purpose: "investigation", phase: "unresolved", principal_kind: "delegated_agent" },
+    method: "GET",
+    path: "/system/operation-controls",
+    query: { purpose: "investigation", phase: "unresolved", principal_kind: "delegated_agent" },
+  },
+  {
     tool: "system_audit_events_list",
     args: { purpose: "investigation", outcome: "failed" },
     method: "GET",

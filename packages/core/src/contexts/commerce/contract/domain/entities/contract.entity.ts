@@ -4,16 +4,19 @@ import { ContractTransitionService } from "@open-base/core/commerce/contract/dom
 
 type Props = Readonly<{
   version: ContractChangeValue
+  approval?: Readonly<{ procedure: string; application_number: number }> | undefined
   /** 直前の版に無く、この版で足した原本。保存のときに添付へ紐付ける。保存済みの版では空。 */
   addedDocuments: readonly ContractChangeValue["documents"][number][]
 }>
 
 /** 契約の版。どの版も変えず、締結前の直し、締結、変更、更新、訂正、解約、取消を新しい版として足す。 */
 export class ContractEntity {
+  readonly approval
   readonly version
   readonly addedDocuments
 
   constructor(props: Props) {
+    this.approval = props.approval
     this.version = props.version
     this.addedDocuments = props.addedDocuments
     Object.freeze(this)
@@ -33,6 +36,16 @@ export class ContractEntity {
       version: command.carriedFrom(null),
       addedDocuments: command.documents,
     })
+  }
+
+  /** 前の版から引き継いだ担当と原本の情報も承認する条件に含める。 */
+  get approvalPayload() {
+    return {
+      contract_id: this.id,
+      contract_revision: this.revision,
+      contract_action: this.version.change.type,
+      contract_terms: JSON.stringify(this.version),
+    }
   }
 
   get id() {

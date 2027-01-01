@@ -40,7 +40,11 @@ type PrivacyRemedy =
       kind: "erasure"
       target:
         | { type: "employee"; employee_id: string; template_code: string }
-        | { type: "inquiry"; inquiry_id: string; basis: "retention_expired" | "individual_number" }
+        | {
+            type: "inquiry"
+            inquiry_id: string
+            basis: "retention_expired" | "individual_number" | "requester_request"
+          }
         | { type: "shareholder"; shareholder_id: string }
         | { type: "other"; owner: string; description: string }
       outcome:

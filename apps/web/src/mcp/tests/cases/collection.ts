@@ -18,7 +18,24 @@ const revoke = {
   grantId: "fb1a2953-9c4b-4c46-a906-9fa25ad30251",
 }
 const cancel = { action: "revoke", appId: "library", exceptionId: revoke.grantId, reason: "done" }
+const pending = {
+  action: "pending",
+  appId: "library",
+  reason: "Review",
+  status: "expired",
+  collectionId: "books",
+  limit: 5,
+  after: { expiresAt: 1770000000000, exceptionId: revoke.grantId },
+}
 export const collectionCases: readonly ToolCase[] = [
+  {
+    tool: "collection_history_exception",
+    args: { command: pending, step_up_token: stepUp },
+    method: "POST",
+    path: "/app/collections/exceptions",
+    body: pending,
+    headers: { "x-system-step-up": stepUp },
+  },
   {
     tool: "collection_history_exception",
     args: { command: cancel, step_up_token: stepUp },

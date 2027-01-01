@@ -142,7 +142,7 @@ async function setup(keys: string | undefined = recordKeys()) {
 
 test("承認と本人の受諾を経た担当者だけが、受け持つ範囲の健康の記録を読み書きする", async () => {
   const { send, designate, designee, proposer, checkup, denied, today, db } = await setup()
-  const record = checkup(proposer.employeeId)
+  const record = { ...checkup(proposer.employeeId), result_notified_on: "2024-04-01" } as Json
   // 指定の権限を持つ人も、指定を受けていなければ記録に触れられず、拒否が残る。
   expect(await send(records, record)).toMatchObject({
     status: 403,
@@ -162,6 +162,11 @@ test("承認と本人の受諾を経た担当者だけが、受け持つ範囲�
   expect((await send(designations, acknowledged)).status).toBe(403)
   expect(await send(designations, acknowledged, { as: designee })).toMatchObject({ status: 200 })
 
+  for (const day of ["2024-02-29", "2099-01-01"]) {
+    expect(
+      (await send(records, { ...record, result_notified_on: day }, { as: designee })).status,
+    ).toBe(409)
+  }
   const key = crypto.randomUUID()
   expect(await send(records, record, { as: designee, key })).toMatchObject({ status: 200 })
   expect((await send(records, record, { as: designee, key })).status).toBe(200)
@@ -173,10 +178,19 @@ test("承認と本人の受諾を経た担当者だけが、受け持つ範囲�
   const listed = await send(`${records}?type=checkup`, undefined, { as: designee })
   expect(listed).toMatchObject({ status: 200, json: { data: [{ id: record.id }] } })
   expect(listed.text).not.toContain("abnormal_finding")
+  expect(listed.text).not.toContain("result_notified_on")
+  const stored = await db
+    .prepare("SELECT snapshot_json FROM health_record_revisions WHERE record_id = ?")
+    .bind(record.id)
+    .first<string>("snapshot_json")
+  expect(stored).not.toContain("2024-04-01")
   const read = await send(`${records}/${String(record.id)}`, undefined, { as: designee })
   expect(read).toMatchObject({
     status: 200,
-    json: { opinion_due_on: "2024-06-01", versions: [{ abnormal_finding: true }] },
+    json: {
+      opinion_due_on: "2024-06-01",
+      versions: [{ abnormal_finding: true, result_notified_on: "2024-04-01" }],
+    },
   })
   expect(read.json.retain_until).toBe(`${Number(today.slice(0, 4)) + 5}${today.slice(4)}`)
   expect(
@@ -227,6 +241,7 @@ test("受け持たない範囲の記録は書けず、面接指導が指す勤�
     employee_id: designee.employeeId,
     basis: "long_hours",
     requested_on: "2024-04-02",
+    working_time_notified_on: "2024-04-01",
     conducted_on: "2024-04-05",
     working_time: {
       period_from: "2024-03-01",
@@ -241,6 +256,15 @@ test("受け持たない範囲の記録は書けず、面接指導が指す勤�
     status: 404,
     text: expect.stringContaining("working_time_not_found"),
   })
+  expect(
+    (
+      await send(
+        records,
+        { ...interview, employee_id: proposer.employeeId, working_time_notified_on: "2024-03-30" },
+        { as: designee },
+      )
+    ).status,
+  ).toBe(409)
   expect(
     await send(records, { ...interview, employee_id: proposer.employeeId }, { as: designee }),
   ).toMatchObject({ status: 200 })

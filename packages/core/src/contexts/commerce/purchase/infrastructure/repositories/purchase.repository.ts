@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { sql } from "drizzle-orm"
+import { and, sql } from "drizzle-orm"
 import { purchaseCatalogRevisions } from "@open-base/core/database/schema/commerce/purchase"
 import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 import { PurchaseChangeValue } from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
@@ -82,7 +82,13 @@ const rowSchema = z.strictObject({
       notified_on: z.string(),
     })
     .nullable(),
-  receipts: z.array(z.strictObject({ received_on: z.string(), note: z.string().nullable() })),
+  receipts: z.array(
+    z.strictObject({
+      received_on: z.string(),
+      note: z.string().nullable(),
+      quantities: z.array(z.number()).optional(),
+    }),
+  ),
   inspections: z.array(
     z.strictObject({
       inspected_on: z.string(),
@@ -168,16 +174,28 @@ export class PurchaseRepository {
    * `due_by` を指定すると、支払いを記録していない発注のうち、支払期日かその上限がその日までの
    * 最新版だけを返す。依頼中の版には申請の本文にする `approval_payload` を付ける。
    */
-  async list(query: CatalogQuery & { due_by?: string }) {
+  async list(
+    query: CatalogQuery & { due_by?: string; pending_by?: string; inspection_by?: string },
+  ) {
     const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
           sql`json_extract(current.snapshot_json,'$.counterparty_id')=${search}`,
-        scope:
+        scope: and(
           query.due_by === undefined
             ? undefined
             : sql`json_extract(current.snapshot_json,'$.payment_deadline_on')<=${query.due_by}`,
+          query.pending_by === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.status')<>'cancelled' AND
+           EXISTS(SELECT 1 FROM json_each(current.snapshot_json,'$.notice.pending') item WHERE json_extract(item.value,'$.scheduled_on')<=${query.pending_by})`,
+          query.inspection_by === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.status')='received'
+            AND json_array_length(current.snapshot_json,'$.receipts')>json_array_length(current.snapshot_json,'$.inspections')
+            AND json_extract(current.snapshot_json,'$.notice.inspection_due_on')<=${query.inspection_by}`,
+        ),
       },
       query,
     )
@@ -194,7 +212,11 @@ export class PurchaseRepository {
         expected_revision: row.revision - 1,
       })
 
-      return { ...row, approval_payload: purchase.version.approvalPayload }
+      return {
+        ...row,
+        approval_payload: purchase.version.approvalPayload,
+        remaining_acceptance_quantities: purchase.version.remainingQuantities,
+      }
     })
   }
 

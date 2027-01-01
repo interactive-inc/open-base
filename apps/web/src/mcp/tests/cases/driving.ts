@@ -54,7 +54,35 @@ const log = {
   status: "recorded",
 }
 
+const plan = {
+  ...base,
+  kind: "plan",
+  vehicle_id: vehicle,
+  driver_employee_id: employee,
+  relief_driver_employee_id: null,
+  started_at: log.started_at,
+  ended_at: log.ended_at,
+  recorded_on: log.recorded_on,
+  status: "recorded",
+  route: "Office to warehouse",
+}
+
 export const drivingCases: ToolCase[] = [
+  {
+    tool: "driving_activity_records",
+    args: { kind: "plan" },
+    method: "GET",
+    path: "/safety/driving/activities",
+    query: { kind: "plan" },
+  },
+  {
+    tool: "driving_activity_save",
+    args: { idempotency_key: key, record: plan },
+    method: "POST",
+    path: "/safety/driving/activities",
+    body: plan,
+    headers: { "idempotency-key": key },
+  },
   {
     tool: "driving_manager_records",
     args: { employee_id: employee },
@@ -102,10 +130,10 @@ export const drivingCases: ToolCase[] = [
   },
   {
     tool: "driving_alcohol_check_records",
-    args: { driver_employee_id: employee },
+    args: { driver_employee_id: employee, retention_ended_before: "2026-04-01" },
     method: "GET",
     path: "/safety/driving/alcohol-checks",
-    query: { driver_employee_id: employee },
+    query: { driver_employee_id: employee, retention_ended_before: "2026-04-01" },
   },
   {
     tool: "driving_alcohol_check_save",
@@ -117,10 +145,10 @@ export const drivingCases: ToolCase[] = [
   },
   {
     tool: "driving_log_records",
-    args: { vehicle_id: vehicle, limit: 10 },
+    args: { vehicle_id: vehicle, missing_check: "before", limit: 10 },
     method: "GET",
     path: "/safety/driving/logs",
-    query: { vehicle_id: vehicle, limit: "10" },
+    query: { vehicle_id: vehicle, missing_check: "before", limit: "10" },
   },
   {
     tool: "driving_log_save",

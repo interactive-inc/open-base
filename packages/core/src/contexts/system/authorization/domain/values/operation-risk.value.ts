@@ -3,7 +3,7 @@ import { RiskLevelValue } from "@open-base/core/system/authorization/domain/valu
 
 type Props = Readonly<{
   level: RiskLevelValue["name"]
-  /** 状態を変える操作か。読むだけの操作は主体の制限と統制の記録を持たない。 */
+  /** 状態を変える操作か。読み取りは本人専用の指定と閲覧記録の設定に従う。 */
   write: boolean
   /** 段階が求めるより強い統制として、直前の再認証を求める。 */
   stepUp: boolean
@@ -36,6 +36,7 @@ type Request = Readonly<{
   principal: OperationPrincipalValue["kind"]
   /** 操作の入口の認証。route の `@authorization` の宣言から決まる。 */
   entry: "session" | "public" | "machine"
+  recordReadsFrom?: string
 }>
 
 /** 共通の入口が要求に当てる統制。拒否のときは理由だけを返す。 */
@@ -96,7 +97,17 @@ export class OperationRiskValue {
     }
 
     if (!this.write) {
-      return { kind: "allowed", stepUp: this.stepUp, approval: false, record: false }
+      const floor = request.recordReadsFrom
+
+      // 指定が不正な場合も記録を省略しない。公開の読み取りは除く。
+      const record =
+        request.principal !== "anonymous" &&
+        floor !== undefined &&
+        (floor === "low" ||
+          (floor !== "medium" && floor !== "high" && floor !== "critical") ||
+          new RiskLevelValue({ name: this.level }).isAtLeast(floor))
+
+      return { kind: "allowed", stepUp: this.stepUp, approval: false, record }
     }
 
     if (request.principal === "anonymous" && request.entry !== "public") {
@@ -125,5 +136,32 @@ export class OperationRiskValue {
     }
 
     return { kind: "allowed", stepUp, approval: this.approval, record: isHighRisk }
+  }
+
+  /** 検証された入力から有無だけを数える。内容の妥当性は各業務が確かめる。 */
+  changeReasonPresence(body: unknown): "provided" | "absent" | null {
+    if (
+      !this.write ||
+      this.selfAuthenticating ||
+      (this.level !== "high" && this.level !== "critical") ||
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body)
+    ) {
+      return null
+    }
+
+    const sources = [body, "change" in body ? body.change : null]
+
+    return sources.some(
+      (value) =>
+        value !== null &&
+        typeof value === "object" &&
+        "reason" in value &&
+        typeof value.reason === "string" &&
+        value.reason.trim().length > 0,
+    )
+      ? "provided"
+      : "absent"
   }
 }

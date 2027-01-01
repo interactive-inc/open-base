@@ -22,6 +22,9 @@ function matches(
   if (body === null || typeof body !== "object") {
     return UNREADABLE
   }
+  if (variant.present && valueAt(body, variant.present) === undefined) {
+    return false
+  }
   return Object.entries(variant.match).every(([path, allowed]) => {
     const value = valueAt(body, path)
     return typeof value === "string" && allowed.includes(value)

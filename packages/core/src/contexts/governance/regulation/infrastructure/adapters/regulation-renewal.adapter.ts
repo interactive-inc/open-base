@@ -6,6 +6,12 @@ import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile
 
 export class RegulationRenewalAdapter {
   constructor(private readonly c: Context) {}
+  async allActiveOn(employeeIds: readonly string[], day: string) {
+    const employees = new EmployeeDirectory(this.c)
+
+    return employees.allActiveOn(employeeIds, CalendarDateValue.restore(day))
+  }
+
   async recipient(employeeId: string, day: string): Promise<string | Error | null> {
     const today = CalendarDateValue.restore(day)
     const employees = new EmployeeDirectory(this.c)

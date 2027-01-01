@@ -26,7 +26,7 @@ export const privacyErasureCommandSchema = z.strictObject({
     z.strictObject({
       type: z.literal("inquiry"),
       inquiry_id: id,
-      basis: z.enum(["retention_expired", "individual_number"]),
+      basis: z.enum(["retention_expired", "individual_number", "requester_request"]),
     }),
     z.strictObject({ type: z.literal("shareholder"), shareholder_id: id }),
     z.strictObject({

@@ -71,6 +71,19 @@ export class ExpenseJournal {
     }
   }
 
+  /** 取り消した承認の版を指す計上済みの仕訳があれば、その明細を戻す。 */
+  reversal(entity: ExpenseEntity, id: string) {
+    return {
+      id,
+      source: { context: "expense_void", record_id: entity.id, revision: entity.revision },
+      reverses: {
+        context: "expense",
+        record_id: entity.id,
+        revision: entity.version.expected_revision,
+      },
+    }
+  }
+
   /** 払い戻した事実の仕訳の下書き。未払金を借方に、払い戻しに使った科目を貸方に置く。送金はしない。 */
   reimbursement(entity: ExpenseEntity, accounts: ExpenseJournalAccounts, id: string) {
     return {

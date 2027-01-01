@@ -1,8 +1,9 @@
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { JournalEvidenceAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-evidence.adapter"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { and, desc, eq, sql, type SQL } from "drizzle-orm"
+import { and, desc, eq, notExists, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
   journalEntryRevisions as entries,
@@ -279,7 +280,26 @@ export class JournalEntryRepository {
   async findPostedSource(
     source: Readonly<{ context: string; record_id: string; revision: number | null }>,
   ) {
-    const query = new QueryBuilder()
+    const query = this.postedSourceQuery(source)
+
+    const response = await this.c.env.DB.batch<{ snapshot_json: string }>([
+      toD1Statement(this.c.env.DB, query),
+      ...this.c.var.revisions.access.guards,
+    ])
+
+    const row = response[0]?.results[0]
+
+    return row ? this.parse(row) : null
+  }
+
+  guardUnposted(source: Readonly<{ context: string; record_id: string; revision: number | null }>) {
+    return batchGuard(this.c.env.DB, notExists(this.postedSourceQuery(source)))
+  }
+
+  private postedSourceQuery(
+    source: Readonly<{ context: string; record_id: string; revision: number | null }>,
+  ) {
+    return new QueryBuilder()
       .select({ snapshot_json: entries.snapshotJson })
       .from(entries)
       .where(
@@ -294,15 +314,6 @@ export class JournalEntryRepository {
         ),
       )
       .limit(1)
-
-    const response = await this.c.env.DB.batch<{ snapshot_json: string }>([
-      toD1Statement(this.c.env.DB, query),
-      ...this.c.var.revisions.access.guards,
-    ])
-
-    const row = response[0]?.results[0]
-
-    return row ? this.parse(row) : null
   }
 
   /** 訂正する元の仕訳の最新の版と、取消の仕訳を計上したか。照合に使い、利用者には返さない。 */
@@ -392,7 +403,7 @@ export class JournalEntryRepository {
   }
 
   /** 版を一つ足し、新しく結ぶ証憑の添付を同時に紐付ける。 */
-  async save(entry: JournalEntryEntity, key: string) {
+  async save(entry: JournalEntryEntity, key: string, sourceGuard?: D1PreparedStatement) {
     const evidence = await new JournalEvidenceAdapter(this.c).prepare(entry)
 
     if (evidence instanceof ApplicationError) {
@@ -400,7 +411,9 @@ export class JournalEntryRepository {
     }
 
     try {
-      await this.c.env.DB.batch(this.statements(entry, key, evidence))
+      await this.c.env.DB.batch(
+        this.statements(entry, key, sourceGuard ? [sourceGuard, ...evidence] : evidence),
+      )
 
       return { id: entry.id, revision: entry.revision }
     } catch (error) {
@@ -442,6 +455,10 @@ export class JournalEntryRepository {
 
       if (failure) {
         return new ConflictError(failure, undefined, { cause: error })
+      }
+
+      if (sourceGuard && /malformed JSON/i.test(message)) {
+        return new ConflictError("journal_source_voided", undefined, { cause: error })
       }
 
       if (evidence.length && /malformed JSON|integer overflow/i.test(message)) {

@@ -12,6 +12,16 @@ import { RecordObjectiveMeasurement } from "@open-base/core/goal/objective/appli
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import { ObjectiveIndicatorRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-indicator.repository"
 import { ObjectiveMeasurementRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-measurement.repository"
+import { ReadIndicatorSummary } from "@open-base/core/goal/objective/interface/queries/read-indicator-summary"
+
+const summaryQuerySchema = z
+  .strictObject({
+    summary: z.literal("true"),
+    indicator_id: z.uuid().lowercase(),
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+  })
+  .refine((query) => query.from === undefined || query.to === undefined || query.from <= query.to)
 
 const querySchema = catalogQuerySchema
   .safeExtend({
@@ -25,7 +35,7 @@ const querySchema = catalogQuerySchema
 // @authorization permission - 在籍と目標の参照権限を検査し、閲覧の範囲に入る目標の実績値だけを記録した時点の指標の定義と返す
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", querySchema),
+  zValidator("query", z.union([summaryQuerySchema, querySchema])),
   async (c) => {
     const actor = await c.var.requireEmployedActor("objective:read")
     const today = c.var.businessDateOf(actor.now.toISOString())
@@ -33,6 +43,15 @@ export const GET = factory.createHandlers(
 
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
+    if ("summary" in query) {
+      const data = await new ReadIndicatorSummary(context).execute({
+        viewer,
+        indicatorId: query.indicator_id,
+        from: query.from,
+        to: query.to,
+      })
+      return c.json({ data, next_offset: null })
+    }
     const objectiveMeasurementRepository = new ObjectiveMeasurementRepository(context)
     const data = await objectiveMeasurementRepository.list(query, viewer)
     return c.json({

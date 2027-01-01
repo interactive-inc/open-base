@@ -279,6 +279,17 @@ test("内定は最後の段階の案を承認した申請でだけ出し、条�
   ).toMatchObject({ constructor: ConflictError, code: "recruitment_offer_approval_invalid" })
   const made = apply(proposed, offered, { approval: approvalFor(payload) })
   expect(made.approval).toEqual({ application_number: 9, offer_revision: 4 })
+  const cancelled = apply(
+    made,
+    next(
+      made.version,
+      { type: "cancelled" },
+      { status: "cancelled", closed_on: "2026-07-09", reason: "条件の変更" },
+    ),
+  )
+  expect(cancelled.approval).toEqual(made.approval)
+  expect(cancelled.version.reason).toBe("条件の変更")
+  expect(cancelled.eraseDueOn).toBeTruthy()
   const accepted = apply(
     made,
     next(

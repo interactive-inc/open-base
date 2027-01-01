@@ -120,7 +120,7 @@ export async function convertLeadToCustomer(c: HonoContext<HonoEnv>, props: Prop
     const isSame =
       loaded.replay.isConversionOf({ ...props.conversion, ...answer }) &&
       counterparty.isRecorded &&
-      (opportunity === null || opportunity.recorded?.isRecordOf(opportunity.requested))
+      (opportunity === null || opportunity.recorded?.isRecordOf(opportunity.requested, null))
 
     if (!isSame) {
       throw toHttpException(new ConflictError("idempotency_key_reused"))

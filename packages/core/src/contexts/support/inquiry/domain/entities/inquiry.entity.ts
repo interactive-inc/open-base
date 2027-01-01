@@ -90,6 +90,15 @@ export class InquiryEntity {
     return this.baseRevision + 1
   }
 
+  /** 本人請求で消す対象は、受け付けた時点からその本人の問い合わせと分かるものだけ。 */
+  isFrom(
+    requester: { type: "person"; person_id: string } | { type: "employee"; employee_id: string },
+  ) {
+    return requester.type === "person"
+      ? this.requester.type === "person" && this.requester.person_id === requester.person_id
+      : this.requester.type === "employee" && this.requester.employee_id === requester.employee_id
+  }
+
   /** 最初の版。新規で受け付け、受け付けた日時を今より後にしない。 */
   static open(
     command: InquiryChangeValue,

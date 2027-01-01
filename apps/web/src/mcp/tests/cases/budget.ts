@@ -31,10 +31,10 @@ export const budgetCases: ToolCase[] = [
   },
   {
     tool: "budget_variance",
-    args: { budget_id: id, revision: 2 },
+    args: { budget_id: id, revision: 2, compare_revision: 3, descendants_on: "2027-07-01" },
     method: "GET",
     path: `/accounting/budgets/${id}/variance`,
-    query: { revision: "2" },
+    query: { revision: "2", compare_revision: "3", descendants_on: "2027-07-01" },
   },
   {
     tool: "budget_delete",

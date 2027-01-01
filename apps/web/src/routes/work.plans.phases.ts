@@ -12,10 +12,18 @@ import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { RecordPlanPhase } from "@open-base/core/work/plan/application/record-plan-phase"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 
-const querySchema = catalogQuerySchema.safeExtend({
-  project_id: z.uuid().lowercase().optional(),
-  parent_id: z.uuid().lowercase().optional(),
-})
+const querySchema = catalogQuerySchema
+  .safeExtend({
+    project_id: z.uuid().lowercase().optional(),
+    parent_id: z.uuid().lowercase().optional(),
+    overdue_on: z.iso.date().optional(),
+    baseline_revision: z.coerce.number().int().positive().max(2147483647).optional(),
+  })
+  .refine(
+    (query) =>
+      (query.overdue_on === undefined || !query.history) &&
+      (query.baseline_revision === undefined || (!query.history && query.id !== undefined)),
+  )
 
 // @authorization permission - 在籍と工程の参照権限を検査し、工程と節目の版を当初の予定との差とともに返す
 export const GET = factory.createHandlers(

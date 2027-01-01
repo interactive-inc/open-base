@@ -63,6 +63,7 @@ type PrivacyProvisionQuery = Omit<CatalogQuery, "search"> &
     person_id?: string
     employee_id?: string
     organization_id?: string
+    retention_ended_before?: string
     direction?: PrivacyProvisionRecord["direction"]
   }>
 
@@ -71,10 +72,20 @@ export class PrivacyProvisionRepository {
 
   /** 第三者提供と受領の記録を一覧する。本人、相手の組織、向きで絞り、読んだ識別子と版だけを監査に残す。 */
   list(query: PrivacyProvisionQuery) {
-    const page = omitKeys(query, ["person_id", "employee_id", "organization_id", "direction"])
+    const page = omitKeys(query, [
+      "person_id",
+      "employee_id",
+      "organization_id",
+      "direction",
+      "retention_ended_before",
+    ])
+
     const snapshot = sql`current.snapshot_json`
 
     const filters: SQL[] = [
+      ...(query.retention_ended_before === undefined
+        ? []
+        : [sql`json_extract(${snapshot}, '$.retain_until') < ${query.retention_ended_before}`]),
       ...(query.person_id === undefined
         ? []
         : [this.ofSubject(snapshot, { type: "person", person_id: query.person_id })]),

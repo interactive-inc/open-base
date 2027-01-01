@@ -20,7 +20,12 @@ const record = {
 }
 const key = crypto.randomUUID()
 const path = "/knowledge/documents"
-const query = { subject: "Support", as_of: "2025-03-01" }
+const query = {
+  verification: "verified",
+  source_id: record.id,
+  subject: "Support",
+  as_of: "2025-03-01",
+}
 export const documentCases: ToolCase[] = [
   { tool: "document_records", args: query, method: "GET", path, query },
   {

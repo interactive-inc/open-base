@@ -1,4 +1,6 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import type { ContractRepository } from "@open-base/core/commerce/contract/infrastructure/repositories/contract.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ContractEntity } from "@open-base/core/commerce/contract/domain/entities/contract.entity"
@@ -10,6 +12,11 @@ type Deps = Readonly<{
 }>
 
 type Props = Readonly<{
+  prepare_approval?: true | undefined
+  application_number?: number | undefined
+  procedure?: string | undefined
+  accountId?: string
+  submission?: SubmissionEvidence | ApplicationError | null
   id: string
   expected_revision: number
   name: string
@@ -134,7 +141,9 @@ export class RecordContract {
     const loaded = await this.deps.contractRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return loaded.replay.isRecordOf(command)
+      return !props.prepare_approval &&
+        props.application_number === loaded.replay.approval?.application_number &&
+        loaded.replay.isRecordOf(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -164,6 +173,44 @@ export class RecordContract {
       return new ConflictError("contract_counterparty_person_unavailable")
     }
 
-    return this.deps.contractRepository.save(contract, props.key)
+    if (command.status === "draft" || props.procedure === undefined) {
+      if (props.prepare_approval || props.application_number !== undefined) {
+        return new ConflictError("contract_approval_not_applicable")
+      }
+
+      return this.deps.contractRepository.save(contract, props.key)
+    }
+
+    if (props.prepare_approval && props.application_number === undefined && props.procedure) {
+      return { procedure: props.procedure, approval_payload: contract.approvalPayload }
+    }
+
+    const approval = ApprovedSubmission.verify({
+      procedure: props.procedure,
+      author: props.accountId ?? "",
+      submission: props.submission ?? null,
+      submittedAt: loaded.recordedAt ?? "1970-01-01T00:00:00.000Z",
+    })
+
+    if (approval instanceof ApplicationError) {
+      return approval
+    }
+
+    if (
+      props.prepare_approval ||
+      !props.accountId ||
+      !approval.matches(props.application_number, contract.approvalPayload)
+    ) {
+      return new ConflictError("contract_approval_invalid")
+    }
+
+    return this.deps.contractRepository.save(
+      new ContractEntity({
+        version: contract.version,
+        addedDocuments: contract.addedDocuments,
+        approval: { procedure: props.procedure, application_number: approval.number },
+      }),
+      props.key,
+    )
   }
 }

@@ -225,6 +225,7 @@ export class HealthRecordEntity {
         return [
           this.details.examined_on,
           this.details.submitted_on,
+          this.details.result_notified_on,
           this.details.opinion?.heard_on,
           this.details.measure?.decided_on,
         ].flatMap((day) => day ?? [])
@@ -232,6 +233,7 @@ export class HealthRecordEntity {
         return [
           this.details.conducted_on,
           this.details.requested_on,
+          this.details.working_time_notified_on,
           this.details.working_time?.period_to,
           this.details.opinion?.heard_on,
           this.details.measure?.decided_on,
@@ -277,6 +279,13 @@ export class HealthRecordEntity {
       return new ConflictError("health_record_date_invalid")
     }
 
+    if (
+      checkup.result_notified_on &&
+      checkup.result_notified_on < (checkup.submitted_on ?? checkup.examined_on)
+    ) {
+      return new ConflictError("health_record_date_invalid")
+    }
+
     return this.checkFollowUp(checkup.examined_on, checkup)
   }
 
@@ -297,6 +306,16 @@ export class HealthRecordEntity {
 
     if (interview.working_time && interview.working_time.period_to > interview.conducted_on) {
       return new ConflictError("health_record_date_invalid")
+    }
+
+    if (interview.working_time_notified_on) {
+      if (!WORKING_TIME_INTERVIEW_BASES.includes(interview.basis) || !interview.working_time) {
+        return new ConflictError("health_working_time_required")
+      }
+
+      if (interview.working_time_notified_on < interview.working_time.period_to) {
+        return new ConflictError("health_record_date_invalid")
+      }
     }
 
     return this.checkFollowUp(interview.conducted_on, interview)

@@ -78,7 +78,7 @@ type Props = Readonly<{
     delivery: "electronic" | "paper"
     notified_on: string
   } | null
-  receipts: { received_on: string; note: string | null }[]
+  receipts: { received_on: string; note: string | null; quantities?: number[] | undefined }[]
   inspections: { inspected_on: string; result: "accepted" | "rejected"; note: string | null }[]
   nonconformities: { notified_on: string; description: string }[]
   negotiations: {

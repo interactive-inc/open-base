@@ -61,6 +61,10 @@ function fake(retiring?: string) {
     opportunityRepository: repositoryFake(OpportunityRepository, {
       load: async (_id: string, key: string) => ({
         replay: saved.get(key) ?? null,
+        beforeReplay:
+          [...saved.values()].find(
+            (item) => item.revision === saved.get(key)?.version.expected_revision,
+          ) ?? null,
         latest: [...saved.values()].at(-1) ?? null,
       }),
       save: async (opportunity: OpportunityEntity, key: string) => {

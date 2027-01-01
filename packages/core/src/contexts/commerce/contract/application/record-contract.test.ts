@@ -70,7 +70,11 @@ function fake(
   const saved: { contract: ContractEntity }[] = []
   const deps = {
     contractRepository: repositoryFake(ContractRepository, {
-      load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
+      load: async () => ({
+        recordedAt: null,
+        replay: state.replay ?? null,
+        latest: state.latest ?? null,
+      }),
       save: async (contract: ContractEntity) => {
         saved.push({ contract })
         return { id: contract.id, revision: contract.revision }

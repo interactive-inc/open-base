@@ -28,8 +28,9 @@ type Props = Readonly<{
   procedure: string | undefined
   /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
   submission: SubmissionEvidence | ApplicationError | null
-  /** 明細の科目が全部、取り消していない勘定科目か。 */
+  /** 明細の科目が全部、明細の月に有効な勘定科目か。 */
   areAccountsActive: boolean
+  accountGuard?: Parameters<BudgetRepository["save"]>[2]
   /** 組織の単位の今日の版。会社全体の予算か、今日その単位が無ければ null。 */
   organizationUnit: {
     id: string
@@ -122,6 +123,6 @@ export class RecordBudget {
       return new ConflictError("budget_account_unavailable")
     }
 
-    return this.deps.budgetRepository.save(budget, props.key)
+    return this.deps.budgetRepository.save(budget, props.key, props.accountGuard)
   }
 }

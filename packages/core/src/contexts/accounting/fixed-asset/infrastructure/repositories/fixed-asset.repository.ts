@@ -1,3 +1,4 @@
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
@@ -34,6 +35,7 @@ const contentSchema = z.strictObject({
     .enum(["structure", "machinery", "vessel", "aircraft", "vehicle", "tools_furniture"])
     .nullable(),
   organization_unit_id: z.string().nullable(),
+  equipment: z.strictObject({ id: z.uuid(), revision: z.number().int().positive() }).optional(),
   location: z.strictObject({ municipality: z.string(), detail: z.string().nullable() }),
   opening: z
     .strictObject({
@@ -111,6 +113,7 @@ type FixedAssetQuery = CatalogQuery &
     status?: FixedAssetEntity["status"]
     method?: FixedAssetChangeValue["method"]
     organization_unit_id?: string
+    equipment_id?: string
     municipality?: string
   }>
 
@@ -181,6 +184,12 @@ export class FixedAssetRepository {
       if (value !== undefined) {
         conditions.push(sql`json_extract(current.snapshot_json, ${path}) = ${value}`)
       }
+    }
+
+    if (query.equipment_id) {
+      conditions.push(
+        sql`json_extract(current.snapshot_json,'$.equipment.id')=${query.equipment_id}`,
+      )
     }
 
     field("$.status", query.status)
@@ -376,6 +385,7 @@ export class FixedAssetRepository {
     asset: FixedAssetEntity,
     key: string,
     journal: ReturnType<FixedAssetJournal["disposal"]>,
+    equipmentProof?: Readonly<{ id: string; revision: number; guard: D1PreparedStatement }> | null,
   ) {
     const prepared = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
 
@@ -383,10 +393,28 @@ export class FixedAssetRepository {
       return prepared
     }
 
+    const equipment = asset.version.equipment
+
+    const unassigned =
+      equipment && asset.status === "in_service"
+        ? [
+            batchGuard(
+              this.c.env.DB,
+              sql`NOT EXISTS (SELECT 1 FROM ${assets} a
+        WHERE json_extract(a.snapshot_json,'$.equipment.id')=${equipment.id}
+          AND a.record_id<>${asset.id}
+          AND json_extract(a.snapshot_json,'$.status')='in_service'
+          AND ${latest})`,
+            ),
+          ]
+        : []
+
     return this.c.var.revisions.save(storage, {
       command: this.toRow(asset),
       key,
       references: [
+        ...(equipmentProof ? [equipmentProof.guard] : []),
+        ...unassigned,
         ...(await this.openPeriod(asset)),
         ...this.smallAssetCap(asset),
         ...(prepared?.statements ?? []),
@@ -447,6 +475,7 @@ export class FixedAssetRepository {
       useful_life_years: asset.version.useful_life_years,
       property_tax_class: asset.version.property_tax_class,
       organization_unit_id: asset.version.organization_unit_id,
+      ...(asset.version.equipment ? { equipment: asset.version.equipment } : {}),
       location: asset.version.location,
       opening: asset.version.opening,
       id: asset.version.id,
@@ -493,6 +522,7 @@ export class FixedAssetRepository {
         useful_life_years: row.useful_life_years,
         property_tax_class: row.property_tax_class,
         organization_unit_id: row.organization_unit_id,
+        equipment: row.equipment,
         location: row.location,
         opening: row.opening,
         id: row.id,

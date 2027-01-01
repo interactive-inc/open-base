@@ -143,6 +143,9 @@ test("回収は割り当てた内容を変えずに日と担当者を残し、�
   expect((await call(assignments, { ...revoke, expected_revision: 2 })).status).toBe(400)
 
   expect((await call(assignments, seat(license.id, second!))).status).toBe(200)
+  expect(await (await call(`${assignments}?id=${assigned.id}`)).json()).toMatchObject({
+    data: [{ holder_employment: null }],
+  })
   const history = (await (await call(`${assignments}?id=${assigned.id}&history=true`)).json()) as {
     data: Assigned[]
   }
@@ -176,6 +179,12 @@ test("割当の一覧は指定の日に在籍していない従業員を示し�
     (await call(`${assignments}?history=true&id=${assigned.id}&as_of=2000-01-01`)).status,
   ).toBe(400)
 
+  expect(await (await call(`${licenses}?review_on=2000-01-01`)).json()).toMatchObject({
+    data: [{ id: license.id, owner_employment: "inactive", available_seats: 1 }],
+  })
+  expect(
+    (await call(`${licenses}?id=${license.id}&history=true&review_on=2000-01-01`)).status,
+  ).toBe(400)
   const renewing = (await (await call(`${licenses}?renews_by=2027-04-30`)).json()) as {
     data: Listed[]
   }

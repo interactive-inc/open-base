@@ -1,3 +1,4 @@
+import { ReadPendingHistoryReviews } from "@open-base/core/app/collection/interface/queries/read-pending-history-reviews"
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { auditAppFailure } from "@/api/http/app/audit-app-failure"
@@ -11,7 +12,7 @@ import { historyExceptionInputSchema } from "@/api/http/app/history-exception-in
 import { RecordHistoryExceptionAction } from "@open-base/core/app/collection/application/record-history-exception-action"
 import { HistoryExceptionRepository } from "@open-base/core/app/collection/infrastructure/repositories/history-exception.repository"
 
-// @authorization permission - 再認証した管理者の発行と指定本人による一度限りの履歴閲覧を分ける
+// @authorization permission - 再認証した管理者の発行、未確認の照会、取消、確認と指定本人による一度限りの履歴閲覧を分ける
 export const POST = factory.createHandlers(
   authenticateSystemAccessToken,
   auditAppFailure,
@@ -26,6 +27,14 @@ export const POST = factory.createHandlers(
         action: "exception." + command.action,
       },
     })
+    if (command.action === "pending") {
+      const readPendingHistoryReviews = new ReadPendingHistoryReviews(c)
+      const pending = await readPendingHistoryReviews.execute({ ...command, access })
+      if (pending instanceof ApplicationError) {
+        throw toHttpException(pending)
+      }
+      return c.json(pending)
+    }
     const historyExceptionRepository = new HistoryExceptionRepository(c)
     const recordHistoryExceptionAction = new RecordHistoryExceptionAction(c, {
       historyExceptionRepository,

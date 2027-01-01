@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { addMonths, omitKeys, sameJson } from "@open-base/core/lib/utils"
 
 type Props = Readonly<{
   id: string
@@ -43,7 +43,11 @@ type Props = Readonly<{
   change:
     | { type: "drafted" }
     | { type: "revised" }
-    | { type: "issued"; application_number: number }
+    | {
+        type: "issued"
+        application_number: number
+        copy?: { sha256: string; byte_size: number } | undefined
+      }
     | { type: "voided"; application_number: number }
     | { type: "discarded" }
   reason: string
@@ -144,6 +148,12 @@ export class InvoiceChangeValue {
     z.strictObject({ type: z.literal("revised") }),
     z.strictObject({
       type: z.literal("issued"),
+      copy: z
+        .strictObject({
+          sha256: z.string().regex(/^[a-f0-9]{64}$/),
+          byte_size: z.number().int().positive(),
+        })
+        .optional(),
       application_number: InvoiceChangeValue.applicationNumber,
     }),
     z.strictObject({
@@ -264,6 +274,52 @@ export class InvoiceChangeValue {
   /** 明細の金額の合計。税抜か税込かは `price_basis` で決まる。安全な整数を超えうるのでBigIntで返す。 */
   get linesTotal() {
     return this.lines.reduce((sum, line) => sum + BigInt(line.amount_minor), 0n)
+  }
+
+  /** 契約は円建て。価格を定めた契約では、値引き後の明細合計か、単価を照合する。 */
+  matchesContract(
+    pricing:
+      | { method: "none" }
+      | { method: "fixed" | "recurring"; currency: string; amount_minor: number }
+      | { method: "unit"; currency: string; unit_minor: number },
+  ) {
+    if (pricing.method === "none") {
+      return true
+    }
+
+    if (pricing.currency !== "JPY") {
+      return false
+    }
+
+    return pricing.method === "unit"
+      ? this.lines.every((line) => line.unit_minor === pricing.unit_minor)
+      : this.linesTotal <= BigInt(pricing.amount_minor)
+  }
+
+  /** 定期契約の初日を基準に、請求の対象期間を含む一周期を求める。月末の補正は初日から毎回やり直す。 */
+  billingCycle(anchor: string, interval: "monthly" | "quarterly" | "yearly") {
+    if (this.basis?.type !== "contract" || this.basis.period.starts_on < anchor) {
+      return null
+    }
+
+    const first = this.basis.period.starts_on
+
+    const months =
+      (Number(first.slice(0, 4)) - Number(anchor.slice(0, 4))) * 12 +
+      Number(first.slice(5, 7)) -
+      Number(anchor.slice(5, 7))
+
+    const duration = { monthly: 1, quarterly: 3, yearly: 12 }[interval]
+    const floor = months - (months % duration)
+    const start = addMonths(anchor, floor) > first ? floor - duration : floor
+    const left = (9999 - Number(anchor.slice(0, 4))) * 12 + 12 - Number(anchor.slice(5, 7))
+    const next = start + duration > left ? null : addMonths(anchor, start + duration)
+
+    if (next && this.basis.period.ends_on >= next) {
+      return null
+    }
+
+    return { from: addMonths(anchor, start), next }
   }
 
   /** 種類と元の請求書が前の版と同じか。下書きを訂正しても変えない。 */

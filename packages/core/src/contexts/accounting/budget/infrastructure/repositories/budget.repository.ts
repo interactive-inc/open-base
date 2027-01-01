@@ -208,8 +208,12 @@ export class BudgetRepository {
     return { latest: this.parse(latest), chosen: chosen ? this.parse(chosen) : null }
   }
 
-  save(budget: BudgetEntity, key: string) {
-    return this.c.var.revisions.save(storage, { command: this.toRow(budget), key })
+  save(budget: BudgetEntity, key: string, accountGuard?: D1PreparedStatement) {
+    return this.c.var.revisions.save(storage, {
+      command: this.toRow(budget),
+      key,
+      references: accountGuard ? [accountGuard] : [],
+    })
   }
 
   /**

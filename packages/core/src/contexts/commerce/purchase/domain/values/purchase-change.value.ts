@@ -68,7 +68,7 @@ type Props = Readonly<{
     delivery: "electronic" | "paper"
     notified_on: string
   } | null
-  receipts: { received_on: string; note: string | null }[]
+  receipts: { received_on: string; note: string | null; quantities?: number[] | undefined }[]
   inspections: { inspected_on: string; result: "accepted" | "rejected"; note: string | null }[]
   nonconformities: { notified_on: string; description: string }[]
   negotiations: {
@@ -240,6 +240,8 @@ const notice = z
 
 const receipt = z.strictObject({
   received_on: date,
+  /** 発注明細の順に今回受領した数量。省いた場合は全量を一度に受領する。 */
+  quantities: z.array(z.number().int().nonnegative()).optional(),
   note: note.nullable(),
 })
 const inspection = z
@@ -435,10 +437,50 @@ export class PurchaseChangeValue {
     return sameJson(this, other)
   }
 
+  /** 検収済みの数量を控除する。不合格の受領は再度受け取れる。 */
+  private static remaining(purchase: Props) {
+    const left = purchase.lines.map((line) => line.quantity)
+
+    for (const index of purchase.receipts.keys()) {
+      const quantities =
+        purchase.receipts[index]!.quantities ?? purchase.lines.map((line) => line.quantity)
+
+      if (quantities.length !== left.length || !quantities.some((amount) => amount > 0)) {
+        return null
+      }
+
+      const accepted = purchase.inspections[index]?.result === "accepted"
+
+      for (const line of quantities.keys()) {
+        const amount = quantities[line]!
+
+        if (amount > left[line]!) {
+          return null
+        }
+
+        if (accepted) {
+          left[line] = left[line]! - amount
+        }
+      }
+    }
+
+    return left
+  }
+
+  get remainingQuantities() {
+    return PurchaseChangeValue.remaining(this)
+  }
+
   /** 受領と検査の記録から決まる進み具合。 */
   private static deliveryStatus(purchase: Props) {
     if (purchase.receipts.length === 0) {
       return purchase.inspections.length === 0 ? "ordered" : null
+    }
+
+    const left = PurchaseChangeValue.remaining(purchase)
+
+    if (!left) {
+      return null
     }
 
     if (purchase.receipts.length === purchase.inspections.length + 1) {
@@ -449,7 +491,11 @@ export class PurchaseChangeValue {
       return null
     }
 
-    return purchase.inspections.at(-1)?.result === "accepted" ? "accepted" : "redo"
+    if (purchase.inspections.at(-1)?.result === "rejected") {
+      return "redo"
+    }
+
+    return left.some((remaining) => remaining > 0) ? "received" : "accepted"
   }
 
   private static deliveryInOrder(purchase: Props) {
@@ -460,9 +506,7 @@ export class PurchaseChangeValue {
       return (
         (purchase.notice === null || item.received_on >= purchase.notice.ordered_on) &&
         (checked === undefined || checked.inspected_on >= item.received_on) &&
-        (next === undefined ||
-          (checked !== undefined && next.received_on >= checked.inspected_on)) &&
-        (next === undefined || checked?.result === "rejected")
+        (next === undefined || (checked !== undefined && next.received_on >= checked.inspected_on))
       )
     })
   }
@@ -473,7 +517,7 @@ export class PurchaseChangeValue {
     ordered: ["ordered"],
     amended: ["ordered", "received", "redo", "accepted"],
     received: ["received"],
-    inspected: ["redo", "accepted"],
+    inspected: ["received", "redo", "accepted"],
     nonconformity_notified: ["accepted"],
     negotiation_requested: ["ordered", "received", "redo", "accepted"],
     negotiation_responded: ["ordered", "received", "redo", "accepted"],

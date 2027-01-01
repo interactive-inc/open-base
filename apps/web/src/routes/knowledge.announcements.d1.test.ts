@@ -420,3 +420,92 @@ test("保存する直前に対象者のアカウントが停止されたら、�
   expect(await db.prepare("SELECT count(*) AS n FROM announcement_reminders").first("n")).toBe(0)
   expect(await db.prepare("SELECT count(*) AS n FROM announcement_revisions").first("n")).toBe(3)
 })
+
+test("督促は同じ本文の版で設定した上限と間隔を守り、再送と期限の訂正では回数を変えない", async () => {
+  const { call, person, readers, today, as, list, notified, fixture } = await setup()
+  const reader = readers[0]!
+  const draft = announcement(today, {
+    ends_on: "2099-12-31",
+    audience: { type: "employees", employee_ids: [reader.employeeId] },
+    reminder_policy: { max_count: 2, min_interval_minutes: 60 },
+  })
+  for (const policy of [{}, { max_count: -1 }, { min_interval_minutes: 0 }]) {
+    expect((await call(root, { ...draft, reminder_policy: policy })).status).toBe(400)
+  }
+  expect((await call(root, { ...draft, requires_acknowledgment: false })).status).toBe(400)
+  expect((await call(root, draft)).status).toBe(200)
+  expect(
+    (await call(root, { ...draft, expected_revision: 1, change: { type: "published" } })).status,
+  ).toBe(200)
+  expect((await list(person))[0]).toMatchObject({
+    reminder_policy: { max_count: 2, min_interval_minutes: 60 },
+  })
+  expect((await list(reader))[0]).not.toHaveProperty("reminder_policy")
+  const url = `${root}/${draft.id}/reminders`
+  const notify = (minutes: number, key = crypto.randomUUID(), revision = 2) =>
+    as(
+      person,
+      url,
+      { revision },
+      key,
+      new Date(Date.parse(fixture.context.env.NOW!) + minutes * 60000).toISOString(),
+    )
+  const key = crypto.randomUUID()
+  const first = await notify(0, key)
+  expect(first.status).toBe(200)
+  expect(await (await notify(1, key)).json()).toEqual(await first.json())
+  const early = await notify(59)
+  expect(early.status).toBe(429)
+  expect(await early.text()).toContain("announcement_reminder_too_soon")
+  expect((await notify(60)).status).toBe(200)
+  const amendment = {
+    ...draft,
+    expected_revision: 2,
+    ends_on: "2099-12-30",
+    change: { type: "amended" },
+  }
+  expect((await call(root, { ...amendment, reminder_policy: { max_count: 3 } })).status).toBe(409)
+  expect((await call(root, amendment)).status).toBe(200)
+  const capped = await notify(120)
+  expect(capped.status).toBe(429)
+  expect(await capped.text()).toContain("announcement_reminder_limit")
+  expect(
+    (await call(root, { ...amendment, expected_revision: 3, body: "Updated notice" })).status,
+  ).toBe(200)
+  expect((await notify(121, undefined, 4)).status).toBe(200)
+  expect(await notified("announcement:reminded")).toHaveLength(3)
+})
+
+test("同時に送られた督促は一回分だけを確定し、無設定なら次の依頼で再び知らせられる", async () => {
+  const { db, call, readers, today, fixture, notified } = await setup()
+  const draft = announcement(today, {
+    audience: { type: "employees", employee_ids: [readers[0]!.employeeId] },
+  })
+  const publish = async (record: Json & { id: string }) => {
+    expect((await call(root, record)).status).toBe(200)
+    expect(
+      (await call(root, { ...record, expected_revision: 1, change: { type: "published" } })).status,
+    ).toBe(200)
+    return `${root}/${record.id}/reminders`
+  }
+  const blocked = await publish({
+    ...draft,
+    id: crypto.randomUUID(),
+    reminder_policy: { max_count: 0 },
+  })
+  expect((await call(blocked, { revision: 2 })).status).toBe(429)
+  const url = await publish(draft)
+  fixture.context.env.DB = interruptLocalD1(
+    db,
+    /insert into "announcement_reminders"/i,
+    async () => {
+      expect((await call(url, { revision: 2 })).status).toBe(200)
+    },
+  )
+  const simultaneous = await call(url, { revision: 2 })
+  fixture.context.env.DB = db
+  expect(simultaneous.status).toBe(429)
+  expect(await notified("announcement:reminded")).toHaveLength(1)
+  expect((await call(url, { revision: 2 })).status).toBe(200)
+  expect(await notified("announcement:reminded")).toHaveLength(2)
+})

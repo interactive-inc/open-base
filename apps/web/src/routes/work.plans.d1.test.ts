@@ -607,3 +607,40 @@ test("作業報告の記録の権限が無い人は消せず、締めた案件�
   expect((await remove(owner, `${reports}/${daily.id}`, 1)).status).toBe(200)
   expect((await remove(owner, `${phases}/${work.id}`, 1)).status).toBe(200)
 })
+
+test("依存の起点と待ち日数を使って余裕を計算し、指定した基準版と期限で読める", async () => {
+  const { as, read, owner, project } = await setup()
+  const previous = phase(project.id)
+  const rule = { phase_id: previous.id, relation: "start_start", lag_days: 5 }
+  const later = phase(project.id, {
+    starts_on: "2020-04-04",
+    depends_on: [previous.id],
+    dependency_rules: [rule],
+  })
+  expect((await as(owner, phases, previous)).status).toBe(200)
+  expect((await as(owner, phases, { ...later, depends_on: [] })).status).toBe(400)
+  expect((await as(owner, phases, { ...later, dependency_rules: [rule, rule] })).status).toBe(400)
+  expect((await as(owner, phases, later)).status).toBe(200)
+  const impact = async () => (await as(owner, `${phases}/${previous.id}/impact`)).json()
+  expect(await impact()).toMatchObject({
+    affected: [{ id: later.id, constraints: [{ ...rule, slack_days: -2 }] }],
+  })
+  const revised = {
+    ...later,
+    action: "revise",
+    expected_revision: 1,
+    ends_on: "2020-05-05",
+    dependency_rules: [{ ...rule, relation: "finish_finish" }],
+  }
+  expect((await as(owner, phases, revised)).status).toBe(200)
+  expect(await impact()).toMatchObject({
+    affected: [{ constraints: [{ relation: "finish_finish", slack_days: 0 }] }],
+  })
+  expect((await read(owner, `${phases}?overdue_on=2020-05-05`)).map((row) => row.id)).toEqual([
+    previous.id,
+  ])
+  expect(await read(owner, `${phases}?id=${later.id}&baseline_revision=2`)).toMatchObject([
+    { baseline_revision: 2, end_variance_days: 0 },
+  ])
+  expect((await as(owner, `${phases}?baseline_revision=1`)).status).toBe(400)
+})

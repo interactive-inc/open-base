@@ -65,3 +65,22 @@ test("在籍していない人の指定、誰も当たらない指定、上限�
   expect(announcementAudienceTooLarge).toBeInstanceOf(ConflictError)
   expect(announcementAudienceTooLarge).toMatchObject({ code: "announcement_audience_too_large" })
 })
+
+test("役職名は主務の組織と両方一致する人に限り、空のときは全員に戻さない", () => {
+  const audience = {
+    type: "organization_units" as const,
+    organization_unit_ids: [unit],
+    position_titles: ["責任者"],
+  }
+  const people = [
+    { employeeId: a, organizationUnitId: unit, positionTitle: "責任者" },
+    { employeeId: b, organizationUnitId: other, positionTitle: "責任者" },
+    { employeeId: c, organizationUnitId: unit, positionTitle: null },
+  ]
+  expect(
+    selectAnnouncementRecipientsService.selectAnnouncementRecipients(audience, people),
+  ).toEqual([a])
+  expect(
+    selectAnnouncementRecipientsService.selectAnnouncementRecipients(audience, candidates),
+  ).toBeInstanceOf(ConflictError)
+})

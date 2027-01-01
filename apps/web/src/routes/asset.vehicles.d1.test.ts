@@ -117,3 +117,31 @@ test("機能と権限の無い人には社用車を扱わせず、運転の日�
     text: expect.stringContaining("vehicle_referenced"),
   })
 })
+
+test("満了日のいずれかと本拠で絞り、集計は最新版の保有台数だけを本拠ごとに数える", async () => {
+  const { save, call, list } = await setup()
+  const van = vehicleOf()
+  const spare = vehicleOf({
+    registration_number: "Other",
+    inspection_expires_on: null,
+    voluntary_insurance_expires_on: "2027-01-01",
+    status: "out_of_service",
+  })
+  expect((await save(vehicles, van)).status).toBe(200)
+  expect((await save(vehicles, spare)).status).toBe(200)
+  expect((await save(vehicles, { ...van, expected_revision: 1, home_base: "West" })).status).toBe(
+    200,
+  )
+  expect((await list(`${vehicles}?expires_by=2027-01-01`)).data).toMatchObject([{ id: spare.id }])
+  expect((await list(`${vehicles}?expires_by=2027-01-01&home_base=West`)).data).toEqual([])
+  expect((await list(`${vehicles}?group_by=home_base`)).data).toEqual([
+    { home_base: "Head office", total: 1, in_service: 0, out_of_service: 1 },
+    { home_base: "West", total: 1, in_service: 1, out_of_service: 0 },
+  ])
+  expect((await call(`${vehicles}?group_by=home_base&search=van`)).status).toBe(400)
+  expect((await save(vehicles, { ...van, expected_revision: 2, status: "disposed" })).status).toBe(
+    200,
+  )
+  expect((await list(`${vehicles}?group_by=home_base`)).data).toHaveLength(1)
+  expect((await list(`${vehicles}?expires_by=2030-01-01`)).data).toHaveLength(1)
+})

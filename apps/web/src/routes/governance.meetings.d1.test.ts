@@ -299,6 +299,48 @@ async function setup(permissions = everything, features = "resolution,shareholde
   }
 }
 
+test("監査役会は再任を一人と数え、記録した票数と会議の版を照合する", async () => {
+  const { company, person, term, board, meetingOf, resultOf, ok } = await setup()
+  const second = { kind: "auditor", personId: "person:another-auditor" }
+  await company.writeRevision([person(second.personId)])
+  await company.writeRevision([
+    term("officer:second-ending", second, { endedOn: "2026-06-25" }),
+    term("officer:second-starting", second, { from: "2026-06-25" }),
+  ])
+  const meeting = meetingOf({
+    body: "audit_board",
+    attendees: board().filter((a) => a.kind === "auditor"),
+  })
+  await ok(meetings, meeting)
+  const path = `${meetings}/${meeting.id}`
+  await ok(
+    `${path}/resolutions`,
+    resultOf(meeting, 0, { votes: { for: 1, against: 0, abstained: 0 } }),
+  )
+  await company.writeRevision([person("person:third-auditor")])
+  await company.writeRevision([
+    term("officer:third", { kind: "auditor", personId: "person:third-auditor" }),
+  ])
+  const detail = await ok<{ resolutions: Json[]; meeting: Json }>(path)
+  expect(detail.meeting).toMatchObject({ frozen: { audit_board_size: 2 } })
+  expect(detail.resolutions).toHaveLength(1)
+  expect(detail.resolutions[0]).toMatchObject({
+    result: "adopted",
+    audit_board_tally: {
+      members: 2,
+      attending: 1,
+      total: 1,
+      for_over_half: false,
+      exceeds_attendance: false,
+    },
+  })
+  await ok(`${path}/resolutions`, resultOf(meeting, 0, { expected_revision: 1 }))
+  const updated = await ok<{ resolutions: Json[] }>(path)
+  expect(updated.resolutions.find((row) => row.revision === 2)).toMatchObject({
+    audit_board_tally: { for_over_half: null, exceeds_attendance: true },
+  })
+})
+
 test("株主総会と取締役会は機能と参照の権限を求め、記録、決議、請求はそれぞれの権限を求める", async () => {
   const { send, failure, grant, meetingOf } = await setup(["resolution:read"])
   expect((await send(meetings)).status).toBe(200)

@@ -11,11 +11,12 @@ import { licenseAssignmentInputSchema } from "@/api/http/asset/license-assignmen
 export function registerLicenseTools(server: McpServer) {
   server.tool(
     "license_records",
-    "List software and service subscriptions with their seats, unit, renewal date, owner and the number of seats currently assigned. Set renews_by to list subscriptions not yet ended whose renewal date is on or before that date. Set history with an ID to read every version.",
+    "List software and service subscriptions with their seats, unit, renewal date, owner and the number of seats currently assigned. Set review_on to return available seats now and the owner’s active or inactive employment on that day. Set renews_by to list subscriptions not yet ended whose renewal date is on or before that date. Set history with an ID to read every version.",
     {
       id: z.uuid().lowercase().optional(),
       search: z.string().trim().min(1).max(200).optional(),
       history: z.boolean().optional(),
+      review_on: z.iso.date().optional(),
       renews_by: z.iso.date().optional(),
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),

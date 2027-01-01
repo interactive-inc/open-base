@@ -1,6 +1,6 @@
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
-import { SystemAuditPageBoundaryValue } from "@open-base/core/system/audit/domain/values/system-audit-page-boundary.value"
+import { systemAuditPageBoundarySchema } from "@/api/http/system/system-audit-page-boundary.schema"
 import { AuthorizeAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-audit-disclosure"
 import { AuthorizeSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
 import { auditReadFailure } from "@/api/http/system/audit-read-failure"
@@ -18,21 +18,6 @@ import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-sy
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-
-/** /system/audit-events */
-const systemAuditPageBoundarySchema = z
-  .string()
-  .max(64)
-  .transform((text, context) => {
-    const boundary = SystemAuditPageBoundaryValue.parse(text)
-
-    if (boundary instanceof Error) {
-      context.addIssue({ code: "custom", message: "boundary is invalid" })
-      return z.NEVER
-    }
-
-    return boundary
-  })
 
 // @authorization permission audit:read - append-only System監査台帳を固定上限で読む
 export const GET = systemFactory.createHandlers(

@@ -21,6 +21,18 @@ export class PlanScheduleValue {
     }
   }
 
+  /** 先行工程の指定日から必要な暦日を引いた余裕。終了から開始だけ翌日が起点。 */
+  slackFrom(
+    previous: PlanScheduleValue,
+    relation: "finish_start" | "start_start" | "finish_finish" | "start_finish",
+    lagDays: number,
+  ) {
+    const before = relation.startsWith("start_") ? previous.starts_on : previous.ends_on
+    const after = relation.endsWith("_finish") ? this.ends_on : this.starts_on
+
+    return this.daysBetween(before, after) - lagDays - (relation === "finish_start" ? 1 : 0)
+  }
+
   private daysBetween(from: string, to: string) {
     return Math.round((Date.parse(to) - Date.parse(from)) / DAY)
   }

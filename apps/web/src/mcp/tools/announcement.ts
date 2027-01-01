@@ -29,7 +29,7 @@ export function registerAnnouncementTools(server: McpServer) {
   )
   server.tool(
     "announcement_save",
-    "Draft, revise, publish, amend or withdraw a company announcement only with explicit user intent. Publishing starts the display today, fixes the recipients from today's active employees and primary organization units, and notifies them. After publishing only the title, body and end date can be amended; changing the title or body asks recipients to acknowledge again and notifies those who already did. Withdrawing is final; to remove an announcement entirely use announcement_delete. The reason is optional. Retry with the same body and key.",
+    "Use position_titles within an organization_units audience to limit recipients to matching primary position titles in those units. If acknowledgment is required, optionally set reminder_policy.max_count (zero disables reminders), min_interval_minutes, or both, fixed at publication for each content revision. Draft, revise, publish, amend or withdraw a company announcement only with explicit user intent. Publishing starts the display today, fixes the recipients from today's active employees and primary organization units, and notifies them. After publishing only the title, body and end date can be amended; changing the title or body asks recipients to acknowledge again and notifies those who already did. Withdrawing is final; to remove an announcement entirely use announcement_delete. The reason is optional. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: announcementInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -68,7 +68,7 @@ export function registerAnnouncementTools(server: McpServer) {
   )
   server.tool(
     "announcement_remind",
-    "Notify recipients who have not acknowledged the latest content version of an announcement on display, only with explicit user intent. Give the content version and, optionally, the reason. Retry with the same body and key; a retry never sends twice.",
+    "Notify recipients who have not acknowledged the latest content version of an announcement on display, only with explicit user intent. A published reminder policy limits repeat sends across all managers for the same content version. Give the content version and, optionally, the reason. Retry with the same body and key; a retry never sends twice.",
     {
       idempotency_key: z.uuid().lowercase(),
       id: z.uuid().lowercase(),

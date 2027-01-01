@@ -1,3 +1,4 @@
+import type { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { RegulationRenewalAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-renewal.adapter"
@@ -19,10 +20,23 @@ type Props = Readonly<
         revision: number
         occurred_on: string
         method: "delivery" | "electronic" | "posting"
+        target_employee_ids?: string[] | undefined
         note: string | null
       }
-    | { kind: "filed"; revision: number; occurred_on: string; note: string | null }
-    | { kind: "consulted"; revision: number; occurred_on: string; note: string | null }
+    | {
+        kind: "filed"
+        document?: RegulationChangeValue["documents"][number] | undefined
+        revision: number
+        occurred_on: string
+        note: string | null
+      }
+    | {
+        kind: "consulted"
+        document?: RegulationChangeValue["documents"][number] | undefined
+        revision: number
+        occurred_on: string
+        note: string | null
+      }
     | { kind: "reminded"; revision: number; note: string | null }
     | { kind: "retracted"; event_id: string; note: string }
   ) & {
@@ -87,6 +101,13 @@ export class RecordRegulationEvent {
 
     if (event instanceof ApplicationError) {
       return event
+    }
+
+    if (
+      event.target_employee_ids &&
+      !(await this.deps.renewalAdapter.allActiveOn(event.target_employee_ids, event.occurred_on))
+    ) {
+      return new ConflictError("regulation_notice_recipient_unavailable")
     }
 
     let reminder: Readonly<{ title: string; accountId: string }> | null = null

@@ -822,3 +822,36 @@ test("記録と足した情報が合わせて1000件を超える通報も読め�
       .sort((a, b) => a - b),
   ).toEqual([1, 1000])
 })
+
+test("担当者は終了した通報だけの保管の見直し日を読み、再調査に戻すと見直しは保留になる", async () => {
+  const settings = { WHISTLEBLOWING_RETENTION_REVIEW_DAYS: "3" }
+  const { ok, failure, designate, designee, submit } = await setup(settings)
+  const report = await submit()
+  await (await designate(designee)).acknowledge()
+  const as = { as: designee, stepUp: true }
+  const list = () => ok<{ data: Json[] }>(reports, undefined, as)
+  expect((await list()).data[0]).not.toHaveProperty("retention_review")
+  const close = {
+    id: report.id,
+    expected_revision: 0,
+    status: "closed",
+    outcome: "other",
+    reason: "Reviewed.",
+  }
+  await ok(revisions, close, as)
+  const date = new Date(`${report.received_on}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + 3)
+  const closed = (await list()).data[0]
+  expect(closed).toMatchObject({
+    retention_review: { on: date.toISOString().slice(0, 10), due: false },
+  })
+  expect(closed).not.toHaveProperty("revised_at")
+  await ok(
+    revisions,
+    { ...close, expected_revision: 1, status: "investigating", outcome: null },
+    as,
+  )
+  expect((await list()).data[0]).not.toHaveProperty("retention_review")
+  settings.WHISTLEBLOWING_RETENTION_REVIEW_DAYS = "0"
+  expect(await failure(reports, undefined, as)).toMatchObject({ status: 503 })
+})

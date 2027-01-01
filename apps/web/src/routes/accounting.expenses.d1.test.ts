@@ -371,6 +371,24 @@ test("登録の無い相手からの仕入は支払った日の版で控除の�
     starts_on: "2028-04-01",
     prior_inclusive_minor: 10000,
   })
+  // 同じ相手への二つの同日の下書き。先に確定した合計を数え直すまで二つ目を記録しない。
+  const drafts = await Promise.all([
+    unregistered("2028-07-01", { payee }),
+    unregistered("2028-07-01", { payee }),
+  ])
+  const responses = await Promise.all(drafts.map((draft) => send(draft)))
+  for (const [index, response] of responses.entries()) {
+    if (response.status === 409) {
+      expect(await response.text()).toContain("expense_tax_period_conflict")
+      expect((await send(drafts[index]!)).status).toBe(200)
+    } else {
+      expect(response.status).toBe(200)
+    }
+  }
+  const totals = await Promise.all(
+    drafts.map(async (draft) => (await listed(draft.id)).tax_period!.prior_inclusive_minor),
+  )
+  expect(totals.sort((left, right) => Number(left) - Number(right))).toEqual([20000, 30000])
   // 取引先の登録情報がある支払先は、その日の登録と領収書の登録番号が一致しなければ記録しない。
   const profile = {
     id: crypto.randomUUID(),
@@ -572,6 +590,64 @@ test("承認した経費は締めた期間の日付でも仕訳の下書きを�
         .bind(record, context)
         .all<{ snapshot_json: string }>()
     ).results.map((row) => JSON.parse(row.snapshot_json) as Json & { id: string })
+  const prior = expense([await upload()], { spent_on: "2027-03-31" })
+  await claim(prior)
+  const [original] = await drafts(prior.id, "expense")
+  const originalPosting: Json = {
+    ...original,
+    expected_revision: 1,
+    status: "posted",
+    change: { type: "posted", application_number: await approvedEntry("entries", original!.id) },
+    reason: "Approved",
+  }
+  for (const key of ["total_minor", "prepared_by", "approval", "tax_result"]) {
+    delete originalPosting[key]
+  }
+  const posted = await ledger("entries", originalPosting)
+  expect(posted.status, await posted.clone().text()).toBe(200)
+  const current = await api.listed(prior.id, settler)
+  const number = await api.decide(current.approval_payload!, settler)
+  const voided = await send(
+    await next(prior, { type: "voided", application_number: number }, "Cancelled"),
+    { as: settler },
+  )
+  expect(voided.status, await voided.clone().text()).toBe(200)
+  expect(await drafts(prior.id, "expense_void")).toMatchObject([
+    {
+      status: "draft",
+      corrects: { entry_id: original!.id, kind: "reversal" },
+      lines: [
+        { side: "credit", account_code: "600", amount_minor: 1100 },
+        { side: "debit", account_code: "210", amount_minor: 1100 },
+      ],
+    },
+  ])
+  const waiting = expense([await upload()], { spent_on: "2027-03-30" })
+  await claim(waiting)
+  const [pending] = await drafts(waiting.id, "expense")
+  const attempt: Json = {
+    ...pending,
+    expected_revision: 1,
+    status: "posted",
+    change: { type: "posted", application_number: await approvedEntry("entries", pending!.id) },
+    reason: "Approved",
+  }
+  for (const key of ["total_minor", "prepared_by", "approval", "tax_result"]) {
+    delete attempt[key]
+  }
+  const reversed = await api.decide(
+    (await api.listed(waiting.id, settler)).approval_payload!,
+    settler,
+  )
+  const cancelled = await send(
+    await next(waiting, { type: "voided", application_number: reversed }, "Cancelled"),
+    { as: settler },
+  )
+  expect(cancelled.status, await cancelled.clone().text()).toBe(200)
+  const stale = await ledger("entries", attempt)
+  expect(stale.status).toBe(409)
+  expect(await stale.text()).toContain("journal_source_voided")
+  expect(await drafts(waiting.id, "expense_void")).toEqual([])
   const [entry] = await drafts(approved.id, "expense")
   expect(entry).toMatchObject({
     status: "draft",

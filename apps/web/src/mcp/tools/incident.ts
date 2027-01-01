@@ -35,7 +35,7 @@ export function registerIncidentTools(server: McpServer) {
   )
   server.tool(
     "compliance_incident_detail",
-    "Read one data incident in full: every version with who recorded it, the reportability judgment history, the report and notification records, and the deadlines computed from the discovery time even before any judgment (preliminary report guidance of 3 to 5 days, which is guidance and not law; final report within 30 days, or 60 when an unlawful purpose is involved, counting the discovery day as day 1 and moving past weekends and the year-end closure; GDPR 72 hours only when the deployment enables it) with may_need_report candidate flags. The flags are not a judgment. High risk; reads record the IDs and revisions in the audit.",
+    "Read one data incident in full: every version with who recorded it, the reportability judgment history, the report and notification records, and the deadlines computed from the discovery time even before any judgment (preliminary report guidance of 3 to 5 days, which is guidance and not law; final report within 30 days, or 60 when an unlawful purpose is involved, counting the discovery day as day 1 and moving past weekends, the year-end closure and configured closed dates; GDPR 72 hours only when the deployment enables it) with may_need_report candidate flags. The flags are not a judgment. High risk; reads record the IDs and revisions in the audit.",
     { incident_id: z.uuid().lowercase() },
     toolAnnotations.readOnly,
     async ({ incident_id }) => jsonResult(await apiRequest(path(incident_id))),

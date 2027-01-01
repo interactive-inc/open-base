@@ -10,13 +10,14 @@ type Deps = Readonly<{
 type Props = Readonly<{
   id: string
   expected_revision: number
-  /** 予約のどれかの版が施設を指しているか、ファイルが付いているか。指す側は上の業務なので、入口が読んで渡す。 */
+  /** 予約か固定資産のどれかの版が指しているか、ファイルが付いているか。指す側は上の業務なので、入口が読んで渡す。 */
   isReferenced: boolean
+  fixedAssetGuard?: Parameters<AssetRepository["delete"]>[1]
 }>
 
 /**
  * 備品か施設を、貸与、返却、修理、廃棄の記録を含めて全ての版ごと消す。備品と施設は危険度の低い記録なので、廃棄した
- * 記録も誤って登録した記録も消せる。予約のどれかの版が施設を指している間は消さない。読んだ最新の版を前提に
+ * 記録も誤って登録した記録も消せる。予約か固定資産のどれかの版が指している間は消さない。読んだ最新の版を前提に
  * する。再送は無い記録として返す。消した管理番号は別の備品に使える。
  */
 export class DeleteAsset {
@@ -47,7 +48,7 @@ export class DeleteAsset {
       return new ConflictError("asset_referenced")
     }
 
-    const result = await this.deps.assetRepository.delete(command)
+    const result = await this.deps.assetRepository.delete(command, props.fixedAssetGuard)
 
     if (result instanceof NotFoundError) {
       return new NotFoundError("asset_not_found", undefined, { cause: result })

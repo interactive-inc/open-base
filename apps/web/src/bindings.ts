@@ -16,6 +16,11 @@ import type { SystemReadAuthentication } from "@open-base/core/system/identity/d
 export type Bindings = {
   OPERATION_METRICS?: AnalyticsEngineDataset
   OPERATION_LOGS?: string
+  OPERATION_READ_AUDIT_FROM?: string
+  RECORD_OPERATION_AUTHORITY?: string
+  // 重大な変更の前に、業務の保存先から独立した保管先へ要求ごとに一度だけ書く。
+  REQUIRE_OPERATION_INTENT?: string
+  OPERATION_INTENT_ARCHIVE?: R2Bucket
   APP_OPERATION_LOGS?: string
   // 障害をSentryへ送る。未設定なら実行ログだけに残す。本文と入力値は送らない。
   SENTRY_DSN?: string
@@ -83,11 +88,14 @@ export type Bindings = {
   // 値引きも単価の引き下げも無い見積を、承認なしで受注してよいか（"true" か "false"）。
   // 未設定なら、すべての受注に承認を求める。
   ORDER_APPROVAL_WAIVED_AT_LIST_PRICE?: string
+  // 締結と締結後の変更に承認を求める手続き（<key>@<revision>）。未設定なら承認を求めない。
+  CONTRACT_APPROVAL_PROCEDURE?: string
   PURCHASE_REQUEST_PROCEDURE?: string
   // 仕入先との契約で決めた額の中の依頼を、承認なしで発注してよいか（"true" か "false"）。
   // 未設定なら、すべての発注に承認を求める。
   PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT?: string
   RECRUITMENT_OFFER_PROCEDURE?: string
+  RECRUITMENT_ERASURE_PROCEDURE?: string
   // 与信の限度額を判断する申請の手続き（`<key>@<revision>`）。未設定なら承認を記録しない。
   CREDIT_LIMIT_APPROVAL_PROCEDURE?: string
   // 仕訳の計上、締め、締めの解除を判断する申請の手続き（`<key>@<revision>`）。未設定なら確定しない。
@@ -114,11 +122,15 @@ export type Bindings = {
   PRIVACY_REQUEST_APPROVAL_PROCEDURE?: string
   // 事故と漏えいの記録で、GDPRの72時間の通知の期限も示すか（"true" か "false"）。未設定なら示さない。
   INCIDENT_GDPR_APPLIES?: string
+  /** 確報の期限を後ろへ送る追加の閉庁日。日付をカンマで区切る。 */
+  INCIDENT_CLOSED_DATES?: string
   // 通報と相談の窓口の担当者を指定し解除する案を判断する申請の手続き（`<key>@<revision>`）。
   // 未設定なら担当者を指定も解除もできない。
   WHISTLEBLOWING_DESIGNATION_APPROVAL_PROCEDURE?: string
   // 通報と相談の窓口の運用の実績の概要で、これより少ない件数を伏せる下限（2から1000の整数。例: "5"）。未設定なら5。
   WHISTLEBLOWING_SUMMARY_MINIMUM_COUNT?: string
+  // 通報の終了から保管を見直すまでの暦日数。未設定なら日を示さない。自動で消去しない。
+  WHISTLEBLOWING_RETENTION_REVIEW_DAYS?: string
   // 通報の中身、通報者が足した情報、担当者の版の理由、記録の本文、除外の理由を暗号化する鍵。`{"1": "<base64 32 bytes>"}`
   // 形式で、最大の識別子が書き込みの鍵。鍵を替える間は古い識別子も残し、古い鍵で暗号化した値を読む。添付の鍵とも健康の
   // 記録の鍵とも別の値にする。未設定か不正なら通報の受け付けと担当者の読み書きを503で断る。
@@ -158,6 +170,9 @@ export type Bindings = {
   API_RATE_LIMITER?: RateLimit
   // 人のサインインの方式。"password"、"passkey"（未設定時）、"oidc"。それ以外の値ではサインインを受け付けない。
   SIGN_IN_METHOD?: string
+  /** 自律エージェントの書き込みを機械資格・操作・対象・期限でさらに制限する。 */
+  AUTONOMOUS_WRITE_SCOPES?: string
+  DELEGATED_WRITE_SCOPES?: string
   // OIDCでサインインするときのclient ID。発行者はIDENTITY_ISSUER。ID tokenのaudはこの値を含む。
   OIDC_CLIENT_ID?: string
   // OIDCのclient secret。public client（PKCEだけ）なら設定しない。

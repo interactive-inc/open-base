@@ -64,7 +64,8 @@ export const regulationCases: ToolCase[] = [
   },
   {
     tool: "regulation_acknowledgments",
-    args: { id },
+    args: { id, coverage_revision: 2 },
+    query: { coverage_revision: "2" },
     method: "GET",
     path: `/governance/regulations/${id}/acknowledgments`,
   },

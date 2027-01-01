@@ -18,6 +18,7 @@ type Props = Readonly<{
   stage_id: string
   close_on: string | null
   amount_yen?: number | null | undefined
+  partial_won_yen?: number | null | undefined
   owner_employee_id: string | null
   organization_unit_id: string | null
   /** 商談に関わる社外の人物。先頭が主な相手。 */
@@ -74,6 +75,7 @@ export class RecordOpportunity {
       stage_id: props.stage_id,
       close_on: props.close_on,
       amount_yen: props.amount_yen ?? null,
+      partial_won_yen: props.partial_won_yen,
       owner_employee_id: props.owner_employee_id,
       organization_unit_id: props.organization_unit_id,
       stakeholders: props.stakeholders,
@@ -89,7 +91,7 @@ export class RecordOpportunity {
     const loaded = await this.deps.opportunityRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return loaded.replay.isRecordOf(command)
+      return loaded.replay.isRecordOf(command, loaded.beforeReplay)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }

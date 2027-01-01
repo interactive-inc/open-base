@@ -127,6 +127,20 @@ async function setup(
     note: null,
     ...extra,
   })
+  const insert = (snapshot: Json) =>
+    db
+      .prepare(
+        "INSERT INTO shareholder_movements(record_id,revision,actor_account_id,request_id,idempotency_key,recorded_at,snapshot_json) VALUES(?,1,?,?,?,?,?)",
+      )
+      .bind(
+        snapshot.id,
+        api.person.accountId,
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+        new Date().toISOString(),
+        JSON.stringify(snapshot),
+      )
+      .run()
   const audited = async (action: string) =>
     (
       await db
@@ -136,6 +150,7 @@ async function setup(
     ).results.map((row) => JSON.parse(row.metadata_json) as Json)
   return {
     ...api,
+    insert,
     send,
     failure,
     ok,
@@ -319,22 +334,8 @@ test("異動は持株が負になる記録と、種類の合計が有効日の�
   ).toEqual({ status: 409, message: "shareholder_class_before_movement" })
 
   // データベースも負の持株と合計の不一致を拒む。
-  const insert = (snapshot: Json) =>
-    db
-      .prepare(
-        "INSERT INTO shareholder_movements(record_id,revision,actor_account_id,request_id,idempotency_key,recorded_at,snapshot_json) VALUES(?,1,?,?,?,?,?)",
-      )
-      .bind(
-        snapshot.id,
-        api.person.accountId,
-        crypto.randomUUID(),
-        crypto.randomUUID(),
-        new Date().toISOString(),
-        JSON.stringify(snapshot),
-      )
-      .run()
   await expect(
-    insert(
+    api.insert(
       movementOf("transfer", "2022-04-01", [
         lineOf(alice.id, common.id, -1000),
         lineOf(bob.id, common.id, 1000),
@@ -342,10 +343,10 @@ test("異動は持株が負になる記録と、種類の合計が有効日の�
     ),
   ).rejects.toThrow(/shareholder_holding_negative/)
   await expect(
-    insert(movementOf("issuance", "2022-04-01", [lineOf(bob.id, common.id, 5)])),
+    api.insert(movementOf("issuance", "2022-04-01", [lineOf(bob.id, common.id, 5)])),
   ).rejects.toThrow(/shareholder_class_total_mismatch/)
   await expect(
-    insert(
+    api.insert(
       movementOf("transfer", "2020-05-01", [
         lineOf(alice.id, common.id, -1),
         lineOf(bob.id, common.id, 1),
@@ -702,6 +703,26 @@ test("株券発行会社では株券の番号を持株ごとに追い、設定�
   expect(detail.holdings).toEqual([
     { class_id: common.id, shares: 50, acquired_on: "2020-04-01", certificate_numbers: ["A-2"] },
   ])
+
+  const transfer = (outgoing: string[], incoming: string[]) =>
+    movementOf("transfer", "2021-04-02", [
+      lineOf(bob.id, common.id, -50, { certificate_numbers: outgoing }),
+      lineOf(alice.id, common.id, 50, { certificate_numbers: incoming }),
+    ])
+  expect(await failure(movements, transfer([], []))).toEqual({
+    status: 409,
+    message: "shareholder_certificate_remaining",
+  })
+  await expect(api.insert(transfer(["A-1"], ["A-1"]))).rejects.toThrow(
+    /shareholder_certificate_conflict/,
+  )
+  await expect(api.insert(transfer(["A-2"], ["A-1"]))).rejects.toThrow(
+    /shareholder_certificate_conflict/,
+  )
+  await expect(api.insert(transfer(["A-2"], ["?"]))).rejects.toThrow(
+    /shareholder_certificate_invalid/,
+  )
+  await ok(movements, transfer(["A-2"], ["A-2"]))
 
   const plain = await setup()
   const other = await plain.shareClass({ issued_shares: 10 })

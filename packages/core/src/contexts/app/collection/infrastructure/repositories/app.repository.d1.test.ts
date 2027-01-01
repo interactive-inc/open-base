@@ -638,3 +638,59 @@ test("監査を用意できない照会や書き込みは成功させない", as
     await database.prepare("SELECT count(*) AS n FROM collection_records").first<number>("n"),
   ).toBe(0)
 })
+
+test("定義の移行は次のページの上書きと余った指示も確認してから一括で確定する", async () => {
+  const { database, execute, definition } = await setup()
+  await execute("d1", { action: "draft", definition, expectedVersion: 0 })
+  await execute("p1", { action: "publish", version: 1, expectedPublishedVersion: 0 })
+  for (let i = 0; i < 101; i++) {
+    const id = "r" + String(i).padStart(3, "0")
+    expect(
+      await execute(id, {
+        action: "create",
+        version: 1,
+        collectionId: "books",
+        recordId: id,
+        values: { title: id },
+      }),
+    ).toMatchObject({ sequence: i + 3 })
+  }
+  const fields = [
+    ...definition.collections[0]!.fields,
+    { id: "shelf", label: "棚", kind: "number", visibility: "members", required: true },
+  ]
+  await execute("d2", {
+    action: "draft",
+    expectedVersion: 1,
+    definition: {
+      ...definition,
+      collections: [{ ...definition.collections[0], fields }, definition.collections[1]],
+    },
+  })
+  const migrate = (id: string) =>
+    execute("p2", {
+      action: "publish",
+      version: 2,
+      expectedPublishedVersion: 1,
+      migration: {
+        expectedSequence: 104,
+        defaults: { books: { shelf: 1 } },
+        overrides: [{ collectionId: "books", recordId: id, revision: 1, values: { shelf: 2 } }],
+      },
+    })
+  expect(await migrate("unknown")).toBeInstanceOf(UnprocessableError)
+  expect(
+    await database.prepare("SELECT count(*) n FROM collection_records WHERE version=1").first("n"),
+  ).toBe(101)
+  expect(await migrate("r100")).toMatchObject({ sequence: 105 })
+  expect(
+    await database.prepare("SELECT count(*) n FROM collection_records WHERE version=2").first("n"),
+  ).toBe(101)
+  expect(
+    await database
+      .prepare(
+        "SELECT json_extract(values_json,'$.shelf') shelf FROM collection_records WHERE record_id='r100'",
+      )
+      .first("shelf"),
+  ).toBe(2)
+}, 20000)

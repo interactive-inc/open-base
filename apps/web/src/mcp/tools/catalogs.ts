@@ -68,7 +68,7 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
     [
       "opportunity",
       opportunityInputSchema,
-      "sales opportunities (search by name, or by the ID of the customer or of a stakeholder), from the first sign of interest to a won or lost deal. Someone you have not confirmed yet belongs in lead_save. stage_id is one of the company's own stages from opportunity_stage_records; a deal may start in any active stage and move forward, skip, move back, be won, be lost or be reopened by changing it. close_on is the expected closing date while open and the actual date once won or lost. A won stage needs a customer and close_on. loss_reason is optional and only for a lost stage. A customer cannot be replaced once set. amount_yen is the amount in whole yen, or null while unknown: sales targets weight it by the stage probability while the deal is open and count all of it once won, so correct it when the won amount differs. owner_employee_id and organization_unit_id are the employee and department of your company in charge; a new one must be active today. stakeholders are the external people involved in the deal, the main contact first, each registered beforehand and listed once with an optional role. Always send all three: null, null and an empty list when there are none. lead_id and campaign_id say which lead the deal came from and which campaign brought it: leave them out to keep the current ones, or send null to clear them. opened_on is the day the deal started, never after today, and description is free text about it: omit either to keep it, or send null to clear it. status cancelled takes out a deal recorded by mistake without losing its versions: it leaves the default list, the forecast, the target results and the campaign counts, and no new quotation, activity, inquiry or signature may point at it. Omit status to keep it, and send active to bring the deal back. A deal that was really lost belongs in a lost stage instead",
+      "sales opportunities. For an open opportunity, partial_won_yen counts the already won part of amount_yen. Omit to keep it, clear with null before closing. Find opportunities (search by name, or by the ID of the customer or of a stakeholder), from the first sign of interest to a won or lost deal. Someone you have not confirmed yet belongs in lead_save. stage_id is one of the company's own stages from opportunity_stage_records; a deal may start in any active stage and move forward, skip, move back, be won, be lost or be reopened by changing it. close_on is the expected closing date while open and the actual date once won or lost. A won stage needs a customer and close_on. loss_reason is optional and only for a lost stage. A customer cannot be replaced once set. amount_yen is the amount in whole yen, or null while unknown: sales targets weight it by the stage probability while the deal is open and count all of it once won, so correct it when the won amount differs. owner_employee_id and organization_unit_id are the employee and department of your company in charge; a new one must be active today. stakeholders are the external people involved in the deal, the main contact first, each registered beforehand and listed once with an optional role. Always send all three: null, null and an empty list when there are none. lead_id and campaign_id say which lead the deal came from and which campaign brought it: leave them out to keep the current ones, or send null to clear them. opened_on is the day the deal started, never after today, and description is free text about it: omit either to keep it, or send null to clear it. status cancelled takes out a deal recorded by mistake without losing its versions: it leaves the default list, the forecast, the target results and the campaign counts, and no new quotation, activity, inquiry or signature may point at it. Omit status to keep it, and send active to bring the deal back. A deal that was really lost belongs in a lost stage instead",
     ],
     [
       "quotation",
@@ -83,12 +83,12 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
     [
       "contract",
       contractInputSchema,
-      "contracts with counterparties. Each change is a new version: draft it while it is still being agreed, conclude once, then amend, renew, correct, terminate or void. Drafting is optional; a contract already signed starts concluded. A draft has concluded_on null, may be redrafted freely except for the counterparty, and is refused by purchases, invoices and licenses. Concluding needs concluded_on. terms may be null in any version when an attached original has the wording; a version with neither is refused. Renewals are never created automatically. owner_employee_id is the employee in charge, to be told when a renewal or end decision is near; always send it, null when nobody is, and any version may change it. A new one must be active today. counterparty_person_id is the external person in charge on the other side: omit it to keep the current one, or send null to clear it. Attach originals you uploaded as unused attachments: every version keeps the earlier ones and appends new ones. A correction may change only one of the two people in charge, or only append originals. record_attachment_url gives the URL that saves an original.",
+      "contracts with counterparties. Each change is a new version: draft it while it is still being agreed, conclude once, then amend, renew, correct, terminate or void. Drafting is optional; a contract already signed starts concluded. A draft has concluded_on null, may be redrafted freely except for the counterparty, and is refused by purchases, invoices and licenses. Concluding needs concluded_on. If approval is configured, request prepare_approval=true to preview approval_payload without saving. Submit its exact fields for review, then send the same contract with application_number and omit prepare_approval. terms may be null in any version when an attached original has the wording; a version with neither is refused. Renewals are never created automatically. owner_employee_id is the employee in charge, to be told when a renewal or end decision is near; always send it, null when nobody is, and any version may change it. A new one must be active today. counterparty_person_id is the external person in charge on the other side: omit it to keep the current one, or send null to clear it. Attach originals you uploaded as unused attachments: every version keeps the earlier ones and appends new ones. A correction may change only one of the two people in charge, or only append originals. record_attachment_url gives the URL that saves an original.",
     ],
     [
       "purchase",
       purchaseInputSchema,
-      "purchases and outsourcing orders with suppliers. Request first, then submit the listed approval_payload as an application request; this tool cannot approve. Order only with the approved application number, or with null when your company takes orders under a contract without an approval and the total is within the fixed or recurring amount agreed in the active supplier contract the request names; otherwise null is refused. Then record receipts, inspections, price negotiations, payment facts, amendments and corrections as new versions. For split payments, append one dated item to payment.parts on each paid change. Set payment.amount_minor to the cumulative amount, and paid_on and method to the latest item. The purchase stays due until the full total is recorded. Payment due dates within the legal limit; promissory notes are not accepted. recipient_person_id is the external person the order is addressed to: leave it out when there is none, send the same one in every later version, and change it only while revising the request or correcting a record. This tool never pays.",
+      "purchases and outsourcing orders with suppliers. Request first, then submit the listed approval_payload as an application request; this tool cannot approve. Order only with the approved application number, or with null when your company takes orders under a contract without an approval and the total is within the fixed or recurring amount agreed in the active supplier contract the request names; otherwise null is refused. For split deliveries set receipts[].quantities in order line order. Inspect each delivery before recording the next. Then record receipts, inspections, price negotiations, payment facts, amendments and corrections as new versions. For split payments, append one dated item to payment.parts on each paid change. Set payment.amount_minor to the cumulative amount, and paid_on and method to the latest item. The purchase stays due until the full total is recorded. Payment due dates within the legal limit; promissory notes are not accepted. recipient_person_id is the external person the order is addressed to: leave it out when there is none, send the same one in every later version, and change it only while revising the request or correcting a record. This tool never pays.",
     ],
     [
       "recognition",
@@ -123,7 +123,7 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
     [
       "document",
       documentInputSchema,
-      "company documents, minutes, decisions and sourced notes. Draft before publishing. Source permissions apply to derived notes. Verification concerns accuracy only. The reason is optional except for decision records. A withdrawn document other than a decision record can be drafted again by its owner; a decision record stays a decision and its withdrawal is final.",
+      "company documents, minutes, decisions and sourced notes. Draft before publishing. Filter by verification or source_id. Source permissions apply to derived notes. Verification concerns accuracy only. The reason is optional except for decision records. A withdrawn document other than a decision record can be drafted again by its owner; a decision record stays a decision and its withdrawal is final.",
     ],
     [
       "development",
@@ -198,6 +198,8 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
         ...(catalog === "document"
           ? {
               subject: z.string().trim().min(1).max(200).optional(),
+              verification: z.enum(["verified", "disputed", "unchecked"]).optional(),
+              source_id: z.uuid().lowercase().optional(),
               as_of: z.iso.date().optional(),
             }
           : {}),
@@ -225,6 +227,14 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
                 .regex(/^\S{1,128}$/)
                 .optional()
                 .describe("Only contracts this employee is in charge of"),
+              concluded_from: z.iso.date().optional(),
+              concluded_to: z.iso.date().optional(),
+              currency: z
+                .string()
+                .regex(/^[A-Z]{3}$/)
+                .optional(),
+              min_amount_minor: z.number().int().nonnegative().optional(),
+              max_amount_minor: z.number().int().nonnegative().optional(),
               due_from: z.iso
                 .date()
                 .optional()
@@ -311,6 +321,14 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
           : {}),
         ...(catalog === "purchase"
           ? {
+              pending_by: z.iso
+                .date()
+                .optional()
+                .describe("Orders with unresolved notice items scheduled on or before this date"),
+              inspection_by: z.iso
+                .date()
+                .optional()
+                .describe("Pending inspections with deadlines on or before this date"),
               due_by: z.iso
                 .date()
                 .optional()

@@ -79,6 +79,7 @@ export const healthRecordInputSchema = z.discriminatedUnion("type", [
     ]),
     examined_on: date,
     submitted_on: date.nullable(),
+    result_notified_on: date.optional(),
     result: document,
     /** 医師が異常の所見があると診断したか。 */
     abnormal_finding: z.boolean(),
@@ -91,6 +92,7 @@ export const healthRecordInputSchema = z.discriminatedUnion("type", [
     employee_id: id,
     basis: z.enum(["long_hours", "research_development", "high_professional", "stress"]),
     requested_on: date.nullable(),
+    working_time_notified_on: date.optional(),
     conducted_on: date,
     /** 判断に使った勤務の記録の識別子。時間は写さない。 */
     working_time: z

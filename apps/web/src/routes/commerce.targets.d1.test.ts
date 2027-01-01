@@ -692,3 +692,77 @@ test("データベースも目標の対象と期間の付け替え、写しの�
   await insert({ ...amend, amount_yen: 2 }, 2)
   await expect(record(snapshot(1))).rejects.toThrow(/target_unavailable/)
 })
+
+test("一部受注は実績と残額の見込みに分け、全額の受注に変えても重複しない", async () => {
+  const api = await setup(["target:read", "target:write", "opportunity:read"])
+  const { as, owner, period, today, call } = api
+  const { won, record } = await prepareDeals(api, today)
+  const goal = target(period, owner.employeeId)
+  expect((await as(owner, targets, goal)).status).toBe(200)
+  const path = `${targets}/${goal.id}/outlook`
+  const deal = await record({ amount_yen: 1001, partial_won_yen: 301 })
+  const latest = { ...deal, expected_revision: 1 }
+  expect((await call("commerce/opportunities", { ...latest, amount_yen: 301 })).status).toBe(422)
+  expect((await call("commerce/opportunities", { ...latest, stage_id: won.id })).status).toBe(422)
+  await record({ ...latest, partial_won_yen: undefined })
+  const first = (await (await as(owner, path)).json()) as { outlook: Outlook }
+  expect(first.outlook).toMatchObject({
+    actual: { total_yen: 301, lines: [{ opportunity_id: deal.id, amount_yen: 301 }] },
+    forecast: { total_yen: 231, lines: [{ opportunity_id: deal.id, amount_yen: 700 }] },
+    projected_yen: 532,
+  })
+  const snapshot = { id: crypto.randomUUID(), target_id: goal.id, target_revision: 1 }
+  expect((await as(owner, snapshots, snapshot)).status).toBe(200)
+  const clear = { ...latest, expected_revision: 2, partial_won_yen: null, stage_id: won.id }
+  const key = crypto.randomUUID()
+  expect((await call("commerce/opportunities", clear, key)).status).toBe(200)
+  expect((await call("commerce/opportunities", clear, key)).status).toBe(200)
+  // 省略は前の版の一部受注を維持するため、同じキーで解除と入れ替えられない。
+  const retained = await call(
+    "commerce/opportunities",
+    { ...clear, partial_won_yen: undefined },
+    key,
+  )
+  expect(retained.status).toBe(409)
+  expect(await retained.json()).toMatchObject({ error: "idempotency_key_reused" })
+  const last = (await (await as(owner, path)).json()) as { outlook: Outlook }
+  expect(last.outlook).toMatchObject({
+    actual: { total_yen: 1001 },
+    forecast: { total_yen: 0 },
+    projected_yen: 1001,
+  })
+})
+
+test("会社目標と指定した同期間の配分先を照合し、閲覧できない配分先の額は漏らさない", async () => {
+  const { as, member, owner, other, period, unit } = await setup()
+  const company = target(period, owner.employeeId, {
+    amount_yen: 105,
+    visibility: { viewer_ids: [member.employeeId] },
+  })
+  const a = target(period, owner.employeeId, {
+    scope: { kind: "employee", employee_id: member.employeeId },
+    amount_yen: 60,
+  })
+  const b = target(period, owner.employeeId, {
+    scope: { kind: "employee", employee_id: other.employeeId },
+    amount_yen: 30,
+  })
+  const org = target(period, owner.employeeId, {
+    scope: { kind: "organization", organization_id: unit },
+  })
+  for (const record of [company, a, b, org]) {
+    expect((await as(owner, targets, record)).status).toBe(200)
+  }
+  const query = `${targets}?id=${company.id}&allocation_ids=${a.id},`
+  expect(await (await as(owner, query + b.id)).json()).toMatchObject({
+    allocated_yen: 90,
+    remaining_yen: 15,
+    allocations: [
+      { id: a.id, revision: 1, equal_share_yen: 53 },
+      { id: b.id, equal_share_yen: 52 },
+    ],
+  })
+  expect((await as(member, query + b.id)).status).toBe(404)
+  expect((await as(owner, query + org.id)).status).toBe(409)
+  expect((await as(owner, query + a.id)).status).toBe(409)
+})
