@@ -10,7 +10,7 @@ Open Base は、会社の業務アプリを作るためのオープンソース�
 - 承認済みの見積と顧客の合意をもとに[受注](.docs/features/commerce/orders.md)を記録し、明細を[複数の案件](.docs/features/work/client-project.md)に割り当てられます。
 - [社内図書の貸出台帳](.docs/features/app/connected-apps.md#図書貸出の操作例)を MCP で作れます。社員が本を借りると、従業員名簿と連携して借り手を自動で記録します。
 
-[小さな会社の一年](.docs/business-year.md) · [機能一覧と実装状況](.docs/features/index.md) · [業務ごとの設定例](.docs/deployment.md#業務を有効にする) · [別のアプリでライブラリを使う](packages/core/README.md#別のアプリから使う)
+[小さな会社の一年](.docs/business-year.md) · [業務の受入条件](.docs/operational-acceptance.md) · [機能一覧と実装状況](.docs/features/index.md) · [業務ごとの設定例](.docs/deployment.md#業務を有効にする) · [別のアプリでライブラリを使う](packages/core/README.md#別のアプリから使う)
 
 ## ローカルで起動する
 

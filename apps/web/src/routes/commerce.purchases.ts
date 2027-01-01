@@ -7,6 +7,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { isFeatureReadable } from "@/api/http/features/is-feature-readable"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
 import { IsWithinSupplierContract } from "@open-base/core/commerce/contract/interface/queries/is-within-supplier-contract"
@@ -82,12 +83,12 @@ export const POST = factory.createHandlers(
     ) {
       requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
     }
-    const context = withRevisionAccess(c, actor)
+    const today = c.var.businessDateOf(actor.now.toISOString())
+    const context = withRevisionAccess(c, { ...actor, today })
     const repository = new PurchaseRepository(context)
     const recordPurchase = new RecordPurchase(context, {
       purchaseRepository: repository,
     })
-    const today = c.var.businessDateOf(actor.now.toISOString())
     const result = await recordPurchase.execute({
       ...command,
       key: key.data,
@@ -99,7 +100,9 @@ export const POST = factory.createHandlers(
       }),
       isApprovalWaivedUnderContract:
         parsePurchaseApprovalWaiver(c.env.PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT) &&
+        (command.change.type === "ordered" || command.change.type === "amended") &&
         command.contract !== null &&
+        isFeatureReadable(c, actor, "contract") &&
         (await new IsWithinSupplierContract(context).execute({
           contract: command.contract,
           currency: command.currency,

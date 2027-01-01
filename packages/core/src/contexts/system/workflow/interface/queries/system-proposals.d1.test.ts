@@ -67,7 +67,11 @@ test.each([97, 98, 100])(
         at,
       })
 
-      expect(delegation).toEqual({ id: delegationId, representedAccountId: delegator })
+      expect(delegation).toEqual({
+        id: delegationId,
+        representedAccountId: delegator,
+        createdAt: new Date(100),
+      })
     }
   },
 )

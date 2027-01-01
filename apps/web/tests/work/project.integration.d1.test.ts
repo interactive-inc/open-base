@@ -46,6 +46,7 @@ test("records project effort, computes forecasts, and retains corrected revision
       save: async (command: z.infer<typeof projectInputSchema>, key: string) =>
         new RecordClientProject(c, { clientProjectRepository: store }).execute({
           ...command,
+          areNewMembersActive: true,
           key,
           today: "2026-11-04",
           customerSource: new ProjectReferenceSourceValue({ external: null }),

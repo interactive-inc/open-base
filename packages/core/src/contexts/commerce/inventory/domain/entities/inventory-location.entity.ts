@@ -62,7 +62,9 @@ export class InventoryLocationEntity {
     return (
       command.status === "closed" &&
       (ledger.entries.some((entry) => entry.effective_on >= command.effective_on) ||
-        [...ledger.onHandOn(command.effective_on).values()].some((quantity) => quantity !== 0))
+        [...ledger.onHandOn(command.effective_on, "trace").values()].some(
+          (quantity) => quantity !== 0,
+        ))
     )
   }
 }

@@ -1,3 +1,4 @@
+import { inventoryDispatchInputSchema } from "@/api/http/commerce/inventory-dispatch-input"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { toolAnnotations } from "@/mcp/lib/tool-annotations"
@@ -94,11 +95,13 @@ export function registerInventoryTools(server: McpServer) {
   )
   server.tool(
     "list_inventory_movements",
-    "List receipts, issues, transfers and adjustments. Filter by item_id, location_id or kind. Movements are append only and have no version history.",
+    "List receipts, issues, transfers and adjustments. Filter by item_id, location_id, kind, lot_number or serial_number. Movements are append only and have no version history.",
     {
       id: z.uuid().lowercase().optional(),
       item_id: z.uuid().lowercase().optional(),
       location_id: z.uuid().lowercase().optional(),
+      lot_number: z.string().trim().min(1).max(100).optional(),
+      serial_number: z.string().trim().min(1).max(100).optional(),
       kind: z.enum(["receipt", "issue", "transfer", "adjustment"]).optional(),
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
@@ -114,6 +117,50 @@ export function registerInventoryTools(server: McpServer) {
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/commerce/inventory/movements", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "get_inventory_availability",
+    "Read current on-hand, reserved and available quantities by item, location, lot and serial. Expired stock remains on hand but cannot be reserved or shipped.",
+    {
+      item_id: z.uuid().lowercase().optional(),
+      location_id: z.uuid().lowercase().optional(),
+      lot_number: z.string().trim().min(1).max(100).optional(),
+      serial_number: z.string().trim().min(1).max(100).optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    toolAnnotations.readOnly,
+    async (query) => jsonResult(await apiRequest("/commerce/inventory/availability", { query })),
+  )
+  server.tool(
+    "list_inventory_dispatches",
+    "List stock reservations and shipping instructions. Set history with an ID to read the dispatch history and the issue ID after shipment.",
+    {
+      id: z.uuid().lowercase().optional(),
+      item_id: z.uuid().lowercase().optional(),
+      location_id: z.uuid().lowercase().optional(),
+      order_id: z.uuid().lowercase().optional(),
+      status: z.enum(["reserved", "instructed", "released", "shipped"]).optional(),
+      history: z.boolean().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    toolAnnotations.readOnly,
+    async (query) => jsonResult(await apiRequest("/commerce/inventory/dispatches", { query })),
+  )
+  server.tool(
+    "save_inventory_dispatch",
+    "Reserve stock (reserved), instruct shipment (instructed), ship once (shipped), or release before shipment (released) only with explicit user intent. Keep the stock and order unchanged. Use a new movement_id only for shipment. Retry with the same key and body.",
+    { idempotency_key: z.uuid().lowercase(), record: inventoryDispatchInputSchema },
+    { ...toolAnnotations.write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/commerce/inventory/dispatches", {
           method: "POST",
           json: record,
           idempotencyKey: idempotency_key,

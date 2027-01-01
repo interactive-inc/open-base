@@ -43,6 +43,13 @@ export const revenueScheduleCases: ToolCase[] = [
     query: range,
   },
   {
+    tool: "get_revenue_schedule_totals",
+    args: { from: "2027-04", to: "2027-04", reconcile: "journal" },
+    method: "GET",
+    path: "/accounting/revenue-schedules/totals",
+    query: { from: "2027-04", to: "2027-04", reconcile: "journal" },
+  },
+  {
     tool: "save_revenue_schedule",
     args: { idempotency_key: key, record: schedule },
     method: "POST",

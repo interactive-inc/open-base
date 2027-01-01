@@ -7,12 +7,13 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 export async function runScheduledCompanyTodayRefresh(
   input: Readonly<{ env: Pick<Bindings, "DB" | "COMPANY_TIME_ZONE">; clock: () => Date }>,
 ): Promise<boolean | Error> {
+  const now = input.clock()
   const businessDate = new ResolveCompanyBusinessDateService().resolve({
     timeZone: input.env.COMPANY_TIME_ZONE,
-    now: input.clock().toISOString(),
+    now: now.toISOString(),
   })
   if (businessDate instanceof Error) {
     return businessDate
   }
-  return new RefreshCompanyToday(createContext(input.env.DB)).execute({ businessDate })
+  return new RefreshCompanyToday(createContext(input.env.DB, () => now)).execute({ businessDate })
 }

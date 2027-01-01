@@ -74,6 +74,12 @@
       "reason": "System workflowとCompany・評価・Surveyの集計を製品ダッシュボードへ合成する"
     },
     {
+      "routePrefix": "company.employee-lifecycle.offboarding",
+      "participants": ["asset", "company", "system"],
+      "routes": ["company.employee-lifecycle.offboarding"],
+      "reason": "人事状態、アカウントとロール、代理承認、貸与中の備品と未回収の割当を退職時の点検にまとめる"
+    },
+    {
       "routePrefix": "company.employee-registrations",
       "participants": ["company", "system"],
       "routes": ["company.employee-registrations"],

@@ -1,5 +1,13 @@
 import { sql } from "drizzle-orm"
-import { sqliteTable, text, integer, primaryKey, unique, index } from "drizzle-orm/sqlite-core"
+import {
+  sqliteTable,
+  sqliteView,
+  text,
+  integer,
+  primaryKey,
+  unique,
+  index,
+} from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 const revisionColumns = () => ({
@@ -80,3 +88,47 @@ export const inventoryEntries = sqliteTable(
     index("inventory_entry_location").on(t.locationId, t.effectiveOn),
   ],
 )
+
+/** 引当、指示、出荷、解除を版で残す。 */
+export const inventoryDispatchRevisions = sqliteTable(
+  "inventory_dispatch_revisions",
+  revisionColumns(),
+  (t) => [
+    primaryKey({ columns: [t.recordId, t.revision] }),
+    unique().on(t.actorAccountId, t.idempotencyKey),
+    index("inventory_dispatch_stock").on(
+      sql`json_extract(${t.snapshotJson}, '$.stock.item_id')`,
+      sql`json_extract(${t.snapshotJson}, '$.stock.location_id')`,
+    ),
+  ],
+)
+
+const stockColumns = () => ({
+  itemId: text("item_id").notNull(),
+  locationId: text("location_id").notNull(),
+  lotNumber: text("lot_number"),
+  serialNumber: text("serial_number"),
+  quantity: integer("quantity").notNull(),
+})
+
+export const inventoryTracedEntries = sqliteView("inventory_traced_entries", {
+  ...stockColumns(),
+  movementId: text("movement_id").notNull(),
+  lineIndex: integer("line_index").notNull(),
+  kind: text("kind").notNull(),
+  effectiveOn: text("effective_on").notNull(),
+  unit: text("unit").notNull(),
+  unitCostYen: integer("unit_cost_yen"),
+  stocktakeId: text("stocktake_id"),
+  recordedAt: text("recorded_at").notNull(),
+  expiresOn: text("expires_on"),
+}).existing()
+
+export const inventoryReservations = sqliteView("inventory_reservations", stockColumns()).existing()
+
+export const inventoryStockBalances = sqliteView("inventory_stock_balances", {
+  ...stockColumns(),
+  unit: text("unit").notNull(),
+  expiresOn: text("expires_on"),
+  reserved: integer("reserved").notNull(),
+}).existing()

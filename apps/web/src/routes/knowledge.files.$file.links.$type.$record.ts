@@ -29,7 +29,11 @@ export const PUT = factory.createHandlers(verifyBearer, zValidator("param", para
     ...actor,
     guards: [
       ...actor.guards,
-      new FileAccessAdapter(c).writeGuard(c.req.valid("param").file, types.writable, types.visible),
+      new FileAccessAdapter(withRevisionAccess(c, actor)).writeGuard(
+        c.req.valid("param").file,
+        types.writable,
+        types.visible,
+      ),
     ],
   })
   const fileRepository = new FileRepository(context)
@@ -56,7 +60,7 @@ export const DELETE = factory.createHandlers(
       ...actor,
       guards: [
         ...actor.guards,
-        new FileAccessAdapter(c).writeGuard(
+        new FileAccessAdapter(withRevisionAccess(c, actor)).writeGuard(
           c.req.valid("param").file,
           types.writable,
           types.visible,

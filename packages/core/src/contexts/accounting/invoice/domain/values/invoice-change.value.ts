@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { addMonths, omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { monthIntervalAt, omitKeys, sameJson } from "@open-base/core/lib/utils"
 
 type Props = Readonly<{
   id: string
@@ -302,24 +302,13 @@ export class InvoiceChangeValue {
       return null
     }
 
-    const first = this.basis.period.starts_on
+    const cycle = monthIntervalAt(
+      anchor,
+      this.basis.period.starts_on,
+      ({ monthly: 1, quarterly: 3, yearly: 12 } as const)[interval],
+    )
 
-    const months =
-      (Number(first.slice(0, 4)) - Number(anchor.slice(0, 4))) * 12 +
-      Number(first.slice(5, 7)) -
-      Number(anchor.slice(5, 7))
-
-    const duration = { monthly: 1, quarterly: 3, yearly: 12 }[interval]
-    const floor = months - (months % duration)
-    const start = addMonths(anchor, floor) > first ? floor - duration : floor
-    const left = (9999 - Number(anchor.slice(0, 4))) * 12 + 12 - Number(anchor.slice(5, 7))
-    const next = start + duration > left ? null : addMonths(anchor, start + duration)
-
-    if (next && this.basis.period.ends_on >= next) {
-      return null
-    }
-
-    return { from: addMonths(anchor, start), next }
+    return cycle?.next && this.basis.period.ends_on >= cycle.next ? null : cycle
   }
 
   /** 種類と元の請求書が前の版と同じか。下書きを訂正しても変えない。 */

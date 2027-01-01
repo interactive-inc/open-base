@@ -54,7 +54,11 @@ type SystemProposalQuery = Readonly<{
       delegationId?: string
       at: Date
     }>,
-  ): Promise<Readonly<{ id: string; representedAccountId: AccountIdValue["value"] }> | null | Error>
+  ): Promise<
+    | Readonly<{ id: string; representedAccountId: AccountIdValue["value"]; createdAt: Date }>
+    | null
+    | Error
+  >
 }>
 
 type ProposalRow = Readonly<{
@@ -475,6 +479,7 @@ export class SystemProposals {
     | Readonly<{
         id: string
         representedAccountId: AccountIdValue["value"]
+        createdAt: Date
       }>
     | null
     | Error
@@ -491,7 +496,7 @@ export class SystemProposals {
 
       const row = await toD1Statement(
         this.c.env.DB,
-        sql`SELECT delegation.id, delegation.delegator_account_id
+        sql`SELECT delegation.id, delegation.delegator_account_id, delegation.created_at
          FROM system_delegations AS delegation
          JOIN system_cases AS workflow_case ON workflow_case.id = ${input.caseId}
          WHERE delegation.delegate_account_id = ${input.actorAccountId}
@@ -507,7 +512,7 @@ export class SystemProposals {
            )
          ORDER BY delegation.starts_at DESC, delegation.id
          LIMIT 1`,
-      ).first<{ id: string; delegator_account_id: string }>()
+      ).first<{ id: string; delegator_account_id: string; created_at: number }>()
 
       if (row === null) {
         return null
@@ -516,6 +521,7 @@ export class SystemProposals {
       return {
         id: row.id,
         representedAccountId: new AccountIdValue({ value: row.delegator_account_id }).value,
+        createdAt: new Date(row.created_at),
       }
     } catch (cause) {
       return cause instanceof Error

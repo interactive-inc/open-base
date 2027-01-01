@@ -54,6 +54,19 @@ export const signatureInputSchema = z
     expires_on: z.iso.date().nullable().optional(),
     /** 全員の署名がそろった日。 */
     completed_on: z.iso.date().nullable(),
+    /** 書類に記載された取引。金額の記載が無いときは金額と通貨を共に null にする。 */
+    transaction: z
+      .strictObject({
+        on: z.iso.date(),
+        counterparty_name: text,
+        currency: z
+          .string()
+          .regex(/^[A-Z]{3}$/)
+          .nullable(),
+        amount_minor: z.number().int().nullable(),
+      })
+      .nullable()
+      .optional(),
     /** この版を足した理由。 */
     reason: z.string().trim().min(1).max(1000),
   })

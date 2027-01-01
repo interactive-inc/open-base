@@ -26,12 +26,51 @@ const HasSubjectRevision = {
   purchase: HasPurchaseRevision,
 }
 
-const querySchema = catalogQuerySchema.safeExtend({
-  status: z.enum(["prepared", "sent", "completed", "cancelled"]).optional(),
-  subject_id: z.uuid().lowercase().optional(),
-  external_document_id: z.string().trim().min(1).max(200).optional(),
-  expires_by: z.iso.date().optional(),
-})
+const amount = z
+  .string()
+  .regex(/^-?[0-9]+$/)
+  .transform(Number)
+  .pipe(z.number().int())
+  .optional()
+const querySchema = catalogQuerySchema
+  .safeExtend({
+    status: z.enum(["prepared", "sent", "completed", "cancelled"]).optional(),
+    subject_id: z.uuid().lowercase().optional(),
+    external_document_id: z.string().trim().min(1).max(200).optional(),
+    expires_by: z.iso.date().optional(),
+    transaction_from: z.iso.date().optional(),
+    transaction_to: z.iso.date().optional(),
+    counterparty_name: z.string().trim().min(1).max(200).optional(),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
+    min_amount_minor: amount,
+    max_amount_minor: amount,
+    transaction_status: z.enum(["unrecorded", "unpriced", "priced"]).optional(),
+  })
+  .refine(
+    (query) =>
+      !query.transaction_from ||
+      !query.transaction_to ||
+      query.transaction_from <= query.transaction_to,
+  )
+  .refine(
+    (query) =>
+      (query.min_amount_minor === undefined && query.max_amount_minor === undefined) ||
+      (query.currency !== undefined &&
+        (query.min_amount_minor ?? Number.MIN_SAFE_INTEGER) <=
+          (query.max_amount_minor ?? Number.MAX_SAFE_INTEGER)),
+  )
+  .refine(
+    (query) =>
+      query.transaction_status !== "unrecorded" ||
+      (!query.transaction_from && !query.transaction_to && !query.counterparty_name),
+  )
+  .refine(
+    (query) =>
+      !query.currency || !query.transaction_status || query.transaction_status === "priced",
+  )
 
 // @authorization permission - 在籍と署名の記録の参照権限を検査し、読んだ識別子と版だけを監査に残す
 export const GET = factory.createHandlers(

@@ -1,3 +1,5 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
@@ -11,12 +13,16 @@ import { ReadFileLinkTypes } from "@open-base/core/knowledge/file/interface/quer
 export async function readVisibleFileLinkTypes(
   c: Context<HonoEnv>,
   fileId: string,
-  writer?: Readonly<{ permissionKeys: ReadonlySet<string> }>,
+  writer?: RevisionAccess & Readonly<{ permissionKeys: ReadonlySet<string> }>,
 ) {
   // 付け外しでは、元の記録を読む権限と付け先を直す権限を同じ再認可の結果から取る。
   const permitted = permittedFileLinkTypes(c, writer?.permissionKeys ?? c.var.permissions, "read")
   const writable = writer ? permittedFileLinkTypes(c, writer.permissionKeys, "write") : []
-  const all = await new ReadFileLinkTypes(c).execute({
+  const actor =
+    writer ??
+    (permitted.includes("project") ? await c.var.requireEmployedActor("project:read") : null)
+  const context = actor ? withRevisionAccess(c, actor) : c
+  const all = await new ReadFileLinkTypes(context).execute({
     fileId,
     visibleTypes: writer ? writable : permitted,
   })

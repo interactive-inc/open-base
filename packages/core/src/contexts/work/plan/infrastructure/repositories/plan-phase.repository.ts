@@ -1,3 +1,5 @@
+import { HiddenProjectIdsSql } from "@open-base/core/work/project/interface/queries/hidden-project-ids-sql"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -60,6 +62,12 @@ const latest = (name: string) =>
 export class PlanPhaseRepository {
   constructor(private readonly c: Context) {}
 
+  private get hidden() {
+    return new HiddenProjectIdsSql().execute({
+      employeeId: this.c.var.revisions.access.employeeId ?? null,
+    })
+  }
+
   /**
    * 工程と節目の版を一覧する。履歴でない一覧は、最初の版の予定を当初の予定として並べ、現在の予定との
    * 差を日数で返す。
@@ -69,6 +77,7 @@ export class PlanPhaseRepository {
     const first = alias(phases, "first")
 
     const conditions: Array<SQL | undefined> = [
+      sql`json_extract(${current.snapshotJson}, '$.project_id') NOT IN (${this.hidden})`,
       query.id === undefined ? undefined : eq(current.recordId, query.id),
       query.project_id === undefined
         ? undefined
@@ -165,6 +174,7 @@ export class PlanPhaseRepository {
       id,
       key,
       compare: "latest",
+      owner: sql`json_extract(${phases.snapshotJson}, '$.project_id') NOT IN (${this.hidden})`,
     })
 
     return {
@@ -179,7 +189,7 @@ export class PlanPhaseRepository {
       await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT snapshot_json FROM ${phases} WHERE record_id = ${id}
+          sql`SELECT snapshot_json FROM ${phases} WHERE record_id = ${id} AND json_extract(snapshot_json, '$.project_id') NOT IN (${this.hidden})
           ORDER BY revision DESC LIMIT 1`,
         ),
         ...this.c.var.revisions.access.guards,
@@ -198,7 +208,7 @@ export class PlanPhaseRepository {
         toD1Statement(
           this.c.env.DB,
           sql`SELECT current.snapshot_json FROM ${phases} current
-          WHERE json_extract(current.snapshot_json, '$.project_id') = ${projectId} AND ${latest("current")}
+          WHERE json_extract(current.snapshot_json, '$.project_id') = ${projectId} AND ${projectId} NOT IN (${this.hidden}) AND ${latest("current")}
           ORDER BY current.record_id LIMIT ${PlanGraphValue.readLimit}`,
         ),
         ...this.c.var.revisions.access.guards,
@@ -209,7 +219,13 @@ export class PlanPhaseRepository {
   }
 
   save(phase: PlanPhaseEntity, key: string) {
-    return this.c.var.revisions.save(storage, { command: this.toRow(phase), key })
+    return this.c.var.revisions.save(storage, {
+      references: [
+        batchGuard(this.c.env.DB, sql`${phase.version.project_id} NOT IN (${this.hidden})`),
+      ],
+      command: this.toRow(phase),
+      key,
+    })
   }
 
   /**
@@ -219,6 +235,7 @@ export class PlanPhaseRepository {
    */
   async delete(phase: PlanPhaseEntity) {
     const result = await this.c.var.revisions.delete(storage, {
+      owner: sql`json_extract(${phases.snapshotJson}, '$.project_id') NOT IN (${this.hidden})`,
       id: phase.id,
       expected_revision: phase.revision,
     })

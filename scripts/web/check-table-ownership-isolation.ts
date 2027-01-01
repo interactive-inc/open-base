@@ -254,6 +254,11 @@ const REQUIRED_ACCESSES = new Map([
   ["project_revisions", ["project_order_confirmed READ order_catalog_revisions"]],
   ["order_catalog_revisions", ["order_not_allocated READ project_current"]],
   ["invoice_revisions", ["invoice_order_confirmed READ order_catalog_revisions"]],
+  ["inventory_movements", ["inventory_issue_order_confirmed READ order_catalog_revisions"]],
+  [
+    "inventory_dispatch_revisions",
+    ["inventory_dispatch_order_confirmed READ order_catalog_revisions"],
+  ],
   [
     "task_revisions",
     [

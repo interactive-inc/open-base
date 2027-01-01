@@ -70,6 +70,7 @@ test("在籍、休職、未在籍を人ごとに区別し、会社の営業日�
     status: "ACTIVE",
     source: "employment",
     businessDate: "2026-09-30",
+    projected: false,
   })
   expect(await access.resolveMany([])).toEqual(new Map())
 })

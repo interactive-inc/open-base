@@ -219,7 +219,7 @@ test("商談と連絡先は、差し替える前の版が指していただけ�
   expect(await isContactReferenced(crypto.randomUUID())).toBe(false)
 })
 
-test("外の書類の ID、指す先、期限は、全件を読まずに索引で引く", async () => {
+test("外の書類の ID、指す先、期限、取引の日・金額・取引先は、全件を読まずに索引で引く", async () => {
   const { db, issued, context, signatures } = await setup()
   const id = crypto.randomUUID()
   const plansOf = async (run: () => Promise<unknown>) => {
@@ -243,6 +243,19 @@ test("外の書類の ID、指す先、期限は、全件を読まずに索引�
       () => signatures.isExternalDocumentTaken(new SignatureChangeValue(sentAfter(signatureOf()))),
     ],
     ["signature_subject", () => signatures.list({ ...page, subject_id: id, status: "sent" })],
+    [
+      "signature_transaction_date",
+      () =>
+        signatures.list({ ...page, transaction_from: "2027-04-01", transaction_to: "2027-04-30" }),
+    ],
+    [
+      "signature_transaction_amount",
+      () => signatures.list({ ...page, currency: "JPY", min_amount_minor: 10 }),
+    ],
+    [
+      "signature_transaction_party",
+      () => signatures.list({ ...page, counterparty_name: "Example" }),
+    ],
     ["signature_expiry", () => signatures.list({ ...page, expires_by: "2027-04-30" })],
     [
       "signature_subject",

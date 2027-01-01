@@ -26,6 +26,7 @@ const querySchema = catalogQuerySchema
     purchase_id: z.uuid().lowercase().optional(),
     status: z.enum(["draft", "approved", "voided", "discarded"]).optional(),
     due_scope: z.literal("any").optional(),
+    reconcile: z.literal("purchases").optional(),
     due_from: z.iso.date().optional(),
     due_by: z.iso.date().optional(),
     from: z.iso.date().optional(),
@@ -33,6 +34,7 @@ const querySchema = catalogQuerySchema
     min_minor: minor,
     max_minor: minor,
   })
+  .refine((query) => !query.history || !query.reconcile)
   .refine((query) => !query.due_from || !query.due_by || query.due_from <= query.due_by)
   .refine((query) => !query.from || !query.to || query.from <= query.to)
   .refine(
@@ -42,7 +44,7 @@ const querySchema = catalogQuerySchema
       query.min_minor <= query.max_minor,
   )
 
-// @authorization permission - 在籍と、支払依頼の参照権限か依頼の権限を検査し、参照権限の無い人には自分の依頼だけを返す。口座を指した依頼の承認の本文は、口座も読める人だけに付け、読んだ識別子と版だけを監査に残す
+// @authorization permission - 在籍と、支払依頼の参照権限か依頼の権限を検査し、参照権限の無い人には自分の依頼だけを返す。口座を指した依頼の承認の本文は、口座も読める人だけに付け、購買との照合には購買の参照権限も求め、読んだ識別子と版だけを監査に残す
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
@@ -52,7 +54,15 @@ export const GET = factory.createHandlers(
       canReadAll ? "payment_request:read" : "payment_request:request",
     )
     const query = c.req.valid("query")
-    const paymentRequestRepository = new PaymentRequestRepository(withRevisionAccess(c, actor))
+    if (query.reconcile === "purchases") {
+      requireReadableFeature(c, actor, { key: "purchase", message: "purchase_reference_forbidden" })
+    }
+    const paymentRequestRepository = new PaymentRequestRepository(
+      withRevisionAccess(c, {
+        ...actor,
+        today: c.var.businessDateOf(actor.now.toISOString()),
+      }),
+    )
     const data = await paymentRequestRepository.list(
       { ...query, requested_by: canReadAll ? undefined : actor.accountId },
       isFeatureReadable(c, actor, "bank-account"),

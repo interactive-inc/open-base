@@ -1,4 +1,4 @@
-import type { ToolCase } from "@/mcp/tests/support/tool-cases"
+import { stepUp, type ToolCase } from "@/mcp/tests/support/tool-cases"
 
 const id = crypto.randomUUID()
 const project = {
@@ -10,6 +10,7 @@ const project = {
   offering_id: null,
   opportunity_id: crypto.randomUUID(),
   owner_employee_id: crypto.randomUUID(),
+  member_employee_ids: [crypto.randomUUID()],
   description: "",
   status: "completed",
   starts_on: "2027-01-01",
@@ -19,7 +20,23 @@ const project = {
   remaining_minutes: null,
   work_items: [],
 }
+const handover = {
+  action: "transfer",
+  id,
+  expected_revision: 1,
+  owner_employee_id: project.owner_employee_id,
+  successor_employee_id: crypto.randomUUID(),
+  reason: "New project owner",
+}
 export const projectCases: ToolCase[] = [
+  {
+    tool: "hand_over_client_project",
+    args: { idempotency_key: id, step_up_token: stepUp, command: handover },
+    method: "POST",
+    path: "/work/projects/handovers",
+    body: handover,
+    headers: { "idempotency-key": id, "x-system-step-up": stepUp },
+  },
   {
     tool: "list_client_project_records",
     args: { kind: "effort", employee_id: "employee:1", from: "2027-04-01", to: "2027-04-30" },

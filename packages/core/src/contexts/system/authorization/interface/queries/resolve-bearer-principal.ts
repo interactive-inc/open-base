@@ -52,7 +52,13 @@ type Props = Readonly<{
  * 拒否理由は返さず、Account状態の推測を防ぐ。HTTP middlewareへの注入は呼び出し側が行う。
  */
 export class ResolveBearerPrincipal {
-  constructor(private readonly c: Context) {}
+  constructor(
+    private readonly c: Context,
+    /** 本人確認を通した後、権限の根拠を読み取る前に、導入先が所属を最新にする。 */
+    private readonly beforeAuthorization?: (accountId: AccountIdValue["value"]) => Promise<void>,
+  ) {
+    Object.freeze(this)
+  }
 
   async execute(props: Props): Promise<BearerPrincipalResolution> {
     if (!Number.isSafeInteger(props.now.getTime())) {
@@ -68,6 +74,8 @@ export class ResolveBearerPrincipal {
     if (account.kind === "rejected") {
       return { kind: "rejected" }
     }
+
+    await this.beforeAuthorization?.(account.accountId)
 
     const authorization = await new SystemD1AuthorizationAdapter(this.c).resolveForAccount({
       accountId: account.accountId,

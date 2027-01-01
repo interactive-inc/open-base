@@ -1,3 +1,4 @@
+import { HiddenProjectIdsSql } from "@open-base/core/work/project/interface/queries/hidden-project-ids-sql"
 import { sql, type SQL } from "drizzle-orm"
 import {
   fileHeads as heads,
@@ -11,9 +12,20 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 export class FileAccessAdapter {
   constructor(private readonly c: Context) {}
 
+  /** 担当者に限定した案件の添付は、公開の記録にも付いていても、案件を読める人だけに見せる。 */
+  projectScope(id: SQL, projectAllowed: boolean) {
+    const hidden = new HiddenProjectIdsSql().execute({
+      employeeId: projectAllowed ? (this.c.var.revisions.access.employeeId ?? null) : null,
+    })
+
+    return sql`(NOT EXISTS (SELECT 1 FROM ${links} WHERE type = 'project')
+      OR ${id} NOT IN (SELECT linked.file_id FROM ${links} AS linked
+        WHERE linked.type = 'project' AND linked.record_id IN (${hidden})))`
+  }
+
   /** 先に索引で対象の制限付きの版を探す。制限のない記録では他の付け先を調べない。 */
   allows(id: SQL, types: ReadonlyArray<string>) {
-    return sql`NOT EXISTS (
+    return sql`${this.projectScope(id, types.includes("project"))} AND NOT EXISTS (
       SELECT 1 FROM ${files} AS restricted INDEXED BY file_revisions_restricted
       CROSS JOIN ${heads} AS latest
       WHERE restricted.record_id = ${id}
@@ -28,7 +40,7 @@ export class FileAccessAdapter {
       this.c.env.DB,
       visible
         ? sql`${this.hasVisibleLink(id, visible)} AND ${this.allows(sql`${id}`, writable)}`
-        : sql`NOT ${this.hasOtherType(sql`${id}`, writable)}`,
+        : sql`${this.projectScope(sql`${id}`, writable.includes("project"))} AND NOT ${this.hasOtherType(sql`${id}`, writable)}`,
     )
   }
 

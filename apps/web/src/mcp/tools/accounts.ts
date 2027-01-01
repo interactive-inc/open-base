@@ -31,6 +31,16 @@ const resourceType = z
 /** System Account・Identity・Role binding と、Company の Account 対応を扱う。パスワードは受け取らない。 */
 export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
+    name: "get_employee_offboarding",
+    description:
+      "Check employment, access, delegations and returns for one employee. No changes. Unchecked items are not cleared.",
+    annotations: toolAnnotations.readOnly,
+    input: { employee_id: z.string().regex(/^\S{1,128}$/) },
+    request: ({ employee_id }) => ({
+      path: `/company/employee-lifecycle/offboarding?${new URLSearchParams({ employee_id }).toString()}`,
+    }),
+  })
+  registerApiTool(server, {
     name: "list_accounts",
     description: "List System Accounts without Company profile data. Requires iam:read.",
     annotations: toolAnnotations.readOnly,

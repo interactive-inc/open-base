@@ -223,6 +223,30 @@ export class PrepareProcedureDecision {
       return new ForbiddenError("decision authority is no longer active", "forbidden")
     }
 
+    // 会社の写しが更新される前や、アカウントの対応を付け替えた後も、前の人や雇用の委任は使えない。
+    if (representation.delegatedAt !== null) {
+      const pair = [props.actor.accountId, representation.accountId]
+
+      const original = await new ReadProcedureParticipantsAdapter(this.c).execute({
+        accountIds: pair,
+        at: representation.delegatedAt,
+      })
+
+      if (original instanceof Error) {
+        return new UnexpectedError("failed to resolve delegation participants", { cause: original })
+      }
+
+      if (
+        pair.some(
+          (id) =>
+            original.get(id)?.id !== participants.get(id)?.id ||
+            original.get(id)?.employment?.id !== participants.get(id)?.employment?.id,
+        )
+      ) {
+        return new ForbiddenError("delegation no longer applies", "forbidden")
+      }
+    }
+
     // 退職した人の申請では null になる。
     const applicant = participants.get(workflowCase.proposal.createdByAccountId) ?? null
 
@@ -278,10 +302,15 @@ export class PrepareProcedureDecision {
     task: DecisionTask,
     candidates: ReadonlyArray<AccountIdValue["value"]>,
   ): Promise<
-    Readonly<{ accountId: AccountIdValue["value"]; delegationId: string | null }> | ApplicationError
+    | Readonly<{
+        accountId: AccountIdValue["value"]
+        delegationId: string | null
+        delegatedAt: Date | null
+      }>
+    | ApplicationError
   > {
     if (candidates.includes(props.actor.accountId)) {
-      return { accountId: props.actor.accountId, delegationId: null }
+      return { accountId: props.actor.accountId, delegationId: null, delegatedAt: null }
     }
 
     if (!step.allow_delegation || task.delegationPolicy === "forbidden") {
@@ -305,7 +334,11 @@ export class PrepareProcedureDecision {
 
     return delegation === null
       ? new ForbiddenError("not eligible to decide application", "forbidden")
-      : { accountId: delegation.representedAccountId, delegationId: delegation.id }
+      : {
+          accountId: delegation.representedAccountId,
+          delegationId: delegation.id,
+          delegatedAt: delegation.createdAt,
+        }
   }
 
   private applicantInactive(): ConflictError {

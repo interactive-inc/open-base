@@ -20,7 +20,7 @@ const names = readdirSync(CORE_MIGRATIONS_DIRECTORY)
 const target = names.findIndex((name) => name.endsWith("_signature_expiry.sql"))
 const read = (name: string) => readFileSync(join(CORE_MIGRATIONS_DIRECTORY, name), "utf8")
 
-test("前からある署名の記録の行を変えず、期限の無い記録として読め、再送が通り、期限のある版だけを期限で引く", async () => {
+test("前からある署名の記録の行を変えず、期限も取引の検索項目も無い記録として読め、再送と追記ができる", async () => {
   const db = await createLocalD1Database({ schema: names.slice(0, target).map(read).join("\n") })
   const account = crypto.randomUUID()
   const [draft, waiting] = [signatureOf(), signatureOf()]
@@ -74,15 +74,25 @@ test("前からある署名の記録の行を変えず、期限の無い記録�
   }
   const page = { history: false, offset: 0, limit: 50 }
   expect(await signatureRepository.list({ ...page, status: "sent" })).toMatchObject([
-    { id: waiting.id, expires_on: null },
+    { id: waiting.id, expires_on: null, transaction: null },
   ])
   expect(await signatureRepository.list({ ...page, expires_by: "2099-12-31" })).toEqual([])
   expect(await record.execute({ ...sent, ...answers, key })).toEqual({
     id: waiting.id,
     revision: 2,
   })
+  expect(
+    await signatureRepository.list({ ...page, transaction_status: "unrecorded" }),
+  ).toHaveLength(2)
+  expect(await signatureRepository.list({ ...page, transaction_status: "unpriced" })).toEqual([])
+  const transaction = {
+    on: "2027-04-03",
+    counterparty_name: "Supplier",
+    currency: null,
+    amount_minor: null,
+  }
   for (const version of [
-    completedAfter(sent),
+    { ...completedAfter(sent), transaction },
     { ...draft, expected_revision: 1, expires_on: "2027-04-30" },
   ]) {
     expect(
@@ -92,5 +102,15 @@ test("前からある署名の記録の行を変えず、期限の無い記録�
   expect(await signatureRepository.list({ ...page, expires_by: "2099-12-31" })).toMatchObject([
     { id: draft.id, revision: 2, expires_on: "2027-04-30" },
   ])
+  expect(
+    await signatureRepository.list({
+      ...page,
+      transaction_status: "unpriced",
+      counterparty_name: "Supplier",
+    }),
+  ).toMatchObject([{ id: waiting.id, revision: 3, transaction }])
+  expect(
+    await signatureRepository.list({ ...page, transaction_status: "unrecorded" }),
+  ).toMatchObject([{ id: draft.id, revision: 2, transaction: null }])
   expect((await rows()).slice(0, 3)).toEqual(before)
 })

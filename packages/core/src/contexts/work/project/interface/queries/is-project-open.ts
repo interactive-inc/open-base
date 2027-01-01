@@ -1,3 +1,4 @@
+import { HiddenProjectIdsSql } from "@open-base/core/work/project/interface/queries/hidden-project-ids-sql"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { projectRecords, projectRevisions } from "@open-base/core/database/schema/work/project"
@@ -17,7 +18,7 @@ export class IsProjectOpen {
       this.c.env.DB,
       sql`EXISTS (
     SELECT 1 FROM ${projectRecords} record JOIN ${projectRevisions} latest ON latest.record_id = record.id
-    WHERE record.id = ${props.projectId} AND record.kind = 'project'
+    WHERE record.id = ${props.projectId} AND record.kind = 'project' AND record.id NOT IN (${new HiddenProjectIdsSql().execute({ employeeId: this.c.var.revisions.employeeId })})
       AND latest.revision = (SELECT max(head.revision) FROM ${projectRevisions} head WHERE head.record_id = record.id)
       AND json_extract(latest.snapshot_json, '$.status') IN ('planned', 'active')
   )`,

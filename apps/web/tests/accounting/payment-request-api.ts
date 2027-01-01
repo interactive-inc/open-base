@@ -26,24 +26,31 @@ type Options = Readonly<{
  * 仕入先とその口座を一つずつ登録し、支払を依頼する人（requester）、承認する二人のうちの一人（approver）、全ての依頼を読めて扱えるが
  * 口座は読めない人（accountant）を用意する。
  */
-export async function paymentRequestApi() {
-  const storage = createAttachmentStorage()
+export async function paymentRequestApi(
+  existing?: Awaited<ReturnType<typeof employedApiFixture>> & {
+    storage: ReturnType<typeof createAttachmentStorage>
+  },
+) {
+  const storage = existing?.storage ?? createAttachmentStorage()
   const features = "counterparty,organization,purchase,bank-account,payment-request"
-  const api = await employedApiFixture(
-    "/",
-    features,
-    [
-      "counterparty:read",
-      "counterparty:write",
-      "organization:read",
-      "bank_account:read",
-      "bank_account:write",
-      "purchase:read",
-      "payment_request:request",
-    ],
-    0,
-    storage.env,
-  )
+  const permissions = [
+    "bank_account:read",
+    "bank_account:write",
+    "purchase:read",
+    "payment_request:request",
+  ]
+  if (existing) {
+    await existing.db.batch(permissions.map(existing.grant))
+  }
+  const api =
+    existing ??
+    (await employedApiFixture(
+      "/",
+      features,
+      ["counterparty:read", "counterparty:write", "organization:read", ...permissions],
+      0,
+      storage.env,
+    ))
   const { db, fixture } = api
   const people = {
     requester: api.person,

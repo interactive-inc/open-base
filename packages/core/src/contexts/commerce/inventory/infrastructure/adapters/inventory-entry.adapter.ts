@@ -3,7 +3,7 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { and, asc, eq, lte, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
-  inventoryEntries as entries,
+  inventoryTracedEntries as entries,
   inventoryItemRevisions as items,
 } from "@open-base/core/database/schema/commerce/inventory"
 import { InventoryEntryValue } from "@open-base/core/commerce/inventory/domain/values/inventory-entry.value"
@@ -31,6 +31,9 @@ type InventoryEntryRow = Readonly<{
   unit_cost_yen: number | null
   stocktake_id: string | null
   recorded_at: string
+  lot_number: string | null
+  serial_number: string | null
+  expires_on: string | null
 }>
 
 /** 一度に読む行の数。 */
@@ -48,6 +51,9 @@ const columns = {
   unit_cost_yen: entries.unitCostYen,
   stocktake_id: entries.stocktakeId,
   recorded_at: entries.recordedAt,
+  lot_number: entries.lotNumber,
+  serial_number: entries.serialNumber,
+  expires_on: entries.expiresOn,
 }
 
 /**

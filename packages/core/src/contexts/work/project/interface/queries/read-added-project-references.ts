@@ -21,6 +21,7 @@ export class ReadAddedProjectReferences {
     const repository = new ClientProjectRepository(this.c)
 
     const none = {
+      members: [],
       customerId: null,
       offeringId: null,
       opportunityId: null,

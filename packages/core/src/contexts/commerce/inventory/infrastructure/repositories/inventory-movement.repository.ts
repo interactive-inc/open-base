@@ -10,8 +10,14 @@ import { InventoryMovementEntity } from "@open-base/core/commerce/inventory/doma
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { z } from "zod"
 
+const trace = {
+  lot_number: z.string().optional(),
+  serial_number: z.string().optional(),
+  expires_on: z.string().optional(),
+}
+
 const quantityLines = z.array(
-  z.strictObject({ item_id: z.string(), quantity: z.number(), unit: z.string() }),
+  z.strictObject({ ...trace, item_id: z.string(), quantity: z.number(), unit: z.string() }),
 )
 
 const rowBase = {
@@ -40,6 +46,7 @@ const rowSchema = z.discriminatedUnion("kind", [
     purchase_id: z.string().nullable(),
     lines: z.array(
       z.strictObject({
+        ...trace,
         item_id: z.string(),
         quantity: z.number(),
         unit: z.string(),
@@ -84,21 +91,34 @@ export class InventoryMovementRepository {
     query: Readonly<{
       id?: string
       item_id?: string
+      lot_number?: string
+      serial_number?: string
       location_id?: string
       kind?: InventoryMovementChangeValue["movement"]["kind"]
       offset: number
       limit: number
     }>,
   ) {
-    const page = omitKeys(query, ["item_id", "location_id", "kind"])
+    const page = omitKeys(query, ["item_id", "lot_number", "serial_number", "location_id", "kind"])
 
-    const filters = [
+    const lineFilters = [
       ...(query.item_id === undefined
         ? []
-        : [
-            sql`EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.lines') line
-              WHERE json_extract(line.value, '$.item_id') = ${query.item_id})`,
-          ]),
+        : [sql`json_extract(line.value, '$.item_id') = ${query.item_id}`]),
+      ...(query.lot_number === undefined
+        ? []
+        : [sql`json_extract(line.value, '$.lot_number') = ${query.lot_number}`]),
+      ...(query.serial_number === undefined
+        ? []
+        : [sql`json_extract(line.value, '$.serial_number') = ${query.serial_number}`]),
+    ]
+
+    const filters = [
+      ...(lineFilters.length
+        ? [
+            sql`EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.lines') line WHERE ${sql.join(lineFilters, sql` AND `)})`,
+          ]
+        : []),
       ...(query.location_id === undefined
         ? []
         : [
@@ -156,8 +176,8 @@ export class InventoryMovementRepository {
   }
 
   /**
-   * 入出庫を足す文と監査の文を、実行せずに返す。棚卸の確定が、差異の調整を棚卸の版と同じバッチに並べるために使う。
-   * 冪等キーは棚卸の版と同じ値を使い、入出庫の表の中で一意になる。棚卸の調整は根拠の添付を持たないので、紐付けは行わない。
+   * 入出庫を足す文と監査の文を、実行せずに返す。棚卸の差異や出荷の出庫を、その版と同じバッチに並べる。
+   * 冪等キーは元の版と同じ値を使い、入出庫の表の中で一意になる。どちらも根拠の添付は持たない。
    */
   prepare(movement: InventoryMovementEntity, key: string): D1PreparedStatement[] {
     const command = this.toRow(movement)

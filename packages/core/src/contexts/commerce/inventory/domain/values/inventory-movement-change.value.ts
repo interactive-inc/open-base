@@ -17,26 +17,55 @@ type Props = Readonly<
         kind: "receipt"
         location_id: string
         purchase_id: string | null
-        lines: { item_id: string; quantity: number; unit: string; unit_cost_yen: number | null }[]
+        lines: {
+          item_id: string
+          quantity: number
+          unit: string
+          lot_number?: string
+          serial_number?: string
+          expires_on?: string
+          unit_cost_yen: number | null
+        }[]
       }
     | {
         kind: "issue"
         location_id: string
         order_id: string | null
-        lines: { item_id: string; quantity: number; unit: string }[]
+        lines: {
+          item_id: string
+          quantity: number
+          unit: string
+          lot_number?: string
+          serial_number?: string
+          expires_on?: string
+        }[]
       }
     | {
         kind: "transfer"
         from_location_id: string
         to_location_id: string
-        lines: { item_id: string; quantity: number; unit: string }[]
+        lines: {
+          item_id: string
+          quantity: number
+          unit: string
+          lot_number?: string
+          serial_number?: string
+          expires_on?: string
+        }[]
       }
     | {
         kind: "adjustment"
         location_id: string
         cause: "other" | "count_difference" | "damage" | "loss" | "found"
         stocktake: { id: string; revision: number } | null
-        lines: { item_id: string; quantity: number; unit: string }[]
+        lines: {
+          item_id: string
+          quantity: number
+          unit: string
+          lot_number?: string
+          serial_number?: string
+          expires_on?: string
+        }[]
       }
   )
 >
@@ -88,6 +117,12 @@ const evidenceSchema = z.discriminatedUnion("type", [
 
 const quantity = z.number().int().min(1).max(MAX_QUANTITY)
 
+const trace = {
+  lot_number: text(100).optional(),
+  serial_number: text(100).optional(),
+  expires_on: date.optional(),
+}
+
 const movementBase = {
   id,
   expected_revision: z.literal(0),
@@ -98,6 +133,7 @@ const movementBase = {
 
 /** 入庫の一行。単価は受け取ったとおりに円の整数で持ち、分からなければ null。 */
 const receiptLineSchema = z.strictObject({
+  ...trace,
   item_id: id,
   quantity,
   unit,
@@ -106,6 +142,7 @@ const receiptLineSchema = z.strictObject({
 
 /** 出庫と移動の一行。 */
 const quantityLineSchema = z.strictObject({
+  ...trace,
   item_id: id,
   quantity,
   unit,
@@ -113,6 +150,7 @@ const quantityLineSchema = z.strictObject({
 
 /** 調整の一行。増やすときは正、減らすときは負の0でない整数。 */
 const adjustmentLineSchema = z.strictObject({
+  ...trace,
   item_id: id,
   quantity: z
     .number()

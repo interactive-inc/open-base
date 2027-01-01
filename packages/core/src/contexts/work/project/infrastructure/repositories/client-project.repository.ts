@@ -1,3 +1,4 @@
+import { HiddenProjectIdsSql } from "@open-base/core/work/project/interface/queries/hidden-project-ids-sql"
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
@@ -42,6 +43,8 @@ const rowSchema = z.discriminatedUnion("kind", [
     opportunity_id: z.string().nullable().default(null),
     objective: z.strictObject({ id: z.string(), revision: z.number() }).optional(),
     owner_employee_id: z.string(),
+    member_employee_ids: z.array(z.string()).nullable().optional(),
+    handover_from_employee_id: z.string().optional(),
     description: z.string(),
     status: z.enum(["planned", "active", "completed", "cancelled"]),
     starts_on: z.string().nullable(),
@@ -110,6 +113,10 @@ type Row = Readonly<{
 export class ClientProjectRepository {
   constructor(private readonly c: Context) {}
 
+  private get hidden() {
+    return new HiddenProjectIdsSql().execute({ employeeId: this.c.var.revisions.employeeId })
+  }
+
   /**
    * 案件か工数を、記録の識別子の順に一覧する。先に一ページの版を選び、工数の合計は残った案件の分だけを読む。飛ばす案件の
    * 工数まで足すと、後ろのページほど遅くなる。
@@ -136,6 +143,7 @@ export class ClientProjectRepository {
 
     const filter = and(
       sql`r.kind = ${query.kind}`,
+      sql`coalesce(v.project_id, v.record_id) NOT IN (${this.hidden})`,
       query.history
         ? undefined
         : sql`v.revision = (SELECT max(latest.revision) FROM ${projectRevisions} latest WHERE latest.record_id = r.id)`,
@@ -206,7 +214,7 @@ export class ClientProjectRepository {
       await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT v.snapshot_json FROM ${projectRevisions} v JOIN ${projectRecords} r ON r.id=v.record_id WHERE r.id=${command.id} AND r.kind=${command.action.kind} AND v.revision=${command.expected_revision} AND (r.kind<>'effort' OR r.employee_id=${this.c.var.revisions.employeeId})`,
+          sql`SELECT v.snapshot_json FROM ${projectRevisions} v JOIN ${projectRecords} r ON r.id=v.record_id WHERE r.id=${command.id} AND r.kind=${command.action.kind} AND v.revision=${command.expected_revision} AND coalesce(v.project_id, v.record_id) NOT IN (${this.hidden}) AND (r.kind<>'effort' OR r.employee_id=${this.c.var.revisions.employeeId})`,
         ),
         ...this.c.var.revisions.access.guards,
       ])
@@ -221,6 +229,23 @@ export class ClientProjectRepository {
     return this.restore(prior.snapshot_json)
   }
 
+  /** 再認証した管理者が、退職した責任者から引き継ぐ限定案件の版を指定する。 */
+  async forHandover(id: string, revision: number, owner: string) {
+    const result = await this.c.env.DB.batch<{ snapshot_json: string }>([
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT snapshot_json FROM ${projectRevisions}
+        WHERE record_id = ${id} AND revision = ${revision} AND owner_employee_id = ${owner}
+        AND json_extract(snapshot_json, '$.member_employee_ids') IS NOT NULL`,
+      ),
+      ...this.c.var.revisions.access.guards,
+    ])
+
+    const row = result[0]?.results[0]
+
+    return row ? this.restore(row.snapshot_json) : null
+  }
+
   /** 案件の最新の版。 */
   async latest(id: string) {
     const result = (
@@ -228,7 +253,7 @@ export class ClientProjectRepository {
         toD1Statement(
           this.c.env.DB,
           sql`SELECT v.snapshot_json FROM ${projectRevisions} v JOIN ${projectRecords} r ON r.id = v.record_id
-          WHERE r.id = ${id} AND r.kind = 'project' ORDER BY v.revision DESC LIMIT 1`,
+          WHERE r.id = ${id} AND r.kind = 'project' AND r.id NOT IN (${this.hidden}) ORDER BY v.revision DESC LIMIT 1`,
         ),
         ...this.c.var.revisions.access.guards,
       ])
@@ -276,6 +301,15 @@ export class ClientProjectRepository {
     )
 
     // 工数の記録は本人の記録にだけ版を足せる。条件に合わないと record_id が NULL になり、追記は失敗する。
+    const scope =
+      entity.version.action.kind === "effort"
+        ? sql`${entity.version.action.project_id} NOT IN (${this.hidden})`
+        : entity.handoverFrom
+          ? sql`EXISTS (SELECT 1 FROM ${projectRevisions} previous WHERE previous.record_id = r.id
+            AND previous.revision = ${entity.revision - 1} AND previous.owner_employee_id = ${entity.handoverFrom}
+            AND json_extract(previous.snapshot_json, '$.member_employee_ids') IS NOT NULL)`
+          : sql`r.id NOT IN (${this.hidden})`
+
     const append = toD1Statement(
       db,
       sql`
@@ -283,7 +317,7 @@ export class ClientProjectRepository {
         (record_id, revision, actor_account_id, idempotency_key, reason, recorded_at, request_id, snapshot_json)
       VALUES (
         (SELECT r.id FROM ${projectRecords} r
-         WHERE r.id = ${entity.id} AND r.kind = ${entity.version.action.kind} AND (r.kind != 'effort' OR r.employee_id = ${this.c.var.revisions.employeeId})),
+         WHERE r.id = ${entity.id} AND ${scope} AND r.kind = ${entity.version.action.kind} AND (r.kind != 'effort' OR r.employee_id = ${this.c.var.revisions.employeeId})),
         ${entity.revision}, ${this.c.var.revisions.access.accountId}, ${key}, ${entity.version.reason ?? null}, ${this.c.var.revisions.access.now.toISOString()}, ${this.c.var.revisions.access.requestId}, ${snapshot}
       )
     `,
@@ -298,12 +332,24 @@ export class ClientProjectRepository {
         ? [this.requireCapacity(action.allocation, entity.orderedQuantity)]
         : []
 
+    const audit =
+      entity.handoverFrom && action.kind === "project"
+        ? this.c.var.revisions.access.audit({
+            targetType: "project_handover",
+            targetId: entity.id,
+            revision: entity.revision,
+            action: "project.owner.transferred",
+            before: { owner_employee_id: entity.handoverFrom },
+            after: { owner_employee_id: action.owner_employee_id },
+          })
+        : []
+
     try {
-      await db.batch([...this.c.var.revisions.access.guards, ...capacity, ...writes])
+      await db.batch([...this.c.var.revisions.access.guards, ...capacity, ...writes, ...audit])
 
       return { id: entity.id, revision: entity.revision }
     } catch (error) {
-      const replay = await this.replay(key, entity.version)
+      const replay = await this.replay(key, entity.version, entity.handoverFrom)
 
       if (replay !== null) {
         return replay
@@ -342,7 +388,7 @@ export class ClientProjectRepository {
       {
         id: command.id,
         expected_revision: command.expected_revision,
-        owner: sql`EXISTS (SELECT 1 FROM ${projectRecords} record WHERE record.id = ${projectRevisions.recordId}
+        owner: sql`coalesce(${projectRevisions.projectId}, ${projectRevisions.recordId}) NOT IN (${this.hidden}) AND EXISTS (SELECT 1 FROM ${projectRecords} record WHERE record.id = ${projectRevisions.recordId}
           AND record.kind = ${kind})`,
         trailing: [
           toD1Statement(
@@ -354,10 +400,14 @@ export class ClientProjectRepository {
     )
   }
 
-  async replay(key: string, command: ClientProjectChangeValue) {
+  async replay(key: string, command: ClientProjectChangeValue, handoverFrom: string | null = null) {
+    const scope = handoverFrom
+      ? sql`json_extract(snapshot_json, '$.handover_from_employee_id') = ${handoverFrom}`
+      : sql`coalesce(project_id, record_id) NOT IN (${this.hidden})`
+
     const statement = toD1Statement(
       this.c.env.DB,
-      sql`SELECT record_id AS id, revision, snapshot_json FROM ${projectRevisions} WHERE actor_account_id = ${this.c.var.revisions.access.accountId} AND idempotency_key = ${key}`,
+      sql`SELECT record_id AS id, revision, snapshot_json FROM ${projectRevisions} WHERE actor_account_id = ${this.c.var.revisions.access.accountId} AND idempotency_key = ${key} AND ${scope}`,
     )
 
     const result = (
@@ -379,7 +429,7 @@ export class ClientProjectRepository {
       return stored
     }
 
-    if (!stored.version.equals(command)) {
+    if (stored.handoverFrom !== handoverFrom || !stored.version.equals(command)) {
       return new ConflictError("idempotency_key_reused")
     }
 
@@ -465,6 +515,8 @@ export class ClientProjectRepository {
       opportunity_id: action.opportunity_id,
       objective: action.objective,
       owner_employee_id: action.owner_employee_id,
+      member_employee_ids: action.member_employee_ids,
+      handover_from_employee_id: entity.handoverFrom ?? undefined,
       description: action.description,
       status: action.status,
       starts_on: action.starts_on,
@@ -512,7 +564,9 @@ export class ClientProjectRepository {
       })
     }
 
-    const command = new ClientProjectChangeValue(omitKeys(row, ["reference_sources"]))
+    const command = new ClientProjectChangeValue(
+      omitKeys(row, ["reference_sources", "handover_from_employee_id"]),
+    )
 
     // 台帳を残す前の版は、どの参照もこのアプリの台帳で確かめている。
     const sources = row.reference_sources
@@ -531,7 +585,12 @@ export class ClientProjectRepository {
       return new UnavailableError("invalid_project_snapshot")
     }
 
-    return new ClientProjectEntity({ version: command, sources, orderedQuantity: null })
+    return new ClientProjectEntity({
+      version: command,
+      sources,
+      orderedQuantity: null,
+      handoverFrom: row.handover_from_employee_id,
+    })
   }
 
   private toSource(row: z.infer<typeof sourceSchema>) {

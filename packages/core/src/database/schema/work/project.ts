@@ -57,6 +57,9 @@ export const projectRevisions = sqliteTable(
       sql`json_extract(${t.snapshotJson},'$.allocation.order_id')`,
       sql`json_extract(${t.snapshotJson},'$.allocation.line_number')`,
     ),
+    index("project_members")
+      .on(t.recordId, t.revision)
+      .where(sql`json_extract(${t.snapshotJson}, '$.member_employee_ids') IS NOT NULL`),
     index("project_revisions_by_customer").on(t.customerId),
     index("project_opportunity")
       .on(sql`json_extract(${t.snapshotJson}, '$.opportunity_id')`)

@@ -18,6 +18,11 @@ export const purchaseCatalogRevisions = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.recordId, t.revision] }),
     unique().on(t.actorAccountId, t.idempotencyKey),
+    index("purchase_contract_orders").on(
+      sql`json_extract(${t.snapshotJson}, '$.contract.id')`,
+      sql`json_extract(${t.snapshotJson}, '$.notice.ordered_on')`,
+      t.recordId,
+    ),
     index("purchase_payment_deadline").on(
       sql`json_extract(${t.snapshotJson}, '$.payment_deadline_on')`,
     ),

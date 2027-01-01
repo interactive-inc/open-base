@@ -1,3 +1,8 @@
+import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
+import { createAttachmentStorage } from "@tests/attachment-storage"
+import { purchasePayment } from "@tests/accounting/purchase-payment.test-support"
+import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
+import { endEmployment } from "@tests/company/end-employment.test-support"
 import { RecordInvoicePayment } from "@open-base/core/accounting/invoice/application/record-invoice-payment"
 import { RecordInvoice } from "@open-base/core/accounting/invoice/application/record-invoice"
 import { concurrentRetry } from "@tests/accounting/concurrent-retry.test-support"
@@ -12,14 +17,20 @@ const reviewed = { order: "quotation_review@1:JPY", invoice: "invoice_review@1" 
 
 /** 取引先、価格表、その料金を持つ商品、商談、発行者の登録まで済ませ、問い合わせの回数を数える。 */
 async function setup(books = false) {
+  const storage = createAttachmentStorage()
   let queries = 0
   const api = await employedApiFixture(
     "/",
-    "counterparty,organization,offering,opportunity,activity,quotation,order,contract,project,tax,invoice,billing,journal",
+    "lead,person,affiliation,contact,counterparty,organization,offering,opportunity,activity,quotation,order,contract,project,tax,invoice,billing,journal,revenue",
     [
       "counterparty:read",
       "counterparty:write",
       "organization:read",
+      "organization:write",
+      ...["lead", "person", "affiliation", "contact"].flatMap((key) => [
+        key + ":read",
+        key + ":write",
+      ]),
       "offering:read",
       "offering:write",
       "opportunity:read",
@@ -37,26 +48,26 @@ async function setup(books = false) {
       "invoice:payment",
       "billing:read",
       "billing:write",
+      "revenue:write",
+      "revenue:read",
       "journal:chart",
       "journal:read",
       "journal:write",
+      "journal:close",
+      "employee:read",
+      "iam:read",
+      "application:read:all",
     ],
     0,
-    books ? { INVOICE_JOURNAL_ACCOUNTS: "receivable=130,revenue=400,tax=240,cash=100" } : {},
+    books
+      ? { ...storage.env, INVOICE_JOURNAL_ACCOUNTS: "receivable=130,revenue=400,tax=240,cash=100" }
+      : {},
     (database) =>
       createGovernanceTaskTestContext(countLocalD1Queries(database, () => (queries += 1)).database),
   )
   const post = async (path: string, body: unknown, procedure?: string) => {
     const response = await api.call(path, body, undefined, undefined, procedure)
     expect(response.status, `${path} ${await response.clone().text()}`).toBe(200)
-  }
-  const party = {
-    id: crypto.randomUUID(),
-    name: "Example Customer",
-    status: "active",
-    relationships: [{ role: "customer", starts_on: null, ends_on: null }],
-    expected_revision: 0,
-    reason: "Register",
   }
   const priceList = {
     id: crypto.randomUUID(),
@@ -86,22 +97,32 @@ async function setup(books = false) {
     plans: [plan],
     expected_revision: 0,
   }
-  const lead = {
-    id: crypto.randomUUID(),
-    name: "Example",
-    customer_id: party.id,
-    stage_id: (await registerOpportunityStage(api.call)).id,
-    close_on: null,
-    owner_employee_id: null,
-    organization_unit_id: null,
-    stakeholders: [],
-    expected_revision: 0,
-    reason: "Register",
+  const lead = leadOf({ company_name: "Example Customer", person_name: "Example Buyer" })
+  await post("marketing/leads", lead)
+  const conversion = {
+    expected_revision: 1,
+    organization_id: null,
+    person_id: null,
+    opportunity: {
+      name: "Example",
+      stage_id: (await registerOpportunityStage(api.call)).id,
+      close_on: null,
+      amount_yen: 2000,
+      owner_employee_id: null,
+      organization_unit_id: null,
+      campaign_id: null,
+    },
   }
-  await post("external/counterparties", await api.subjectOf(party))
+  const conversionKey = crypto.randomUUID()
+  const convert = () =>
+    api.call("marketing/leads/" + lead.id + "/conversion", conversion, conversionKey)
+  const response = await convert()
+  expect(response.status, await response.clone().text()).toBe(200)
+  const converted: { counterparty_id: string; opportunity_id: string } = await response.json()
+  expect(await (await convert()).json()).toEqual(converted)
+  const party = { id: converted.counterparty_id, name: "Example Customer" }
   await post("catalog/price-lists", priceList)
   await post("catalog/offerings", product)
-  await post("commerce/opportunities", lead)
   await post("accounting/taxes/profiles", {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -131,7 +152,18 @@ async function setup(books = false) {
     return application.id
   }
 
-  return { ...api, party, product, plan, lead, post, reviews, approve, queries: () => queries }
+  return {
+    ...api,
+    storage,
+    party,
+    product,
+    plan,
+    opportunityId: converted.opportunity_id,
+    post,
+    reviews,
+    approve,
+    queries: () => queries,
+  }
 }
 
 type Prepared = Awaited<ReturnType<typeof setup>>
@@ -140,7 +172,7 @@ const draftOf = (api: Prepared, count: number, terms: string) => ({
   id: crypto.randomUUID(),
   name: "Offer",
   number: crypto.randomUUID(),
-  opportunity_id: api.lead.id,
+  opportunity_id: api.opportunityId,
   customer_id: api.party.id,
   customer_name: api.party.name,
   customer_revision: 1,
@@ -356,7 +388,7 @@ test("見積は、行の数、数量、条件の長さで断らず、要求の�
   expect(oversized.status).toBe(413)
 })
 
-test("承認した見積の受注を請求予定に結び、交付、消込、仕訳の承認と計上まで同じ取引をたどれる", async () => {
+test("同じ会社で引き合い・見積・受注・請求・消込、購買・支払、退職を経て、全月と年度を締め、翌期に残額を回収する", async () => {
   const api = await setup(true)
   const quote = draftOf(api, 1, "One delivery")
   const order = await takeOrder(api, quote)
@@ -487,13 +519,15 @@ test("承認した見積の受注を請求予定に結び、交付、消込、�
   expect(drafts.data.map((entry) => entry.source.record_id).sort()).toEqual(
     [draft.id, paymentId].sort(),
   )
-  for (const entry of drafts.data) {
+  const postEntry = async (entry: (typeof drafts.data)[number]) => {
     await api.post(
       path,
       {
         id: entry.id,
         expected_revision: entry.revision,
         entry_date: entry.entry_date,
+        fiscal_transfer: entry.fiscal_transfer,
+        organization_id: entry.organization_id,
         description: entry.description,
         counterparty: entry.counterparty,
         lines: entry.lines,
@@ -511,6 +545,9 @@ test("承認した見積の受注を請求予定に結び、交付、消込、�
       "journal_review@1",
     )
   }
+  for (const entry of drafts.data) {
+    await postEntry(entry)
+  }
   const balance = await api.call("accounting/journals/trial-balances?from=2026-01-01&to=2026-12-31")
   expect(await balance.json()).toMatchObject({
     balanced: true,
@@ -523,4 +560,217 @@ test("承認した見積の受注を請求予定に結び、交付、消込、�
       { code: "400", closing_minor: 2000 },
     ],
   })
+  // 開業時の出資と仕入を含めて一社の帳簿にする。
+  for (const [code, name] of [
+    ["300", "Capital"],
+    ["310", "Retained earnings"],
+  ]) {
+    await api.post("accounting/journals/accounts", {
+      id: crypto.randomUUID(),
+      expected_revision: 0,
+      code,
+      name,
+      category: "equity",
+      valid_from: "2020-01-01",
+      valid_until: null,
+      sub_accounts: [],
+      status: "active",
+      change: { type: "registered" },
+      reason: "Register",
+    })
+  }
+  const draftsToPost = async (expected: number) => {
+    const result: typeof drafts = await (await api.call(path + "?status=draft")).json()
+    expect(result.data).toHaveLength(expected)
+    for (const entry of result.data) {
+      await postEntry(entry)
+    }
+  }
+  const capital = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    entry_date: "2026-01-01",
+    description: "Initial capital",
+    counterparty: null,
+    lines: ["debit", "credit"].map((side) => ({
+      side,
+      account_code: side === "debit" ? "100" : "300",
+      sub_account_code: null,
+      amount_minor: 1_000_000,
+      role: "amount",
+      tax: null,
+      memo: null,
+    })),
+    tax: null,
+    source: null,
+    corrects: null,
+    evidence: [],
+    status: "draft",
+    change: { type: "drafted" },
+    reason: "Register",
+  }
+  await api.post(path, capital)
+  await draftsToPost(1)
+  await purchasePayment(api, review)
+  const former = api.fixture.people[3]!
+  await endEmployment(api.db, former.employeeId)
+  expect(
+    (
+      await api.call(
+        "accounting/payment-requests",
+        undefined,
+        undefined,
+        "payment-request",
+        undefined,
+        former,
+      )
+    ).status,
+  ).toBe(401)
+  expect(
+    await (
+      await api.call("company/employee-lifecycle/offboarding?employee_id=" + former.employeeId)
+    ).json(),
+  ).toMatchObject({
+    employment: "retired",
+    recovery: "pending",
+    accounts: { open: 1 },
+  })
+  // 二件目は半額を翌期に受け取る。期末の売掛を請求、仕訳、翌期首の三つから確かめる。
+  const december = draftOf(api, 1, "Year end")
+  const secondOrder = await takeOrder(api, december)
+  const second = {
+    ...invoiceOf(api, december, secondOrder.id, 1),
+    issued_on: "2026-12-15",
+    due_on: "2027-01-31",
+  }
+  second.lines[0]!.tax.taxed_on = second.issued_on
+  expect((await issue(api, second)).status).toBe(200)
+  const receive = async (received_on: string) => {
+    const part = {
+      ...payment,
+      id: crypto.randomUUID(),
+      received_on,
+      amount_minor: 1100,
+      allocations: [{ invoice_id: second.id, amount_minor: 1100 }],
+    }
+    const retry = crypto.randomUUID()
+    for (const attempt of [1, 2]) {
+      const received = await api.call("accounting/invoices/payments", part, retry)
+      expect(received.status, String(attempt) + " " + (await received.clone().text())).toBe(200)
+    }
+  }
+  await receive("2026-12-25")
+  await draftsToPost(2)
+  const receivables = "accounting/invoices/receivables"
+  expect(await (await api.call(receivables)).json()).toMatchObject({
+    data: [{ invoice_id: second.id, outstanding_minor: 1100 }],
+  })
+  await api.post("accounting/revenue-schedules", {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "December delivery",
+    basis: { type: "order", id: secondOrder.id, line_number: 1 },
+    counterparty: second.counterparty,
+    total_minor: 2000,
+    currency: "JPY",
+    price_basis: "exclusive",
+    lines: [
+      { month: "2026-12", amount_minor: 2000, status: "recorded", recorded_on: second.issued_on },
+    ],
+    change: { type: "planned" },
+    reason: "Delivered",
+  })
+  const reconciliation =
+    "accounting/revenue-schedules/totals?from=2026-12&to=2026-12&reconcile=journal"
+  const balances = "accounting/journals/trial-balances"
+  const year = balances + "?from=2026-01-01&to=2026-12-31&transfer_to=310"
+  const before: { statements: { transfer: Record<string, unknown> } } = await (
+    await api.call(year)
+  ).json()
+  await api.post(path, { ...before.statements.transfer, id: crypto.randomUUID() })
+  await draftsToPost(1)
+  const periods = "accounting/journals/periods"
+  const token = await seedSystemStepUpGrant(
+    { database: api.db },
+    api.person.accountId,
+    api.fixture.at,
+  )
+  const close = async (period: Record<string, string>) => {
+    const application = {
+      id: crypto.randomUUID(),
+      expected_revision: 0,
+      period,
+      status: "open",
+      pending: "close",
+      change: { type: "close_requested" },
+      reason: "Close period",
+    }
+    await api.post(periods, application, "journal_review@1")
+    const decision = {
+      ...application,
+      expected_revision: 1,
+      status: "closed",
+      pending: null,
+      change: {
+        type: "closed",
+        application_number: await api.approve(periods + "?id=" + application.id, review),
+      },
+    }
+    const key = crypto.randomUUID()
+    const closed = await api.call(
+      periods,
+      decision,
+      key,
+      undefined,
+      "journal_review@1",
+      undefined,
+      undefined,
+      { "x-system-step-up": token },
+    )
+    expect(closed.status, await closed.clone().text()).toBe(200)
+  }
+  for (let month = 1; month <= 12; month++) {
+    await close({ type: "month", month: "2026-" + String(month).padStart(2, "0") })
+  }
+  await close({ type: "year", starts_on: "2026-01-01", ends_on: "2026-12-31" })
+  expect(await (await api.call(reconciliation)).json()).toMatchObject({
+    reconciliation: {
+      status: "matched",
+      recorded_minor: 2000,
+      journal_minor: 2000,
+      difference_minor: 0,
+    },
+  })
+  const closedBooks = await (await api.call(year)).json()
+  expect(closedBooks).toMatchObject({
+    balanced: true,
+    statements: {
+      profit_and_loss: { revenue_minor: 4000, expenses_minor: 500000, profit_minor: -496000 },
+      balance_sheet: {
+        assets_minor: 504400,
+        liabilities_minor: 400,
+        equity_minor: 504000,
+        balanced: true,
+      },
+      transfer: null,
+    },
+    accounts: expect.arrayContaining([
+      expect.objectContaining({ code: "130", closing_minor: 1100 }),
+      expect.objectContaining({ code: "210", closing_minor: 0 }),
+    ]),
+  })
+  await receive("2027-01-10")
+  await draftsToPost(1)
+  expect(await (await api.call(receivables)).json()).toMatchObject({ data: [] })
+  expect(
+    await (await api.call(balances + "?from=2027-01-01&to=2027-01-31&statements=1")).json(),
+  ).toMatchObject({
+    balanced: true,
+    accounts: expect.arrayContaining([
+      expect.objectContaining({ code: "100", opening_minor: 503300, closing_minor: 504400 }),
+      expect.objectContaining({ code: "130", opening_minor: 1100, closing_minor: 0 }),
+    ]),
+    statements: { profit_and_loss: { profit_minor: 0 } },
+  })
+  expect(await (await api.call(year)).json()).toEqual(closedBooks)
 })

@@ -89,3 +89,26 @@ test("外の書類の ID は、前後の空白を除き、見た目で区別で�
     expect(() => of(id)).toThrow()
   }
 })
+
+test("金額と通貨を組で記録し、金額の無い書類は両方を空欄にする", () => {
+  const transaction = {
+    on: "2027-04-03",
+    currency: "JPY",
+    amount_minor: 0,
+    counterparty_name: "Seller",
+  }
+  const version = (changes: Partial<NonNullable<Fields["transaction"]>>) =>
+    new SignatureChangeValue({ ...completed, transaction: { ...transaction, ...changes } })
+  expect(version({}).transaction).toEqual(transaction)
+  expect(version({ currency: null, amount_minor: null }).transaction?.amount_minor).toBeNull()
+  for (const changes of [
+    { currency: null },
+    { currency: "jpy" },
+    { amount_minor: null },
+    { amount_minor: 1.1 },
+    { counterparty_name: "" },
+    { on: "2027-04-31" },
+  ]) {
+    expect(() => version(changes)).toThrow()
+  }
+})
