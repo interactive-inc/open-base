@@ -49,7 +49,7 @@ reviewed: 2026-12-19
 
 ## できること
 
-- 部門の試算表と計算書は `journal_trial_balance` または `GET /api/accounting/journals/trial-balances` で `organization_id` を指定する。期首残高も指定部門だけを数える。決算振替の提案は全社に限り、部門指定と `transfer_to` の併用は拒否する。
+- 部門の試算表と計算書は `get_trial_balance` または `GET /api/accounting/journals/trial-balances` で `organization_id` を指定する。期首残高も指定部門だけを数える。決算振替の提案は全社に限り、部門指定と `transfer_to` の併用は拒否する。
 - 同じ照会で `tax_groups=1` を指定すると計上日の範囲内で、借方と貸方、区分、軽減の有無、税率ごとに保存済みの税抜額、税額、税込額を合計する。下書きは含めない。逆仕訳は元の税額と貸借の側を使い、取消の計上日に差し引く。税額の記録のない行には税率を推測して当てない。
 - 勘定科目と補助科目を、導入先が決める番号、名称、区分（資産、負債、純資産、収益、費用）、有効期間付きの版として定義する。登録、変更、取消を版として足す。
 - 仕訳を下書きし、訂正し、承認を経て計上するか、下書きを取り消す。一つの仕訳は2行から1000行で、各行に借方か貸方、科目、補助科目、金額、消費税の区分と取引の日付を持ち、仕訳に日付、摘要、取引先の参照、元の記録、証憑を持つ。仕訳を読める人は、版が指す証憑を取り出せる。
@@ -59,13 +59,13 @@ reviewed: 2026-12-19
 - 月と年度を締め、締めを解除する。計上した仕訳の訂正は、元の仕訳を打ち消す取消の仕訳と、新しい仕訳で行う。
 - 仕訳を取引の日付、金額、取引先の範囲で、組み合わせて検索する。
 
-APIは `/api/accounting/journals/accounts`（勘定科目）、`/api/accounting/journals/entries`（仕訳）、`/api/accounting/journals/entries/:entry/revisions/:revision/evidence/:attachmentId`（証憑）、`/api/accounting/journals/periods`（締め）、`/api/accounting/journals/ledgers`（元帳と補助簿）、`/api/accounting/journals/trial-balances`（試算表）、MCPは `journal_account_records`、`journal_account_save`、`journal_entry_records`、`journal_entry_save`、`journal_ledger`、`journal_trial_balance`、`journal_period_records`、`journal_period_save` と、証憑を開くURLを示す `record_attachment_url` を使う。他のcontextからの下書きは `accounting/journal/interface/operations/journal-drafts` で受け、合成側が元の記録の版の追記と同じバッチに並べる。[[budgets|予算と実績]]には、勘定科目の最新の版と、読んだ後に科目が変われば保存のバッチを取り消す文を `interface/queries/read-journal-accounts` で、計上した明細の科目と月ごとの借方と貸方の合計、締めてある月、最後に計上した番号を `interface/queries/read-posted-account-totals` で一度に渡す。どちらも科目と月の一覧を一つのJSONの値で束縛し、下書きを含めない。
+APIは `/api/accounting/journals/accounts`（勘定科目）、`/api/accounting/journals/entries`（仕訳）、`/api/accounting/journals/entries/:entry/revisions/:revision/evidence/:attachmentId`（証憑）、`/api/accounting/journals/periods`（締め）、`/api/accounting/journals/ledgers`（元帳と補助簿）、`/api/accounting/journals/trial-balances`（試算表）、MCPは `list_journal_accounts`、`save_journal_account`、`list_journal_entries`、`save_journal_entry`、`get_account_ledger`、`get_trial_balance`、`list_accounting_periods`、`save_accounting_period` と、証憑を開くURLを示す `get_record_attachment_url` を使う。他のcontextからの下書きは `accounting/journal/interface/operations/journal-drafts` で受け、合成側が元の記録の版の追記と同じバッチに並べる。[[budgets|予算と実績]]には、勘定科目の最新の版と、読んだ後に科目が変われば保存のバッチを取り消す文を `interface/queries/read-journal-accounts` で、計上した明細の科目と月ごとの借方と貸方の合計、締めてある月、最後に計上した番号を `interface/queries/read-posted-account-totals` で一度に渡す。どちらも科目と月の一覧を一つのJSONの値で束縛し、下書きを含めない。
 
 計上、締め、締めの解除に使う承認の手続きを `JOURNAL_APPROVAL_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `journal_action`、`journal_record_id`、`journal_terms` と、数の `journal_record_revision` を必須の項目として置く。`journal_action` は `post`、`close`、`reopen` のどれか。設定が無ければ計上と締めの確定を受け付けない。下書きと申請中の締めの一覧は、申請に回す本文を `approval_payload` として返す。
 
 権限は、参照が `journal:read`、仕訳の記録と計上が `journal:write`、勘定科目の定義が `journal:chart`、締めと解除が `journal:close`。どの書き込みも `journal:read` と在籍を求める。消費税の区分を付けた仕訳には `tax` の機能と `tax:read`、取引先を付けた仕訳には `counterparty` の機能と `counterparty:read` も要る。
 
-計上を判断する人は、判断画面の「仕訳の明細を確認」、`journal_approval_lines`、または `GET /api/accounting/journals/entries/:entry/revisions/:revision/approval-lines?application_number=申請番号` で、下書きを記録した人が申請した版の貸借、科目と補助科目の番号、金額、行の摘要を読める。今の段階の候補、有効な委任を受けた人、判断済みの人に限り、`journal:read` は不要。申請の管理権限だけでは読めない。証憑を開くには `journal:read` が要る。申請の本文は要約のままなので、以前に出した申請もそのまま使える。閲覧は申請番号、記録と版、見た人を監査に残す（[[decisions/039-return-linked-files-through-their-record|039]]）。
+計上を判断する人は、判断画面の「仕訳の明細を確認」、`list_journal_approval_lines`、または `GET /api/accounting/journals/entries/:entry/revisions/:revision/approval-lines?application_number=申請番号` で、下書きを記録した人が申請した版の貸借、科目と補助科目の番号、金額、行の摘要を読める。今の段階の候補、有効な委任を受けた人、判断済みの人に限り、`journal:read` は不要。申請の管理権限だけでは読めない。証憑を開くには `journal:read` が要る。申請の本文は要約のままなので、以前に出した申請もそのまま使える。閲覧は申請番号、記録と版、見た人を監査に残す（[[decisions/039-return-linked-files-through-their-record|039]]）。
 
 ## 業務の規則
 
@@ -89,8 +89,8 @@ APIは `/api/accounting/journals/accounts`（勘定科目）、`/api/accounting/
 ## 部門別の実績と決算
 
 - 下書きには仕訳日現在の組織を `organization_id` で一つ指定できる。[[budgets|予算と実績]]では通常は完全に一致する仕訳を集計し、指定日の下位組織を含めることもできる。逆仕訳も同じ部門にする。
-- `journal_trial_balance` または `GET /api/accounting/journals/trial-balances` に `from`、`to`、`statements=1` を渡す。`statements.balance_sheet` は期末の貸借対照表、`profit_and_loss` は期間中の損益計算書。未振替の損益は `untransferred_profit_minor` で示す。資産と負債・純資産・未振替損益の合計を照合する。
-- 年度の最終月を締める前に、同じ照会に `transfer_to` で純資産の科目番号を渡す。月初から月末までの最長十二か月で、損益科目の期首残高がすべてゼロなら、収益と費用の期末残高を解消する `statements.transfer` が得られる。残高が無ければ `null`。案を確認し、新しい `id` を足して `journal_entry_save` で下書きを保存し、通常どおり申請して承認を受けて計上する。振替には `journal:close` も必要。
+- `get_trial_balance` または `GET /api/accounting/journals/trial-balances` に `from`、`to`、`statements=1` を渡す。`statements.balance_sheet` は期末の貸借対照表、`profit_and_loss` は期間中の損益計算書。未振替の損益は `untransferred_profit_minor` で示す。資産と負債・純資産・未振替損益の合計を照合する。
+- 年度の最終月を締める前に、同じ照会に `transfer_to` で純資産の科目番号を渡す。月初から月末までの最長十二か月で、損益科目の期首残高がすべてゼロなら、収益と費用の期末残高を解消する `statements.transfer` が得られる。残高が無ければ `null`。案を確認し、新しい `id` を足して `save_journal_entry` で下書きを保存し、通常どおり申請して承認を受けて計上する。振替には `journal:close` も必要。
 - 期末に使えない収益・費用科目に残高がある場合は `journal_transfer_source_invalid` で科目番号と期末日を示す。科目の有効期間や残高を確認する。純資産の行を含めて千行を超える場合は `journal_transfer_line_limit` で案を断る。どちらも `transfer_to` を外して `statements=1` で計算書を確認できる。
 - 下書きと計上時に明細を再計算する。期末までの計上番号が進んだ場合も古い案を断る。計上後に追加の仕訳が入ったら再度試算し、残額があれば追加の振替を計上してから月と年度を締める。振替は自動では行わない。
 - `fiscal_transfer` を持つ振替とその逆仕訳は貸借と試算表に含め、損益と予算実績からは除く。振替を手入力した過去の仕訳は識別できないため集計に含む。逆仕訳では元の `fiscal_transfer` を残す。計算書は管理用で、様式、会計方針、注記、申告は導入先で扱う。

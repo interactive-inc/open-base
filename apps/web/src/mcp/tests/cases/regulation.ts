@@ -27,14 +27,14 @@ const key = crypto.randomUUID()
 
 export const regulationCases: ToolCase[] = [
   {
-    tool: "regulation_records",
+    tool: "list_regulations",
     args: { kind: "overtime_agreement", expires_by: "2028-03-31" },
     method: "GET",
     path: "/governance/regulations",
     query: { kind: "overtime_agreement", expires_by: "2028-03-31" },
   },
   {
-    tool: "regulation_save",
+    tool: "save_regulation",
     args: { idempotency_key: key, record: regulation },
     method: "POST",
     path: "/governance/regulations",
@@ -42,20 +42,20 @@ export const regulationCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "regulation_effective",
+    tool: "list_effective_regulations",
     args: { on: "2027-05-01" },
     method: "GET",
     path: "/governance/regulations/effective",
     query: { on: "2027-05-01" },
   },
   {
-    tool: "regulation_events",
+    tool: "list_regulation_events",
     args: { id },
     method: "GET",
     path: `/governance/regulations/${id}/events`,
   },
   {
-    tool: "regulation_event_record",
+    tool: "record_regulation_event",
     args: { idempotency_key: key, id, record: notice },
     method: "POST",
     path: `/governance/regulations/${id}/events`,
@@ -63,14 +63,14 @@ export const regulationCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "regulation_acknowledgments",
+    tool: "list_regulation_acknowledgments",
     args: { id, coverage_revision: 2 },
     query: { coverage_revision: "2" },
     method: "GET",
     path: `/governance/regulations/${id}/acknowledgments`,
   },
   {
-    tool: "regulation_acknowledge",
+    tool: "acknowledge_regulation",
     args: { idempotency_key: key, id, record: { revision: 2 } },
     method: "POST",
     path: `/governance/regulations/${id}/acknowledgments`,

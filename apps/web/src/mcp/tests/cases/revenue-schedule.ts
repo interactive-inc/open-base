@@ -29,21 +29,21 @@ const range = { from: "2027-04", to: "2028-03", counterparty_id: schedule.counte
 
 export const revenueScheduleCases: ToolCase[] = [
   {
-    tool: "revenue_schedule_records",
+    tool: "list_revenue_schedules",
     args: query,
     method: "GET",
     path: "/accounting/revenue-schedules",
     query,
   },
   {
-    tool: "revenue_schedule_totals",
+    tool: "get_revenue_schedule_totals",
     args: range,
     method: "GET",
     path: "/accounting/revenue-schedules/totals",
     query: range,
   },
   {
-    tool: "revenue_schedule_save",
+    tool: "save_revenue_schedule",
     args: { idempotency_key: key, record: schedule },
     method: "POST",
     path: "/accounting/revenue-schedules",

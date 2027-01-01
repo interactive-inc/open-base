@@ -44,7 +44,7 @@ reviewed: 2026-12-25
 - 期間の件数を、担当ごとに数える。誰が何件電話し、何件つながったかを比べられる。
 - 誤って記録した活動を消す。
 
-APIは `/api/commerce/activities` と `DELETE /api/commerce/activities/:activity`（`expected_revision` に読んだ番号）、MCPは `activity_records`、`activity_save`、`activity_delete` を使う。件数は、記録ごとが `GET /api/commerce/activities/summaries` と `activity_summary`、期間が `GET /api/commerce/activities/counts` と `activity_counts`。
+APIは `/api/commerce/activities` と `DELETE /api/commerce/activities/:activity`（`expected_revision` に読んだ番号）、MCPは `list_sales_activities`、`save_sales_activity`、`delete_sales_activity` を使う。件数は、記録ごとが `GET /api/commerce/activities/summaries` と `summarize_sales_activities`、期間が `GET /api/commerce/activities/counts` と `count_sales_activities`。
 
 一覧は、指す記録を `reference=person:<ID>` の形で受け、繰り返すとどれか一つでも指す活動を選ぶ。本文（`notes`）は先頭の500字（`notes_excerpt`）と続きがあるか（`has_more_notes`）を返し、`id` を指定すると全てを返す。
 

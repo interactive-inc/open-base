@@ -13,7 +13,7 @@ const workSlug = z
 
 export function registerRoutineTools(server: McpServer) {
   server.tool(
-    "routine_record",
+    "record_work_run",
     "Report a work execution through the current account. Mark AI assistance and the trigger as reported facts. Reuse the same execution ID for retries.",
     { execution: executionInput },
     async ({ execution }) => ({
@@ -31,7 +31,7 @@ export function registerRoutineTools(server: McpServer) {
     }),
   )
   server.tool(
-    "routine_definitions",
+    "list_work_definitions",
     "List registered work definitions and assigned agents.",
     definitionQuery.shape,
     async (query) => ({
@@ -44,7 +44,7 @@ export function registerRoutineTools(server: McpServer) {
     }),
   )
   server.tool(
-    "routine_save_definition",
+    "save_work_definition",
     "Register, revise, or retire a work definition at the user's request. Use expected revision 0 for registration.",
     { definition: definitionInput },
     async ({ definition }) => ({
@@ -59,7 +59,7 @@ export function registerRoutineTools(server: McpServer) {
     }),
   )
   server.tool(
-    "routine_runs",
+    "list_work_runs",
     "List reported agent executions by work slug, agent, tag, time, or reference.",
     executionQuery.shape,
     async (query) => ({
@@ -72,7 +72,7 @@ export function registerRoutineTools(server: McpServer) {
     }),
   )
   server.registerTool(
-    "routine_delete_definition",
+    "delete_work_definition",
     {
       description:
         "Delete a work definition with all its revisions. A definition with recorded runs is refused unless with_runs is true, which deletes its runs too; otherwise retire it. Requires explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again.",
@@ -98,7 +98,7 @@ export function registerRoutineTools(server: McpServer) {
     }),
   )
   server.registerTool(
-    "routine_replace_definition",
+    "replace_work_definition",
     {
       description:
         "Replace one work definition with another and delete the replaced one. Every run of slug moves to the latest revision of target_slug, keeping the reported slug and revision in each run, and then slug is deleted with all its revisions. Refused when both are the same, or the target is missing or retired. Requires explicit user intent. Pass the revisions from a fresh read as expected_revision and target_expected_revision; after a 409 read again.",
@@ -125,10 +125,10 @@ export function registerRoutineTools(server: McpServer) {
     }),
   )
   server.registerTool(
-    "routine_delete_run",
+    "delete_work_run",
     {
       description:
-        "Delete one reported execution, whoever reported it, identified by its ID and reporter_account_id from routine_runs. A run that a later run corrects is refused; delete the correction first. Requires explicit user intent.",
+        "Delete one reported execution, whoever reported it, identified by its ID and reporter_account_id from list_work_runs. A run that a later run corrects is refused; delete the correction first. Requires explicit user intent.",
       inputSchema: { run_id: z.uuid().lowercase(), reporter_account_id: z.uuid().lowercase() },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
     },

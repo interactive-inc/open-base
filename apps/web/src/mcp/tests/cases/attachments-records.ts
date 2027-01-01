@@ -18,27 +18,27 @@ const erasure = {
 
 export const attachmentCases: ReadonlyArray<ToolCase> = [
   {
-    tool: "attachments_download",
+    tool: "download_attachment",
     args: { attachment_id: "attachment-1" },
     method: "GET",
     path: "/system/attachments/attachment-1",
     download: true,
   },
   {
-    tool: "attachments_purge_unlinked",
+    tool: "purge_unlinked_attachments",
     args: {},
     method: "POST",
     path: "/system/attachments/purge-unlinked",
   },
   {
-    tool: "attachment_preservations_list",
+    tool: "list_attachment_preservations",
     args: { attachment_id: "attachment-1", limit: 10 },
     method: "GET",
     path: "/system/attachments/attachment-1/preservations",
     query: { limit: "10" },
   },
   {
-    tool: "attachment_preservations_create",
+    tool: "create_attachment_preservation",
     args: { attachment_id: "attachment-1", preservation, step_up_token: stepUp },
     method: "POST",
     path: "/system/attachments/attachment-1/preservations",
@@ -46,7 +46,7 @@ export const attachmentCases: ReadonlyArray<ToolCase> = [
     body: preservation,
   },
   {
-    tool: "attachment_preservations_release",
+    tool: "release_attachment_preservation",
     args: {
       attachment_id: "attachment-1",
       preservation_id: ids.b,
@@ -62,14 +62,14 @@ export const attachmentCases: ReadonlyArray<ToolCase> = [
 
 export const recordCases: ReadonlyArray<ToolCase> = [
   {
-    tool: "personal_data_erasure_requests_create",
+    tool: "request_personal_data_erasure",
     args: erasure,
     method: "POST",
     path: "/company/personal-data-erasure-requests",
     body: erasure,
   },
   {
-    tool: "personal_data_erasure_execute",
+    tool: "execute_personal_data_erasure",
     args: { application_id: "12" },
     rejectedArgs: [{ application_id: "1e2" }],
     method: "POST",

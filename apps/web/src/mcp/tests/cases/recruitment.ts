@@ -51,35 +51,40 @@ const erasure = { candidate_id: application.candidate_id, basis: "retention_expi
 
 export const recruitmentCases: ToolCase[] = [
   {
-    tool: "recruitment_application_records",
+    tool: "list_job_applications",
     args: { disclosure_candidate_id: application.candidate_id, limit: 25 },
     method: "GET",
     path: "/talent/recruitments/applications",
     query: { disclosure_candidate_id: application.candidate_id, limit: "25" },
   },
   {
-    tool: "recruitment_erasure_records",
+    tool: "list_candidate_erasure_deadlines",
     args: { due_by: "2026-12-31" },
     method: "GET",
     path: "/talent/recruitments/erasures",
     query: { due_by: "2026-12-31" },
   },
 ]
-for (const [name, path, record] of [
-  ["recruitment_posting", "/talent/recruitments/postings", posting],
-  ["recruitment_application", "/talent/recruitments/applications", application],
+for (const [listTool, saveTool, path, record] of [
+  ["list_job_postings", "save_job_posting", "/talent/recruitments/postings", posting],
+  [
+    "list_job_applications",
+    "save_job_application",
+    "/talent/recruitments/applications",
+    application,
+  ],
 ] as const) {
   const key = crypto.randomUUID()
   recruitmentCases.push(
     {
-      tool: name + "_records",
+      tool: listTool,
       args: { id: record.id },
       method: "GET",
       path,
       query: { id: record.id },
     },
     {
-      tool: name + "_save",
+      tool: saveTool,
       args: { idempotency_key: key, record },
       method: "POST",
       path,
@@ -90,7 +95,7 @@ for (const [name, path, record] of [
 }
 const key = crypto.randomUUID()
 recruitmentCases.push({
-  tool: "recruitment_erasure_execute",
+  tool: "erase_candidate",
   args: { idempotency_key: key, record: erasure },
   method: "POST",
   path: "/talent/recruitments/erasures",

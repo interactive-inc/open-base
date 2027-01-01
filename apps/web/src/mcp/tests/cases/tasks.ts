@@ -7,29 +7,29 @@ const reviewed = { ...command, resultId: ids.c, resultDigest: ids.digest }
 
 export const workItemCases: ReadonlyArray<ToolCase> = [
   {
-    tool: "tasks_list",
+    tool: "list_work_items",
     args: { limit: 10 },
     method: "GET",
     path: "/work/tasks",
     query: { limit: "10" },
   },
-  { tool: "tasks_show", args: { id: ids.a }, method: "GET", path: item },
+  { tool: "get_work_item", args: { id: ids.a }, method: "GET", path: item },
   {
-    tool: "tasks_history",
+    tool: "get_work_item_history",
     args: { id: ids.a, after: 1 },
     method: "GET",
     path: `${item}/history`,
     query: { after: "1" },
   },
   {
-    tool: "tasks_evidence",
+    tool: "download_work_item_evidence",
     args: { id: ids.a, attachment_id: "attachment-1" },
     method: "GET",
     path: `${item}/evidence/attachment-1`,
     download: true,
   },
   {
-    tool: "tasks_create",
+    tool: "create_work_item",
     args: {
       id: ids.a,
       commandId: ids.b,
@@ -58,21 +58,21 @@ export const workItemCases: ReadonlyArray<ToolCase> = [
     },
   },
   {
-    tool: "tasks_accept",
+    tool: "accept_work_item",
     args: { id: ids.a, ...command },
     method: "POST",
     path: `${item}/accept`,
     body: command,
   },
   {
-    tool: "tasks_submit_result",
+    tool: "submit_work_item",
     args: { id: ids.a, ...command, result: { summary: "Done", evidence: [] } },
     method: "POST",
     path: `${item}/results`,
     body: { ...command, result: { summary: "Done", evidence: [] } },
   },
   {
-    tool: "tasks_approve",
+    tool: "approve_work_item",
     args: { id: ids.a, ...reviewed, step_up_token: stepUp },
     method: "POST",
     path: `${item}/approve`,
@@ -80,7 +80,7 @@ export const workItemCases: ReadonlyArray<ToolCase> = [
     body: reviewed,
   },
   {
-    tool: "tasks_return",
+    tool: "return_work_item",
     args: { id: ids.a, ...reviewed, step_up_token: stepUp },
     method: "POST",
     path: `${item}/return`,
@@ -88,7 +88,7 @@ export const workItemCases: ReadonlyArray<ToolCase> = [
     body: reviewed,
   },
   {
-    tool: "tasks_request_handover",
+    tool: "request_work_item_handover",
     args: { id: ids.a, ...command, toAccountId: ids.d, step_up_token: stepUp },
     method: "POST",
     path: `${item}/handovers`,
@@ -96,7 +96,7 @@ export const workItemCases: ReadonlyArray<ToolCase> = [
     body: { ...command, toAccountId: ids.d },
   },
   {
-    tool: "tasks_accept_handover",
+    tool: "accept_work_item_handover",
     args: { id: ids.a, ...command, handoverId: ids.c, step_up_token: stepUp },
     method: "POST",
     path: `${item}/handovers/accept`,
@@ -104,7 +104,7 @@ export const workItemCases: ReadonlyArray<ToolCase> = [
     body: { ...command, handoverId: ids.c },
   },
   {
-    tool: "tasks_decline_handover",
+    tool: "decline_work_item_handover",
     args: { id: ids.a, ...command, handoverId: ids.c, step_up_token: stepUp },
     method: "POST",
     path: `${item}/handovers/decline`,
@@ -112,7 +112,7 @@ export const workItemCases: ReadonlyArray<ToolCase> = [
     body: { ...command, handoverId: ids.c },
   },
   {
-    tool: "tasks_cancel",
+    tool: "cancel_work_item",
     args: { id: ids.a, ...command, step_up_token: stepUp },
     method: "POST",
     path: `${item}/cancel`,
@@ -120,7 +120,7 @@ export const workItemCases: ReadonlyArray<ToolCase> = [
     body: command,
   },
   {
-    tool: "tasks_delete",
+    tool: "delete_work_item",
     args: { id: ids.a, expected_revision: 3 },
     method: "DELETE",
     path: item,

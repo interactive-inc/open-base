@@ -47,7 +47,7 @@ reviewed: 2026-12-20
 ## 使い方
 
 - APIは `/api/commerce/inventory` の下の `items`、`locations`、`movements`、`stocktakes`、`on-hand`、`valuation`。品目と置き場は `DELETE` で消せる。
-- MCPは `inventory_` で始まるツール。
+- MCPでは `list_inventory_items` で品目を選び、`record_inventory_movement` で入出庫を記録する。指定日の数量は `get_inventory_on_hand`、評価額は `get_inventory_valuation` で読む。
 - 品目の版を足す人は商品を、購買を指す入庫を記録する人は購買を、受注を指す出庫を記録する人は受注を読む権限を持つ。相手の機能が無効か、権限が無ければ403で断る。
 - 品目の版は商品の版が物品として台帳にあること、入庫は購買が受領の後であること、出庫は受注が確定して取り消していないことを、保存の前に確かめる。
 

@@ -70,7 +70,7 @@ reviewed: 2026-12-19
 
 `RECORD_OPERATION_AUTHORITY=true` のとき、操作の入口で許可または拒否の記録を残す際に、その時の技術権限と対象別の付与を同じ行に保存する。委任や自律の制限に一致した場合は、許可の有効期限と照合用のハッシュを残す。セッションの識別子や資格の秘密を保存しない。記録が増えるため初期状態では無効にする。
 
-全件を開示できる監査担当者が `system_operation_controls_list` または `GET /api/system/operation-controls` に `purpose`、`request_id`、`check_permission` を指定すると、当時の権限での判定を `permissionAtEntry` に返す。`resource_type` と `resource_id` を組にして指定すれば、その対象だけを調べる。省くとどこかでその権限が使えたかを調べる。全社権限の証明には使わない。全権限の一覧は返さず、調査も監査する。
+全件を開示できる監査担当者が `list_operation_controls` または `GET /api/system/operation-controls` に `purpose`、`request_id`、`check_permission` を指定すると、当時の権限での判定を `permissionAtEntry` に返す。`resource_type` と `resource_id` を組にして指定すれば、その対象だけを調べる。省くとどこかでその権限が使えたかを調べる。全社権限の証明には使わない。全権限の一覧は返さず、調査も監査する。
 
 保存前の操作や記録のない場合は `null` を返す。現在の権限で過去の値を埋めない。業務ごとの項目の開示や所属、承認の成立は、当該業務の記録と版を確認する。これらの事実を技術権限だけから再現することは対象外。
 

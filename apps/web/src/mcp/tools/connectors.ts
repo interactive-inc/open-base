@@ -10,7 +10,7 @@ import { stepUpToken } from "@/mcp/lib/step-up-token"
 /** 外部接続の定義を扱う。secretは扱わない。 */
 export function registerConnectorTools(server: McpServer) {
   registerApiTool(server, {
-    name: "connectors_list",
+    name: "list_connectors",
     description:
       "List connector definitions. Secrets are never stored here. Requires integration:read.",
     annotations: toolAnnotations.readOnly,
@@ -18,7 +18,7 @@ export function registerConnectorTools(server: McpServer) {
     request: () => ({ path: "/system/connectors" }),
   })
   registerApiTool(server, {
-    name: "connectors_create",
+    name: "create_connector",
     description: `Define a connector without secrets. Requires integration:write. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -37,7 +37,7 @@ export function registerConnectorTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "connectors_update",
+    name: "update_connector",
     description: `Rename, disable or re-enable a connector at the revision you read. Requires integration:write. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.write,
     input: {

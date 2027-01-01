@@ -44,9 +44,9 @@ reviewed: 2026-12-26
 - キャンペーンごとに、名簿の人数、進み具合ごとの人数、反応のあった人数を数える。下のキャンペーンの分も含める。
 - キャンペーンから生まれた[[sales-pipeline|商談]]の数と見込みの金額の合計を、進行中、受注、失注に分けて数える。どの声掛けが売上につながったかを比べるときに使う。
 
-キャンペーンのAPIは `GET`・`POST /api/marketing/campaigns` と `DELETE /api/marketing/campaigns/:campaign`（`expected_revision` に読んだ最新の版）、MCPは `campaign_records`、`campaign_save`、`campaign_delete` を使う。
+キャンペーンのAPIは `GET`・`POST /api/marketing/campaigns` と `DELETE /api/marketing/campaigns/:campaign`（`expected_revision` に読んだ最新の版）、MCPは `list_campaigns`、`save_campaign`、`delete_campaign` を使う。
 
-名簿のAPIは、読むのが `GET /api/marketing/campaigns/members`、足すのが `POST /api/marketing/campaigns/members/additions`、一人を直すのが `POST /api/marketing/campaigns/members`、外すのが `DELETE /api/marketing/campaigns/:campaign/members/:type/:record`、人数と商談の数が `GET /api/marketing/campaigns/summaries`（`campaign_id` を100件まで繰り返せる）。MCPは `campaign_member_records`、`campaign_member_add`、`campaign_member_save`、`campaign_member_delete`、`campaign_summary` を使う。
+名簿のAPIは、読むのが `GET /api/marketing/campaigns/members`、足すのが `POST /api/marketing/campaigns/members/additions`、一人を直すのが `POST /api/marketing/campaigns/members`、外すのが `DELETE /api/marketing/campaigns/:campaign/members/:type/:record`、人数と商談の数が `GET /api/marketing/campaigns/summaries`（`campaign_id` を100件まで繰り返せる）。MCPは `list_campaign_members`、`add_campaign_members`、`save_campaign_member`、`remove_campaign_member`、`get_campaign_summary` を使う。
 
 ## 業務の規則
 

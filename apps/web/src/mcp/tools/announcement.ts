@@ -14,7 +14,7 @@ const path = (id: string, resource: "acknowledgments" | "reminders") =>
 /** 社内告知。対象者は掲載した日の在籍と所属で決まり、このツールは対象者を書き換えない。 */
 export function registerAnnouncementTools(server: McpServer) {
   server.tool(
-    "announcement_records",
+    "list_announcements",
     "List company announcements. Without manage permission only the latest version of announcements you are addressed in and that are on display today are returned, without the audience or recipients. Set pending to list only those still waiting for your acknowledgment. Managers see every announcement with the recipient count and can set history with an ID to read every version.",
     {
       id: z.uuid().lowercase().optional(),
@@ -28,8 +28,8 @@ export function registerAnnouncementTools(server: McpServer) {
     async (query) => jsonResult(await apiRequest("/knowledge/announcements", { query })),
   )
   server.tool(
-    "announcement_save",
-    "Use position_titles within an organization_units audience to limit recipients to matching primary position titles in those units. If acknowledgment is required, optionally set reminder_policy.max_count (zero disables reminders), min_interval_minutes, or both, fixed at publication for each content revision. Draft, revise, publish, amend or withdraw a company announcement only with explicit user intent. Publishing starts the display today, fixes the recipients from today's active employees and primary organization units, and notifies them. After publishing only the title, body and end date can be amended; changing the title or body asks recipients to acknowledge again and notifies those who already did. Withdrawing is final; to remove an announcement entirely use announcement_delete. The reason is optional. Retry with the same body and key.",
+    "save_announcement",
+    "Use position_titles within an organization_units audience to limit recipients to matching primary position titles in those units. If acknowledgment is required, optionally set reminder_policy.max_count (zero disables reminders), min_interval_minutes, or both, fixed at publication for each content revision. Draft, revise, publish, amend or withdraw a company announcement only with explicit user intent. Publishing starts the display today, fixes the recipients from today's active employees and primary organization units, and notifies them. After publishing only the title, body and end date can be amended; changing the title or body asks recipients to acknowledge again and notifies those who already did. Withdrawing is final; to remove an announcement entirely use delete_announcement. The reason is optional. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: announcementInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -42,14 +42,14 @@ export function registerAnnouncementTools(server: McpServer) {
       ),
   )
   server.tool(
-    "announcement_acknowledgments",
+    "list_announcement_acknowledgments",
     "Show, for managers, which recipients acknowledged the latest content version of an announcement, which versions each person acknowledged, and the reminders already sent.",
     { id: z.uuid().lowercase() },
     toolAnnotations.readOnly,
     async ({ id }) => jsonResult(await apiRequest(path(id, "acknowledgments"))),
   )
   server.tool(
-    "announcement_acknowledge",
+    "acknowledge_announcement",
     "Record that you read the given content version of an announcement you are addressed in, only with explicit user intent that you have read it. Only the latest content version of an announcement on display can be acknowledged. Retry with the same body and key.",
     {
       idempotency_key: z.uuid().lowercase(),
@@ -67,7 +67,7 @@ export function registerAnnouncementTools(server: McpServer) {
       ),
   )
   server.tool(
-    "announcement_remind",
+    "remind_announcement_recipients",
     "Notify recipients who have not acknowledged the latest content version of an announcement on display, only with explicit user intent. A published reminder policy limits repeat sends across all managers for the same content version. Give the content version and, optionally, the reason. Retry with the same body and key; a retry never sends twice.",
     {
       idempotency_key: z.uuid().lowercase(),
@@ -85,7 +85,7 @@ export function registerAnnouncementTools(server: McpServer) {
       ),
   )
   server.tool(
-    "announcement_delete",
+    "delete_announcement",
     "Delete a company announcement with all its versions, its acknowledgments and its reminder records, only with explicit user intent. Drafts, announcements on display and withdrawn ones can be deleted. Notifications already delivered stay with their recipients. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,

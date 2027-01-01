@@ -25,168 +25,272 @@ import { counterpartyInputSchema } from "@/api/http/external/counterparty-input"
 import { offeringInputSchema } from "@/api/http/catalog/offering-input"
 import { priceListInputSchema } from "@/api/http/catalog/price-list-input"
 
-/** 全ての版ごと消せる台帳と、消せる人と記録。 */
-const deletable: Partial<Record<string, string>> = {
-  recognition:
-    "Delete a peer recognition you sent, including a cancelled one, with all its versions. Its points return to the month's allowance. Records of other people are not found.",
-  development:
-    "Delete one of your own skill, qualification or training records with all its versions, including a withdrawn one. Records of other people are not found.",
-  booking:
-    "Delete a facility reservation, whoever made it, with all its versions, including a cancelled, started or past one.",
-  equipment:
-    "Delete an equipment unit or facility with all its versions, including loan, return, repair and retirement history. A facility that any reservation still refers to, or a unit or facility that has a file on it, is refused: delete those reservations and unlink those files first. Its tag can then be reused.",
-  offering:
-    "Delete a product or service with all its versions. One that any inventory item, quotation, order or client project still refers to, in any version, is refused.",
-  price_list:
-    "Delete a price list with all its versions. One that a price of any offering or any quotation still refers to, in any version, is refused; set it inactive instead.",
-  meeting:
-    "Delete a one-on-one meeting you created with all its versions, including a cancelled one. The other participant cannot delete it, and records of other people are not found.",
-  survey:
-    "Delete a survey you created with all its versions, including a closed or cancelled one. Every response to it is deleted with it. Records of other people are not found.",
-  survey_response:
-    "Delete your own survey response with all its versions, including a withdrawn one. Records of other people are not found.",
-  document:
-    "Delete a document you own with all its versions, including a withdrawn one. Decision records are never deleted, and a document that another document cites as a source is refused until the citing document drops it or is deleted. The deletion is kept in the audit log.",
-  opportunity:
-    "Delete an opportunity with all its versions, including a won, lost or cancelled one. One that any activity, quotation, order or sales target snapshot still refers to, in any version, that the latest version of an inquiry points at, or that has a file on it, is refused; set its status to cancelled instead.",
-  counterparty:
-    "Delete a counterparty with all its versions. One that any opportunity, quotation, order, contract, purchase, invoice, payment, billing plan, revenue schedule, payment request, expense, journal entry, tax profile, client project, license, inquiry, bank account, credit limit or extension field still refers to, in any version, is refused; set it inactive instead. Its subject can then be used by another counterparty. The deletion is kept in the audit log.",
-}
-
-/** 名前が機能のキーと違う台帳と、その機能。 */
-const featureOf: Partial<Record<string, string>> = {
-  survey_response: "survey",
-  price_list: "offering",
-}
+/** 台帳ごとに公開名、必要な機能、送信先を一緒に定義する。削除の案内は削除できる台帳だけが持つ。 */
+const catalogs = [
+  {
+    catalog: "opportunity",
+    feature: "opportunity",
+    path: "/commerce/opportunities",
+    schema: opportunityInputSchema,
+    list: "list_opportunities",
+    save: "save_opportunity",
+    description:
+      "sales opportunities. For an open opportunity, partial_won_yen counts the already won part of amount_yen. Omit to keep it, clear with null before closing. Find opportunities (search by name, or by the ID of the customer or of a stakeholder), from the first sign of interest to a won or lost deal. Someone you have not confirmed yet belongs in save_lead. stage_id is one of the company's own stages from list_opportunity_stages; a deal may start in any active stage and move forward, skip, move back, be won, be lost or be reopened by changing it. close_on is the expected closing date while open and the actual date once won or lost. A won stage needs a customer and close_on. loss_reason is optional and only for a lost stage. A customer cannot be replaced once set. amount_yen is the amount in whole yen, or null while unknown: sales targets weight it by the stage probability while the deal is open and count all of it once won, so correct it when the won amount differs. owner_employee_id and organization_unit_id are the employee and department of your company in charge; a new one must be active today. stakeholders are the external people involved in the deal, the main contact first, each registered beforehand and listed once with an optional role. Always send all three: null, null and an empty list when there are none. lead_id and campaign_id say which lead the deal came from and which campaign brought it: leave them out to keep the current ones, or send null to clear them. opened_on is the day the deal started, never after today, and description is free text about it: omit either to keep it, or send null to clear it. status cancelled takes out a deal recorded by mistake without losing its versions: it leaves the default list, the forecast, the target results and the campaign counts, and no new quotation, activity, inquiry or signature may point at it. Omit status to keep it, and send active to bring the deal back. A deal that was really lost belongs in a lost stage instead",
+    deletion: {
+      name: "delete_opportunity",
+      description:
+        "Delete an opportunity with all its versions, including a won, lost or cancelled one. One that any activity, quotation, order or sales target snapshot still refers to, in any version, that the latest version of an inquiry points at, or that has a file on it, is refused; set its status to cancelled instead.",
+    },
+  },
+  {
+    catalog: "quotation",
+    feature: "quotation",
+    path: "/commerce/quotations",
+    schema: quotationInputSchema,
+    list: "list_quotations",
+    save: "save_quotation",
+    description:
+      "sales quotations with versioned items. Start in draft. Submit the identical terms for review or withdraw them. This tool cannot approve a quote. Leave out an optional term that does not apply. number is the number your company gives the quotation: no two quotations share one, a later draft may add it, and it never changes once set. recipient_person_id is the external person the quotation is addressed to. A line may name the plan_id of its offering and copy the price in force today as list_unit_minor, so that a reviewer can compare it with the offered unit_minor; it is refused when it differs. price_list_id says which of the price lists those prices come from; without it they are the standard prices. discount_reason tells the reviewer why the price was lowered. issued_on is the date written on the quotation, never after valid_through; it may be in the future. term_months is the length in months of the contract being quoted. Both are part of the terms sent for review.",
+  },
+  {
+    catalog: "order",
+    feature: "order",
+    path: "/commerce/orders",
+    schema: orderInputSchema,
+    list: "list_orders",
+    save: "save_order",
+    description:
+      "sales orders backed by an approved quotation and a customer confirmation reference. Confirm or cancel an order without modifying its accepted terms. application_number is the approved application of the quotation. Send null only when your company takes orders at list price without an approval: no line may be discounted or offered below its list_unit_minor, and every line must carry one; otherwise it is refused.",
+  },
+  {
+    catalog: "contract",
+    feature: "contract",
+    path: "/commerce/contracts",
+    schema: contractInputSchema,
+    list: "list_contracts",
+    save: "save_contract",
+    description:
+      "contracts with counterparties. Each change is a new version: draft it while it is still being agreed, conclude once, then amend, renew, correct, terminate or void. Drafting is optional; a contract already signed starts concluded. A draft has concluded_on null, may be redrafted freely except for the counterparty, and is refused by purchases, invoices and licenses. Concluding needs concluded_on. If approval is configured, request prepare_approval=true to preview approval_payload without saving. Submit its exact fields for review, then send the same contract with application_number and omit prepare_approval. terms may be null in any version when an attached original has the wording; a version with neither is refused. Renewals are never created automatically. owner_employee_id is the employee in charge, to be told when a renewal or end decision is near; always send it, null when nobody is, and any version may change it. A new one must be active today. counterparty_person_id is the external person in charge on the other side: omit it to keep the current one, or send null to clear it. Attach originals you uploaded as unused attachments: every version keeps the earlier ones and appends new ones. A correction may change only one of the two people in charge, or only append originals. get_record_attachment_url gives the URL that saves an original.",
+  },
+  {
+    catalog: "purchase",
+    feature: "purchase",
+    path: "/commerce/purchases",
+    schema: purchaseInputSchema,
+    list: "list_purchases",
+    save: "save_purchase",
+    description:
+      "purchases and outsourcing orders with suppliers. Request first, then submit the listed approval_payload as an application request; this tool cannot approve. Order only with the approved application number, or with null when your company takes orders under a contract without an approval and the total is within the fixed or recurring amount agreed in the active supplier contract the request names; otherwise null is refused. For split deliveries set receipts[].quantities in order line order. Inspect each delivery before recording the next. Then record receipts, inspections, price negotiations, payment facts, amendments and corrections as new versions. For split payments, append one dated item to payment.parts on each paid change. Set payment.amount_minor to the cumulative amount, and paid_on and method to the latest item. The purchase stays due until the full total is recorded. Payment due dates within the legal limit; promissory notes are not accepted. recipient_person_id is the external person the order is addressed to: leave it out when there is none, send the same one in every later version, and change it only while revising the request or correcting a record. This tool never pays.",
+  },
+  {
+    catalog: "recognition",
+    feature: "recognition",
+    path: "/talent/recognition",
+    schema: recognitionInputSchema,
+    list: "list_peer_recognitions",
+    save: "save_peer_recognition",
+    description:
+      "peer recognition points. Give up to 100 points per UTC month to other active employees. Only sender and recipient see messages. Sender may cancel.",
+    deletion: {
+      name: "delete_peer_recognition",
+      description:
+        "Delete a peer recognition you sent, including a cancelled one, with all its versions. Its points return to the month's allowance. Records of other people are not found.",
+    },
+  },
+  {
+    catalog: "booking",
+    feature: "booking",
+    path: "/asset/bookings",
+    schema: bookingInputSchema,
+    list: "list_facility_bookings",
+    save: "save_facility_booking",
+    description:
+      "facility reservations in UTC. Book a future interval for yourself, then change, cancel or re-reserve your own reservation, even after it started. The reason is optional",
+    deletion: {
+      name: "delete_facility_booking",
+      description:
+        "Delete a facility reservation, whoever made it, with all its versions, including a cancelled, started or past one.",
+    },
+  },
+  {
+    catalog: "equipment",
+    feature: "equipment",
+    path: "/asset/equipment",
+    schema: assetInputSchema,
+    list: "list_equipment",
+    save: "save_equipment",
+    description:
+      "equipment and facilities. Register available units, record stock checks, loans, returns and retirement. location is null when the place is not fixed or not known. A loan names the borrower in holder_id and the day to return it in due_on, today or later, or null when nobody set a day, as for a computer used for as long as the person works here. For a stock check use action inspect and send inspection: on is the day the unit was checked (never after today), result is present, damaged, or missing when it was not there, and note is a note or null. Omit inspection for every other action. Records show the inspection that was recorded last, or null, and a check does not change the status. The reason is optional",
+    deletion: {
+      name: "delete_equipment",
+      description:
+        "Delete an equipment unit or facility with all its versions, including loan, return, repair and retirement history. A facility that any reservation still refers to, or a unit or facility that has a file on it, is refused: delete those reservations and unlink those files first. Its tag can then be reused.",
+    },
+  },
+  {
+    catalog: "shift",
+    feature: "shift",
+    path: "/attendance/shifts",
+    schema: shiftInputSchema,
+    list: "list_shifts",
+    save: "save_shift",
+    description:
+      "your shifts with server clock punches, breaks and exact corrections. Close or correct using a separately approved request.",
+  },
+  {
+    catalog: "schedule",
+    feature: "schedule",
+    path: "/attendance/schedules",
+    schema: scheduleInputSchema,
+    list: "list_work_schedules",
+    save: "save_work_schedule",
+    description:
+      "your planned shifts and overtime requests. Approval never replaces actual punches.",
+  },
+  {
+    catalog: "leave",
+    feature: "leave",
+    path: "/attendance/leave",
+    schema: leaveInputSchema,
+    list: "list_leave_records",
+    save: "save_leave_record",
+    description:
+      "your leave notices, rescheduling, actual use and cancellation. For take or correct, deduction can identify one leave grant and its latest revision, unit and amount. Repeat it on a correction. Cancellation releases the amount. Other records do not affect a grant.",
+  },
+  {
+    catalog: "document",
+    feature: "document",
+    path: "/knowledge/documents",
+    schema: documentInputSchema,
+    list: "list_company_documents",
+    save: "save_company_document",
+    description:
+      "company documents, minutes, decisions and sourced notes. Draft before publishing. Filter by verification or source_id. Source permissions apply to derived notes. Verification concerns accuracy only. The reason is optional except for decision records. A withdrawn document other than a decision record can be drafted again by its owner; a decision record stays a decision and its withdrawal is final.",
+    deletion: {
+      name: "delete_company_document",
+      description:
+        "Delete a document you own with all its versions, including a withdrawn one. Decision records are never deleted, and a document that another document cites as a source is refused until the citing document drops it or is deleted. The deletion is kept in the audit log.",
+    },
+  },
+  {
+    catalog: "development",
+    feature: "development",
+    path: "/talent/development",
+    schema: developmentInputSchema,
+    list: "list_skill_development_records",
+    save: "save_skill_development_record",
+    description:
+      "your skills, qualifications and training history. Evidence does not grant authority.",
+    deletion: {
+      name: "delete_skill_development_record",
+      description:
+        "Delete one of your own skill, qualification or training records with all its versions, including a withdrawn one. Records of other people are not found.",
+    },
+  },
+  {
+    catalog: "meeting",
+    feature: "meeting",
+    path: "/talent/meetings",
+    schema: meetingInputSchema,
+    list: "list_one_on_one_meetings",
+    save: "save_one_on_one_meeting",
+    description:
+      "one-on-one meetings. All notes are shared with the other participant. Only the creator can change it. The reason is optional.",
+    deletion: {
+      name: "delete_one_on_one_meeting",
+      description:
+        "Delete a one-on-one meeting you created with all its versions, including a cancelled one. The other participant cannot delete it, and records of other people are not found.",
+    },
+  },
+  {
+    catalog: "survey",
+    feature: "survey",
+    path: "/talent/surveys",
+    schema: surveyInputSchema,
+    list: "list_surveys",
+    save: "save_survey",
+    description:
+      "named employee surveys. Only the author can change or close a survey. The reason is optional.",
+    deletion: {
+      name: "delete_survey",
+      description:
+        "Delete a survey you created with all its versions, including a closed or cancelled one. Every response to it is deleted with it. Records of other people are not found.",
+    },
+  },
+  {
+    catalog: "survey_response",
+    feature: "survey",
+    path: "/talent/responses",
+    schema: surveyResponseInputSchema,
+    list: "list_survey_responses",
+    save: "save_survey_response",
+    description:
+      "named survey responses. The survey author can read submitted answers. The reason is optional.",
+    deletion: {
+      name: "delete_survey_response",
+      description:
+        "Delete your own survey response with all its versions, including a withdrawn one. Records of other people are not found.",
+    },
+  },
+  {
+    catalog: "counterparty",
+    feature: "counterparty",
+    path: "/external/counterparties",
+    schema: counterpartyInputSchema,
+    list: "list_counterparties",
+    save: "save_counterparty",
+    description:
+      "trading parties (search by name or alias). Each points at its subject, an external organization or person registered first, which never changes and belongs to one counterparty only. owner_employee_id is the active employee of your company to tell when the party gets in touch: omit it to keep the previous owner, or send null to clear it. code is the number your company gives the party, unique among the latest versions, inactive parties included: omit it to keep it, or send null to give it up",
+    deletion: {
+      name: "delete_counterparty",
+      description:
+        "Delete a counterparty with all its versions. One that any opportunity, quotation, order, contract, purchase, invoice, payment, billing plan, revenue schedule, payment request, expense, journal entry, tax profile, client project, license, inquiry, bank account, credit limit or extension field still refers to, in any version, is refused; set it inactive instead. Its subject can then be used by another counterparty. The deletion is kept in the audit log.",
+    },
+  },
+  {
+    catalog: "offering",
+    feature: "offering",
+    path: "/catalog/offerings",
+    schema: offeringInputSchema,
+    list: "list_products",
+    save: "save_products",
+    description:
+      "products and services (search by name or code). A plan has prices by currency and period: one with the price_list_id of a registered price list applies to that list, and one without it is the standard price. The reason is optional",
+    deletion: {
+      name: "delete_product",
+      description:
+        "Delete a product or service with all its versions. One that any inventory item, quotation, order or client project still refers to, in any version, is refused.",
+    },
+  },
+  {
+    catalog: "price_list",
+    feature: "offering",
+    path: "/catalog/price-lists",
+    schema: priceListInputSchema,
+    list: "list_price_lists",
+    save: "save_price_lists",
+    description:
+      "price lists (search by name), one for each region or sales channel with its own prices. A list has only a name and a status; the amounts are the prices of offerings that point at it. An inactive list cannot be used in a new quotation, while quotations already submitted can still be ordered. The reason is optional",
+    deletion: {
+      name: "delete_price_list",
+      description:
+        "Delete a price list with all its versions. One that a price of any offering or any quotation still refers to, in any version, is refused; set it inactive instead.",
+    },
+  },
+] as const
 
 /** 版で持つ台帳の道具を、設定で止めた機能の分を除いて登録する。 */
 export function registerCatalogTools(server: McpServer, disabledFeatures: ReadonlySet<string>) {
   if (!disabledFeatures.has("leave")) {
     registerLeaveGrantTools(server)
   }
-  for (const [catalog, schema, description] of [
-    [
-      "opportunity",
-      opportunityInputSchema,
-      "sales opportunities. For an open opportunity, partial_won_yen counts the already won part of amount_yen. Omit to keep it, clear with null before closing. Find opportunities (search by name, or by the ID of the customer or of a stakeholder), from the first sign of interest to a won or lost deal. Someone you have not confirmed yet belongs in lead_save. stage_id is one of the company's own stages from opportunity_stage_records; a deal may start in any active stage and move forward, skip, move back, be won, be lost or be reopened by changing it. close_on is the expected closing date while open and the actual date once won or lost. A won stage needs a customer and close_on. loss_reason is optional and only for a lost stage. A customer cannot be replaced once set. amount_yen is the amount in whole yen, or null while unknown: sales targets weight it by the stage probability while the deal is open and count all of it once won, so correct it when the won amount differs. owner_employee_id and organization_unit_id are the employee and department of your company in charge; a new one must be active today. stakeholders are the external people involved in the deal, the main contact first, each registered beforehand and listed once with an optional role. Always send all three: null, null and an empty list when there are none. lead_id and campaign_id say which lead the deal came from and which campaign brought it: leave them out to keep the current ones, or send null to clear them. opened_on is the day the deal started, never after today, and description is free text about it: omit either to keep it, or send null to clear it. status cancelled takes out a deal recorded by mistake without losing its versions: it leaves the default list, the forecast, the target results and the campaign counts, and no new quotation, activity, inquiry or signature may point at it. Omit status to keep it, and send active to bring the deal back. A deal that was really lost belongs in a lost stage instead",
-    ],
-    [
-      "quotation",
-      quotationInputSchema,
-      "sales quotations with versioned items. Start in draft. Submit the identical terms for review or withdraw them. This tool cannot approve a quote. Leave out an optional term that does not apply. number is the number your company gives the quotation: no two quotations share one, a later draft may add it, and it never changes once set. recipient_person_id is the external person the quotation is addressed to. A line may name the plan_id of its offering and copy the price in force today as list_unit_minor, so that a reviewer can compare it with the offered unit_minor; it is refused when it differs. price_list_id says which of the price lists those prices come from; without it they are the standard prices. discount_reason tells the reviewer why the price was lowered. issued_on is the date written on the quotation, never after valid_through; it may be in the future. term_months is the length in months of the contract being quoted. Both are part of the terms sent for review.",
-    ],
-    [
-      "order",
-      orderInputSchema,
-      "sales orders backed by an approved quotation and a customer confirmation reference. Confirm or cancel an order without modifying its accepted terms. application_number is the approved application of the quotation. Send null only when your company takes orders at list price without an approval: no line may be discounted or offered below its list_unit_minor, and every line must carry one; otherwise it is refused.",
-    ],
-    [
-      "contract",
-      contractInputSchema,
-      "contracts with counterparties. Each change is a new version: draft it while it is still being agreed, conclude once, then amend, renew, correct, terminate or void. Drafting is optional; a contract already signed starts concluded. A draft has concluded_on null, may be redrafted freely except for the counterparty, and is refused by purchases, invoices and licenses. Concluding needs concluded_on. If approval is configured, request prepare_approval=true to preview approval_payload without saving. Submit its exact fields for review, then send the same contract with application_number and omit prepare_approval. terms may be null in any version when an attached original has the wording; a version with neither is refused. Renewals are never created automatically. owner_employee_id is the employee in charge, to be told when a renewal or end decision is near; always send it, null when nobody is, and any version may change it. A new one must be active today. counterparty_person_id is the external person in charge on the other side: omit it to keep the current one, or send null to clear it. Attach originals you uploaded as unused attachments: every version keeps the earlier ones and appends new ones. A correction may change only one of the two people in charge, or only append originals. record_attachment_url gives the URL that saves an original.",
-    ],
-    [
-      "purchase",
-      purchaseInputSchema,
-      "purchases and outsourcing orders with suppliers. Request first, then submit the listed approval_payload as an application request; this tool cannot approve. Order only with the approved application number, or with null when your company takes orders under a contract without an approval and the total is within the fixed or recurring amount agreed in the active supplier contract the request names; otherwise null is refused. For split deliveries set receipts[].quantities in order line order. Inspect each delivery before recording the next. Then record receipts, inspections, price negotiations, payment facts, amendments and corrections as new versions. For split payments, append one dated item to payment.parts on each paid change. Set payment.amount_minor to the cumulative amount, and paid_on and method to the latest item. The purchase stays due until the full total is recorded. Payment due dates within the legal limit; promissory notes are not accepted. recipient_person_id is the external person the order is addressed to: leave it out when there is none, send the same one in every later version, and change it only while revising the request or correcting a record. This tool never pays.",
-    ],
-    [
-      "recognition",
-      recognitionInputSchema,
-      "peer recognition points. Give up to 100 points per UTC month to other active employees. Only sender and recipient see messages. Sender may cancel.",
-    ],
-    [
-      "booking",
-      bookingInputSchema,
-      "facility reservations in UTC. Book a future interval for yourself, then change, cancel or re-reserve your own reservation, even after it started. The reason is optional",
-    ],
-    [
-      "equipment",
-      assetInputSchema,
-      "equipment and facilities. Register available units, record stock checks, loans, returns and retirement. location is null when the place is not fixed or not known. A loan names the borrower in holder_id and the day to return it in due_on, today or later, or null when nobody set a day, as for a computer used for as long as the person works here. For a stock check use action inspect and send inspection: on is the day the unit was checked (never after today), result is present, damaged, or missing when it was not there, and note is a note or null. Omit inspection for every other action. Records show the inspection that was recorded last, or null, and a check does not change the status. The reason is optional",
-    ],
-    [
-      "shift",
-      shiftInputSchema,
-      "your shifts with server clock punches, breaks and exact corrections. Close or correct using a separately approved request.",
-    ],
-    [
-      "schedule",
-      scheduleInputSchema,
-      "your planned shifts and overtime requests. Approval never replaces actual punches.",
-    ],
-    [
-      "leave",
-      leaveInputSchema,
-      "your leave notices, rescheduling, actual use and cancellation. For take or correct, deduction can identify one leave grant and its latest revision, unit and amount. Repeat it on a correction. Cancellation releases the amount. Other records do not affect a grant.",
-    ],
-    [
-      "document",
-      documentInputSchema,
-      "company documents, minutes, decisions and sourced notes. Draft before publishing. Filter by verification or source_id. Source permissions apply to derived notes. Verification concerns accuracy only. The reason is optional except for decision records. A withdrawn document other than a decision record can be drafted again by its owner; a decision record stays a decision and its withdrawal is final.",
-    ],
-    [
-      "development",
-      developmentInputSchema,
-      "your skills, qualifications and training history. Evidence does not grant authority.",
-    ],
-    [
-      "meeting",
-      meetingInputSchema,
-      "one-on-one meetings. All notes are shared with the other participant. Only the creator can change it. The reason is optional.",
-    ],
-    [
-      "survey",
-      surveyInputSchema,
-      "named employee surveys. Only the author can change or close a survey. The reason is optional.",
-    ],
-    [
-      "survey_response",
-      surveyResponseInputSchema,
-      "named survey responses. The survey author can read submitted answers. The reason is optional.",
-    ],
-    [
-      "counterparty",
-      counterpartyInputSchema,
-      "trading parties (search by name or alias). Each points at its subject, an external organization or person registered first, which never changes and belongs to one counterparty only. owner_employee_id is the active employee of your company to tell when the party gets in touch: omit it to keep the previous owner, or send null to clear it. code is the number your company gives the party, unique among the latest versions, inactive parties included: omit it to keep it, or send null to give it up",
-    ],
-    [
-      "offering",
-      offeringInputSchema,
-      "products and services (search by name or code). A plan has prices by currency and period: one with the price_list_id of a registered price list applies to that list, and one without it is the standard price. The reason is optional",
-    ],
-    [
-      "price_list",
-      priceListInputSchema,
-      "price lists (search by name), one for each region or sales channel with its own prices. A list has only a name and a status; the amounts are the prices of offerings that point at it. An inactive list cannot be used in a new quotation, while quotations already submitted can still be ordered. The reason is optional",
-    ],
-  ] as const) {
-    if (disabledFeatures.has(featureOf[catalog] ?? catalog)) {
+  for (const entry of catalogs) {
+    if (disabledFeatures.has(entry.feature)) {
       continue
     }
-    const path = {
-      counterparty: "/external/counterparties",
-      survey_response: "/talent/responses",
-      survey: "/talent/surveys",
-      meeting: "/talent/meetings",
-      development: "/talent/development",
-      document: "/knowledge/documents",
-      leave: "/attendance/leave",
-      schedule: "/attendance/schedules",
-      shift: "/attendance/shifts",
-      equipment: "/asset/equipment",
-      booking: "/asset/bookings",
-      recognition: "/talent/recognition",
-      order: "/commerce/orders",
-      contract: "/commerce/contracts",
-      purchase: "/commerce/purchases",
-      quotation: "/commerce/quotations",
-      opportunity: "/commerce/opportunities",
-      offering: "/catalog/offerings",
-      price_list: "/catalog/price-lists",
-    }[catalog]
+    const { catalog, path, schema, description } = entry
     server.tool(
-      `${catalog}_records`,
+      entry.list,
       `List ${description}. Set history with an ID to inspect revisions.`,
       {
         id: z.uuid().lowercase().optional(),
@@ -347,7 +451,7 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
       },
     )
     server.tool(
-      `${catalog}_save`,
+      entry.save,
       `Create or revise ${description} only with explicit user intent. Expected revision 0 creates a record. Retry with the same body and key.`,
       {
         idempotency_key: z.uuid().lowercase(),
@@ -369,11 +473,10 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
         ],
       }),
     )
-    const deletion = deletable[catalog]
-    if (deletion) {
+    if ("deletion" in entry) {
       server.tool(
-        `${catalog}_delete`,
-        `${deletion} Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.`,
+        entry.deletion.name,
+        `${entry.deletion.description} Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.`,
         {
           id: z.uuid().lowercase(),
           expected_revision: z.number().int().positive().max(2147483647),

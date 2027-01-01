@@ -35,24 +35,24 @@ const organizationProfile = {
 }
 
 export const companySelfCases: ReadonlyArray<ToolCase> = [
-  { tool: "my_profile_show", args: {}, method: "GET", path: "/company/my-profile" },
+  { tool: "get_my_profile", args: {}, method: "GET", path: "/company/my-profile" },
   {
-    tool: "my_profile_update",
+    tool: "update_my_profile",
     args: { idempotency_key: "profile-1", phone: "000-0000", profile, reason: "Update" },
     method: "PUT",
     path: "/company/my-profile",
     headers: { "idempotency-key": "profile-1" },
     body: { phone: "000-0000", profile, reason: "Update" },
   },
-  { tool: "my_direct_reports", args: {}, method: "GET", path: "/company/my-direct-reports" },
+  { tool: "list_my_direct_reports", args: {}, method: "GET", path: "/company/my-direct-reports" },
   {
-    tool: "my_organization_units",
+    tool: "list_my_organization_units",
     args: {},
     method: "GET",
     path: "/company/my-organization-units",
   },
-  { tool: "inbox_counts", args: {}, method: "GET", path: "/company/inbox/counts" },
-  { tool: "features_list", args: {}, method: "GET", path: "/company/features" },
+  { tool: "get_inbox_counts", args: {}, method: "GET", path: "/company/inbox/counts" },
+  { tool: "get_features", args: {}, method: "GET", path: "/company/features" },
 ]
 
 const unit = "/company/units/unit-1"
@@ -74,11 +74,11 @@ const settings = {
 }
 
 export const companyUnitCases: ReadonlyArray<ToolCase> = [
-  { tool: "company_units_list", args: {}, method: "GET", path: "/company/units" },
-  { tool: "company_unit_show", args: { unit_id: "unit-1" }, method: "GET", path: unit },
-  { tool: "my_unit_access", args: {}, method: "GET", path: "/company/my-unit-access" },
+  { tool: "list_organization_units", args: {}, method: "GET", path: "/company/units" },
+  { tool: "get_organization_unit", args: { unit_id: "unit-1" }, method: "GET", path: unit },
+  { tool: "get_my_unit_access", args: {}, method: "GET", path: "/company/my-unit-access" },
   {
-    tool: "company_team_create",
+    tool: "create_team",
     args: { idempotency_key: "team-1", team },
     method: "POST",
     path: "/company/units",
@@ -86,48 +86,48 @@ export const companyUnitCases: ReadonlyArray<ToolCase> = [
     body: team,
   },
   {
-    tool: "company_team_update",
+    tool: "update_team",
     args: { unit_id: "unit-1", settings },
     method: "PUT",
     path: unit,
     body: settings,
   },
   {
-    tool: "company_unit_privacy_update",
+    tool: "update_unit_privacy",
     args: { unit_id: "unit-1", private: true },
     method: "PUT",
     path: `${unit}/privacy`,
     body: { private: true },
   },
   {
-    tool: "company_team_member_save",
+    tool: "save_team_member",
     args: { unit_id: "unit-1", account_id: ids.a, role: "member", records_by_default: true },
     method: "PUT",
     path: `${unit}/members/${ids.a}`,
     body: { role: "member", records_by_default: true },
   },
   {
-    tool: "company_team_member_remove",
+    tool: "remove_team_member",
     args: { unit_id: "unit-1", account_id: ids.a },
     method: "DELETE",
     path: `${unit}/members/${ids.a}`,
   },
   {
-    tool: "company_unit_roles_list",
+    tool: "list_unit_roles",
     args: { unit_id: "unit-1" },
     method: "GET",
     path: "/company/unit-roles",
     query: { unit_id: "unit-1" },
   },
   {
-    tool: "company_unit_role_save",
+    tool: "save_unit_role",
     args: { unit_id: "unit-1", role_id: ids.c, step_up_token: stepUp },
     method: "PUT",
     path: `${unit}/roles/${ids.c}`,
     headers: { "x-system-step-up": stepUp },
   },
   {
-    tool: "company_unit_role_delete",
+    tool: "delete_unit_role",
     args: { unit_id: "unit-1", role_id: ids.c, step_up_token: stepUp },
     method: "DELETE",
     path: `${unit}/roles/${ids.c}`,
@@ -137,13 +137,13 @@ export const companyUnitCases: ReadonlyArray<ToolCase> = [
 
 export const companyAdminCases: ReadonlyArray<ToolCase> = [
   {
-    tool: "organization_profile_show",
+    tool: "get_organization_profile",
     args: {},
     method: "GET",
     path: "/company/organization-profile",
   },
   {
-    tool: "organization_profile_update",
+    tool: "update_organization_profile",
     args: { idempotency_key: "organization-profile-1", ...organizationProfile },
     method: "PUT",
     path: "/company/organization-profile",
@@ -151,14 +151,14 @@ export const companyAdminCases: ReadonlyArray<ToolCase> = [
     body: organizationProfile,
   },
   {
-    tool: "personnel_action_events_list",
+    tool: "list_personnel_action_events",
     args: { after_sequence: 10, limit: 5 },
     method: "GET",
     path: "/company/personnel-action-events",
     query: { after_sequence: "10", limit: "5" },
   },
   {
-    tool: "personnel_action_requests_list",
+    tool: "list_personnel_action_requests",
     args: { status: "pending" },
     method: "GET",
     path: "/company/personnel-action-requests",

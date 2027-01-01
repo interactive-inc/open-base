@@ -37,14 +37,14 @@ const filters = {
 
 export const signatureCases: ToolCase[] = [
   {
-    tool: "signature_records",
+    tool: "list_signatures",
     args: filters,
     method: "GET",
     path: "/commerce/signatures",
     query: filters,
   },
   {
-    tool: "signature_save",
+    tool: "save_signature",
     args: { idempotency_key: key, record: signature },
     method: "POST",
     path: "/commerce/signatures",

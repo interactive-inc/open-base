@@ -29,7 +29,7 @@ const retryNote = "Reuse the same commandId when retrying; after a conflict read
 /** 依頼・受領・成果・確認・引き継ぎ・中止の作業の記録を扱う。確認と引き継ぎは人の再認証が要る。 */
 export function registerTaskTools(server: McpServer) {
   registerApiTool(server, {
-    name: "tasks_list",
+    name: "list_work_items",
     description: "List work items I participate in or administer. Continue with after.",
     annotations: toolAnnotations.readOnly,
     input: {
@@ -39,14 +39,14 @@ export function registerTaskTools(server: McpServer) {
     request: (query) => ({ path: "/work/tasks", query }),
   })
   registerApiTool(server, {
-    name: "tasks_show",
+    name: "get_work_item",
     description: "Read the latest revision of a work item, including its result and handover.",
     annotations: toolAnnotations.readOnly,
     input: { id: workItemId },
     request: ({ id }) => ({ path: `/work/tasks/${segment(id)}` }),
   })
   registerApiTool(server, {
-    name: "tasks_history",
+    name: "get_work_item_history",
     description: "Read the immutable revision history of a work item. Continue with after.",
     annotations: toolAnnotations.readOnly,
     input: {
@@ -57,7 +57,7 @@ export function registerTaskTools(server: McpServer) {
     request: ({ id, ...query }) => ({ path: `/work/tasks/${segment(id)}/history`, query }),
   })
   registerApiTool(server, {
-    name: "tasks_evidence",
+    name: "download_work_item_evidence",
     description:
       "Download an evidence attachment of a work item to a local file. The content is not returned in the conversation.",
     annotations: toolAnnotations.readOnly,
@@ -72,7 +72,7 @@ export function registerTaskTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "tasks_create",
+    name: "create_work_item",
     description: `Request work from an assignee with instructions and acceptance criteria; you become accountable. ${intentNote} ${retryNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -89,7 +89,7 @@ export function registerTaskTools(server: McpServer) {
     request: (body) => ({ path: "/work/tasks", method: "POST", json: body }),
   })
   registerApiTool(server, {
-    name: "tasks_accept",
+    name: "accept_work_item",
     description: `Accept a work item offered to me as the assignee. ${intentNote} ${retryNote}`,
     annotations: toolAnnotations.write,
     input: { id: workItemId, ...command },
@@ -100,7 +100,7 @@ export function registerTaskTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "tasks_submit_result",
+    name: "submit_work_item",
     description: `Submit a result for review with a summary and evidence attachments (attachment_id and sha256). ${intentNote} ${retryNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -121,12 +121,12 @@ export function registerTaskTools(server: McpServer) {
   })
   for (const [name, action, summary] of [
     [
-      "tasks_approve",
+      "approve_work_item",
       "approve",
       "As the accountable person, confirm the exact result (resultId and resultDigest from a fresh read) and complete the work item.",
     ],
     [
-      "tasks_return",
+      "return_work_item",
       "return",
       "As the accountable person, ask for corrections to the exact result (resultId and resultDigest from a fresh read).",
     ],
@@ -151,7 +151,7 @@ export function registerTaskTools(server: McpServer) {
     })
   }
   registerApiTool(server, {
-    name: "tasks_request_handover",
+    name: "request_work_item_handover",
     description: `Ask another person to take over accountability for a work item; they must accept it. ${intentNote} ${stepUpNote} ${retryNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -168,8 +168,12 @@ export function registerTaskTools(server: McpServer) {
     }),
   })
   for (const [name, path, summary] of [
-    ["tasks_accept_handover", "handovers/accept", "Accept accountability handed over to me."],
-    ["tasks_decline_handover", "handovers/decline", "Decline accountability handed over to me."],
+    ["accept_work_item_handover", "handovers/accept", "Accept accountability handed over to me."],
+    [
+      "decline_work_item_handover",
+      "handovers/decline",
+      "Decline accountability handed over to me.",
+    ],
   ] as const) {
     registerApiTool(server, {
       name,
@@ -190,7 +194,7 @@ export function registerTaskTools(server: McpServer) {
     })
   }
   registerApiTool(server, {
-    name: "tasks_cancel",
+    name: "cancel_work_item",
     description: `As the accountable person, cancel a work item. ${intentNote} ${stepUpNote} ${retryNote}`,
     annotations: toolAnnotations.destructive,
     input: { id: workItemId, ...command, step_up_token: stepUpToken },
@@ -202,7 +206,7 @@ export function registerTaskTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "tasks_delete",
+    name: "delete_work_item",
     description: `Delete a work item you take part in with all its revisions and evidence records, including a cancelled one. A work item whose result was approved is refused and stays as recorded, and so is one that a later work item names as its previous revision. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. ${intentNote}`,
     annotations: toolAnnotations.destructive,
     input: {

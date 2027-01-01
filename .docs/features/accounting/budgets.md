@@ -30,7 +30,7 @@ reviewed: 2026-12-20
 
 ## できること
 
-- `budget_variance` と予実のAPIで `descendants_on` に日付を指定すると、部門予算の実績にその日の下位組織を含める。組織の版と集計した組織数は `organization_scope` で返す。指定日時点の範囲を全年月に使い、対象部門が無い場合や階層が循環する場合、全社予算への指定は断る。他部門の予算額を加算しない。
+- `get_budget_variance` と予実のAPIで `descendants_on` に日付を指定すると、部門予算の実績にその日の下位組織を含める。組織の版と集計した組織数は `organization_scope` で返す。指定日時点の範囲を全年月に使い、対象部門が無い場合や階層が循環する場合、全社予算への指定は断る。他部門の予算額を加算しない。
 - 同じ照会で `compare_revision` に同じ予算の確定版を指定すると、比較元と比較先（`revision`、省略時は最新の確定版）の予算額と差を `changes` に返す。年度の合計と月・科目ごとの変更分を示し、片方に無い行は0円と数える。比較元も監査に残す。
 - 年度、月、勘定科目、組織の単位ごとの予算を版として登録する。年度は始まりの月から終わりの月までの1か月から12か月、組織の単位は会社全体か[[organization|組織]]の単位。明細は仕訳と帳簿の勘定科目と月ごとに一行で、円の整数の額を持つ。一つの予算は3000行まで。
 - 予算を承認に回し、確定した版を固定する。補正は新しい版にする。下書きは何度でも直せ、一覧の `approval_payload` を[[approvals|申請と承認]]に回し、下書きの版を記録した人以外の承認を受けた申請番号で確定の版を足す。補正は確定した予算に下書きの版を足し、同じ手順で確定する。一度も確定していない下書きは取り消せる。
@@ -39,7 +39,7 @@ reviewed: 2026-12-20
 
 組織の単位で比べるときは、対象の勘定科目と月の仕訳から `organization_id` が予算の組織と一致するものだけを集計する。下位組織は `descendants_on` を省略すると含めず、所属の未指定分は常に除く。期間内に一致する明細が一つも無いときは `budget_actuals_unattributed` で断る。全社では未指定も含める。どちらも `fiscal_transfer` を付けた決算振替とその逆仕訳を除く。
 
-APIは `/api/accounting/budgets`（予算の一覧と版の保存）、`DELETE /api/accounting/budgets/:budget`（下書きの削除）と `/api/accounting/budgets/:budget/variance`（予実）、MCPは `budget_records`、`budget_save`、`budget_delete`、`budget_variance` を使う。予実は既定で最後に確定した版を使い、`revision` で前に確定した版も指定できる。一覧は年度に含む月、状態、組織の単位、題名で絞れる。
+APIは `/api/accounting/budgets`（予算の一覧と版の保存）、`DELETE /api/accounting/budgets/:budget`（下書きの削除）と `/api/accounting/budgets/:budget/variance`（予実）、MCPは `list_budgets`、`save_budget`、`delete_budget`、`get_budget_variance` を使う。予実は既定で最後に確定した版を使い、`revision` で前に確定した版も指定できる。一覧は年度に含む月、状態、組織の単位、題名で絞れる。
 
 確定に使う承認の手続きを `BUDGET_APPROVAL_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `budget_action`、`budget_record_id`、`budget_terms` と、数の `budget_record_revision` を必須の項目として置く。`budget_action` はいまは `confirm` だけ。設定が無ければ確定を受け付けない。
 

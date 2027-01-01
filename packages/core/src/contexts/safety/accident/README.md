@@ -4,7 +4,7 @@
 
 ## 入口
 
-HTTPは `/api/safety/accidents`、MCPは `accident_` で始まるツールから使う。
+HTTPは `/api/safety/accidents`、MCPは `list_work_accidents`、`save_work_accident`、`list_work_accident_reports`、`save_work_accident_report` を使う。
 
 ## 記録
 

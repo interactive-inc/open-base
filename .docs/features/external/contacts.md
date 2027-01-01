@@ -55,7 +55,7 @@ reviewed: 2026-12-26
 - 問い合わせや着信の相手を、メールアドレスか番号の完全一致（`value`）で探す。アドレスの大文字と小文字、番号の区切りの記号と全角の違いは無視する。
 - 使わなくなった連絡先を取り消す。
 - 誤って記録した連絡先や要らなくなった連絡先を、全ての版ごと消す。登録と訂正の理由は省け、書いたときは版に残す（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
-- APIは `GET`・`POST /api/external/contacts` と `DELETE /api/external/contacts/:contact`（`expected_revision` に読んだ最新の版）。MCPは `external_contact_records`、`external_contact_save`、`external_contact_delete`。
+- APIは `GET`・`POST /api/external/contacts` と `DELETE /api/external/contacts/:contact`（`expected_revision` に読んだ最新の版）。MCPは `list_external_contact_points`、`save_external_contact_point`、`delete_external_contact_point`。
 
 ## 業務の規則
 

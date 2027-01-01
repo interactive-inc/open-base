@@ -55,7 +55,7 @@ reviewed: 2026-12-19
 
 ## 業務の規則
 
-- 全社一覧 `GET /api/company/application-requests/admin` と `application_requests_admin_list` の `include=payload` は本文を加える。`application:read:all` が必要。通常は本文を含めない。応答が UTF-8 で 900,000 バイトを超えたら 413 を返す。件数を減らすか個別に開く。
+- 全社一覧 `GET /api/company/application-requests/admin` と `list_all_applications` の `include=payload` は本文を加える。`application:read:all` が必要。通常は本文を含めない。応答が UTF-8 で 900,000 バイトを超えたら 413 を返す。件数を減らすか個別に開く。
 - 詳細の `evidence` は経費・支払依頼の承認や取消を判断する人向け。申請と業務の版が一致し、在籍と業務の閲覧条件も満たすときだけ添付の識別子、名前、種類を返す。対象外は `null`。一覧の権限だけで名前は見えない。[[decisions/039-return-linked-files-through-their-record|証憑の開示]]
 
 - 段階の条件は、本文の項目か申請者の属性を読む。読む項目が無いか、数の大小を数でない値と、`in` を配列でない値と比べるときは、その条件を決められないとする。それで段階を通るかが決まらなければ、段階を飛ばさずに、申請と承認を422の `workflow_unresolvable` で断る。
@@ -92,7 +92,7 @@ reviewed: 2026-12-19
 
 ## 代理を依頼するとき
 
-たとえば、責任者が不在の間、見積の申請番号 42 の第 2 版だけを別の従業員に任せる。申請の詳細で番号（`id`）と版（`decision_target.proposal_version`）を確認する。MCP の `approval_delegations_create` と HTTP の `POST /api/company/approval-delegations` には、次の項目を渡す。
+たとえば、責任者が不在の間、見積の申請番号 42 の第 2 版だけを別の従業員に任せる。申請の詳細で番号（`id`）と版（`decision_target.proposal_version`）を確認する。MCP の `create_approval_delegation` と HTTP の `POST /api/company/approval-delegations` には、次の項目を渡す。
 
 ```json
 {
@@ -106,7 +106,7 @@ reviewed: 2026-12-19
 - 申請を指定すると、手続きもその申請から決まる。`template_code` も指定した場合は、一致を確かめる。申請番号と版は両方必要。HTTP は未知の項目も断り、入力の誤りで範囲が広がるのを防ぐ。
 - 申請を指定せず `template_code` を渡すとその手続き全体に、両方省くと期間中の全ての手続きに効く。いずれも段階ごとの代理の可否、候補、除外を守る。
 - 一件を指定できるのは、その段階で判断できる候補本人だけ。作成時に代理を認めていない、委任先が申請者や除外者である、どちらかが同じ段階で判断済みである場合は、申請が無いときと同じく 404 を返す。保存時に段階や候補が変わっていたら 409 で断り、委任を残さない。
-- 任せた人と任された人の双方が `approval_delegations_list` で期間、範囲、取り消しの有無を確かめられる。取り消しは任せた人が `approval_delegations_revoke` に委任番号を渡して行う。
+- 任せた人と任された人の双方が `list_approval_delegations` で期間、範囲、取り消しの有無を確かめられる。取り消しは任せた人が `revoke_approval_delegation` に委任番号を渡して行う。
 
 ## 代理の受入条件
 

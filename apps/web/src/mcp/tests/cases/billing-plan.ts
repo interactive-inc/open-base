@@ -33,14 +33,14 @@ const query = {
 
 export const billingPlanCases: ToolCase[] = [
   {
-    tool: "billing_plan_records",
+    tool: "list_billing_plans",
     args: query,
     method: "GET",
     path: "/accounting/billing-plans",
     query,
   },
   {
-    tool: "billing_plan_save",
+    tool: "save_billing_plan",
     args: { idempotency_key: key, record: plan },
     method: "POST",
     path: "/accounting/billing-plans",

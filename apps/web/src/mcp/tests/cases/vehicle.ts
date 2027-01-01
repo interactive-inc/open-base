@@ -22,14 +22,14 @@ const vehicle = {
 
 export const vehicleCases: ToolCase[] = [
   {
-    tool: "vehicle_records",
+    tool: "list_vehicles",
     args: { search: "van", expires_by: "2028-03-31", limit: 10 },
     method: "GET",
     path: "/asset/vehicles",
     query: { search: "van", expires_by: "2028-03-31", limit: "10" },
   },
   {
-    tool: "vehicle_save",
+    tool: "save_vehicle",
     args: { idempotency_key: key, record: vehicle },
     method: "POST",
     path: "/asset/vehicles",
@@ -37,7 +37,7 @@ export const vehicleCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "vehicle_delete",
+    tool: "delete_vehicle",
     args: { id, expected_revision: 2 },
     method: "DELETE",
     path: `/asset/vehicles/${id}`,

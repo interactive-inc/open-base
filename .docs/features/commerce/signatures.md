@@ -45,7 +45,7 @@ reviewed: 2026-12-26
 - 締結の後に届いた書類を足す。
 - 書類の題と宛先の名前で探し、状態、指す先、外の書類の ID で絞る。状態を `sent` にすると、署名を待つ書類が並ぶ。
 - 記録を読める人が、版が指す書類を取り出す。
-- APIは `GET`・`POST /api/commerce/signatures` と `GET /api/commerce/signatures/:signature/revisions/:revision/documents/:attachmentId`（書類）。MCPは `signature_records`、`signature_save` と、書類を開くURLを示す `record_attachment_url`。
+- APIは `GET`・`POST /api/commerce/signatures` と `GET /api/commerce/signatures/:signature/revisions/:revision/documents/:attachmentId`（書類）。MCPは `list_signatures`、`save_signature` と、書類を開くURLを示す `get_record_attachment_url`。
 
 ## 業務の規則
 

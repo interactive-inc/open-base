@@ -38,14 +38,14 @@ const key = crypto.randomUUID()
 
 export const taxCases: ToolCase[] = [
   {
-    tool: "tax_profile_records",
+    tool: "list_consumption_tax_profiles",
     args: { search: "T1234567890123" },
     method: "GET",
     path: "/accounting/taxes/profiles",
     query: { search: "T1234567890123" },
   },
   {
-    tool: "tax_profile_save",
+    tool: "save_consumption_tax_profile",
     args: { idempotency_key: key, record: profile },
     method: "POST",
     path: "/accounting/taxes/profiles",
@@ -53,21 +53,21 @@ export const taxCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "tax_calculate",
+    tool: "calculate_consumption_tax",
     args: invoice,
     method: "POST",
     path: "/accounting/taxes/calculations",
     body: invoice,
   },
   {
-    tool: "tax_deduction",
+    tool: "get_purchase_tax_deduction",
     args: deduction,
     method: "POST",
     path: "/accounting/taxes/deductions",
     body: deduction,
   },
   {
-    tool: "tax_rules",
+    tool: "list_consumption_tax_rules",
     args: { on: "2027-04-01" },
     method: "GET",
     path: "/accounting/taxes/rules",

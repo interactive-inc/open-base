@@ -30,7 +30,7 @@ test("MCP does not accept passwords for identities or credentials", async () => 
     const names = (await client.listTools()).tools.map((tool) => tool.name)
     expect(names.some((name) => /password|step_up_grant/.test(name))).toBe(false)
     const result = await client.callTool({
-      name: "account_identities_create",
+      name: "create_account_identity",
       arguments: {
         account_id: ids.a,
         identity: { provider: "password", email: "you@example.com", password: "x".repeat(16) },
@@ -43,7 +43,7 @@ test("MCP does not accept passwords for identities or credentials", async () => 
       [`/system/accounts/${ids.a}/password-credentials`, { password: "x".repeat(16) }],
     ] as const) {
       const refused = await client.callTool({
-        name: "foundation_request",
+        name: "request_foundation_api",
         arguments: { path, method: "POST", body },
       })
       expect(refused.isError).toBe(true)

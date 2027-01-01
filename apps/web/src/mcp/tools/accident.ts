@@ -9,7 +9,7 @@ import { accidentReportInputSchema } from "@/api/http/safety/accident-report-inp
 /** 労働災害の記録と、労働者死傷病報告を出した記録。報告そのものは出さない。 */
 export function registerAccidentTools(server: McpServer) {
   server.tool(
-    "accident_records",
+    "list_work_accidents",
     "List work accidents with report_due, guidance on how the report to the authority is filed for the recorded outcome. The guidance is not a legal judgment. Filter by employee_id. Treat the records as sensitive. Set history with an ID to read every version.",
     {
       id: z.uuid().lowercase().optional(),
@@ -22,7 +22,7 @@ export function registerAccidentTools(server: McpServer) {
     async (query) => jsonResult(await apiRequest("/safety/accidents", { query })),
   )
   server.tool(
-    "accident_save",
+    "save_work_accident",
     "Record a work accident only with explicit user intent. Write only the facts the user gives, and never write the name or body part of an injury or illness; keep those in the original document. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: accidentInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
@@ -36,7 +36,7 @@ export function registerAccidentTools(server: McpServer) {
       ),
   )
   server.tool(
-    "accident_report_records",
+    "list_work_accident_reports",
     "List the records of reports already filed with the authority. Filter by accident_id. Set history with an ID to read every version.",
     {
       id: z.uuid().lowercase().optional(),
@@ -49,7 +49,7 @@ export function registerAccidentTools(server: McpServer) {
     async (query) => jsonResult(await apiRequest("/safety/accidents/reports", { query })),
   )
   server.tool(
-    "accident_report_save",
+    "save_work_accident_report",
     "Record that a report of work accidents was filed with the authority, only with explicit user intent. This tool does not file the report. A without_delay report names one accident; a quarterly report names accidents of the same quarter. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: accidentReportInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },

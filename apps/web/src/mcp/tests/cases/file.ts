@@ -19,7 +19,7 @@ const replacement = { ...file, expected_revision: 1, links: [] }
 
 export const fileCases: ToolCase[] = [
   {
-    tool: "file_records",
+    tool: "list_files",
     args: { search: "見積.pdf", limit: 20 },
     rejectedArgs: [{ search: " " }],
     method: "GET",
@@ -27,7 +27,7 @@ export const fileCases: ToolCase[] = [
     query: { search: "見積.pdf", limit: "20" },
   },
   {
-    tool: "file_records",
+    tool: "list_files",
     args: { link, search: "資料", folder: file.folder, content: "提案" },
     rejectedArgs: [{ folder: "../foo" }, { folder: "foo", content: " " }],
     method: "GET",
@@ -35,7 +35,7 @@ export const fileCases: ToolCase[] = [
     query: { link: `opportunity:${link.id}`, search: "資料", folder: file.folder, content: "提案" },
   },
   {
-    tool: "file_records",
+    tool: "list_files",
     args: { link, limit: 20 },
     rejectedArgs: [{ link: { type: "expense", id: link.id } }],
     method: "GET",
@@ -43,14 +43,14 @@ export const fileCases: ToolCase[] = [
     query: { link: `opportunity:${link.id}`, limit: "20" },
   },
   {
-    tool: "file_records",
+    tool: "list_files",
     args: { id: file.id, history: true },
     method: "GET",
     path: "/knowledge/files",
     query: { id: file.id, history: "true" },
   },
   {
-    tool: "file_save",
+    tool: "save_file",
     args: { idempotency_key: key, record: file },
     rejectedArgs: [{ idempotency_key: key, record: { ...file, links: [] } }],
     method: "POST",
@@ -59,7 +59,7 @@ export const fileCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "file_save",
+    tool: "save_file",
     args: { idempotency_key: key, record: { ...replacement, links: undefined } },
     method: "POST",
     path: "/knowledge/files",
@@ -67,20 +67,20 @@ export const fileCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "file_link",
+    tool: "link_file",
     args: { id: file.id, link },
     rejectedArgs: [{ id: file.id, link: { ...link, type: "expense" } }],
     method: "PUT",
     path: `/knowledge/files/${file.id}/links/opportunity/${link.id}`,
   },
   {
-    tool: "file_unlink",
+    tool: "unlink_file",
     args: { id: file.id, link },
     method: "DELETE",
     path: `/knowledge/files/${file.id}/links/opportunity/${link.id}`,
   },
   {
-    tool: "file_delete",
+    tool: "delete_file",
     args: { id: file.id, expected_revision: 2 },
     rejectedArgs: [{ id: file.id }],
     method: "DELETE",

@@ -52,8 +52,8 @@ reviewed: 2026-12-26
 - 団体の会員、親会社、支店を、組織どうしの関係として、期間とメモを付けて持つ。組織と日を渡すと、その日に続いている関係を、組織がどちらの側にいても返す。日を省くと、終わった関係と、これから始まる関係も返す。
 - 組織と部署にメモを残し、訂正し、取り下げる。
 - 誤って作った組織、部署、関係、メモや要らなくなったものを、全ての版ごと消す。組織、部署、メモの理由は省け、書いたときは版に残す（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
-- 組織どうしの関係のAPIは `GET`・`POST /api/external/organizations/relations`（組織は `organization_id`、種類は `kind`、日は `on` で絞る）と `DELETE /api/external/organizations/relations/:relation`。MCPは `external_organization_relation_records`、`external_organization_relation_save`、`external_organization_relation_delete`。
-- 組織、部署、メモを消すAPIは `DELETE /api/external/organizations/:organization`、`DELETE /api/external/organizations/:organization/departments/:department`、`DELETE /api/external/organizations/:organization/notes/:note`（`expected_revision` に読んだ最新の版）。MCPは `external_organization_delete`、`external_organization_department_delete`、`external_organization_note_delete`。
+- 組織どうしの関係のAPIは `GET`・`POST /api/external/organizations/relations`（組織は `organization_id`、種類は `kind`、日は `on` で絞る）と `DELETE /api/external/organizations/relations/:relation`。MCPは `list_external_organization_relations`、`save_external_organization_relation`、`delete_external_organization_relation`。
+- 組織、部署、メモを消すAPIは `DELETE /api/external/organizations/:organization`、`DELETE /api/external/organizations/:organization/departments/:department`、`DELETE /api/external/organizations/:organization/notes/:note`（`expected_revision` に読んだ最新の版）。MCPは `delete_external_organization`、`delete_external_organization_department`、`delete_external_organization_note`。
 
 ## 業務の規則
 

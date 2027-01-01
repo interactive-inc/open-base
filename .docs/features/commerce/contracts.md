@@ -65,7 +65,7 @@ reviewed: 2026-12-26
 - 取引先の識別子や契約番号で探し、一件の版を履歴で見る。
 - [[orders|受注]]では顧客との契約の版を指定できる。受注の確定時に契約の有効性と顧客を確かめ、契約で通貨を定めた場合は見積の通貨と照合する。[[purchasing|購買]]でも依頼、修正、発注の際に指定した契約の版が有効かを確かめる。
 
-APIは `/api/commerce/contracts` と `/api/commerce/contracts/:contract/revisions/:revision/documents/:attachmentId`（原本）、MCPは `contract_records`、`contract_save` と、原本を開くURLを示す `record_attachment_url` を使う。期限の近い契約は、`due_from` と `due_by` に日付の範囲を指定する。`due_from` を省くと、判断が要る日を過ぎた契約も返す。状態は `status`、担当は `owner_employee_id` で絞る。
+APIは `/api/commerce/contracts` と `/api/commerce/contracts/:contract/revisions/:revision/documents/:attachmentId`（原本）、MCPは `list_contracts`、`save_contract` と、原本を開くURLを示す `get_record_attachment_url` を使う。期限の近い契約は、`due_from` と `due_by` に日付の範囲を指定する。`due_from` を省くと、判断が要る日を過ぎた契約も返す。状態は `status`、担当は `owner_employee_id` で絞る。
 
 ## 業務の規則
 

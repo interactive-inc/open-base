@@ -32,7 +32,7 @@ reviewed: 2026-12-21
 ## 使い方
 
 - APIは `/api/asset/vehicles`。`DELETE` は読んだ最新の版を `expected_revision` で受け取る。
-- MCPは `vehicle_records`、`vehicle_save`、`vehicle_delete`。
+- MCPは `list_vehicles`、`save_vehicle`、`delete_vehicle`。
 
 ## 分類とcontextの名前
 
@@ -69,7 +69,7 @@ reviewed: 2026-12-21
 
 ## 満了の確認と集計
 
-`GET /api/asset/vehicles` と `vehicle_records` では、`home_base` で使用の本拠を指定できる。`expires_by` は車検、自賠責保険、任意保険の満了日が一つでも指定日以前の車両を返す。満了済みも含み、処分した車両を除く。履歴との併用は断る。
+`GET /api/asset/vehicles` と `list_vehicles` では、`home_base` で使用の本拠を指定できる。`expires_by` は車検、自賠責保険、任意保険の満了日が一つでも指定日以前の車両を返す。満了済みも含み、処分した車両を除く。履歴との併用は断る。
 
 `group_by=home_base` では本拠ごとに保有、使用中、休止中の台数を返す。処分した車両と過去の版は数えず、抽出条件との併用は断る。通知の宛先や何日前に知らせるかは、この一覧を使う導入先が決める。
 

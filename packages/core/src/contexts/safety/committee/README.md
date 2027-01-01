@@ -4,7 +4,7 @@
 
 ## 入口
 
-HTTPは `/api/safety/committees`、MCPは `committee_` で始まるツールから使う。
+HTTPは `/api/safety/committees`、MCPは `list_safety_committees`、`save_safety_committee`、`list_safety_committee_meetings`、`save_safety_committee_meeting` を使う。
 
 ## 記録
 

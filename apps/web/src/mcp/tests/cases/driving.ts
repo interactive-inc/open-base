@@ -69,14 +69,14 @@ const plan = {
 
 export const drivingCases: ToolCase[] = [
   {
-    tool: "driving_activity_records",
+    tool: "list_driving_activities",
     args: { kind: "plan" },
     method: "GET",
     path: "/safety/driving/activities",
     query: { kind: "plan" },
   },
   {
-    tool: "driving_activity_save",
+    tool: "save_driving_activity",
     args: { idempotency_key: key, record: plan },
     method: "POST",
     path: "/safety/driving/activities",
@@ -84,14 +84,14 @@ export const drivingCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "driving_manager_records",
+    tool: "list_safe_driving_managers",
     args: { employee_id: employee },
     method: "GET",
     path: "/safety/driving/managers",
     query: { employee_id: employee },
   },
   {
-    tool: "driving_manager_save",
+    tool: "save_safe_driving_manager",
     args: { idempotency_key: key, record: manager },
     method: "POST",
     path: "/safety/driving/managers",
@@ -99,14 +99,14 @@ export const drivingCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "driving_detector_records",
+    tool: "list_alcohol_detectors",
     args: { home_base: "Head office" },
     method: "GET",
     path: "/safety/driving/detectors",
     query: { home_base: "Head office" },
   },
   {
-    tool: "driving_detector_save",
+    tool: "save_alcohol_detector",
     args: { idempotency_key: key, record: detector },
     method: "POST",
     path: "/safety/driving/detectors",
@@ -114,14 +114,14 @@ export const drivingCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "driving_detector_maintenance_records",
+    tool: "list_alcohol_detector_maintenance_records",
     args: { detector_id: detectorId },
     method: "GET",
     path: "/safety/driving/maintenances",
     query: { detector_id: detectorId },
   },
   {
-    tool: "driving_detector_maintenance_save",
+    tool: "save_alcohol_detector_maintenance_record",
     args: { idempotency_key: key, record: maintenance },
     method: "POST",
     path: "/safety/driving/maintenances",
@@ -129,14 +129,14 @@ export const drivingCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "driving_alcohol_check_records",
+    tool: "list_driver_alcohol_checks",
     args: { driver_employee_id: employee, retention_ended_before: "2026-04-01" },
     method: "GET",
     path: "/safety/driving/alcohol-checks",
     query: { driver_employee_id: employee, retention_ended_before: "2026-04-01" },
   },
   {
-    tool: "driving_alcohol_check_save",
+    tool: "save_driver_alcohol_check",
     args: { idempotency_key: key, record: check },
     method: "POST",
     path: "/safety/driving/alcohol-checks",
@@ -144,14 +144,14 @@ export const drivingCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "driving_log_records",
+    tool: "list_driving_logs",
     args: { vehicle_id: vehicle, missing_check: "before", limit: 10 },
     method: "GET",
     path: "/safety/driving/logs",
     query: { vehicle_id: vehicle, missing_check: "before", limit: "10" },
   },
   {
-    tool: "driving_log_save",
+    tool: "save_driving_log",
     args: { idempotency_key: key, record: log },
     method: "POST",
     path: "/safety/driving/logs",

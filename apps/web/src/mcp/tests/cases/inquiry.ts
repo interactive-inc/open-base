@@ -63,21 +63,21 @@ const erasure = { inquiry_id: inquiryId, basis: "retention_expired" }
 
 export const inquiryCases: ToolCase[] = [
   {
-    tool: "support_inquiry_assignees",
+    tool: "list_inquiry_assignees",
     args: { limit: 20 },
     method: "GET",
     path: "/support/inquiries/assignees",
     query: { limit: "20" },
   },
   {
-    tool: "support_inquiry_records",
+    tool: "list_inquiries",
     args: { person_id: personId, lead_id: leadId, opportunity_id: opportunityId, status: "new" },
     method: "GET",
     path: "/support/inquiries",
     query: { person_id: personId, lead_id: leadId, opportunity_id: opportunityId, status: "new" },
   },
   {
-    tool: "support_inquiry_save",
+    tool: "save_inquiry",
     args: { idempotency_key: key, record: inquiry },
     method: "POST",
     path: "/support/inquiries",
@@ -85,14 +85,14 @@ export const inquiryCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "support_inquiry_entries",
+    tool: "list_inquiry_entries",
     args: { inquiry_id: inquiryId, limit: 10 },
     method: "GET",
     path: `/support/inquiries/${inquiryId}/entries`,
     query: { limit: "10" },
   },
   {
-    tool: "support_inquiry_entry_append",
+    tool: "append_inquiry_entry",
     args: { idempotency_key: key, record: entry },
     method: "POST",
     path: `/support/inquiries/${inquiryId}/entries`,
@@ -100,13 +100,13 @@ export const inquiryCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "support_inquiry_links",
+    tool: "list_inquiry_links",
     args: { inquiry_id: inquiryId },
     method: "GET",
     path: `/support/inquiries/${inquiryId}/links`,
   },
   {
-    tool: "support_inquiry_link_save",
+    tool: "save_inquiry_link",
     args: { idempotency_key: key, record: link },
     method: "POST",
     path: `/support/inquiries/${inquiryId}/links`,
@@ -114,13 +114,13 @@ export const inquiryCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "support_inquiry_harassment",
+    tool: "get_inquiry_harassment_case",
     args: { inquiry_id: inquiryId },
     method: "GET",
     path: `/support/inquiries/${inquiryId}/harassment`,
   },
   {
-    tool: "support_inquiry_harassment_save",
+    tool: "save_inquiry_harassment_case",
     args: { idempotency_key: key, record: harassment },
     method: "POST",
     path: `/support/inquiries/${inquiryId}/harassment`,
@@ -128,14 +128,14 @@ export const inquiryCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "support_inquiry_disclosure",
+    tool: "export_inquiries_for_disclosure",
     args: { person_id: personId },
     method: "GET",
     path: "/support/inquiries/disclosure",
     query: { person_id: personId },
   },
   {
-    tool: "support_inquiry_erase",
+    tool: "erase_inquiry",
     args: { idempotency_key: key, record: erasure },
     method: "POST",
     path: `/support/inquiries/${inquiryId}/erasure`,

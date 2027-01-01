@@ -47,7 +47,7 @@ reviewed: 2026-12-26
 - [[campaigns|キャンペーン]]の名簿に、同じ条件に当たるリードをまとめて足す。
 - 電話やメールを[[activities|活動]]に記録し、リードを指す。
 - 過去の版を履歴で見る。誤って入れたリードを全ての版ごと消す。
-- APIは `GET`・`POST /api/marketing/leads`、取引開始の `POST /api/marketing/leads/:lead/conversion`、`DELETE /api/marketing/leads/:lead`（`expected_revision` に読んだ最新の版）。MCPは `lead_records`、`lead_save`、`lead_convert`、`lead_delete`。
+- APIは `GET`・`POST /api/marketing/leads`、取引開始の `POST /api/marketing/leads/:lead/conversion`、`DELETE /api/marketing/leads/:lead`（`expected_revision` に読んだ最新の版）。MCPは `list_leads`、`save_lead`、`convert_lead`、`delete_lead`。
 
 ## 業務の規則
 

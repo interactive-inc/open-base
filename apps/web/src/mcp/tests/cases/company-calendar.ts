@@ -15,21 +15,21 @@ const calendar = {
 
 export const companyCalendarCases: ToolCase[] = [
   {
-    tool: "company_calendar_records",
+    tool: "list_company_calendars",
     args: { id: calendar.id, history: true, offset: 0, limit: 10 },
     method: "GET",
     path: "/company/calendars",
     query: { id: calendar.id, history: "true", offset: "0", limit: "10" },
   },
   {
-    tool: "company_calendar_business_days",
+    tool: "list_business_days",
     args: { from: "2027-01-01", to: "2027-01-31" },
     method: "GET",
     path: "/company/calendars/business-days",
     query: { from: "2027-01-01", to: "2027-01-31" },
   },
   {
-    tool: "company_calendar_save",
+    tool: "save_company_calendar",
     args: { idempotency_key: key, record: calendar },
     method: "POST",
     path: "/company/calendars",
@@ -37,7 +37,7 @@ export const companyCalendarCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "company_calendar_delete",
+    tool: "delete_company_calendar",
     args: { id: calendar.id, expected_revision: 1 },
     method: "DELETE",
     path: `/company/calendars/${calendar.id}`,

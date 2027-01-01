@@ -37,7 +37,7 @@ reviewed: 2026-12-26
 - 取引先、状態、名義かその読みか銀行の名前の一部で絞る。
 - 誤って登録した口座や、名義の本人から消すように求められた口座を、前の番号も含めて全ての版ごと消す。
 - [[payment-requests|支払依頼]]から、振込先として指す。
-- APIは `GET`・`POST /api/external/bank-accounts` と `DELETE /api/external/bank-accounts/:bankAccount`（`expected_revision` に読んだ最新の版）。MCPは `bank_account_records`、`bank_account_save`、`bank_account_delete`。
+- APIは `GET`・`POST /api/external/bank-accounts` と `DELETE /api/external/bank-accounts/:bankAccount`（`expected_revision` に読んだ最新の版）。MCPは `list_counterparty_bank_accounts`、`save_counterparty_bank_account`、`delete_counterparty_bank_account`。
 
 ## 業務の規則
 

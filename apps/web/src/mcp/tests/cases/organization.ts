@@ -59,7 +59,7 @@ const root = "/external/organizations"
 
 export const organizationCases: ToolCase[] = [
   {
-    tool: "external_organization_records",
+    tool: "list_external_organizations",
     args: { ids: [organizationId], search: "Example" },
     rejectedArgs: [{ ids: [] }],
     method: "GET",
@@ -67,7 +67,7 @@ export const organizationCases: ToolCase[] = [
     query: { ids: organizationId, search: "Example" },
   },
   {
-    tool: "external_organization_save",
+    tool: "save_external_organization",
     args: { idempotency_key: key, record: organization },
     method: "POST",
     path: root,
@@ -75,14 +75,14 @@ export const organizationCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "external_organization_records",
+    tool: "list_external_organizations",
     args: { link_kind: "crm-account", link_id: "A-1" },
     method: "GET",
     path: root,
     query: { link_kind: "crm-account", link_id: "A-1" },
   },
   {
-    tool: "external_organization_records",
+    tool: "list_external_organizations",
     args: {
       region: "Tokyo",
       industry: "Printing",
@@ -103,7 +103,7 @@ export const organizationCases: ToolCase[] = [
     },
   },
   {
-    tool: "external_organization_register",
+    tool: "register_external_organization",
     args: { idempotency_key: key, registration },
     method: "POST",
     path: `${root}/registrations`,
@@ -111,14 +111,14 @@ export const organizationCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "external_organization_department_records",
+    tool: "list_external_organization_departments",
     args: { organization_id: organizationId, search: "Purchasing" },
     method: "GET",
     path: `${root}/${organizationId}/departments`,
     query: { search: "Purchasing" },
   },
   {
-    tool: "external_organization_department_save",
+    tool: "save_external_organization_department",
     args: { idempotency_key: key, record: department },
     method: "POST",
     path: `${root}/${organizationId}/departments`,
@@ -126,21 +126,21 @@ export const organizationCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "external_organization_chart",
+    tool: "get_external_organization_chart",
     args: { organization_id: organizationId, on: "2027-05-01" },
     method: "GET",
     path: `${root}/${organizationId}/chart`,
     query: { on: "2027-05-01" },
   },
   {
-    tool: "external_organization_note_records",
+    tool: "list_external_organization_notes",
     args: { organization_id: organizationId, department_id: departmentId },
     method: "GET",
     path: `${root}/${organizationId}/notes`,
     query: { department_id: departmentId },
   },
   {
-    tool: "external_organization_note_save",
+    tool: "save_external_organization_note",
     args: { idempotency_key: key, record: note },
     method: "POST",
     path: `${root}/${organizationId}/notes`,
@@ -148,35 +148,35 @@ export const organizationCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "external_organization_delete",
+    tool: "delete_external_organization",
     args: { id: organizationId, expected_revision: 1 },
     method: "DELETE",
     path: `${root}/${organizationId}`,
     query: { expected_revision: "1" },
   },
   {
-    tool: "external_organization_department_delete",
+    tool: "delete_external_organization_department",
     args: { organization_id: organizationId, id: departmentId, expected_revision: 1 },
     method: "DELETE",
     path: `${root}/${organizationId}/departments/${departmentId}`,
     query: { expected_revision: "1" },
   },
   {
-    tool: "external_organization_note_delete",
+    tool: "delete_external_organization_note",
     args: { organization_id: organizationId, id: note.id, expected_revision: 1 },
     method: "DELETE",
     path: `${root}/${organizationId}/notes/${note.id}`,
     query: { expected_revision: "1" },
   },
   {
-    tool: "external_organization_relation_records",
+    tool: "list_external_organization_relations",
     args: { organization_id: organizationId, kind: "member_of", on: "2027-05-01" },
     method: "GET",
     path: `${root}/relations`,
     query: { organization_id: organizationId, kind: "member_of", on: "2027-05-01" },
   },
   {
-    tool: "external_organization_relation_save",
+    tool: "save_external_organization_relation",
     args: { idempotency_key: key, record: relation },
     rejectedArgs: [
       { idempotency_key: key, record: { ...relation, ends_on: "2027-04-01" } },
@@ -188,7 +188,7 @@ export const organizationCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "external_organization_relation_delete",
+    tool: "delete_external_organization_relation",
     args: { id: relation.id, expected_revision: 1 },
     method: "DELETE",
     path: `${root}/relations/${relation.id}`,

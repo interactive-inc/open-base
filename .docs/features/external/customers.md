@@ -50,7 +50,7 @@ reviewed: 2026-12-26
 - 会社が付ける番号（`code`）を一つ持たせる。会計や在庫などの別の製品と突き合わせるとき、帳票の番号から相手を引くときに使う。番号の全体の一致で取引先を探す。
 - 名称や別名で候補を探し、識別子で対象を確定する。過去の版を履歴で見る。
 - 誤って登録した取引先や要らなくなった取引先を、全ての版ごと消す。登録と訂正の理由は省け、書いたときは版に残す（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
-- APIは `GET`・`POST /api/external/counterparties`（担当で絞る条件は `owner_employee_id`、会社の番号で探す条件は `code`）と `DELETE /api/external/counterparties/:counterparty`（`expected_revision` に読んだ最新の版）。MCPは `counterparty_records`、`counterparty_save`、`counterparty_delete`。
+- APIは `GET`・`POST /api/external/counterparties`（担当で絞る条件は `owner_employee_id`、会社の番号で探す条件は `code`）と `DELETE /api/external/counterparties/:counterparty`（`expected_revision` に読んだ最新の版）。MCPは `list_counterparties`、`save_counterparty`、`delete_counterparty`。
 
 ## 業務の規則
 

@@ -39,14 +39,14 @@ const note = {
 
 export const affiliationCases: ToolCase[] = [
   {
-    tool: "external_affiliation_records",
+    tool: "list_external_affiliations",
     args: { person_id: personId },
     method: "GET",
     path: "/external/affiliations",
     query: { person_id: personId },
   },
   {
-    tool: "external_affiliation_save",
+    tool: "save_external_affiliation",
     args: { idempotency_key: key, record: affiliation },
     method: "POST",
     path: "/external/affiliations",
@@ -54,13 +54,13 @@ export const affiliationCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "external_affiliation_role_records",
+    tool: "list_external_affiliation_roles",
     args: { affiliation_id: affiliationId },
     method: "GET",
     path: `/external/affiliations/${affiliationId}/roles`,
   },
   {
-    tool: "external_affiliation_role_save",
+    tool: "save_external_affiliation_role",
     args: { idempotency_key: key, record: role },
     method: "POST",
     path: `/external/affiliations/${affiliationId}/roles`,
@@ -68,13 +68,13 @@ export const affiliationCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "external_affiliation_note_records",
+    tool: "list_external_affiliation_notes",
     args: { affiliation_id: affiliationId },
     method: "GET",
     path: `/external/affiliations/${affiliationId}/notes`,
   },
   {
-    tool: "external_affiliation_note_save",
+    tool: "save_external_affiliation_note",
     args: { idempotency_key: key, record: note },
     method: "POST",
     path: `/external/affiliations/${affiliationId}/notes`,
@@ -82,21 +82,21 @@ export const affiliationCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "external_affiliation_delete",
+    tool: "delete_external_affiliation",
     args: { id: affiliationId, expected_revision: 1 },
     method: "DELETE",
     path: `/external/affiliations/${affiliationId}`,
     query: { expected_revision: "1" },
   },
   {
-    tool: "external_affiliation_role_delete",
+    tool: "delete_external_affiliation_role",
     args: { affiliation_id: affiliationId, id: role.id, expected_revision: 1 },
     method: "DELETE",
     path: `/external/affiliations/${affiliationId}/roles/${role.id}`,
     query: { expected_revision: "1" },
   },
   {
-    tool: "external_affiliation_note_delete",
+    tool: "delete_external_affiliation_note",
     args: { affiliation_id: affiliationId, id: note.id, expected_revision: 1 },
     method: "DELETE",
     path: `/external/affiliations/${affiliationId}/notes/${note.id}`,

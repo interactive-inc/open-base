@@ -9,16 +9,16 @@ import { organizationProfileVersionSchema } from "@/api/http/company/organizatio
 /** 会社の基本情報と人事発令の読み取りを扱う。 */
 export function registerCompanyAdminTools(server: McpServer) {
   registerApiTool(server, {
-    name: "organization_profile_show",
+    name: "get_organization_profile",
     description:
-      "Read the company name, representative, locale, time zone, fiscal year start, address and phone number with the version organization_profile_update must send back. The address and phone number are the ones to print as the sender of an invoice or quotation; null means not recorded. Requires company:read in exactly one organization.",
+      "Read the company name, representative, locale, time zone, fiscal year start, address and phone number with the version update_organization_profile must send back. The address and phone number are the ones to print as the sender of an invoice or quotation; null means not recorded. Requires company:read in exactly one organization.",
     annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/company/organization-profile" }),
   })
   registerApiTool(server, {
-    name: "organization_profile_update",
-    description: `Update the company profile at the version read with organization_profile_show. Leaving out address or phone keeps the recorded value; null removes it. An address needs at least one of region, city and lines. Requires Company administration. ${intentNote} Reuse idempotency_key when retrying; after a conflict read again.`,
+    name: "update_organization_profile",
+    description: `Update the company profile at the version read with get_organization_profile. Leaving out address or phone keeps the recorded value; null removes it. An address needs at least one of region, city and lines. Requires Company administration. ${intentNote} Reuse idempotency_key when retrying; after a conflict read again.`,
     annotations: toolAnnotations.write,
     input: {
       idempotency_key: idempotencyKey,
@@ -52,7 +52,7 @@ export function registerCompanyAdminTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "personnel_action_events_list",
+    name: "list_personnel_action_events",
     description:
       "List personnel action events in append order. Continue with after_sequence. Requires employee:lifecycle:apply or employee:attributes:read.",
     annotations: toolAnnotations.readOnly,
@@ -64,7 +64,7 @@ export function registerCompanyAdminTools(server: McpServer) {
     request: (query) => ({ path: "/company/personnel-action-events", query }),
   })
   registerApiTool(server, {
-    name: "personnel_action_requests_list",
+    name: "list_personnel_action_requests",
     description:
       "List personnel action requests I may see as a workflow participant or Company administrator.",
     annotations: toolAnnotations.readOnly,

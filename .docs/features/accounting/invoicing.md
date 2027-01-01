@@ -55,7 +55,7 @@ reviewed: 2026-12-25
 
 - 契約から作る請求の下書き、訂正、交付では、指定版と最新版の顧客、期間、状態、価格を照合する。円建ての単価契約は各行の単価を照合し、定期契約は契約開始日を起点に月・四半期・年の各周期内、総額契約は全期間の累計で、税込・税抜の区分を揃え、値引き後の明細合計が契約額を超えないようにする。定期契約の請求期間が複数の周期にまたがる場合は周期ごとに分ける。同じ周期の分割請求は合算し、取消済みは累計に入れない。金額を定めない契約は価格を比較しない。保存時に契約の版と総額の上限を再検査する。
 - 交付時に `change.copy` を指定すると、利用側が計算した `sha256`（小文字の16進数64桁）と `byte_size` を交付した版に記録する。交付した写しを後で照合するための情報で、ファイルの内容が正しいことや受領を証明するものではない。
-- `invoice_records` または `GET /api/accounting/invoices` に `tax_groups=1`、`from`、`to` を指定すると、交付日が範囲内の取消していない請求書から返還を差し引く。支払い済みも数え、区分と税率ごとの税抜額、税額、税込額を返す。取引先の `counterparty_id` と記録時刻の上限 `recorded_through` を指定できる。一覧用の絞り込みやページ送りとは併用しない。
+- `list_invoices` または `GET /api/accounting/invoices` に `tax_groups=1`、`from`、`to` を指定すると、交付日が範囲内の取消していない請求書から返還を差し引く。支払い済みも数え、区分と税率ごとの税抜額、税額、税込額を返す。取引先の `counterparty_id` と記録時刻の上限 `recorded_through` を指定できる。一覧用の絞り込みやページ送りとは併用しない。
 - 請求書を下書きし、訂正し、承認を経て交付するか、下書きを取り消す。一枚の請求書は1行以上で、行の数に上限は無い。各行に取引の内容、数量、単価、値引き、金額、消費税の区分と取引の日付を持ち、請求書に受け手の取引先、交付の日、支払期日、税抜か税込か、元になった受注か契約を持つ。送る相手の[[contacts|連絡先]]と、会社が請求書に付ける番号を任意で持てる。
 - 交付の日、取引先、状態、種類、番号で絞って一覧する。
 - 受注から作る請求書は、確定して取り消していない[[orders|受注]]の明細を番号で指し、合意した商品名と単価を写し、数量と値引きを全量か一部で請求する。送料など受注に無い行も足せる。契約から作る請求書は、[[contracts|契約]]の版と請求する期間を指す。
@@ -67,21 +67,21 @@ reviewed: 2026-12-25
 - 過払分を実際に返金したら、`change.type` は `refunded` とし、`refunds` の末尾に `id`、返金日 `refunded_on`、額 `amount_minor`、方法 `method`、照合用の `reference`、`status` が `active` の記録を一つ追加する。入金日より前の返金、未消込額を超える返金、消し込みとの同時変更はできない。返還で消し込みが多くなる場合は先に消し込みを減らす。誤記は `refund_voided` で `change.refund_id` の一件だけを `voided` に変えてから記録し直す。送金は行わない。
 - `journal` の機能を有効にし `INVOICE_JOURNAL_ACCOUNTS` を設定すると、交付、入金、返金の記録から[[journals|仕訳と帳簿]]の下書きを同じバッチで作る。下書きは計上しない。
 
-APIは `/api/accounting/invoices`（請求書と返還の請求書）、`/api/accounting/invoices/payments`（入金と消し込み）、`/api/accounting/invoices/receivables`（売掛金と期日を過ぎた請求）、MCPは `invoice_records`、`invoice_save`、`invoice_payment_records`、`invoice_payment_approval_payload`、`invoice_payment_save`、`invoice_receivables` を使う。
+APIは `/api/accounting/invoices`（請求書と返還の請求書）、`/api/accounting/invoices/payments`（入金と消し込み）、`/api/accounting/invoices/receivables`（売掛金と期日を過ぎた請求）、MCPは `list_invoices`、`save_invoice`、`list_invoice_payments`、`prepare_invoice_payment_approval`、`save_invoice_payment`、`list_receivables` を使う。
 
 交付と取消に使う承認の手続きを `INVOICE_APPROVAL_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `invoice_action`、`invoice_record_id`、`invoice_terms` と、数の `invoice_record_revision` を必須の項目として置く。`invoice_action` は `issue` か `void`。設定が無ければ交付と取消を受け付けない。下書きと交付した請求書の一覧は、申請に回す本文を `approval_payload` として返す。
 
-入金に承認が必要な会社は、同じ書式の手続きを `INVOICE_PAYMENT_APPROVAL_PROCEDURE` に指定する。入金、消し込み変更、返金と各取消で `invoice_payment_approval_payload` か `POST /api/accounting/invoices/payments` に `{"preview": 入金の次の版}` を渡し、保存せずに `approval_payload` を得る。`invoice_action` は `payment_` と変更の種類、`invoice_terms` は申請番号を除く次の版の全文。本文を見せてよい承認者を指定する。本人が申請し別人が承認してから、同じ版に `approval: { type: "approved", application_number: 申請番号 }` を加えて保存する。未設定なら従来どおり権限と監査で記録できる。
+入金に承認が必要な会社は、同じ書式の手続きを `INVOICE_PAYMENT_APPROVAL_PROCEDURE` に指定する。入金、消し込み変更、返金と各取消で `prepare_invoice_payment_approval` か `POST /api/accounting/invoices/payments` に `{"preview": 入金の次の版}` を渡し、保存せずに `approval_payload` を得る。`invoice_action` は `payment_` と変更の種類、`invoice_terms` は申請番号を除く次の版の全文。本文を見せてよい承認者を指定する。本人が申請し別人が承認してから、同じ版に `approval: { type: "approved", application_number: 申請番号 }` を加えて保存する。未設定なら従来どおり権限と監査で記録できる。
 
 仕訳の下書きに使う科目を `INVOICE_JOURNAL_ACCOUNTS` に `receivable=130,revenue=400,tax=240,cash=100` の形で指定する。売掛金、売上、仮受消費税、入金を受ける科目の番号で、形が違えば交付と入金の記録を受け付けない。設定が無ければ下書きを作らない。
 
 権限は、参照が `invoice:read`、請求書の記録、交付、取消が `invoice:write`、入金の記録と消し込みが `invoice:payment`。どの書き込みも `invoice:read` と在籍を求める。請求書の下書きと訂正には `tax` の機能と `tax:read`、受け手と支払い手の確認には `counterparty` の機能と `counterparty:read`、受注から作る請求書には `order` の機能と `order:read`、契約から作る請求書には `contract` の機能と `contract:read` も要る。
 
-交付か取消を判断する人は、判断画面の「請求書の明細を確認」、`invoice_approval_lines`、または `GET /api/accounting/invoices/:invoice/revisions/:revision/approval-lines?application_number=申請番号` で、申請した版の内容、数量、単価、値引き、金額、税区分を読める。今の段階の候補、有効な委任を受けた人、判断済みの人に限り、`invoice:read` は不要。申請の管理権限だけでは読めない。交付は下書きを記録した人、取消は `invoice:read` と `invoice:write` を持つ人が申請した場合に限る。申請の本文は要約のままなので、以前に出した申請もそのまま使える。閲覧は申請番号、記録と版、見た人を監査に残す（[[decisions/039-return-linked-files-through-their-record|039]]）。
+交付か取消を判断する人は、判断画面の「請求書の明細を確認」、`list_invoice_approval_lines`、または `GET /api/accounting/invoices/:invoice/revisions/:revision/approval-lines?application_number=申請番号` で、申請した版の内容、数量、単価、値引き、金額、税区分を読める。今の段階の候補、有効な委任を受けた人、判断済みの人に限り、`invoice:read` は不要。申請の管理権限だけでは読めない。交付は下書きを記録した人、取消は `invoice:read` と `invoice:write` を持つ人が申請した場合に限る。申請の本文は要約のままなので、以前に出した申請もそのまま使える。閲覧は申請番号、記録と版、見た人を監査に残す（[[decisions/039-return-linked-files-through-their-record|039]]）。
 
 ## 予定と結ぶ手順
 
-- `billing_plan_records` で予定の最新の版を読む。請求書の下書きに任意の `billing_plan` を付け、`id` に予定の識別子、`revision` に読んだ版、`line` に請求前の回の番号を渡す。請求書一枚と一回が対応する。返還の請求書には指定できない。
+- `list_billing_plans` で予定の最新の版を読む。請求書の下書きに任意の `billing_plan` を付け、`id` に予定の識別子、`revision` に読んだ版、`line` に請求前の回の番号を渡す。請求書一枚と一回が対応する。返還の請求書には指定できない。
 - 予定と請求書の相手、円の明細合計、税抜か税込か、予定で決めてある請求日と期日を照らす。受注や契約の予定は、同じ受注や契約の請求書に結ぶ。案件の予定と元の記録が無い予定は、請求書の `basis` を `null` にする。条件が異なれば `billing_plan_invoice_mismatch` で断る。
 - 下書きは回を予約しない。承認の要約に予定の識別子と版と回が入り、交付時の差し替えはできない。交付前に予定の版が進むと、変更が別の回だけでも `billing_plan_revision_conflict` で断る。最新の予定を確認して下書きを訂正し、再び承認を受ける。
 - 交付時に回を請求済みにし、交付日、請求書の識別子と、あれば会社が付けた番号を残す。会社の今日より先の日では交付できない。承認を受けた取消では、交付時と同じ `billing_plan` を渡す。最新の予定からこの請求書の回だけを請求前に戻す。途中で別の回が進んでいても、その記録は戻さない。

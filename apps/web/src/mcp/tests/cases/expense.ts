@@ -31,14 +31,14 @@ const key = crypto.randomUUID()
 
 export const expenseCases: ToolCase[] = [
   {
-    tool: "expense_records",
+    tool: "list_expense_claims",
     args: { from: "2027-04-01", max_minor: 5000, status: "approved", scan_input_over: 7 },
     method: "GET",
     path: "/accounting/expenses",
     query: { from: "2027-04-01", max_minor: "5000", status: "approved", scan_input_over: "7" },
   },
   {
-    tool: "expense_save",
+    tool: "save_expense_claim",
     args: { idempotency_key: key, record: expense },
     method: "POST",
     path: "/accounting/expenses",

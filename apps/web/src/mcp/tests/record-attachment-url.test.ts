@@ -26,7 +26,7 @@ test("MCP returns the URL of an attached original or receipt without reading it"
   const attachment_id = crypto.randomUUID()
   const call = (args: Record<string, unknown>) =>
     client.callTool({
-      name: "record_attachment_url",
+      name: "get_record_attachment_url",
       arguments: { id, revision: 2, attachment_id, ...args },
     })
   try {

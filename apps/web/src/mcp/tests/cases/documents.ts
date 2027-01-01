@@ -27,9 +27,9 @@ const query = {
   as_of: "2025-03-01",
 }
 export const documentCases: ToolCase[] = [
-  { tool: "document_records", args: query, method: "GET", path, query },
+  { tool: "list_company_documents", args: query, method: "GET", path, query },
   {
-    tool: "document_save",
+    tool: "save_company_document",
     args: { idempotency_key: key, record },
     method: "POST",
     path,
@@ -37,7 +37,7 @@ export const documentCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "document_delete",
+    tool: "delete_company_document",
     args: { id: record.id, expected_revision: 2 },
     method: "DELETE",
     path: `${path}/${record.id}`,

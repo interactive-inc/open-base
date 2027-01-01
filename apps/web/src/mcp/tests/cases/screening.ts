@@ -16,14 +16,14 @@ const screening = {
 
 export const screeningCases: ToolCase[] = [
   {
-    tool: "screening_records",
+    tool: "list_counterparty_screenings",
     args: { organization_id: screening.subject.id, status: "completed" },
     method: "GET",
     path: "/external/screenings",
     query: { organization_id: screening.subject.id, status: "completed" },
   },
   {
-    tool: "screening_save",
+    tool: "save_counterparty_screening",
     args: { idempotency_key: key, record: screening },
     method: "POST",
     path: "/external/screenings",
@@ -31,7 +31,7 @@ export const screeningCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "screening_delete",
+    tool: "delete_counterparty_screening",
     args: { id: screening.id, expected_revision: 1 },
     method: "DELETE",
     path: `/external/screenings/${screening.id}`,

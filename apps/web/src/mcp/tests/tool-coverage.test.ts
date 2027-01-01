@@ -1,3 +1,4 @@
+import { deprecatedToolNames } from "@/mcp/deprecated-tool-names"
 import { attendanceCases } from "@/mcp/tests/cases/attendance"
 import { developmentCases } from "@/mcp/tests/cases/development"
 import { recognitionCases } from "@/mcp/tests/cases/recognition"
@@ -73,30 +74,30 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 
 /** 個別の試験を持つ既存のツールと、その道。機能に属さないものと、道を引数で受けるものは `null`。 */
 const coveredElsewhere = new Map<string, string | null>([
-  ["attachments_upload", null],
-  ["foundation_request", null],
-  ["review_cycles_list", "/talent/reviews/cycles"],
-  ["review_cycles_show", "/talent/reviews/cycles"],
-  ["review_cycles_create", "/talent/reviews/cycles"],
-  ["review_sheets_list", "/talent/reviews/sheets"],
-  ["review_sheets_create", "/talent/reviews/sheets"],
-  ["review_sheets_show", "/talent/reviews/sheets"],
-  ["review_sheets_history", "/talent/reviews/sheets"],
-  ["review_sheets_command", "/talent/reviews/sheets"],
-  ["routine_record", "/work/routines/runs"],
-  ["routine_definitions", "/work/routines/definitions"],
-  ["routine_save_definition", "/work/routines/definitions"],
-  ["routine_delete_definition", "/work/routines/definitions"],
-  ["routine_delete_run", "/work/routines/runs"],
-  ["routine_runs", "/work/routines/runs"],
-  ["project_records", "/work/projects"],
-  ["project_save", "/work/projects"],
-  ["counterparty_records", "/external/counterparties"],
-  ["counterparty_save", "/external/counterparties"],
-  ["offering_records", "/catalog/offerings"],
-  ["offering_save", "/catalog/offerings"],
-  ["decision_url", null],
-  ["record_attachment_url", null],
+  ["upload_attachment", null],
+  ["request_foundation_api", null],
+  ["list_review_cycles", "/talent/reviews/cycles"],
+  ["get_review_cycle", "/talent/reviews/cycles"],
+  ["create_review_cycle", "/talent/reviews/cycles"],
+  ["list_review_sheets", "/talent/reviews/sheets"],
+  ["create_review_sheet", "/talent/reviews/sheets"],
+  ["get_review_sheet", "/talent/reviews/sheets"],
+  ["get_review_sheet_history", "/talent/reviews/sheets"],
+  ["run_review_sheet_command", "/talent/reviews/sheets"],
+  ["record_work_run", "/work/routines/runs"],
+  ["list_work_definitions", "/work/routines/definitions"],
+  ["save_work_definition", "/work/routines/definitions"],
+  ["delete_work_definition", "/work/routines/definitions"],
+  ["delete_work_run", "/work/routines/runs"],
+  ["list_work_runs", "/work/routines/runs"],
+  ["list_client_project_records", "/work/projects"],
+  ["save_client_project_records", "/work/projects"],
+  ["list_counterparties", "/external/counterparties"],
+  ["save_counterparty", "/external/counterparties"],
+  ["list_products", "/catalog/offerings"],
+  ["save_products", "/catalog/offerings"],
+  ["get_decision_url", null],
+  ["get_record_attachment_url", null],
 ])
 
 /** 要求の試験がある全てのツール。 */
@@ -165,6 +166,8 @@ const cases = [
   routineCases,
 ].flat()
 
+const successors = new Map<string, string>(deprecatedToolNames)
+
 /** 書き込みのツールは明示の意図を求め、step-up が要るものは人がCLIで取ったトークンを受ける。 */
 test("every MCP tool has a request case and states intent and step-up", async () => {
   const directory = await mkdtemp(join(tmpdir(), "base-mcp-coverage-"))
@@ -174,7 +177,32 @@ test("every MCP tool has a request case and states intent and step-up", async ()
     configDirectory: directory,
   })
   try {
-    const { tools } = await client.listTools()
+    const { tools: all } = await client.listTools()
+    const byName = new Map(all.map((tool) => [tool.name, tool]))
+    expect(byName.size).toBe(all.length)
+    expect(successors.size).toBe(deprecatedToolNames.length)
+    for (const [name, successor] of successors) {
+      const previous = byName.get(name)
+      const current = byName.get(successor)
+      expect({
+        name,
+        successor,
+        registered: !!current,
+        chained: successors.has(successor),
+      }).toEqual({ name, successor, registered: true, chained: false })
+      expect(previous?.description).toContain(`[非推奨] Deprecated. Use ${successor}.`)
+      expect(previous?.annotations).toEqual(current?.annotations)
+      // 旧名に大きな引数の定義を重複して載せない。
+      expect(Object.keys(previous?.inputSchema.properties ?? {})).toEqual([])
+    }
+
+    const tools = all.filter((tool) => !successors.has(tool.name))
+    for (const tool of tools) {
+      expect(tool.name).toMatch(/^[a-z]+(_[a-z0-9]+)+$/)
+      expect(tool.name.length).toBeLessThanOrEqual(64)
+      expect(tool.name).not.toMatch(/^(system|company|accounting|work|commerce|talent|app)_/)
+    }
+
     const tested = new Set(cases.map((item) => item.tool))
     expect(
       tools
@@ -235,7 +263,9 @@ test("a feature turned off takes exactly its own tools off the list", async () =
     expect({ feature, removed: all.filter((name) => !left.has(name)) }).toEqual({
       feature,
       removed: all.filter((name) =>
-        prefixes.some((prefix) => `${paths.get(name)}/`.startsWith(`${prefix}/`)),
+        prefixes.some((prefix) =>
+          `${paths.get(successors.get(name) ?? name)}/`.startsWith(`${prefix}/`),
+        ),
       ),
     })
   }

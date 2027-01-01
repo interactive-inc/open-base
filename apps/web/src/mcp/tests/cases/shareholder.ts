@@ -62,14 +62,14 @@ const inspection = {
 
 export const shareholderCases: ToolCase[] = [
   {
-    tool: "shareholder_classes",
+    tool: "list_share_classes",
     args: { id: classId, history: true },
     method: "GET",
     path: "/governance/shareholder-classes",
     query: { id: classId, history: "true" },
   },
   {
-    tool: "shareholder_class_save",
+    tool: "save_share_class",
     args: { idempotency_key: key, record: shareClass },
     method: "POST",
     path: "/governance/shareholder-classes",
@@ -77,20 +77,20 @@ export const shareholderCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "shareholder_records",
+    tool: "list_shareholders",
     args: { limit: 10 },
     method: "GET",
     path: "/governance/shareholders",
     query: { limit: "10" },
   },
   {
-    tool: "shareholder_detail",
+    tool: "get_shareholder",
     args: { shareholder_id: shareholderId },
     method: "GET",
     path: `/governance/shareholders/${shareholderId}`,
   },
   {
-    tool: "shareholder_save",
+    tool: "save_shareholder",
     args: { idempotency_key: key, record: shareholder },
     method: "POST",
     path: "/governance/shareholders",
@@ -98,7 +98,7 @@ export const shareholderCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "shareholder_link",
+    tool: "link_shareholder",
     args: { idempotency_key: key, record: link },
     method: "POST",
     path: `/governance/shareholders/${shareholderId}/links`,
@@ -106,14 +106,14 @@ export const shareholderCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "shareholder_movements",
+    tool: "list_share_movements",
     args: { shareholder_id: shareholderId },
     method: "GET",
     path: "/governance/shareholder-movements",
     query: { shareholder_id: shareholderId },
   },
   {
-    tool: "shareholder_movement_record",
+    tool: "record_share_movement",
     args: { idempotency_key: key, record: movement },
     method: "POST",
     path: "/governance/shareholder-movements",
@@ -121,21 +121,21 @@ export const shareholderCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "shareholder_register",
+    tool: "get_shareholder_register",
     args: { as_of: "2027-04-30" },
     method: "GET",
     path: "/governance/shareholder-register",
     query: { as_of: "2027-04-30" },
   },
   {
-    tool: "shareholder_inspections",
+    tool: "list_shareholder_register_inspections",
     args: { status: "received" },
     method: "GET",
     path: "/governance/shareholder-inspections",
     query: { status: "received" },
   },
   {
-    tool: "shareholder_inspection_save",
+    tool: "save_shareholder_register_inspection",
     args: { idempotency_key: key, record: inspection },
     method: "POST",
     path: "/governance/shareholder-inspections",

@@ -4,7 +4,7 @@ const id = crypto.randomUUID()
 
 export const healthCases: ToolCase[] = [
   {
-    tool: "health_designation_records",
+    tool: "list_health_information_designations",
     args: { id, history: true },
     method: "GET",
     path: "/safety/health/designations",

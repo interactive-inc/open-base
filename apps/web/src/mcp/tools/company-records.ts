@@ -94,7 +94,7 @@ const workforceNote =
 function registerCompanyResource<const Types extends readonly [string, ...string[]]>(
   server: McpServer,
   props: {
-    name: string
+    names: { list: string; save: string }
     path: string
     label: string
     types: Types
@@ -105,7 +105,7 @@ function registerCompanyResource<const Types extends readonly [string, ...string
   },
 ) {
   registerApiTool(server, {
-    name: `${props.name}_list`,
+    name: props.names.list,
     description: `List ${props.label} in one Company organization at a revision or date.`,
     annotations: toolAnnotations.readOnly,
     input: { organization_id: organizationId, ...companyListQuery, ...props.query },
@@ -116,7 +116,7 @@ function registerCompanyResource<const Types extends readonly [string, ...string
     }),
   })
   registerApiTool(server, {
-    name: `${props.name}_save`,
+    name: props.names.save,
     description: `Create, revise or void ${props.label}. Resource types: ${props.types.join(", ")}. Attributes: ${props.attributes}. ${props.note === undefined ? "" : `${props.note} `}${saveNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -139,7 +139,7 @@ function registerCompanyResource<const Types extends readonly [string, ...string
 /** Companyの法人・人・従業員・雇用・定義など、版で管理する正本と変更履歴を扱う。 */
 export function registerCompanyRecordTools(server: McpServer) {
   registerCompanyResource(server, {
-    name: "company_employees",
+    names: { list: "list_ledger_employees", save: "save_ledger_employees" },
     path: "/company/employees",
     label: "Company employees",
     types: ["employee"],
@@ -147,7 +147,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     note: workforceNote,
   })
   registerCompanyResource(server, {
-    name: "company_people",
+    names: { list: "list_ledger_people", save: "save_ledger_people" },
     path: "/company/people",
     label: "Company people",
     types: ["person"],
@@ -155,7 +155,10 @@ export function registerCompanyRecordTools(server: McpServer) {
     note: workforceNote,
   })
   registerCompanyResource(server, {
-    name: "company_person_external_accounts",
+    names: {
+      list: "list_ledger_person_external_accounts",
+      save: "save_ledger_person_external_accounts",
+    },
     path: "/company/person-external-accounts",
     label: "external accounts of Company people",
     types: ["person-external-account"],
@@ -164,7 +167,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     note: "Requires employee:update. Only one active record may hold the same provider, subject and workspace; void the old one in the same request to replace it.",
   })
   registerCompanyResource(server, {
-    name: "company_employments",
+    names: { list: "list_ledger_employments", save: "save_ledger_employments" },
     path: "/company/employments",
     label: "Company employments",
     types: ["employment"],
@@ -180,7 +183,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     note: workforceNote,
   })
   registerCompanyResource(server, {
-    name: "company_profile",
+    names: { list: "get_ledger_profile", save: "save_ledger_profile" },
     path: "/company/profile",
     label: "the legal entity and company profile",
     types: ["legal-entity", "company-profile"],
@@ -195,7 +198,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     },
   })
   registerCompanyResource(server, {
-    name: "company_officers",
+    names: { list: "list_officer_terms", save: "save_officer_terms" },
     path: "/company/officers",
     label:
       "Company officer terms (directors, auditors, accounting advisors, executive officers, accounting auditors)",
@@ -228,7 +231,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     },
   })
   registerCompanyResource(server, {
-    name: "company_definitions",
+    names: { list: "list_ledger_definitions", save: "save_ledger_definitions" },
     path: "/company/definitions",
     label:
       "Company definitions (sites, workplaces, jobs, positions, grades, offices, responsibilities, authority scopes, collective bodies)",
@@ -245,11 +248,11 @@ export function registerCompanyRecordTools(server: McpServer) {
     ],
     query: { type: z.enum(["grade", "position"]).optional() },
     attributes:
-      "per type as returned by company_definitions_list; for example grade: code, officialName, rank (nullable, optional), description (nullable, optional)",
+      "per type as returned by list_ledger_definitions; for example grade: code, officialName, rank (nullable, optional), description (nullable, optional)",
   })
 
   registerApiTool(server, {
-    name: "organization_snapshots_list",
+    name: "get_ledger_organization_snapshot",
     description: "Read the Company organization snapshot at a revision or date.",
     annotations: toolAnnotations.readOnly,
     input: { organization_id: organizationId, ...companyListQuery },
@@ -260,7 +263,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "organization_changes_create",
+    name: "apply_organization_changes",
     description: `Record one atomic Company organization change across resource types (${organizationChangeTypes.join(", ")}), with optional evidence and revision corrections. ${workforceNote} ${saveNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -280,7 +283,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "employment_start_corrections_list",
+    name: "list_employment_start_corrections",
     description:
       "List corrections of an employment start date in the default Company organization.",
     annotations: toolAnnotations.readOnly,
@@ -296,7 +299,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "employment_start_corrections_create",
+    name: "correct_employment_start",
     description: `Correct the start date of an employment revision with evidence. Requires employee:update, or org:manage with employee:lifecycle:apply. ${intentNote} Reuse idempotency_key when retrying; after a conflict read again.`,
     annotations: toolAnnotations.write,
     input: {
@@ -317,7 +320,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "company_changes_list",
+    name: "list_ledger_changes",
     description:
       "List Company changes with reasons and evidence, filtered by what you may read. Continue with the returned cursor.",
     annotations: toolAnnotations.readOnly,
@@ -335,7 +338,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "company_resource_history",
+    name: "get_ledger_resource_history",
     description: "Read every revision of one Company resource.",
     annotations: toolAnnotations.readOnly,
     input: {
@@ -353,7 +356,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "grade_assignment_history",
+    name: "get_grade_assignment_history",
     description: "Read every grade assignment revision of an employee at an organization revision.",
     annotations: toolAnnotations.readOnly,
     input: {

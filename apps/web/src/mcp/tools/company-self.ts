@@ -7,16 +7,16 @@ import { intentNote } from "@/mcp/lib/intent-note"
 /** 本人のCompany上の表示・連絡先・部下・所属と、受信箱の件数を扱う。 */
 export function registerCompanySelfTools(server: McpServer) {
   registerApiTool(server, {
-    name: "my_profile_show",
+    name: "get_my_profile",
     description:
-      "Read my Company person display and the versions my_profile_update must send back.",
+      "Read my Company person display and the versions update_my_profile must send back.",
     annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/company/my-profile" }),
   })
   registerApiTool(server, {
-    name: "my_profile_update",
-    description: `Update my Company phone number at the versions read with my_profile_show. ${intentNote} Reuse idempotency_key when retrying; after a conflict read again.`,
+    name: "update_my_profile",
+    description: `Update my Company phone number at the versions read with get_my_profile. ${intentNote} Reuse idempotency_key when retrying; after a conflict read again.`,
     annotations: toolAnnotations.write,
     input: {
       idempotency_key: z.string().regex(/^\S{1,200}$/),
@@ -45,28 +45,28 @@ export function registerCompanySelfTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "my_direct_reports",
+    name: "list_my_direct_reports",
     description: "List the Company employees I currently manage directly.",
     annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/company/my-direct-reports" }),
   })
   registerApiTool(server, {
-    name: "my_organization_units",
+    name: "list_my_organization_units",
     description: "List the Company organization units I currently belong to.",
     annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/company/my-organization-units" }),
   })
   registerApiTool(server, {
-    name: "inbox_counts",
+    name: "get_inbox_counts",
     description: "Count my pending inbox items. Counts I may not see are zero.",
     annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/company/inbox/counts" }),
   })
   registerApiTool(server, {
-    name: "features_list",
+    name: "get_features",
     description: "List which product features are available in this deployment.",
     annotations: toolAnnotations.readOnly,
     input: {},

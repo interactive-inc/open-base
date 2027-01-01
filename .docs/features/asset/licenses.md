@@ -39,7 +39,7 @@ reviewed: 2026-12-21
 - 席数に対する今の割当の数と、更新日の近い契約を一覧する。指定した日までに更新日が来る、終了していない契約の最新版を返す。割当の数は過去の版には付けない。
 - 契約か従業員で割当を絞り、一件の版を履歴で見る。
 
-APIは `/api/asset/licenses`、`/api/asset/licenses/:license`（削除）、`/api/asset/licenses/assignments`、`/api/asset/licenses/assignments/:assignment`（削除）、MCPは `license_records`、`license_save`、`license_delete`、`license_assignment_records`、`license_assignment_save`、`license_assignment_delete` を使う。更新日の近い契約は `renews_by` に、在籍を確かめる日は割当の一覧の `as_of` に日付を指定する。
+APIは `/api/asset/licenses`、`/api/asset/licenses/:license`（削除）、`/api/asset/licenses/assignments`、`/api/asset/licenses/assignments/:assignment`（削除）、MCPは `list_software_licenses`、`save_software_license`、`delete_software_license`、`list_license_assignments`、`save_license_assignment`、`delete_license_assignment` を使う。更新日の近い契約は `renews_by` に、在籍を確かめる日は割当の一覧の `as_of` に日付を指定する。
 
 ## 業務の規則
 
@@ -59,7 +59,7 @@ APIは `/api/asset/licenses`、`/api/asset/licenses/:license`（削除）、`/ap
 
 ## 棚卸し
 
-`GET /api/asset/licenses` と `license_records` の `review_on` に日を渡すと、担当者のその日の在籍状況と、最新の契約の空席数を返す。終了した契約の担当者の在籍は返さず、空席はゼロにする。割当数を読む間に契約の版が変われば競合として扱う。履歴と同時には指定できない。
+`GET /api/asset/licenses` と `list_software_licenses` の `review_on` に日を渡すと、担当者のその日の在籍状況と、最新の契約の空席数を返す。終了した契約の担当者の在籍は返さず、空席はゼロにする。割当数を読む間に契約の版が変われば競合として扱う。履歴と同時には指定できない。
 
 割当と回収は事実が生じた日に記録する。`as_of` を指定しても回収済みの割当に在籍情報を付けない。どちらの日付も在籍の判定にだけ使い、過去や未来の席数は推計しない。
 

@@ -110,11 +110,11 @@ test("HTTPとMCPはAccessを必須とし、専用宛先・通常宛先・失効�
   const response = await call("/connector", special)
   expect(response.status).toBe(200)
   const list = await response.text()
-  expect(list).toContain("foundation_request")
-  expect(list).not.toContain("attachments_upload")
+  expect(list).toContain("request_foundation_api")
+  expect(list).not.toContain("upload_attachment")
   expect(list).not.toContain("output_path")
   const denied = await call("/connector", special, "tools/call", {
-    name: "foundation_request",
+    name: "request_foundation_api",
     arguments: { path: "/system/accounts" },
   })
   const deniedResult = (await denied.json()) as {
@@ -123,12 +123,12 @@ test("HTTPとMCPはAccessを必須とし、専用宛先・通常宛先・失効�
   expect(deniedResult.result.isError).toBe(true)
   expect(deniedResult.result.content[0]?.text).toContain("403")
   const read = await call("/mcp", normal, "tools/call", {
-    name: "foundation_request",
+    name: "request_foundation_api",
     arguments: { path: "/system/health" },
   })
   expect(await read.text()).toContain("ok")
   const url = await call("/connector", special, "tools/call", {
-    name: "decision_url",
+    name: "get_decision_url",
     arguments: { kind: "application", id: "13" },
   })
   expect(await url.text()).toContain(origin + "/decisions/applications/13")
@@ -174,27 +174,35 @@ test("道具の一覧はどのAccountにも同じで、設定で止めた機能�
   const leads = { ENABLED_OPT_IN_APPS: "lead" }
   const all = { ENABLED_OPT_IN_APPS: "all" }
   const offered = await names(leads)
-  expect(offered).toContain("lead_records")
+  expect(offered).toContain("list_leads")
+  expect(offered).toContain("list_review_cycles")
+  expect(offered).toContain("list_accounts")
+  expect(offered).not.toContain("list_campaigns")
+  expect(await names(all)).toContain("list_campaigns")
+  const withoutReviews = await names({ ...leads, DISABLED_DEFAULT_APPS: "review" })
+  expect(withoutReviews).not.toContain("list_review_cycles")
+  expect(withoutReviews).not.toContain("review_cycles_list")
+  expect(withoutReviews).toContain("list_leads")
   expect(offered).toContain("review_cycles_list")
-  expect(offered).toContain("accounts_list")
   expect(offered).not.toContain("campaign_records")
-  expect(await names(all)).toContain("campaign_records")
-  expect(await names({ ...leads, DISABLED_DEFAULT_APPS: "review" })).toEqual(
-    offered.filter((name) => !name.startsWith("review_")),
-  )
 
-  // ロールの無いAccountにも道具は出る。使う権限が無ければ、呼んだときにAPIが断る。
-  const refused = await call(leads, "tools/call", { name: "accounts_list", arguments: {} })
-  expect(refused.isError).toBe(true)
-  expect(refused.content[0]?.text).toContain("403")
+  // 一覧は共通。どちらの名前でも呼び出し時の権限と機能設定に従う。
+  for (const name of ["list_accounts", "accounts_list"]) {
+    const refused = await call(leads, "tools/call", { name, arguments: {} })
+    expect(refused.isError).toBe(true)
+    expect(refused.content[0]?.text).toContain("403")
+  }
   await grantPermissions(DB, id, ["system:admin"])
   expect(await names(leads)).toEqual(offered)
-  const allowed = await call(leads, "tools/call", { name: "accounts_list", arguments: {} })
-  expect(allowed.isError ?? false).toBe(false)
-
-  const off = await call(leads, "tools/call", { name: "campaign_records", arguments: {} })
-  expect(off.isError).toBe(true)
-  expect(off.content[0]?.text).toContain("not found")
+  for (const name of ["list_accounts", "accounts_list"]) {
+    const allowed = await call(leads, "tools/call", { name, arguments: {} })
+    expect(allowed.isError ?? false).toBe(false)
+  }
+  for (const name of ["list_campaigns", "campaign_records"]) {
+    const off = await call(leads, "tools/call", { name, arguments: {} })
+    expect(off.isError).toBe(true)
+    expect(off.content[0]?.text).toContain("not found")
+  }
 }, 30000)
 
 test("預けたHTMLは、入口を通っても保存だけができる見出しで返し、ほかの応答は保存させない", async () => {
@@ -323,7 +331,7 @@ test("デバイス承認を経たCLIセッションをAPIとMCPで照合し、�
     {
       ...list,
       method: "tools/call",
-      params: { name: "foundation_request", arguments: { path: "/system/accounts" } },
+      params: { name: "request_foundation_api", arguments: { path: "/system/accounts" } },
     },
     { authorization },
   )

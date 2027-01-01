@@ -12,10 +12,10 @@ const criteria = [
 ]
 
 export const iamCases: ReadonlyArray<ToolCase> = [
-  { tool: "roles_list", args: {}, method: "GET", path: "/system/roles" },
-  { tool: "roles_show", args: { role_id: ids.a }, method: "GET", path: `/system/roles/${ids.a}` },
+  { tool: "list_roles", args: {}, method: "GET", path: "/system/roles" },
+  { tool: "get_role", args: { role_id: ids.a }, method: "GET", path: `/system/roles/${ids.a}` },
   {
-    tool: "roles_create",
+    tool: "create_role",
     args: { key: "example:reader", ...role, step_up_token: stepUp },
     method: "POST",
     path: "/system/roles",
@@ -23,7 +23,7 @@ export const iamCases: ReadonlyArray<ToolCase> = [
     body: { key: "example:reader", resource_type: null, ...role },
   },
   {
-    tool: "roles_update",
+    tool: "update_role",
     args: { role_id: ids.a, ...role, step_up_token: stepUp },
     method: "PATCH",
     path: `/system/roles/${ids.a}`,
@@ -31,15 +31,15 @@ export const iamCases: ReadonlyArray<ToolCase> = [
     body: role,
   },
   {
-    tool: "roles_delete",
+    tool: "delete_role",
     args: { role_id: ids.a, step_up_token: stepUp },
     method: "DELETE",
     path: `/system/roles/${ids.a}`,
     headers: { "x-system-step-up": stepUp },
   },
-  { tool: "applications_list", args: {}, method: "GET", path: "/system/applications" },
+  { tool: "list_registered_apps", args: {}, method: "GET", path: "/system/applications" },
   {
-    tool: "applications_register",
+    tool: "register_app",
     args: { id: ids.a, key: "reports", ...application, step_up_token: stepUp },
     method: "POST",
     path: "/system/applications",
@@ -47,7 +47,7 @@ export const iamCases: ReadonlyArray<ToolCase> = [
     body: { id: ids.a, key: "reports", ...application },
   },
   {
-    tool: "applications_update",
+    tool: "update_registered_app",
     args: {
       application_id: ids.a,
       ...application,
@@ -61,14 +61,14 @@ export const iamCases: ReadonlyArray<ToolCase> = [
     body: { ...application, expected_revision: 1, reason: "Add" },
   },
   {
-    tool: "permission_definitions_list",
+    tool: "list_permission_definitions",
     args: {},
     method: "GET",
     path: "/system/permission-definitions",
   },
-  { tool: "company_capabilities", args: {}, method: "GET", path: "/company/capabilities" },
+  { tool: "get_ledger_capabilities", args: {}, method: "GET", path: "/company/capabilities" },
   {
-    tool: "authority_resolutions_resolve",
+    tool: "resolve_authority_holders",
     args: {
       organization_id: ids.organization,
       as_of: "2026-11-01",
@@ -80,15 +80,15 @@ export const iamCases: ReadonlyArray<ToolCase> = [
     headers: { "x-company-organization-id": ids.organization },
     body: { as_of: "2026-11-01", subject_employee_id: null, criteria },
   },
-  { tool: "principals_list", args: {}, method: "GET", path: "/system/principals" },
+  { tool: "list_principals", args: {}, method: "GET", path: "/system/principals" },
   {
-    tool: "principals_show",
+    tool: "get_principal",
     args: { principal_id: "principal-1" },
     method: "GET",
     path: principal,
   },
   {
-    tool: "principals_create",
+    tool: "create_principal",
     args: {
       principal: { kind: "connector", name: "Example connector", connector_id: ids.b },
       step_up_token: stepUp,
@@ -99,7 +99,7 @@ export const iamCases: ReadonlyArray<ToolCase> = [
     body: { kind: "connector", name: "Example connector", connector_id: ids.b },
   },
   {
-    tool: "principals_rename",
+    tool: "rename_principal",
     args: {
       principal_id: "principal-1",
       name: "Renamed agent",
@@ -113,13 +113,13 @@ export const iamCases: ReadonlyArray<ToolCase> = [
     body: { name: "Renamed agent", expected_revision: 2, reason: "Rename" },
   },
   {
-    tool: "machine_credentials_list",
+    tool: "list_machine_credentials",
     args: { principal_id: "principal-1" },
     method: "GET",
     path: `${principal}/machine-credentials`,
   },
   {
-    tool: "machine_credentials_create",
+    tool: "create_machine_credential",
     args: {
       principal_id: "principal-1",
       name: "Nightly job",
@@ -133,7 +133,7 @@ export const iamCases: ReadonlyArray<ToolCase> = [
     body: { name: "Nightly job", expires_at: null, reason: "Issue" },
   },
   {
-    tool: "machine_credentials_revoke",
+    tool: "revoke_machine_credential",
     args: {
       principal_id: "principal-1",
       credential_id: "credential-1",
