@@ -20,7 +20,7 @@ function record(state: { latest?: Fields; replay?: Fields; isTaken?: boolean } =
   const entityOf = (fields: Fields | undefined) =>
     fields
       ? new SignatureEntity({
-          version: new SignatureChangeValue({ expires_on: null, ...fields }),
+          version: new SignatureChangeValue({ expires_on: null, transaction: null, ...fields }),
           addedDocuments: [],
         })
       : null
@@ -91,7 +91,18 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   const replay = signatureOf()
   const { saved, execute } = record({ replay, latest: sentAfter(replay) })
   expect(await execute(replay, { isSubjectKnown: false })).toEqual({ id: replay.id, revision: 1 })
-  for (const other of [{ reason: "Other" }, { expires_on: "2027-04-30" }]) {
+  for (const other of [
+    { reason: "Other" },
+    { expires_on: "2027-04-30" },
+    {
+      transaction: {
+        on: "2027-04-03",
+        counterparty_name: "Buyer",
+        currency: "JPY",
+        amount_minor: 500,
+      },
+    },
+  ]) {
     expect(await execute({ ...replay, ...other })).toMatchObject({
       constructor: ConflictError,
       code: "idempotency_key_reused",

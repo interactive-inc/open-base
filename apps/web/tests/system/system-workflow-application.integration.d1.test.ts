@@ -264,7 +264,11 @@ describe("人の判断だけを受け付ける", () => {
         actorAccountId,
       })
     expect(await findDelegation(second)).toBeNull()
-    expect(await findDelegation(third)).toEqual({ id: allowed, representedAccountId: reviewer })
+    expect(await findDelegation(third)).toEqual({
+      id: allowed,
+      representedAccountId: reviewer,
+      createdAt: new Date(100),
+    })
     const decideAs = (actorAccountId: AccountIdValue["value"], delegationId: string) =>
       f.decide(workflowCase.id, { actorAccountId, representedAccountId: reviewer, delegationId })
     expect(await decideAs(second, excluded)).toMatchObject({ reason: "ineligible_decider" })

@@ -1,4 +1,5 @@
-import { expect, test } from "vitest"
+import { ReadMonthlyIncome } from "@open-base/core/accounting/journal/interface/queries/read-monthly-income"
+import { expect, test, vi } from "vitest"
 import {
   recorded,
   revenueLineOf,
@@ -499,5 +500,62 @@ test("売上の計上が指す取引先と案件は消さない", async () => {
   expect(await remove(`external/counterparties/${party.id}?`)).toMatchObject({
     status: 409,
     error: "counterparty_referenced",
+  })
+})
+
+test("案件の担当者だけに、案件から作った売上の計上の版を返す", async () => {
+  const { project, save, list, scheduleOf } = await setup()
+  const basis = await project({ member_employee_ids: [] })
+  const record = scheduleOf({ basis })
+  expect(await save(record)).toMatchObject({ status: 200 })
+  expect(await list(`basis_id=${basis.id}`)).toHaveLength(1)
+  expect(await list(`basis_id=${basis.id}`, { as: "marker" })).toEqual([])
+  expect(await list(`id=${record.id}&history=true`, { as: "marker" })).toEqual([])
+})
+
+test("全社の月次売上だけを帳簿と比べ、片側の権限不足や通貨・税の混在を一致としない", async () => {
+  const { call, grant, save, scheduleOf } = await setup()
+  const base = root + "/totals?from=2027-04&to=2027-04&reconcile=journal"
+  const enabled = features + ",journal"
+  expect((await call(base, undefined, { enabled })).status).toBe(403)
+  await grant("journal:read").run()
+  expect((await call(base)).status).toBe(403)
+  expect(
+    (await call(base + "&counterparty_id=" + crypto.randomUUID(), undefined, { enabled })).status,
+  ).toBe(400)
+  expect(
+    (await call(base.replace("to=2027-04", "to=2027-05"), undefined, { enabled })).status,
+  ).toBe(400)
+  const check = async () => (await call(base, undefined, { enabled })).json()
+  expect(await check()).toMatchObject({
+    reconciliation: { status: "matched", recorded_minor: 0, journal_minor: 0 },
+  })
+  await save(scheduleOf({ lines: [revenueLineOf("2027-04", recorded)] }))
+  expect(await check()).toMatchObject({
+    reconciliation: { status: "difference", difference_minor: -300000 },
+  })
+  await save(scheduleOf({ currency: "USD", lines: [revenueLineOf("2027-04", recorded)] }))
+  expect(await check()).toMatchObject({
+    reconciliation: { status: "not_comparable", difference_minor: null },
+  })
+})
+
+test("売上の集計から仕訳の照会までに計上が追加されたら再照会を求める", async () => {
+  const { call, grant, save, scheduleOf } = await setup()
+  await grant("journal:read").run()
+  const base = root + "/totals?from=2027-04&to=2027-04&reconcile=journal"
+  const check = () => call(base, undefined, { enabled: features + ",journal" })
+  const read = vi.spyOn(ReadMonthlyIncome.prototype, "execute").mockImplementationOnce(async () => {
+    const saved = await save(scheduleOf({ lines: [revenueLineOf("2027-04", recorded)] }))
+    expect(saved.status).toBe(200)
+    return 0
+  })
+  try {
+    expect((await check()).status).toBe(409)
+  } finally {
+    read.mockRestore()
+  }
+  expect(await (await check()).json()).toMatchObject({
+    reconciliation: { status: "difference", difference_minor: -300000 },
   })
 })

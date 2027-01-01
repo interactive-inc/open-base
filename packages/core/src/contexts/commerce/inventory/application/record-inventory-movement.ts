@@ -24,7 +24,15 @@ type Props = Readonly<
         kind: "receipt"
         location_id: string
         purchase_id: string | null
-        lines: { item_id: string; quantity: number; unit: string; unit_cost_yen: number | null }[]
+        lines: {
+          item_id: string
+          quantity: number
+          unit: string
+          lot_number?: string
+          serial_number?: string
+          expires_on?: string
+          unit_cost_yen: number | null
+        }[]
         id: string
         expected_revision: 0
         effective_on: string
@@ -38,7 +46,14 @@ type Props = Readonly<
         kind: "issue"
         location_id: string
         order_id: string | null
-        lines: { item_id: string; quantity: number; unit: string }[]
+        lines: {
+          item_id: string
+          quantity: number
+          unit: string
+          lot_number?: string
+          serial_number?: string
+          expires_on?: string
+        }[]
         id: string
         expected_revision: 0
         effective_on: string
@@ -52,7 +67,14 @@ type Props = Readonly<
         kind: "transfer"
         from_location_id: string
         to_location_id: string
-        lines: { item_id: string; quantity: number; unit: string }[]
+        lines: {
+          item_id: string
+          quantity: number
+          unit: string
+          lot_number?: string
+          serial_number?: string
+          expires_on?: string
+        }[]
         id: string
         expected_revision: 0
         effective_on: string
@@ -67,7 +89,14 @@ type Props = Readonly<
         location_id: string
         cause: "other" | "count_difference" | "damage" | "loss" | "found"
         stocktake: { id: string; revision: number } | null
-        lines: { item_id: string; quantity: number; unit: string }[]
+        lines: {
+          item_id: string
+          quantity: number
+          unit: string
+          lot_number?: string
+          serial_number?: string
+          expires_on?: string
+        }[]
         id: string
         expected_revision: 0
         effective_on: string

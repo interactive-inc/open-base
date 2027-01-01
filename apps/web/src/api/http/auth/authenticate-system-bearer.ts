@@ -18,8 +18,9 @@ const INVALID_TOKEN_MESSAGE = "invalid token"
 async function resolvePrincipal(
   c: Context<HonoEnv>,
   now: Date,
+  beforeAuthorization: (accountId: string) => Promise<void>,
 ): ReturnType<ResolveBearerPrincipal["execute"]> {
-  const principals = new ResolveBearerPrincipal(createContext({ env: c.env }))
+  const principals = new ResolveBearerPrincipal(createContext({ env: c.env }), beforeAuthorization)
   const serviceBindingAccount = new SystemServiceBindingAccountChannel({ env: c.env }).read()
   if (serviceBindingAccount !== null) {
     return await principals.execute({ env: c.env, credential: { serviceBindingAccount }, now })
@@ -44,13 +45,19 @@ async function resolvePrincipal(
  * サインイン済みセッション、外部access token、機械credentialのaccess tokenを検証し、System主体を注入する。
  * Service Binding RPCが検証済みの主体を渡したときは、Authorization headerを読まずにそれを使う。
  */
-export async function authenticateSystemBearer(c: Context<HonoEnv>): Promise<void> {
+export async function authenticateSystemBearer<T = void>(
+  c: Context<HonoEnv>,
+  beforeAuthorization?: (accountId: string) => Promise<T>,
+): Promise<T | undefined> {
   const now = new Date(c.env.NOW ?? Date.now())
   if (!Number.isSafeInteger(now.getTime())) {
     throw new UnauthorizedError("account authorization is unavailable")
   }
 
-  const principal = await resolvePrincipal(c, now)
+  let membership: T | undefined
+  const principal = await resolvePrincipal(c, now, async (accountId) => {
+    membership = await beforeAuthorization?.(accountId)
+  })
   if (principal.kind === "unavailable") {
     throw new UnauthorizedError(
       principal.stage === "authentication"
@@ -70,4 +77,5 @@ export async function authenticateSystemBearer(c: Context<HonoEnv>): Promise<voi
   c.set("scopedPermissions", principal.scopedPermissionKeys)
   c.set("role", principal.roleKeys[0] ?? "authenticated")
   c.set("roleKeys", principal.roleKeys)
+  return membership
 }

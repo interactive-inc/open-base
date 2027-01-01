@@ -760,3 +760,70 @@ test("分類と付け先で本文を絞り、対象外は開かず、空の頁�
     expect((await answer(`${root}?${invalid}`)).status).toBe(400)
   }
 })
+
+test("限定案件に付けたファイルは、ほかの付け先が読めても担当外なら検索、過去版、本体、付け外しを拒む", async () => {
+  const permissions = [...both, "project:read", "project:write"]
+  const {
+    person,
+    subjectOf,
+    register,
+    organizationOf,
+    saved,
+    list,
+    answer,
+    colleague,
+    linkTo,
+    remove,
+  } = await setup([...permissions, "counterparty:read", "counterparty:write"])
+  const reader = await colleague(2, permissions)
+  const customer = await register(
+    "external/counterparties",
+    await subjectOf({
+      id: crypto.randomUUID(),
+      name: "Example Customer",
+      status: "active",
+      relationships: [{ role: "customer", starts_on: null, ends_on: null }],
+      reason: "Register",
+    }),
+  )
+  const project = {
+    kind: "project",
+    name: "Example",
+    customer_id: customer,
+    owner_employee_id: person.employeeId,
+    description: "",
+    status: "active",
+    starts_on: null,
+    due_on: null,
+    planned_minutes: null,
+    remaining_minutes: null,
+    work_items: [],
+  }
+  const id = await register("work/projects", project)
+  const org = await organizationOf()
+  const link = { type: "project", id } as const
+  const file = await saved([link, org])
+  const options = { as: reader }
+  expect(await list(`link=project:${id}`, options)).toHaveLength(1)
+  expect(
+    await answer("work/projects", {
+      ...project,
+      id,
+      expected_revision: 1,
+      member_employee_ids: [],
+    }),
+  ).toMatchObject({ status: 200 })
+  expect(await list("search=Proposal", options)).toEqual([])
+  expect(await list(`link=organization:${org.id}`, options)).toEqual([])
+  expect(await list(`link=project:${id}`)).toHaveLength(1)
+  for (const url of [
+    `?id=${file.id}&history=true`,
+    `/${file.id}/revisions/1/attachments/${file.attachment_id}`,
+  ]) {
+    expect(await answer(`${root}${url}`, undefined, options)).toMatchObject({ status: 404 })
+  }
+  expect(await linkTo("DELETE", file.id, link, options)).toMatchObject({ status: 404 })
+  expect(await remove(file.id, 1, reader)).toMatchObject({ status: 404 })
+  const publicFile = await saved([org])
+  expect(await linkTo("PUT", publicFile.id, link, options)).toMatchObject({ status: 404 })
+})

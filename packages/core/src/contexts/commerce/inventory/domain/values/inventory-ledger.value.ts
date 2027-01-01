@@ -27,7 +27,7 @@ export class InventoryLedgerValue {
   }
 
   /** ある日の終わりの、品目と置き場ごとの在庫の数。0の組も返す。 */
-  onHandOn(date: string): Map<string, number> {
+  onHandOn(date: string, scope: "item" | "trace" = "item"): Map<string, number> {
     const balances = new Map<string, number>()
 
     for (const entry of this.entries) {
@@ -35,7 +35,9 @@ export class InventoryLedgerValue {
         continue
       }
 
-      balances.set(entry.balanceKey, (balances.get(entry.balanceKey) ?? 0) + entry.quantity)
+      const key = scope === "trace" ? entry.traceKey : entry.balanceKey
+
+      balances.set(key, (balances.get(key) ?? 0) + entry.quantity)
     }
 
     return balances
@@ -72,6 +74,75 @@ export class InventoryLedgerValue {
     }
 
     return false
+  }
+
+  /** 同じ置き場の他のロット・個体・番号なしの残数と相殺しない。 */
+  traceConflict(changes: readonly InventoryEntryValue[]) {
+    const affected = new Set(changes.map((entry) => entry.balanceKey))
+
+    const tracked = new Set(
+      this.entries
+        .filter(
+          (entry) => affected.has(entry.balanceKey) && (entry.lot_number || entry.serial_number),
+        )
+        .map((entry) => entry.balanceKey),
+    )
+
+    if (!tracked.size) {
+      return null
+    }
+
+    const lots = new Map<string, string | null>()
+    const serials = new Map<string, string>()
+    const balances = new Map<string, number>()
+    const days = new Map<string, Map<string, number>>()
+
+    for (const entry of this.entries) {
+      if (!tracked.has(entry.balanceKey)) {
+        continue
+      }
+
+      if (entry.lot_number) {
+        const lot = JSON.stringify([entry.item_id, entry.lot_number])
+
+        if (lots.has(lot) && lots.get(lot) !== entry.expires_on) {
+          return new ConflictError("inventory_lot_expiry_mismatch")
+        }
+
+        lots.set(lot, entry.expires_on)
+      }
+
+      if (entry.serial_number) {
+        const serial = JSON.stringify([entry.item_id, entry.serial_number])
+        const identity = JSON.stringify([entry.lot_number, entry.expires_on])
+
+        if (serials.has(serial) && serials.get(serial) !== identity) {
+          return new ConflictError("inventory_serial_mismatch")
+        }
+
+        serials.set(serial, identity)
+      }
+
+      const key = entry.traceKey
+      const day = days.get(entry.effective_on) ?? new Map<string, number>()
+
+      day.set(key, (day.get(key) ?? 0) + entry.quantity)
+      days.set(entry.effective_on, day)
+    }
+
+    for (const date of [...days.keys()].toSorted()) {
+      for (const change of days.get(date) ?? []) {
+        const next = (balances.get(change[0]) ?? 0) + change[1]
+
+        if (next < 0 && date >= changes[0]!.effective_on) {
+          return new ConflictError("inventory_trace_negative")
+        }
+
+        balances.set(change[0], next)
+      }
+    }
+
+    return null
   }
 
   /** 増減を有効日の順に並べる。同じ有効日では記録した順、同じ記録では入出庫と行の順。 */

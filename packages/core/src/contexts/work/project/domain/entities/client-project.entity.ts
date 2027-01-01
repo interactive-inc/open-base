@@ -1,6 +1,6 @@
 import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { sameJson } from "@open-base/core/lib/utils"
-import type { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
+import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
 import type { ProjectReferenceSourceValue } from "@open-base/core/work/project/domain/values/project-reference-source.value"
 
 type Sources = Readonly<{
@@ -17,6 +17,7 @@ type Resolved = Readonly<{
 
 type Props = Readonly<{
   version: ClientProjectChangeValue
+  handoverFrom?: string | null | undefined
   /** 参照先を確かめた台帳。案件のほかを指さない工数では null。 */
   sources: Sources | null
   /** 新しく割り当てる受注の明細の数量。保存と同時に割当の合計の上限を確かめるために持ち、版には残さない。 */
@@ -28,11 +29,13 @@ export class ClientProjectEntity {
   readonly version
   readonly sources
   readonly orderedQuantity
+  readonly handoverFrom
 
   constructor(props: Props) {
     this.version = props.version
     this.sources = props.sources
     this.orderedQuantity = props.orderedQuantity
+    this.handoverFrom = props.handoverFrom ?? null
     Object.freeze(this)
   }
 
@@ -75,6 +78,35 @@ export class ClientProjectEntity {
     return this.version.revision
   }
 
+  /** 責任者の退職後に限った引き継ぎ。以前の責任者を担当者からも外し、公開範囲を広げない。 */
+  handOver(successor: string, reason: string) {
+    const before = this.version.action
+
+    if (
+      before.kind !== "project" ||
+      !before.member_employee_ids ||
+      before.owner_employee_id === successor
+    ) {
+      return new ConflictError("project_handover_unavailable")
+    }
+
+    return new ClientProjectEntity({
+      version: new ClientProjectChangeValue({
+        ...before,
+        id: this.id,
+        expected_revision: this.revision,
+        owner_employee_id: successor,
+        member_employee_ids: before.member_employee_ids.filter(
+          (id) => id !== before.owner_employee_id && id !== successor,
+        ),
+        reason,
+      }),
+      sources: this.sources,
+      orderedQuantity: null,
+      handoverFrom: before.owner_employee_id,
+    })
+  }
+
   /** 次の版。変えていない参照は、前の版で確かめた台帳を引き継ぐ。 */
   change(
     command: ClientProjectChangeValue,
@@ -98,13 +130,29 @@ export class ClientProjectEntity {
       return new ConflictError("client_project_write_conflict")
     }
 
+    if (before.member_employee_ids && command.action.member_employee_ids === undefined) {
+      return new ConflictError("project_members_required")
+    }
+
+    // 完了・取消後の受注案件も、担当の交代だけなら受注内容を変えずに記録する。
+    const accessOnly =
+      (!sameJson(before.member_employee_ids, command.action.member_employee_ids) ||
+        before.owner_employee_id !== command.action.owner_employee_id) &&
+      sameJson(
+        {
+          ...before,
+          member_employee_ids: command.action.member_employee_ids,
+          owner_employee_id: command.action.owner_employee_id,
+        },
+        command.action,
+      )
+
     if (
       !sameJson(before.allocation, command.action.allocation) ||
       (before.allocation &&
         (before.customer_id !== command.action.customer_id ||
           before.offering_id !== command.action.offering_id ||
-          before.status === "cancelled" ||
-          before.status === "completed"))
+          (!accessOnly && (before.status === "cancelled" || before.status === "completed"))))
     ) {
       return new ConflictError("project_allocation_fixed")
     }

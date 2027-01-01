@@ -35,6 +35,16 @@ export class DeleteClientProject {
     })
 
     if (props.kind === "project" && props.isReferenced) {
+      const project = await this.deps.clientProjectRepository.latest(props.id)
+
+      if (project instanceof ApplicationError) {
+        return project
+      }
+
+      if (!project) {
+        return new NotFoundError("client_project_not_found")
+      }
+
       return new ConflictError("client_project_referenced")
     }
 

@@ -34,6 +34,23 @@ const movement = {
   purchase_id: null,
   lines: [{ item_id: id, quantity: 5, unit: "piece", unit_cost_yen: 100 }],
 }
+const dispatch = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  status: "reserved",
+  stock: {
+    item_id: id,
+    location_id: locationId,
+    quantity: 1,
+    unit: "piece",
+    lot_number: "L1",
+    serial_number: "S1",
+    expires_on: "2028-01-31",
+  },
+  order_id: null,
+  movement_id: null,
+  reason: "Reserve",
+}
 const stocktake = {
   id: crypto.randomUUID(),
   expected_revision: 0,
@@ -46,6 +63,28 @@ const stocktake = {
 }
 
 export const inventoryCases: ToolCase[] = [
+  {
+    tool: "get_inventory_availability",
+    args: { lot_number: "L1" },
+    method: "GET",
+    path: "/commerce/inventory/availability",
+    query: { lot_number: "L1" },
+  },
+  {
+    tool: "list_inventory_dispatches",
+    args: { status: "instructed" },
+    method: "GET",
+    path: "/commerce/inventory/dispatches",
+    query: { status: "instructed" },
+  },
+  {
+    tool: "save_inventory_dispatch",
+    args: { idempotency_key: key, record: dispatch },
+    method: "POST",
+    path: "/commerce/inventory/dispatches",
+    body: dispatch,
+    headers: { "idempotency-key": key },
+  },
   {
     tool: "list_inventory_items",
     args: { offering_id: item.offering.id },

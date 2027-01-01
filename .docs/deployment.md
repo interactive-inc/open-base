@@ -59,7 +59,7 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,ord
 
 ### 取引と会計
 
-- 与信限度額の承認には `CREDIT_LIMIT_APPROVAL_PROCEDURE`、購買と外注の発注には `PURCHASE_REQUEST_PROCEDURE` を使います。仕入先との契約で決めた額の範囲の依頼を承認なしで発注する会社だけ、`PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT=true` を設定します。
+- 与信限度額の承認には `CREDIT_LIMIT_APPROVAL_PROCEDURE`、購買と外注の発注には `PURCHASE_REQUEST_PROCEDURE` を使います。仕入先との契約の総額または周期の額まで累計で承認を省く会社だけ、`PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT=true` を設定します。
 - 仕訳の計上と締めには `JOURNAL_APPROVAL_PROCEDURE`、予算の確定には `BUDGET_APPROVAL_PROCEDURE` を使います。
 - 固定資産の登録・訂正・除却・売却には `FIXED_ASSET_APPROVAL_PROCEDURE` を使います。承認が必要な取得価額の基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN`、償却・除却の仕訳案に使う科目は `FIXED_ASSET_JOURNAL_ACCOUNTS` で指定します。
 - 請求書の交付と取消には `INVOICE_APPROVAL_PROCEDURE`、仕訳案の科目には `INVOICE_JOURNAL_ACCOUNTS` を使います。
@@ -105,6 +105,10 @@ Web の構成を丸ごと試す場合は空の専用 DB に全移行を順に適
 pnpm --dir apps/web run db:migrate
 pnpm --dir apps/web run deploy
 ```
+
+### 復旧演習
+
+更新前にデータと添付の控えを確保する。導入先が隔離環境に復元し、[復旧検証](recovery.md)で停止済みのアカウント、失効した権限、破棄した鍵と台帳の整合性を確認する。更新後は[業務の受入条件](operational-acceptance.md)に沿って、有効にした業務の引き継ぎと操作権限を確かめる。
 
 ## リリース
 

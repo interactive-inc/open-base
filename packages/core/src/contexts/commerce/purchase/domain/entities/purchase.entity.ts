@@ -22,6 +22,8 @@ type Props = Readonly<{
   rule: PurchaseRuleValue | null
   /** 取引先へ示した発注の内容のハッシュ。 */
   noticeDigest: string | null
+  /** 変更前の発注額。減額と同額の変更は契約の残額を使わない。 */
+  previousTotal?: number
 }>
 
 /** 版を足す人と、その版で確かめた承認と発注の内容のハッシュ。 */
@@ -43,6 +45,7 @@ export class PurchaseEntity {
   readonly approval
   readonly rule
   readonly noticeDigest
+  readonly needsContractLimit
 
   constructor(props: Props) {
     this.version = props.version
@@ -50,6 +53,13 @@ export class PurchaseEntity {
     this.approval = props.approval
     this.rule = props.rule
     this.noticeDigest = props.noticeDigest
+
+    this.needsContractLimit =
+      props.approval?.application_number === null &&
+      (props.version.change.type === "ordered" ||
+        (props.version.change.type === "amended" &&
+          (props.previousTotal === undefined || props.version.total_minor > props.previousTotal)))
+
     Object.freeze(this)
   }
 
@@ -142,6 +152,7 @@ export class PurchaseEntity {
       requestedBy: command.change.type === "revised" ? entry.accountId : this.requestedBy,
       approval,
       noticeDigest: entry.noticeDigest,
+      previousTotal: this.version.total_minor,
     })
   }
 
@@ -193,6 +204,7 @@ export class PurchaseEntity {
       approval: props.approval,
       rule,
       noticeDigest: props.noticeDigest,
+      ...(props.previousTotal === undefined ? {} : { previousTotal: props.previousTotal }),
     })
   }
 }

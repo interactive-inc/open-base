@@ -506,14 +506,24 @@ test("参照と変更の権限と機能で守り、監査には識別子と版�
   const writer = fixture.people[3]!
   await grantPermissions(db, reader.accountId, ["signature:read"])
   await grantPermissions(db, writer.accountId, ["signature:write"])
-  const signature = signatureOf({ name: "Zebra agreement", reason: "Grounds" })
+  const signature = signatureOf({
+    name: "Zebra agreement",
+    reason: "Grounds",
+    transaction: {
+      on: "2027-04-01",
+      counterparty_name: "Violet",
+      currency: "JPY",
+      amount_minor: 123456789,
+    },
+  })
+  const filtered = `${root}?counterparty_name=Violet&currency=JPY&min_amount_minor=123456789`
   for (const as of [reader, writer]) {
     expect(await save(signature, { as })).toMatchObject({ status: 403 })
   }
   expect(await save(signature)).toMatchObject({ status: 200 })
-  expect((await call(root, undefined, { as: reader })).status).toBe(200)
-  expect((await call(root, undefined, { as: writer })).status).toBe(403)
-  expect((await call(root, undefined, { features: "contract,counterparty" })).status).toBe(404)
+  expect((await call(filtered, undefined, { as: reader })).status).toBe(200)
+  expect((await call(filtered, undefined, { as: writer })).status).toBe(403)
+  expect((await call(filtered, undefined, { features: "contract,counterparty" })).status).toBe(404)
   for (const query of ["history=true", "status=done", "subject_id=1", "external_document_id="]) {
     expect((await call(`${root}?${query}`)).status).toBe(400)
   }
@@ -536,7 +546,7 @@ test("参照と変更の権限と機能で守り、監査には識別子と版�
   ])
   for (const event of events) {
     expect(event.detail).toContain(signature.id)
-    expect(event.detail).not.toMatch(/zebra|grounds|example/i)
+    expect(event.detail).not.toMatch(/zebra|grounds|example|violet|123456789|JPY/i)
   }
 
   await db
@@ -544,9 +554,9 @@ test("参照と変更の権限と機能で守り、監査には識別子と版�
       "CREATE TRIGGER block_signature_audit BEFORE INSERT ON system_audit_events WHEN NEW.action LIKE 'signature.%' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END",
     )
     .run()
-  const unread = await call(root)
+  const unread = await call(filtered)
   expect(unread.status).toBe(503)
-  expect(await unread.text()).not.toMatch(/zebra|grounds/i)
+  expect(await unread.text()).not.toMatch(/zebra|grounds|violet|123456789/i)
   expect((await save(signatureOf())).status).not.toBe(200)
   expect(await db.prepare("SELECT count(*) AS count FROM signature_revisions").first("count")).toBe(
     1,
@@ -601,4 +611,134 @@ test("署名の記録が指す商談と連絡先は、差し替えた後も消�
     status: 200,
   })
   expect(await remove(`external/contacts/${contacts[1].id}`)).toMatchObject({ status: 200 })
+})
+
+test("取引日、通貨ごとの金額、原本の取引先を組み合わせ、金額記載なしと未入力を区別する", async () => {
+  const { save, list, call } = await setup()
+  const transaction = {
+    on: "2027-04-01",
+    currency: "JPY",
+    amount_minor: 500,
+    counterparty_name: "Example 文具",
+  }
+  const entry = (changes: Partial<NonNullable<ReturnType<typeof signatureOf>["transaction"]>>) =>
+    signatureOf({ transaction: { ...transaction, ...changes } })
+  const first = entry({})
+  const last = entry({ on: "2027-04-10", amount_minor: 800 })
+  const zero = entry({ amount_minor: 0 })
+  const undated = signatureOf()
+  const unpriced = entry({ amount_minor: null, currency: null })
+  const credit = entry({ amount_minor: -100 })
+  for (const row of [
+    first,
+    last,
+    zero,
+    undated,
+    unpriced,
+    credit,
+    entry({ currency: "USD" }),
+    entry({ counterparty_name: "Example 文具販売" }),
+    entry({ on: "2027-03-31" }),
+    entry({ on: "2027-04-11" }),
+    entry({ amount_minor: 499 }),
+    entry({ amount_minor: 801 }),
+  ]) {
+    expect(await save(row)).toMatchObject({ status: 200 })
+  }
+
+  const dates = "transaction_from=2027-04-01&transaction_to=2027-04-10"
+  const amounts = "currency=JPY&min_amount_minor=500&max_amount_minor=800"
+  const party = new URLSearchParams({ counterparty_name: "example 文具" }).toString()
+  const ids = async (query: string) => (await list(query)).map((row) => row.id).sort()
+  const combined = `${dates}&${amounts}&${party}`
+  expect(await ids(combined)).toEqual([first.id, last.id].sort())
+  expect(await ids(`${combined}&offset=1&limit=1`)).toEqual([first.id, last.id].sort().slice(1))
+  expect(await ids(`${dates}&${amounts}`)).toHaveLength(3)
+  expect(await ids(`${dates}&${party}`)).toHaveLength(8)
+  expect(await ids(`${amounts}&${party}`)).toHaveLength(4)
+  expect(
+    await ids("currency=JPY&min_amount_minor=0&max_amount_minor=0&transaction_status=priced"),
+  ).toEqual([zero.id])
+  expect(await ids("currency=JPY&max_amount_minor=-1")).toEqual([credit.id])
+  expect(await ids(`transaction_status=unpriced&${party}&${dates}`)).toEqual([unpriced.id])
+  expect(await ids("transaction_status=unrecorded")).toEqual([undated.id])
+  expect(await ids("transaction_from=2027-04-10&transaction_to=2027-04-10")).toEqual([last.id])
+  for (const query of [
+    "transaction_from=2027-04-31",
+    "transaction_from=2027-04-10&transaction_to=2027-04-09",
+    "counterparty_name=",
+    "min_amount_minor=0",
+    "currency=JPY&min_amount_minor=2&max_amount_minor=1",
+    "currency=JPY&min_amount_minor=",
+    "currency=JPY&max_amount_minor=1.5",
+    "currency=JPY&max_amount_minor=9007199254740992",
+    "currency=JPY&transaction_status=unpriced",
+    "transaction_status=unrecorded&transaction_from=2027-04-01",
+  ]) {
+    expect((await call(`${root}?${query}`)).status, query).toBe(400)
+  }
+  for (const changes of [
+    { on: "2027-02-29" },
+    { counterparty_name: " " },
+    { currency: null },
+    { currency: "usd" },
+    { amount_minor: null },
+    { amount_minor: 1.5 },
+    { amount_minor: Number.MAX_SAFE_INTEGER + 1 },
+  ]) {
+    expect(await save(entry(changes))).toMatchObject({ status: 400 })
+  }
+})
+
+test("締結した書類に取引の検索項目を足し、訂正前の値で最新の版を返さず、古い版からは読める", async () => {
+  const { save, list, upload } = await setup()
+  const signed = await upload("signed", "%PDF-1.7 order")
+  const first = signatureOf({
+    status: "completed",
+    completed_on: "2027-04-03",
+    documents: [signed],
+  })
+  expect(await save(first)).toMatchObject({ status: 200, revision: 1 })
+  const transaction = {
+    on: "2027-04-01",
+    counterparty_name: "Vendor",
+    currency: "JPY",
+    amount_minor: 500,
+  }
+  const second = { ...first, transaction, expected_revision: 1, reason: "Added search fields" }
+  const key = crypto.randomUUID()
+  expect(await save(second, { key })).toMatchObject({ status: 200, revision: 2 })
+  const third = {
+    ...second,
+    expected_revision: 2,
+    reason: "Corrected from the original",
+    transaction: { ...transaction, amount_minor: 550 },
+  }
+  expect(await save(third)).toMatchObject({ status: 200, revision: 3 })
+  expect(await save(second, { key })).toMatchObject({ status: 200, revision: 2 })
+  expect(await save({ ...second, transaction: third.transaction }, { key })).toMatchObject(
+    refused(409, "idempotency_key_reused"),
+  )
+  expect(await save(second)).toMatchObject(refused(409, "signature_revision_conflict"))
+  const before = "currency=JPY&max_amount_minor=500"
+  expect(await list(before)).toEqual([])
+  expect(await list(`id=${first.id}&history=true&${before}`)).toMatchObject([
+    { revision: 2, transaction },
+  ])
+  expect(await list("transaction_status=unrecorded")).toEqual([])
+  const next = await upload("signed", "%PDF-1.7 confirmation")
+  expect(
+    await save({
+      ...first,
+      expected_revision: 3,
+      documents: [signed, next],
+      reason: "Additional evidence",
+    }),
+  ).toMatchObject({ status: 200, revision: 4 })
+  expect(await list(`id=${first.id}&history=true`)).toMatchObject([
+    { revision: 4, transaction: third.transaction, documents: [signed, next] },
+    { revision: 3, transaction: third.transaction, reason: third.reason, documents: [signed] },
+    { revision: 2, transaction, documents: [signed] },
+    { revision: 1, transaction: null, documents: [signed] },
+  ])
 })

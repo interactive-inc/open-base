@@ -1,3 +1,7 @@
+import { storeLedgerVersions } from "@tests/company/store-ledger-versions.test-support"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
@@ -52,7 +56,7 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
       delegateAccountId: delegate.accountId,
       procedureKey: null,
       startsAt: new Date(c.at.getTime() - offset),
-      endsAt: new Date(c.at.getTime() + 600_000),
+      endsAt: new Date(c.at.getTime() + 7 * 86_400_000),
       createdAt: setup.at,
     })
     if (result instanceof Error) {
@@ -79,7 +83,13 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
     category: "review",
     description: null,
     inputSchema: { fields: [] },
-    decisionPolicy: { ...policy },
+    decisionPolicy: {
+      schemaVersion: policy.schemaVersion,
+      qualificationContext: policy.qualificationContext,
+      approverRoles: policy.approverRoles,
+      workflow: policy.workflow,
+      workflowRevision: policy.workflowRevision,
+    },
     completionOperationKey: null,
     createdByAccountId: c.creator.accountId,
     createdAt: c.at,
@@ -124,7 +134,7 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
     }
     return proposal
   }
-  const prepare = async (person: typeof first) => {
+  const prepare = async (person: typeof first, decidedAt = c.at) => {
     const proposal = await read()
     return new PrepareProcedureDecision(c.context).execute({
       caseId: started.workflowCase.id,
@@ -138,7 +148,7 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
         taskRound: proposal.currentTaskRound ?? proposal.lastTaskRound,
       },
       comment: null,
-      decidedAt: c.at,
+      decidedAt,
       authoritySubject: null,
     })
   }
@@ -271,7 +281,11 @@ test("保存済み代理判断は委任元の後続本人判断後も元の委�
       delegationId: original.delegationId ?? undefined,
       at: c.at,
     }),
-  ).toEqual({ id: c.secondDelegation.id, representedAccountId: c.second.accountId })
+  ).toEqual({
+    id: c.secondDelegation.id,
+    representedAccountId: c.second.accountId,
+    createdAt: c.secondDelegation.createdAt,
+  })
 })
 
 test("単一の委任と本人判断を維持する", async () => {
@@ -297,3 +311,44 @@ test("単一の委任と本人判断を維持する", async () => {
     ]),
   )
 })
+
+test.each(["second", "delegate"] as const)(
+  "今日の表が古い間も、委任時と別の雇用になった人の代理は認めない（%s）",
+  async (side) => {
+    const c = await fixture(true, true)
+    const people = await new RevisionFixture({ database: c.database }).findMany({
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
+      types: ["employment"],
+    })
+    if (!people.ok) {
+      throw people.cause
+    }
+    const employment = people.resources.find((r) => r.attributes.employeeId === c[side].employeeId)!
+    const day = (days: number) =>
+      CalendarDateValue.restore(
+        new Date(c.at.getTime() + days * 86_400_000 + 9 * 3_600_000).toISOString().slice(0, 10),
+      )
+    const period = {
+      organizationId: employment.organizationId,
+      state: employment.state,
+      type: employment.type,
+      attributes: employment.attributes,
+    }
+    // 台帳だけに次の雇用を用意し、今日の表にまだ反映していない状態にする。
+    await storeLedgerVersions(c.database, [
+      {
+        ...period,
+        id: employment.id,
+        revision: employment.revision + 1,
+        effectiveFrom: employment.effectiveFrom,
+        effectiveTo: day(1),
+      },
+      { ...period, id: crypto.randomUUID(), revision: 1, effectiveFrom: day(2), effectiveTo: null },
+    ])
+    expect(await c.prepare(c.delegate)).not.toBeInstanceOf(Error)
+    expect(await c.prepare(c.delegate, new Date(c.at.getTime() + 3 * 86_400_000))).toMatchObject({
+      code: "forbidden",
+      message: "delegation no longer applies",
+    })
+  },
+)

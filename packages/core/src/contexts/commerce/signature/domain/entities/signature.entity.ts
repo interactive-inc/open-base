@@ -10,8 +10,7 @@ type Props = Readonly<{
 
 /**
  * 署名の記録。準備の間だけ中身を直せる。送った後は、だれに何を送ったかを変えず、締結か取り消しだけを足す。締結の後は、返ってきた
- * 原本を足すだけにする。外の製品の結果は、順番が入れ替わって届き、同じ物が二度届くので、今の状態から進めない版は、理由ごとの
- * 符号で断る。
+ * 原本を足せる。取引の検索項目だけを直す版では状態も書類も変えない。順番の入れ替わりや二重の結果は理由ごとの符号で断る。
  */
 export class SignatureEntity {
   readonly version
@@ -54,6 +53,15 @@ export class SignatureEntity {
     }
 
     const version = command.carriedFrom(this.version)
+
+    if (version.reindexes(this.version)) {
+      return SignatureEntity.accept({ version, addedDocuments: [] }, today)
+    }
+
+    if (this.version.transaction && !sameJson(version.transaction, this.version.transaction)) {
+      return new ConflictError("signature_content_fixed")
+    }
+
     const kept = new Set(this.version.documents.map((document) => JSON.stringify(document)))
     const added = command.documents.filter((document) => !kept.has(JSON.stringify(document)))
 
@@ -86,7 +94,7 @@ export class SignatureEntity {
     return SignatureEntity.accept({ version, addedDocuments: added }, today)
   }
 
-  /** この版を足した依頼の再送か。省いた期限は、この版が引き継いだものと比べる。 */
+  /** この版を足した依頼の再送か。省いた期限や検索項目は、この版が引き継いだものと比べる。 */
   isRecordOf(command: SignatureChangeValue) {
     return this.version.equals(command.carriedFrom(this.version))
   }

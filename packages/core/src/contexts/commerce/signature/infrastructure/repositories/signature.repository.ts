@@ -9,7 +9,7 @@ import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import { z } from "zod"
 
-/** 保存した版のJSONの形。期限は、それを持つ前の版には無い。 */
+/** 保存した版のJSONの形。期限や取引の検索項目を持たない古い版には null を補う。 */
 const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
@@ -42,6 +42,15 @@ const rowSchema = z.strictObject({
   status: z.enum(["prepared", "sent", "completed", "cancelled"]),
   sent_on: z.string().nullable(),
   expires_on: z.string().nullable().default(null),
+  transaction: z
+    .strictObject({
+      on: z.string(),
+      counterparty_name: z.string(),
+      currency: z.string().nullable(),
+      amount_minor: z.number().nullable(),
+    })
+    .nullable()
+    .default(null),
   completed_on: z.string().nullable(),
   reason: z.string(),
 })
@@ -55,6 +64,13 @@ type SignatureQuery = CatalogQuery &
     external_document_id?: string
     /** 署名を待つ期限の、いちばん遅い日。渡すと、まだ締結も取り消しもしていない記録を、期限の順に並べる。 */
     expires_by?: string
+    transaction_from?: string
+    transaction_to?: string
+    counterparty_name?: string
+    currency?: string
+    min_amount_minor?: number
+    max_amount_minor?: number
+    transaction_status?: "unrecorded" | "unpriced" | "priced"
   }>
 
 export class SignatureRepository {
@@ -65,6 +81,9 @@ export class SignatureRepository {
    * 状態は、束縛した値で渡すと索引が使われないので、文に直に書く。
    */
   async list(query: SignatureQuery) {
+    const day = sql`json_extract(current.snapshot_json, '$.transaction.on')`
+    const amount = sql`json_extract(current.snapshot_json, '$.transaction.amount_minor')`
+
     const rows = await this.c.var.revisions.read<z.input<typeof rowSchema>>(
       {
         ...storage,
@@ -80,6 +99,27 @@ export class SignatureRepository {
           query.external_document_id === undefined
             ? undefined
             : sql`json_extract(current.snapshot_json, '$.external_document.id') = ${query.external_document_id}`,
+          query.transaction_from === undefined
+            ? undefined
+            : sql`${day} >= ${query.transaction_from}`,
+          query.transaction_to === undefined ? undefined : sql`${day} <= ${query.transaction_to}`,
+          query.counterparty_name === undefined
+            ? undefined
+            : sql`lower(json_extract(current.snapshot_json, '$.transaction.counterparty_name')) = lower(${query.counterparty_name})`,
+          query.currency === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json, '$.transaction.currency') = ${query.currency}`,
+          query.min_amount_minor === undefined
+            ? undefined
+            : sql`${amount} >= ${query.min_amount_minor}`,
+          query.max_amount_minor === undefined
+            ? undefined
+            : sql`${amount} <= ${query.max_amount_minor}`,
+          query.transaction_status === "unrecorded" ? sql`${day} IS NULL` : undefined,
+          query.transaction_status === "unpriced"
+            ? sql`${day} IS NOT NULL AND ${amount} IS NULL`
+            : undefined,
+          query.transaction_status === "priced" ? sql`${amount} IS NOT NULL` : undefined,
           query.expires_by === undefined
             ? undefined
             : sql`json_extract(current.snapshot_json, '$.status') IN ('prepared', 'sent') AND json_extract(current.snapshot_json, '$.expires_on') <= ${query.expires_by}`,
@@ -92,7 +132,11 @@ export class SignatureRepository {
       query,
     )
 
-    return rows.map((row) => ({ ...row, expires_on: row.expires_on ?? null }))
+    return rows.map((row) => ({
+      ...row,
+      expires_on: row.expires_on ?? null,
+      transaction: row.transaction ?? null,
+    }))
   }
 
   /** 同じ冪等キーで記録した版と、最新の版を読む。 */
@@ -144,6 +188,7 @@ export class SignatureRepository {
       status: signature.version.status,
       sent_on: signature.version.sent_on,
       expires_on: signature.version.expires_on ?? null,
+      transaction: signature.version.transaction ?? null,
       completed_on: signature.version.completed_on,
       reason: signature.version.reason,
     }

@@ -28,6 +28,12 @@ const oneLinePerItem = <T extends z.ZodType<{ item_id: string }>>(line: T, min: 
       "one line per item",
     )
 
+const trace = {
+  lot_number: text(100).optional(),
+  serial_number: text(100).optional(),
+  expires_on: date.optional(),
+}
+
 const movementBase = {
   id,
   expected_revision: z.literal(0),
@@ -52,7 +58,7 @@ const movementBase = {
     ),
 }
 
-const quantityLines = oneLinePerItem(z.strictObject({ item_id: id, quantity, unit }), 1)
+const quantityLines = oneLinePerItem(z.strictObject({ ...trace, item_id: id, quantity, unit }), 1)
 
 /** 入出庫の記録。追記だけで、誤りは逆向きの記録で直す。棚卸の差異は棚卸の確定だけが作るので受け取らない。 */
 export const inventoryMovementInputSchema = z
@@ -64,6 +70,7 @@ export const inventoryMovementInputSchema = z
       purchase_id: id.nullable(),
       lines: oneLinePerItem(
         z.strictObject({
+          ...trace,
           item_id: id,
           quantity,
           unit,
@@ -96,6 +103,7 @@ export const inventoryMovementInputSchema = z
       /** 増やすときは正、減らすときは負の数量。 */
       lines: oneLinePerItem(
         z.strictObject({
+          ...trace,
           item_id: id,
           quantity: z
             .number()

@@ -55,6 +55,24 @@ export class InventoryMovementEntity {
       return new ConflictError("inventory_movement_in_future")
     }
 
+    for (const line of command.movement.lines) {
+      if (line.serial_number && Math.abs(line.quantity) !== 1) {
+        return new ConflictError("inventory_serial_quantity")
+      }
+
+      if (line.expires_on && !line.lot_number && !line.serial_number) {
+        return new ConflictError("inventory_expiry_without_trace")
+      }
+
+      if (
+        command.movement.kind === "issue" &&
+        line.expires_on &&
+        line.expires_on < command.effective_on
+      ) {
+        return new ConflictError("inventory_stock_expired")
+      }
+    }
+
     const entries = command.entriesAt("")
 
     for (const entry of entries) {
@@ -89,6 +107,6 @@ export class InventoryMovementEntity {
 
     return next.hasNegativeBalance(rejecting)
       ? new ConflictError("inventory_on_hand_negative")
-      : new InventoryMovementEntity({ version: command })
+      : (next.traceConflict(entries) ?? new InventoryMovementEntity({ version: command }))
   }
 }

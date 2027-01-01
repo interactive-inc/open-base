@@ -13,6 +13,10 @@
 
 分割して払う場合も、一つの購買を指す有効な依頼は一つに限る。`installments` は依頼の版と承認の本文に含める。初回の期日は `due_on`、全ての回を対象とする検索は `due_scope=any` と最後の期日の索引を使う。
 
+## 支払実績との照合
+
+一覧に `reconcile=purchases` を付ける場合は、入口で購買を読む権限と機能を確かめる。承認済みの最新の依頼が指す購買の版を `commerce/purchase` の `ReadPurchasePayments` で一括して読み、`PaymentReconciliationService` が発注ごとの残額、各期日までの予定と実績、現在の残額を返す。実績を読んだ後に対象の依頼が最新版のままかを確かめ、変わっていれば `payment_request_revision_conflict` で断る。依頼に実績を複製しない。分割ではない支払額の不足、発注の取消、金額や通貨の相違などは `review` で示す。
+
 ## 承認
 
 `PaymentRequestEntity.approvalPayload` が申請の本文を作り、ユースケースがSystemの `ApprovedSubmission` で、申請した人以外の承認を保存の前に確かめる。手続きは `PAYMENT_REQUEST_APPROVAL_PROCEDURE` で、入口が値として渡す。
@@ -29,7 +33,7 @@
 
 版の連番と、更新と削除の拒否は、名前が `_payment_requests.sql` で終わるmigrationのtriggerでも確かめる。
 
-同じ購買を指す依頼が一つであることは、`PaymentRequestRepository.isPurchaseTaken` で保存の前に断り、同じ条件を版と同じバッチでも確かめる。購買の並びは版の中にあり、一意索引では守れないため。購買の相手は変わらないので、同じ取引先の依頼だけを索引で引いて比べる。
+同じ購買を指す依頼が一つであることは、`PaymentRequestRepository.isPurchaseTaken` で保存の前に断り、同じ条件を版と同じバッチでも確かめる。購買の並びは版の中にあり、一意索引では守れないため。下書きと承認を保存する時点で `ArePurchasesPayable.guard` も同じバッチに加え、支払済みか取り消した購買を指す依頼の保存を防ぐ。購買の相手は変わらないので、同じ取引先の依頼だけを索引で引いて比べる。
 
 索引 `payment_request_due` は期日の範囲と並び、`payment_request_counterparty` は取引先、`payment_request_bank_account` は口座から依頼を引く。購買、依頼した人、状態、請求書の日付、額の絞り込みと名前の検索は全ての版を読むが、4万件の版で約0.06秒なので、索引を持たない。
 

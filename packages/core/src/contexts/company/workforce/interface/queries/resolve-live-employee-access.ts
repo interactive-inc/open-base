@@ -8,7 +8,8 @@ import { ReadCompanyDay } from "@open-base/core/company/revision/interface/queri
 type LiveEmployeeAccess = {
   status: "ACTIVE" | "ON_LEAVE"
   source: "employment"
-  businessDate: string
+  businessDate: CalendarDate
+  projected: boolean
 }
 
 /** 会社営業日の名簿の在籍と休職から、アクセス資格を解決する。 */
@@ -32,10 +33,11 @@ export class ResolveLiveEmployeeAccess {
     const employees = await new ReadCompanyDay(this.c).execute<{
       id: EmployeeId
       status: LiveEmployeeAccess["status"]
-      business_date: string
+      business_date: CalendarDate
+      is_projected: number
     }>({
       employees: sql`SELECT value AS id FROM json_each(${JSON.stringify(employeeIds)})`,
-      selection: sql`SELECT employee.id, asked.date AS business_date,
+      selection: sql`SELECT employee.id, asked.date AS business_date, asked.is_projected,
         CASE employee.status WHEN 'active' THEN 'ACTIVE' ELSE 'ON_LEAVE' END AS status
         FROM asked CROSS JOIN day_employees AS employee WHERE employee.status IN ('active', 'leave')`,
       asOf,
@@ -54,6 +56,7 @@ export class ResolveLiveEmployeeAccess {
         status: employee.status,
         source: "employment",
         businessDate: employee.business_date,
+        projected: employee.is_projected === 1,
       })
     }
 

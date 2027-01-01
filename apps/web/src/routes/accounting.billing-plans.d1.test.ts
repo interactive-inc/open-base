@@ -386,3 +386,13 @@ test("請求の予定が指す取引先と案件は消さない", async () => {
     error: "counterparty_referenced",
   })
 })
+
+test("案件の担当者だけに、案件から作った請求予定の版を返す", async () => {
+  const { project, save, list, planOf } = await setup()
+  const basis = await project({ member_employee_ids: [] })
+  const record = planOf({ basis })
+  expect(await save(record)).toMatchObject({ status: 200 })
+  expect(await list(`basis_id=${basis.id}`)).toHaveLength(1)
+  expect(await list(`basis_id=${basis.id}`, { as: "marker" })).toEqual([])
+  expect(await list(`id=${record.id}&history=true`, { as: "marker" })).toEqual([])
+})

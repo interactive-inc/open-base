@@ -1,3 +1,5 @@
+import { HiddenProjectIdsSql } from "@open-base/core/work/project/interface/queries/hidden-project-ids-sql"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
@@ -55,9 +57,15 @@ const field = (name: keyof typeof fields) => fields[name]
 export class PlanReportRepository {
   constructor(private readonly c: Context) {}
 
+  private get hidden() {
+    return new HiddenProjectIdsSql().execute({
+      employeeId: this.c.var.revisions.access.employeeId ?? null,
+    })
+  }
+
   /** 作業報告の版を一覧する。`from` と `to` は報告の日で絞る。 */
   list(query: PlanReportQuery) {
-    const conditions: SQL[] = []
+    const conditions: SQL[] = [sql`${field("project_id")} NOT IN (${this.hidden})`]
 
     for (const name of ["project_id", "phase_id", "reporter_id"] as const) {
       const value = query[name]
@@ -81,7 +89,7 @@ export class PlanReportRepository {
         predicate: (search) =>
           sql`(instr(lower(${field("work")}), lower(${search})) > 0
             OR instr(lower(${field("issues")}), lower(${search})) > 0)`,
-        scope: conditions.length > 0 ? sql.join(conditions, sql` AND `) : undefined,
+        scope: sql.join(conditions, sql` AND `),
       },
       query,
     )
@@ -93,7 +101,7 @@ export class PlanReportRepository {
       id,
       key,
       compare: "latest",
-      owner: sql`json_extract(${reports.snapshotJson}, '$.reporter_id') = ${employeeId}`,
+      owner: sql`json_extract(${reports.snapshotJson}, '$.project_id') NOT IN (${this.hidden}) AND json_extract(${reports.snapshotJson}, '$.reporter_id') = ${employeeId}`,
     })
 
     return {
@@ -127,7 +135,7 @@ export class PlanReportRepository {
         toD1Statement(
           this.c.env.DB,
           sql`SELECT current.snapshot_json FROM ${reports} current
-          WHERE current.record_id = ${id} AND ${latest}`,
+          WHERE current.record_id = ${id} AND ${field("project_id")} NOT IN (${this.hidden}) AND ${latest}`,
         ),
         ...this.c.var.revisions.access.guards,
       ])
@@ -155,12 +163,17 @@ export class PlanReportRepository {
   }
 
   save(report: PlanReportEntity, key: string) {
-    return this.c.var.revisions.save(storage, { command: this.toRow(report), key })
+    return this.c.var.revisions.save(storage, {
+      references: [batchGuard(this.c.env.DB, sql`${report.projectId} NOT IN (${this.hidden})`)],
+      command: this.toRow(report),
+      key,
+    })
   }
 
   /** 作業報告を全ての版ごと消す。読んだ後に版が足されていれば `reference_unavailable` を返す。 */
   async delete(report: PlanReportEntity) {
     const result = await this.c.var.revisions.delete(storage, {
+      owner: sql`json_extract(${reports.snapshotJson}, '$.project_id') NOT IN (${this.hidden})`,
       id: report.id,
       expected_revision: report.revision,
     })

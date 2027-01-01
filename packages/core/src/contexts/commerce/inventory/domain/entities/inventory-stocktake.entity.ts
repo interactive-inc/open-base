@@ -139,6 +139,21 @@ export class InventoryStocktakeEntity {
       return null
     }
 
+    // 品目の合計だけでは、差がどのロットや個体に属するかを決められない。
+    const different = new Set(lines.map((line) => line.item_id))
+
+    if (
+      book.ledger.entries.some(
+        (entry) =>
+          entry.location_id === command.location_id &&
+          entry.effective_on <= command.counted_on &&
+          different.has(entry.item_id) &&
+          (entry.lot_number || entry.serial_number),
+      )
+    ) {
+      return new ConflictError("inventory_stocktake_trace_required")
+    }
+
     if (lines.some((line) => Math.abs(line.quantity) > MAX_QUANTITY)) {
       return new ConflictError("inventory_stocktake_difference_out_of_range")
     }

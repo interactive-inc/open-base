@@ -28,6 +28,15 @@ type Props = Readonly<{
   sent_on: string | null
   expires_on?: string | null | undefined
   completed_on: string | null
+  transaction?:
+    | {
+        on: string
+        counterparty_name: string
+        currency: string | null
+        amount_minor: number | null
+      }
+    | null
+    | undefined
   reason: string
 }>
 
@@ -77,6 +86,19 @@ const schema = z
     /** 署名を待つ期限の日。省いた版は前の版のものを引き継ぎ、null で期限なしにする。 */
     expires_on: z.iso.date().nullable().optional(),
     completed_on: z.iso.date().nullable(),
+    /** 書類に記載された取引。金額の記載が無いときは金額と通貨を共に null にする。 */
+    transaction: z
+      .strictObject({
+        on: z.iso.date(),
+        counterparty_name: text,
+        currency: z
+          .string()
+          .regex(/^[A-Z]{3}$/)
+          .nullable(),
+        amount_minor: z.number().int().nullable(),
+      })
+      .nullable()
+      .optional(),
     /** この版を足した理由。履歴に並べて読むので、1000字まで。 */
     reason: z.string().trim().min(1).max(1000),
   })
@@ -97,6 +119,7 @@ export class SignatureChangeValue {
   readonly status
   readonly sent_on
   readonly expires_on
+  readonly transaction
   readonly completed_on
   readonly reason
 
@@ -113,6 +136,7 @@ export class SignatureChangeValue {
     this.status = value.status
     this.sent_on = value.sent_on
     this.expires_on = value.expires_on
+    this.transaction = value.transaction
     this.completed_on = value.completed_on
     this.reason = value.reason
     Object.freeze(this)
@@ -138,7 +162,7 @@ export class SignatureChangeValue {
     return sameJson(this, other)
   }
 
-  /** 省いた期限に、前の版のものを引き継ぐ。前の版が無ければ、期限を持たない。 */
+  /** 省いた期限と取引の検索項目は、前の版から引き継ぐ。 */
   carriedFrom(previous: SignatureChangeValue | null) {
     return new SignatureChangeValue({
       id: this.id,
@@ -151,9 +175,22 @@ export class SignatureChangeValue {
       status: this.status,
       sent_on: this.sent_on,
       expires_on: this.expires_on === undefined ? (previous?.expires_on ?? null) : this.expires_on,
+      transaction:
+        this.transaction === undefined ? (previous?.transaction ?? null) : this.transaction,
       completed_on: this.completed_on,
       reason: this.reason,
     })
+  }
+
+  /** 署名や書類を変えず、取引の検索項目だけを追加・訂正する版か。 */
+  reindexes(previous: SignatureChangeValue) {
+    const fields = ["transaction", "expected_revision", "reason"] as const
+
+    return (
+      this.transaction != null &&
+      !sameJson(this.transaction, previous.transaction) &&
+      sameJson(omitKeys(this, fields), omitKeys(previous, fields))
+    )
   }
 
   /** 期限の過ぎた後に送ったことになるか。 */
@@ -175,6 +212,13 @@ export class SignatureChangeValue {
     this: void,
     signature: Omit<Props, "id" | "expected_revision" | "name" | "reason">,
   ) {
+    if (
+      signature.transaction &&
+      (signature.transaction.amount_minor === null) !== (signature.transaction.currency === null)
+    ) {
+      return false
+    }
+
     const completedOn = signature.completed_on
     const signedOn = signature.signers.map((signer) => signer.signed_on)
 

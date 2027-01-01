@@ -160,3 +160,21 @@ export function addMonths(date: string, months: number): string {
   const last = lastDayOfMonth(date, months)
   return date.slice(8) > last.slice(8) ? last : `${last.slice(0, 8)}${date.slice(8)}`
 }
+
+/** 起点から指定月数ずつ区切り、当日の属する区間の初日と次の初日を返す。応当日の補正は毎回起点から行う。 */
+export function monthIntervalAt(anchor: string, day: string, duration: 1 | 3 | 12) {
+  if (day < anchor) {
+    return null
+  }
+  const months =
+    (Number(day.slice(0, 4)) - Number(anchor.slice(0, 4))) * 12 +
+    Number(day.slice(5, 7)) -
+    Number(anchor.slice(5, 7))
+  const floor = months - (months % duration)
+  const start = addMonths(anchor, floor) > day ? floor - duration : floor
+  const left = (9999 - Number(anchor.slice(0, 4))) * 12 + 12 - Number(anchor.slice(5, 7))
+  return {
+    from: addMonths(anchor, start),
+    next: start + duration > left ? null : addMonths(anchor, start + duration),
+  }
+}

@@ -1,3 +1,6 @@
+import { projectHandoverInputSchema } from "@/api/http/work/project-handover-input"
+import { stepUpToken } from "@/mcp/lib/step-up-token"
+import { stepUpNote } from "@/mcp/lib/step-up-note"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { apiRequest } from "@/mcp/lib/api-request"
@@ -12,7 +15,7 @@ const projectRecordKindSchema = z.enum(["project", "effort"])
 export function registerProjectTools(server: McpServer) {
   server.tool(
     "list_client_project_records",
-    "List client projects or effort. A project includes planned, actual, remaining, forecast, and variance minutes, and the actual minutes of each of its work_items. Effort is only the caller's own unless they hold project:read:all: scope tells whether the list is own or everyone. Set history with a record ID to read its revisions.",
+    "List visible client projects or effort. For restricted projects the current owner and member_employee_ids define who can access even past revisions. A project includes planned, actual, remaining, forecast, and variance minutes, and the actual minutes of each of its work_items. Effort is only the caller's own unless they hold project:read:all: scope tells whether the list is own or everyone. Set history with a record ID to read its revisions.",
     {
       kind: projectRecordKindSchema,
       id: z.uuid().lowercase().optional(),
@@ -51,7 +54,7 @@ export function registerProjectTools(server: McpServer) {
   )
   server.tool(
     "save_client_project_records",
-    "Create or revise a project record at the user's request. Include kind, UUID id, expected_revision (0 for creation) and the full record. work_items divide a project so that effort can be counted part by part; they are not the work items of the tasks tools. Always send the whole list, or [] for none. Effort can point only at an open item of its project with work_item_id, or null for none. An item that effort points at cannot be removed: close it. opportunity_id names the opportunity a project came from: leave it null when the project has an allocation, since the order already tells, and it is refused then or when that opportunity was cancelled. completed_on is the day the work ended, today or earlier, and only a completed project has one. Leaving either out sets it to null, so send the current value back when you revise. The reason is optional. Only the recorder can change effort. Retry a failed request with the same body and key.",
+    "Create or revise a project record at the user's request. Include kind, UUID id, expected_revision (0 for creation) and the full record. For restricted projects send member_employee_ids with the employees who can access the project in addition to its owner ([] for owner only). Only the current owner can change that list or make the project public with null. Omission is public only when creating a project or revising a public one. work_items divide a project so that effort can be counted part by part; they are not the work items of the tasks tools. Always send the whole list, or [] for none. Effort can point only at an open item of its project with work_item_id, or null for none. An item that effort points at cannot be removed: close it. opportunity_id names the opportunity a project came from: leave it null when the project has an allocation, since the order already tells, and it is refused then or when that opportunity was cancelled. completed_on is the day the work ended, today or earlier, and only a completed project has one. Leaving either out sets it to null, so send the current value back when you revise. The reason is optional. Only the recorder can change effort. Retry a failed request with the same body and key.",
     {
       idempotency_key: z.uuid().lowercase(),
       record: projectInputSchema,
@@ -72,8 +75,26 @@ export function registerProjectTools(server: McpServer) {
     }),
   )
   server.tool(
+    "hand_over_client_project",
+    `Only a human system administrator with project read and write permissions can list restricted project IDs and revisions for a retired owner, or transfer one to another active employee. Requires explicit user intent. For a transfer include a reason and the latest revision. ${stepUpNote}`,
+    {
+      idempotency_key: z.uuid().lowercase(),
+      step_up_token: stepUpToken,
+      command: projectHandoverInputSchema,
+    },
+    async ({ idempotency_key, command, step_up_token }) =>
+      jsonResult(
+        await apiRequest("/work/projects/handovers", {
+          method: "POST",
+          json: command,
+          idempotencyKey: idempotency_key,
+          stepUpToken: step_up_token,
+        }),
+      ),
+  )
+  server.tool(
     "delete_client_project_record",
-    "Delete a client project or an effort record with all its versions only with explicit user intent, including a completed or cancelled project and a voided effort. Anyone who can record effort can delete any effort record. A project that still has effort, plan phases, daily reports or files is refused: delete those first. A project that a billing plan or a revenue schedule names is always refused, because those are never deleted: cancel the project instead. Pass the kind and the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
+    "Delete a client project or an effort record with all its versions only with explicit user intent, including a completed or cancelled project and a voided effort. Anyone who can record effort can delete effort in projects available to them. A project that still has effort, plan phases, daily reports or files is refused: delete those first. A project that a billing plan or a revenue schedule names is always refused, because those are never deleted: cancel the project instead. Pass the kind and the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     {
       kind: projectRecordKindSchema,
       id: z.uuid().lowercase(),

@@ -28,7 +28,7 @@ const voided = { status: "voided", application_number: 8 } as const
  * 全migrationを適用したローカルD1に、記録する人のアカウントを一つ置く。`issued` には準備した文が、`disclosed` には監査に残した記録の
  * 並びが順に入る。
  */
-async function setup() {
+async function setup(onRead?: (target: string) => Promise<void>) {
   const db = await createLocalD1Database()
   const accountId = crypto.randomUUID()
   const issued: string[] = []
@@ -54,8 +54,10 @@ async function setup() {
       accountId,
       requestId: crypto.randomUUID(),
       now: new Date("2027-04-30T00:00:00.000Z"),
+      today: "2027-04-30",
       disclose: async (target, records) => {
         disclosed.push({ target, records: [...records] })
+        await onRead?.(target)
       },
       audit: () => [],
     },
@@ -91,18 +93,58 @@ async function setup() {
       .run()
   }
 
+  /** 依頼を準備した後に取消や支払の版が先に入る順番を再現する。 */
+  const purchaseOf = async (supplier: string) => {
+    const id = crypto.randomUUID()
+    const append = (revision: number, status: string, amount?: number) =>
+      db
+        .prepare(
+          "INSERT INTO purchase_catalog_revisions(record_id,revision,actor_account_id,request_id,idempotency_key,recorded_at,snapshot_json) VALUES (?,?,?,?,?,?,?)",
+        )
+        .bind(
+          id,
+          revision,
+          accountId,
+          crypto.randomUUID(),
+          crypto.randomUUID(),
+          "2027-04-30T00:00:00.000Z",
+          JSON.stringify({
+            id,
+            expected_revision: revision - 1,
+            counterparty_id: supplier,
+            currency: "JPY",
+            total_minor: 110_000,
+            status,
+            notice: { payment_due_on: "2027-05-31" },
+            payment_limit_on: null,
+            payment:
+              amount === undefined
+                ? null
+                : { paid_on: "2027-04-30", amount_minor: amount, method: "cash" },
+          }),
+        )
+        .run()
+    await append(1, "requested")
+    await append(2, "ordered")
+    return {
+      id,
+      pay: (amount: number) => append(3, "ordered", amount),
+      cancel: () => append(3, "cancelled"),
+    }
+  }
+
   const idsOf = async (query: Partial<Parameters<typeof requests.list>[0]>) =>
     (await requests.list({ ...page, ...query }, false)).map((request) => request.id)
 
-  return { db, issued, disclosed, context, requests, save, saveAccount, idsOf }
+  return { db, issued, disclosed, context, requests, save, saveAccount, purchaseOf, idsOf }
 }
 
 const payee = (id: string) => ({ name: "Example Supplier", counterparty: { id, revision: 1 } })
 
 test("相手、購買、状態、請求書の日付、額、依頼した人、名前の一部で絞る", async () => {
-  const { requests, save, idsOf } = await setup()
+  const { requests, save, idsOf, purchaseOf } = await setup()
   const supplier = crypto.randomUUID()
-  const purchase = crypto.randomUUID()
+  const purchase = (await purchaseOf(supplier)).id
   const cleaning = await save({ payee: payee(supplier), purchase_ids: [purchase] })
   const rent = await save({
     name: "Rent",
@@ -173,9 +215,9 @@ test("口座の番号は、口座を読める人に返す承認の本文にだ�
 })
 
 test("同じ購買を指す依頼は、取り消すまで一つだけで、確かめた後に届いた依頼も保存と同時に断る", async () => {
-  const { requests, save } = await setup()
+  const { requests, save, purchaseOf } = await setup()
   const supplier = crypto.randomUUID()
-  const [purchase, other] = [crypto.randomUUID(), crypto.randomUUID()]
+  const [purchase, other] = [(await purchaseOf(supplier)).id, (await purchaseOf(supplier)).id]
   const held = { payee: payee(supplier), purchase_ids: [purchase] }
   const first = await save(held)
   const second = paymentRequestOf({ payee: payee(supplier), purchase_ids: [other, purchase] })
@@ -188,7 +230,7 @@ test("同じ購買を指す依頼は、取り消すまで一つだけで、確�
   // 自分自身とは比べない。購買を指さない依頼と、別の購買の依頼は、いくつでも置ける。
   expect(await isTaken({ ...first, expected_revision: 1 })).toBe(false)
   await save({ payee: payee(supplier) })
-  await save({ payee: payee(supplier), purchase_ids: [crypto.randomUUID()] })
+  await save({ payee: payee(supplier), purchase_ids: [(await purchaseOf(supplier)).id] })
 
   expect(await isTaken(second)).toBe(true)
   expect(await saveSecond()).toMatchObject(unavailable)
@@ -231,9 +273,13 @@ test("取引先と口座からの参照を、前の版で指したものも含�
 })
 
 test("期日の範囲、取引先、口座、同じ購買の依頼は、全件を読まずに索引で引く", async () => {
-  const { db, issued, context, requests, save } = await setup()
+  const { db, issued, context, requests, save, purchaseOf } = await setup()
   const account = payeeAccountOf()
-  const request = await save({ ...transferTo(account), purchase_ids: [crypto.randomUUID()] })
+  const transfer = transferTo(account)
+  const request = await save({
+    ...transfer,
+    purchase_ids: [(await purchaseOf(transfer.payee.counterparty.id)).id],
+  })
   const counterpartyId = request.payee.counterparty?.id ?? ""
 
   const planOf = async (run: () => Promise<unknown>) => {
@@ -275,4 +321,66 @@ test("期日の範囲、取引先、口座、同じ購買の依頼は、全件�
       new IsBankAccountReferencedByPaymentRequests(context).execute({ bankAccountId: account.id }),
     ),
   ).toContain("USING INDEX payment_request_bank_account")
+})
+
+test("下書きと承認の保存時に支払済みか取消に変わった購買を拒み、取り下げは妨げない", async () => {
+  const { requests, save, purchaseOf } = await setup()
+  const supplier = crypto.randomUUID()
+  for (const pay of [false, true]) {
+    const purchase = await purchaseOf(supplier)
+    const draft = await save({ payee: payee(supplier), purchase_ids: [purchase.id] })
+    const approving = paymentRequestEntityOf({ ...draft, ...approved, expected_revision: 1 })
+    if (pay) {
+      await purchase.pay(110_000)
+    } else {
+      await purchase.cancel()
+    }
+    expect(await requests.save(approving, crypto.randomUUID())).toMatchObject({
+      code: "reference_unavailable",
+    })
+    expect(await requests.list({ ...page, id: draft.id }, false)).toMatchObject([
+      { revision: 1, status: "draft" },
+    ])
+    await save({ ...draft, expected_revision: 1, status: "discarded" })
+    expect(
+      await requests.save(
+        paymentRequestEntityOf({ ...draft, id: crypto.randomUUID() }),
+        crypto.randomUUID(),
+      ),
+    ).toMatchObject({ code: "reference_unavailable" })
+  }
+})
+
+test("依頼を読んだ直後の取消と別依頼の支払を旧依頼に紐付けず、再照会で単発の不足を示す", async () => {
+  let advance: (() => Promise<void>) | undefined
+  const { requests, save, purchaseOf } = await setup(async (target) => {
+    if (target === "payment_request" && advance) {
+      const run = advance
+      advance = undefined
+      await run()
+    }
+  })
+  const supplier = crypto.randomUUID()
+  const purchase = await purchaseOf(supplier)
+  const fields = { payee: payee(supplier), purchase_ids: [purchase.id] }
+  const original = await save(fields)
+  await save({ ...original, ...approved, expected_revision: 1 })
+  const replacement = crypto.randomUUID()
+  advance = async () => {
+    await save({ ...original, ...voided, expected_revision: 2 })
+    const next = await save({ ...fields, id: replacement })
+    await save({ ...next, ...approved, application_number: 9, expected_revision: 1 })
+    await purchase.pay(90_000)
+  }
+  const read = (id: string) => requests.list({ ...page, id, reconcile: "purchases" }, false)
+  await expect(read(original.id)).rejects.toMatchObject({
+    code: "payment_request_revision_conflict",
+  })
+  expect(await read(original.id)).toMatchObject([{ status: "voided", reconciliation: null }])
+  expect(await read(replacement)).toMatchObject([
+    {
+      status: "approved",
+      reconciliation: { status: "review", reason: "amount_mismatch", remaining_minor: 20_000 },
+    },
+  ])
 })

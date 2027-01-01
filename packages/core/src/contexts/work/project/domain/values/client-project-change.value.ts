@@ -9,6 +9,7 @@ type Props = Readonly<
       offering_id?: string | null | undefined
       opportunity_id?: string | null | undefined
       owner_employee_id: string
+      member_employee_ids?: readonly string[] | null | undefined
       description: string
       status: "active" | "cancelled" | "planned" | "completed"
       starts_on: string | null
@@ -76,6 +77,13 @@ const schema = z.discriminatedUnion("kind", [
         })
         .optional(),
       owner_employee_id: id,
+      /** 省略・null は従来の公開。配列は責任者と列挙した担当者だけ。空の配列は責任者だけ。 */
+      member_employee_ids: z
+        .array(id)
+        .max(100)
+        .refine((ids) => new Set(ids).size === ids.length, "duplicate project member")
+        .nullable()
+        .optional(),
       description: z.string().trim().max(3000),
       status: z.enum(["planned", "active", "completed", "cancelled"]),
       starts_on: z.iso.date().nullable(),
@@ -146,6 +154,7 @@ export class ClientProjectChangeValue {
       const before = previous?.action.kind === "effort" ? previous.action.work_item_id : null
 
       return {
+        members: [],
         customerId: null,
         offeringId: null,
         opportunityId: null,
@@ -157,7 +166,22 @@ export class ClientProjectChangeValue {
 
     const before = previous?.action.kind === "project" ? previous.action : null
 
+    const members =
+      this.action.member_employee_ids === null || this.action.member_employee_ids === undefined
+        ? []
+        : [this.action.owner_employee_id, ...this.action.member_employee_ids]
+
+    const retained = new Set(
+      before?.member_employee_ids ? [before.owner_employee_id, ...before.member_employee_ids] : [],
+    )
+
+    // 担当のまま退職した人を、新たな責任者にはできない。
+    if (before?.owner_employee_id !== this.action.owner_employee_id) {
+      retained.delete(this.action.owner_employee_id)
+    }
+
     return {
+      members: members.filter((id) => !retained.has(id)),
       customerId: before?.customer_id === this.action.customer_id ? null : this.action.customer_id,
       offeringId: before?.offering_id === this.action.offering_id ? null : this.action.offering_id,
       opportunityId:
@@ -168,6 +192,28 @@ export class ClientProjectChangeValue {
       allocation: previous ? null : (this.action.allocation ?? null),
       workItemId: null,
     }
+  }
+
+  /** 限定中は、公開への切替と担当者、責任者の変更を変更前の責任者に限る。 */
+  canSetMembers(previous: ClientProjectChangeValue | null, employeeId: string) {
+    if (this.action.kind !== "project") {
+      return true
+    }
+
+    const before = previous?.action.kind === "project" ? previous.action : null
+
+    if (before?.member_employee_ids) {
+      return (
+        before.owner_employee_id === employeeId ||
+        (before.owner_employee_id === this.action.owner_employee_id &&
+          sameJson(before.member_employee_ids, this.action.member_employee_ids))
+      )
+    }
+
+    return (
+      !this.action.member_employee_ids ||
+      (before?.owner_employee_id ?? this.action.owner_employee_id) === employeeId
+    )
   }
 
   /** 案件を終えた日が、渡した日より後か。 */

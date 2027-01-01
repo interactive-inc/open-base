@@ -1,4 +1,8 @@
-import { expect, test } from "vitest"
+import { saleRecords } from "@tests/accounting/sale-records"
+import { expect, test, vi } from "vitest"
+import { captureMethod } from "@tests/capture-method"
+import { InventoryAvailabilityAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-availability.adapter"
+import { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 import { employedApiFixture } from "@tests/employed-api"
 import { countAuditEvents } from "@tests/count-audit-events"
 
@@ -294,4 +298,429 @@ test("入出庫と棚卸の記録には、それぞれの権限が要る", async
       })
     ).status,
   ).toBe(403)
+})
+
+const dispatches = "commerce/inventory/dispatches"
+const availability = "commerce/inventory/availability"
+
+async function tracedStock() {
+  const api = await stocked()
+  const line = {
+    item_id: api.item.id,
+    unit: "piece",
+    quantity: 4,
+    lot_number: "L1",
+    expires_on: api.today,
+  }
+  const incoming = api.receipt(4, 100, { lines: [{ ...line, unit_cost_yen: 100 }] })
+  expect(await api.save(movements, incoming)).toMatchObject({ status: 200 })
+  const reservation = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    status: "reserved",
+    stock: { ...line, location_id: api.main.id, quantity: 3 },
+    order_id: null,
+    movement_id: null,
+    reason: "Reserve",
+  }
+  const instruction = { ...reservation, status: "instructed", expected_revision: 1 }
+  const shipment = {
+    ...instruction,
+    status: "shipped",
+    expected_revision: 2,
+    movement_id: crypto.randomUUID(),
+  }
+  return { ...api, line, reservation, instruction, shipment, incoming }
+}
+
+test("引当と出荷指示は実在庫を変えず、出荷したときだけ同じロットの出庫と監査を一度残す", async () => {
+  const { save, list, call, db, item, line, issue, reservation, instruction, shipment } =
+    await tracedStock()
+  const key = crypto.randomUUID()
+  expect(await save(dispatches, reservation, key)).toMatchObject({ status: 200 })
+  expect((await list(availability)).data).toMatchObject([
+    { quantity: 4, reserved: 3, available: 1, lot_number: "L1" },
+  ])
+  expect((await save(dispatches, { ...shipment, expected_revision: 1 })).status).toBe(409)
+  expect(
+    (await save(dispatches, { ...instruction, stock: { ...reservation.stock, quantity: 1 } }))
+      .status,
+  ).toBe(409)
+  expect((await save(dispatches, instruction)).status).toBe(200)
+  expect((await save(dispatches, reservation, key)).status).toBe(200)
+  expect((await save(dispatches, { ...reservation, reason: "Changed" }, key)).status).toBe(409)
+  expect((await list(availability)).data).toMatchObject([
+    { quantity: 4, reserved: 3, available: 1 },
+  ])
+  expect((await save(movements, issue(2, { lines: [{ ...line, quantity: 2 }] }))).status).toBe(409)
+  expect((await save(movements, issue(1))).status).toBe(409)
+  const shipKey = crypto.randomUUID()
+  const statuses = await Promise.all([
+    save(dispatches, shipment, shipKey),
+    save(dispatches, shipment, shipKey),
+  ])
+  expect(statuses.map((r) => r.status)).toEqual([200, 200])
+  expect((await list(availability + "?lot_number=L1")).data).toMatchObject([
+    { quantity: 1, reserved: 0, available: 1 },
+  ])
+  expect(
+    (await list(dispatches + "?history=true&id=" + reservation.id)).data.map((r) => r.status),
+  ).toEqual(["shipped", "instructed", "reserved"])
+  expect((await list(dispatches + "?status=reserved")).data).toEqual([])
+  expect(
+    (await list(movements + "?kind=issue&lot_number=L1&item_id=" + item.id)).data,
+  ).toMatchObject([{ id: shipment.movement_id, lines: [{ lot_number: "L1", quantity: 3 }] }])
+  expect(await countAuditEvents(db, "inventory_movement.record.saved", shipment.movement_id)).toBe(
+    1,
+  )
+  expect(await countAuditEvents(db, "inventory_dispatch.record.saved", reservation.id)).toBe(3)
+  expect(
+    (
+      await call(dispatches, {
+        ...shipment,
+        status: "released",
+        expected_revision: 3,
+        movement_id: null,
+      })
+    ).status,
+  ).toBe(409)
+})
+
+test("同時の過剰引当と在庫の取り崩しを拒み、出庫の失敗は指示と引当を保ち、解除後は再引当できる", async () => {
+  const { save, list, main, shelf, line, reservation, incoming, movementOf } = await tracedStock()
+  const competitor = { ...reservation, id: crypto.randomUUID() }
+  const results = await Promise.all([save(dispatches, reservation), save(dispatches, competitor)])
+  expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 409])
+  const winner = results[0].status === 200 ? reservation : competitor
+  const transfer = movementOf({
+    kind: "transfer",
+    from_location_id: main.id,
+    to_location_id: shelf.id,
+    lines: [line],
+  })
+  expect((await save(movements, transfer)).status).toBe(409)
+  const instruction = { ...winner, status: "instructed", expected_revision: 1 }
+  expect((await save(dispatches, instruction)).status).toBe(200)
+  expect(
+    (
+      await save(dispatches, {
+        ...winner,
+        status: "shipped",
+        movement_id: incoming.id,
+        expected_revision: 2,
+      })
+    ).status,
+  ).toBe(409)
+  expect((await list(dispatches)).data).toMatchObject([{ status: "instructed" }])
+  const release = { ...winner, status: "released", expected_revision: 2 }
+  expect((await save(dispatches, release)).status).toBe(200)
+  expect((await list(availability)).data).toMatchObject([
+    { quantity: 4, reserved: 0, available: 4 },
+  ])
+  expect((await save(dispatches, { ...reservation, id: crypto.randomUUID() })).status).toBe(200)
+})
+
+test("期限の翌日は出荷と引当を止め、解除と廃棄の調整は受け付ける", async () => {
+  const { save, call, now, reservation, instruction, shipment, line, main, issue, movementOf } =
+    await tracedStock()
+  expect((await save(dispatches, reservation)).status).toBe(200)
+  expect((await save(dispatches, instruction)).status).toBe(200)
+  const tomorrow = new Date(now.getTime() + 86_400_000).toISOString()
+  const later = (path: string, body?: Json) =>
+    call(path, body, undefined, undefined, undefined, undefined, tomorrow)
+  expect(await (await later(availability)).json()).toMatchObject({
+    data: [{ quantity: 4, available: 0, reserved: 3 }],
+  })
+  expect((await later(dispatches, shipment)).status).toBe(409)
+  expect(
+    (await later(dispatches, { ...reservation, expected_revision: 2, status: "released" })).status,
+  ).toBe(200)
+  expect((await later(dispatches, { ...reservation, id: crypto.randomUUID() })).status).toBe(409)
+  const effective_on = new Date(Date.parse(tomorrow) + 9 * 3600_000).toISOString().slice(0, 10)
+  expect((await later(movements, issue(4, { effective_on, lines: [line] }))).status).toBe(409)
+  const disposal = movementOf({
+    kind: "adjustment",
+    location_id: main.id,
+    effective_on,
+    lines: [{ ...line, quantity: -4 }],
+    stocktake: null,
+    cause: "damage",
+  })
+  expect((await later(movements, disposal)).status).toBe(200)
+  expect(await (await later(availability)).json()).toMatchObject({ data: [] })
+})
+
+test("製造番号は倉庫をまたいで一個。移動、出庫、再送が同じロットを指し、番号と期限をすり替えられない", async () => {
+  const { save, list, today, item, receipt, main, shelf, movementOf, issue } = await stocked()
+  const line = {
+    item_id: item.id,
+    unit: "piece",
+    quantity: 1,
+    serial_number: "S1",
+    lot_number: "L1",
+    expires_on: today,
+  }
+  const incoming = receipt(1, 100, { lines: [{ ...line, unit_cost_yen: 100 }] })
+  const key = crypto.randomUUID()
+  expect((await save(movements, incoming, key)).status).toBe(200)
+  expect((await save(movements, incoming, key)).status).toBe(200)
+  expect(
+    (await save(movements, { ...incoming, id: crypto.randomUUID(), location_id: shelf.id })).status,
+  ).toBe(409)
+  expect(
+    (
+      await save(
+        movements,
+        receipt(1, 100, {
+          lines: [{ ...line, serial_number: "S2", unit_cost_yen: 100, expires_on: "2099-01-01" }],
+        }),
+      )
+    ).status,
+  ).toBe(409)
+  expect(
+    (await save(movements, issue(1, { lines: [{ ...line, serial_number: "S3" }] }))).status,
+  ).toBe(409)
+  expect((await save(movements, issue(2, { lines: [{ ...line, quantity: 2 }] }))).status).toBe(409)
+  const transfer = movementOf({
+    kind: "transfer",
+    from_location_id: main.id,
+    to_location_id: shelf.id,
+    lines: [line],
+  })
+  expect(await save(movements, transfer)).toMatchObject({ status: 200 })
+  expect((await list(availability + "?serial_number=S1")).data).toMatchObject([
+    { location_id: shelf.id, serial_number: "S1", available: 1 },
+  ])
+  expect((await save(movements, issue(1, { lines: [line], location_id: shelf.id }))).status).toBe(
+    200,
+  )
+  expect((await list(movements + "?serial_number=S1")).data).toHaveLength(3)
+  expect((await list(availability)).data).toEqual([])
+})
+
+test("受注を指す引当には受注の参照、引当操作には在庫の入出庫、照会には在庫の参照が要る", async () => {
+  const { save, list, call, db, grant, role, reservation } = await tracedStock()
+  const linked = { ...reservation, order_id: crypto.randomUUID() }
+  expect((await save(dispatches, linked)).status).toBe(403)
+  await db.batch([grant("order:read")])
+  expect((await save(dispatches, linked)).status).toBe(409)
+  await db
+    .prepare(
+      "DELETE FROM system_iam_role_permissions WHERE role_id=? AND permission_key='inventory:movement'",
+    )
+    .bind(role)
+    .run()
+  expect((await save(dispatches, reservation)).status).toBe(403)
+  expect((await list(availability)).data).toHaveLength(1)
+  await db
+    .prepare(
+      "DELETE FROM system_iam_role_permissions WHERE role_id=? AND permission_key='inventory:read'",
+    )
+    .bind(role)
+    .run()
+  expect((await call(dispatches)).status).toBe(403)
+  expect((await call(availability)).status).toBe(403)
+})
+
+test("指示した受注が取り消されたら出荷を拒み、引当を解除できる", async () => {
+  const api = await tracedStock()
+  const { db, grant, save, list, reservation, instruction, shipment, offering } = api
+  await db.batch(
+    ["organization:read", "counterparty:read", "counterparty:write", "order:read"].map(grant),
+  )
+  const sales = await saleRecords(api)
+  const order = await sales.order(sales.party.id, offering.id)
+  const order_id = order.basis.id
+  expect(await save(dispatches, { ...reservation, order_id })).toMatchObject({ status: 200 })
+  expect(await save(dispatches, { ...instruction, order_id })).toMatchObject({ status: 200 })
+  await order.cancel()
+  expect(await save(dispatches, { ...shipment, order_id })).toMatchObject({
+    status: 409,
+    text: expect.stringContaining("inventory_order_unavailable"),
+  })
+  expect((await list(availability)).data).toMatchObject([{ reserved: 3, available: 1 }])
+  expect(
+    await save(dispatches, { ...reservation, order_id, expected_revision: 2, status: "released" }),
+  ).toMatchObject({ status: 200 })
+  expect((await list(availability)).data).toMatchObject([{ reserved: 0, available: 4 }])
+})
+
+test("棚卸の合計からロットを推測せず、指定したロットの差異を調整してから締める", async () => {
+  const { save, list, today, item, main, movementOf, line, reservation } = await tracedStock()
+  const count = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    location_id: main.id,
+    counted_on: today,
+    status: "counting",
+    lines: [{ item_id: item.id, counted_quantity: 2, unit: "piece" }],
+    adjustment_id: null,
+    reason: "Count",
+  }
+  expect((await save(stocktakes, count)).status).toBe(200)
+  const fix = {
+    ...count,
+    status: "fixed",
+    expected_revision: 1,
+    adjustment_id: crypto.randomUUID(),
+  }
+  expect(await save(stocktakes, fix)).toMatchObject({
+    status: 409,
+    text: expect.stringContaining("inventory_stocktake_trace_required"),
+  })
+  const adjust = movementOf({
+    kind: "adjustment",
+    location_id: main.id,
+    effective_on: today,
+    stocktake: null,
+    cause: "loss",
+    lines: [{ ...line, quantity: -2 }],
+  })
+  expect((await save(dispatches, reservation)).status).toBe(200)
+  expect((await save(movements, adjust)).status).toBe(409)
+  expect(
+    (await save(dispatches, { ...reservation, status: "released", expected_revision: 1 })).status,
+  ).toBe(200)
+  expect((await save(movements, adjust)).status).toBe(200)
+  expect((await save(stocktakes, fix)).status).toBe(200)
+  expect((await list(availability)).data).toMatchObject([
+    { quantity: 2, reserved: 0, available: 2, lot_number: "L1" },
+  ])
+})
+
+test.each(["before", "after"])(
+  "残数照会の前後に同じ鍵の出荷が確定しても再送の結果を返す (%s)",
+  async (stage) => {
+    const { db, save, reservation, instruction, shipment, list } = await tracedStock()
+    expect((await save(dispatches, reservation)).status).toBe(200)
+    expect((await save(dispatches, instruction)).status).toBe(200)
+    const key = crypto.randomUUID()
+    const execute = captureMethod(InventoryAvailabilityAdapter.prototype, "execute")
+    const race = vi
+      .spyOn(InventoryAvailabilityAdapter.prototype, "execute")
+      .mockImplementationOnce(async function (this: InventoryAvailabilityAdapter, props) {
+        const balances = stage === "after" ? await execute(this, props) : null
+        expect((await save(dispatches, shipment, key)).status).toBe(200)
+        return balances ?? execute(this, props)
+      })
+    try {
+      const replay = await save(dispatches, shipment, key)
+      expect(replay.status, replay.text).toBe(200)
+      expect(JSON.parse(replay.text)).toEqual({ id: shipment.id, revision: 3 })
+    } finally {
+      race.mockRestore()
+    }
+    expect((await list(availability)).data).toMatchObject([{ quantity: 1, reserved: 0 }])
+    expect(
+      await countAuditEvents(db, "inventory_movement.record.saved", shipment.movement_id),
+    ).toBe(1)
+    expect(await countAuditEvents(db, "inventory_dispatch.record.saved", reservation.id)).toBe(3)
+  },
+)
+
+test("引当を経ない出庫でも、確認後から保存までに受注が取り消されたら在庫を減らさない", async () => {
+  const api = await tracedStock()
+  const { db, grant, save, list, offering, issue, line } = api
+  await db.batch(
+    ["organization:read", "counterparty:read", "counterparty:write", "order:read"].map(grant),
+  )
+  const sales = await saleRecords(api)
+  const order = await sales.order(sales.party.id, offering.id)
+  const direct = issue(4, { order_id: order.basis.id, lines: [line] })
+  const commit = captureMethod(InventoryMovementRepository.prototype, "save")
+  const race = vi
+    .spyOn(InventoryMovementRepository.prototype, "save")
+    .mockImplementationOnce(async function (this: InventoryMovementRepository, ...args) {
+      await order.cancel()
+      return commit(this, ...args)
+    })
+  try {
+    const result = await save(movements, direct)
+    expect(race).toHaveBeenCalledOnce()
+    expect(result.status, result.text).toBe(409)
+  } finally {
+    race.mockRestore()
+  }
+  expect((await list(availability)).data).toMatchObject([{ quantity: 4, available: 4 }])
+  expect((await list(movements + "?kind=issue")).data).toEqual([])
+  expect(await countAuditEvents(db, "inventory_movement.record.saved", direct.id)).toBe(0)
+})
+
+test("閉鎖前に遡る入庫の実数は見せる。置き場を再開するまで引当できない", async () => {
+  const { save, list, item, main, receipt, today, db, person } = await stocked()
+  const closed = { ...main, status: "closed", effective_on: today, expected_revision: 1 }
+  expect((await save(locations, closed)).status).toBe(200)
+  expect((await save(movements, receipt(1, 100))).status).toBe(200)
+  expect((await list(availability)).data).toMatchObject([{ quantity: 1, available: 0 }])
+  const reserve = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    status: "reserved",
+    stock: { item_id: item.id, location_id: main.id, quantity: 1, unit: "piece" },
+    order_id: null,
+    movement_id: null,
+    reason: "Reserve",
+  }
+  expect((await save(dispatches, reserve)).status).toBe(409)
+  await expect(
+    db
+      .prepare(`INSERT INTO inventory_dispatch_revisions
+    (record_id, revision, actor_account_id, request_id, idempotency_key, recorded_at, snapshot_json)
+    VALUES (?, 1, ?, ?, ?, ?, ?)`)
+      .bind(
+        reserve.id,
+        person.accountId,
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+        new Date().toISOString(),
+        JSON.stringify({ ...reserve, effective_on: today }),
+      )
+      .run(),
+  ).rejects.toThrow("inventory_location_not_active")
+  expect(
+    (await save(locations, { ...closed, status: "active", expected_revision: 2 })).status,
+  ).toBe(200)
+  expect((await save(dispatches, reserve)).status).toBe(200)
+})
+
+test("負の在庫を許した品目でも番号なしの不足とロットの在庫を相殺して置き場を閉鎖できない", async () => {
+  const { save, list, db, person, item, issue, main, receipt, today } = await stocked()
+  expect(
+    (await save(items, { ...item, expected_revision: 1, negative_on_hand: "allow" })).status,
+  ).toBe(200)
+  expect((await save(movements, issue(1))).status).toBe(200)
+  const line = { item_id: item.id, unit: "piece", quantity: 1, lot_number: "A", unit_cost_yen: 100 }
+  expect(
+    (await save(movements, receipt(1, 100, { effective_on: "2020-02-02", lines: [line] }))).status,
+  ).toBe(200)
+  expect((await list(availability)).data).toMatchObject([
+    { lot_number: null, quantity: -1 },
+    { lot_number: "A", quantity: 1 },
+  ])
+  const closed = {
+    ...main,
+    status: "closed",
+    expected_revision: 1,
+    effective_on: today,
+    reason: "Close",
+  }
+  expect(await save(locations, closed)).toMatchObject({
+    status: 409,
+    text: expect.stringContaining("inventory_location_not_empty"),
+  })
+  await expect(
+    db
+      .prepare(`INSERT INTO inventory_location_revisions
+    (record_id, revision, actor_account_id, request_id, idempotency_key, recorded_at, snapshot_json)
+    VALUES (?, 2, ?, ?, ?, ?, ?)`)
+      .bind(
+        main.id,
+        person.accountId,
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+        new Date().toISOString(),
+        JSON.stringify(closed),
+      )
+      .run(),
+  ).rejects.toThrow("inventory_location_not_empty")
 })

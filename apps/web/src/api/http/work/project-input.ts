@@ -40,6 +40,13 @@ export const projectInputSchema = z.discriminatedUnion("kind", [
         })
         .optional(),
       owner_employee_id: id,
+      /** 省略・null は従来の公開。配列は責任者と列挙した担当者だけ。空の配列は責任者だけ。 */
+      member_employee_ids: z
+        .array(id)
+        .max(100)
+        .refine((ids) => new Set(ids).size === ids.length, "duplicate project member")
+        .nullable()
+        .optional(),
       description: z.string().trim().max(3000),
       status: z.enum(["planned", "active", "completed", "cancelled"]),
       starts_on: z.iso.date().nullable(),

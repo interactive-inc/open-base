@@ -27,6 +27,19 @@ export const signatureRevisions = sqliteTable(
       t.recordId,
     ),
     index("signature_subject").on(sql`json_extract(${t.snapshotJson}, '$.subject.id')`),
+    index("signature_transaction_date").on(
+      sql`json_extract(${t.snapshotJson}, '$.transaction.on')`,
+      t.recordId,
+    ),
+    index("signature_transaction_amount").on(
+      sql`json_extract(${t.snapshotJson}, '$.transaction.currency')`,
+      sql`json_extract(${t.snapshotJson}, '$.transaction.amount_minor')`,
+      t.recordId,
+    ),
+    index("signature_transaction_party").on(
+      sql`lower(json_extract(${t.snapshotJson}, '$.transaction.counterparty_name'))`,
+      t.recordId,
+    ),
     index("signature_expiry")
       .on(sql`json_extract(${t.snapshotJson}, '$.expires_on')`, t.recordId)
       .where(sql`json_extract(${t.snapshotJson}, '$.status') IN ('prepared', 'sent')`),

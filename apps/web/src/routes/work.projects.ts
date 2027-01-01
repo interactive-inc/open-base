@@ -69,7 +69,7 @@ const querySchema = z
   .refine((query) => query.opportunity_id === undefined || query.kind === "project")
   .refine((query) => query.search === undefined || query.kind !== "effort")
 
-// @authorization permission - 現在の在籍とクライアント案件の参照権限を検査し、案件は全件を返す。工数は、全員を読む権限を持たない人には本人の分だけを返し、ほかの従業員の指定を断る
+// @authorization permission - 現在の在籍とクライアント案件の参照権限を検査し、限定した案件とその工数は責任者と担当者にだけ返す。工数は、全員を読む権限を持たない人には本人の分だけを返し、ほかの従業員の指定を断る
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
@@ -206,6 +206,8 @@ export const POST = factory.createHandlers(
       isOpportunityKnown: await new AreKnownOpportunities(context).execute({ ids: opportunityIds }),
       isOpportunityCancelled: cancelledOpportunityIds.length > 0,
       isObjectiveVisible,
+      areNewMembersActive:
+        added.members.length === 0 || (await c.var.employees.allActiveOn(added.members, today)),
       orderLine:
         order && line
           ? {

@@ -644,3 +644,27 @@ test("依存の起点と待ち日数を使って余裕を計算し、指定し�
   ])
   expect((await as(owner, `${phases}?baseline_revision=1`)).status).toBe(400)
 })
+
+test("案件の担当を外すと工程、依存先、作業報告の過去版と再送も対象外になる", async () => {
+  const { as, remove, read, owner, member, project } = await setup()
+  const task = phase(project.id, { assignee_id: member.employeeId })
+  const result = report(task.id)
+  const key = crypto.randomUUID()
+  expect((await as(owner, phases, task)).status).toBe(200)
+  expect((await as(member, reports, result, key)).status).toBe(200)
+  expect(
+    (await as(owner, projects, { ...project, expected_revision: 1, member_employee_ids: [] }))
+      .status,
+  ).toBe(200)
+  for (const [path, id] of [
+    [phases, task.id],
+    [reports, result.id],
+  ] as const) {
+    expect(await read(member, `${path}?id=${id}&history=true`)).toEqual([])
+    expect(await read(owner, `${path}?id=${id}`)).toHaveLength(1)
+    expect((await remove(member, `${path}/${id}`, 1)).status).toBe(404)
+  }
+  expect((await as(member, `${phases}/${task.id}/impact`)).status).toBe(404)
+  expect((await as(member, phases, phase(project.id))).status).toBe(409)
+  expect((await as(member, reports, result, key)).status).toBe(409)
+})

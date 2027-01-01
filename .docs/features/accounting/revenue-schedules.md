@@ -14,6 +14,7 @@ risk: 中
 enablement: opt-in
 feature_key: revenue
 permissions:
+  - journal:read
   - revenue:read
   - revenue:write
   - counterparty:read
@@ -55,6 +56,7 @@ reviewed: 2026-12-26
 
 ## 業務の規則
 
+- [[client-project|案件]]を元にしていて、その案件が担当者に限定されている場合は、現在の責任者と担当者だけがその予定の各版を読んだり更新したりできる。月別合計は経理の集計で、案件の識別子や内容を返さず、担当変更で集計額を変えない。
 - 月は、予定（`planned`）か計上済み（`recorded`）のどちらか。月の額の合計は、総額を超えない（`revenue_schedule_total_exceeded`）。足りないのはよく、残りは割り振っていない額として返す。
 - 版の種類（`change`）は、予定を立てた（`planned`）、直した（`revised`）、計上した（`recorded`）、予定に戻した（`reopened`）の四つ。`recorded` と `reopened` の版では、月の状態と計上した日のほかを変えない（`invalid_revenue_schedule_transition`）。計上した記録に、額の直しが紛れ込まないようにするため。
 - 計上済みの月は、予定に戻すまで変えない（`revenue_schedule_recorded_month_fixed`）。計上済みの月がある間は、通貨と、税抜か税込かも変えない。
@@ -80,6 +82,13 @@ reviewed: 2026-12-26
 
 危険度は中にした。取引の額と、会社のこれからの売上が分かり、相手が個人なら個人情報にもあたる。法定の帳簿ではなく、直しても帳簿の額は変わらないので、高にはしない。
 
+## 仕訳との月次照合
+
+円の税抜で記帳する会社は `GET /api/accounting/revenue-schedules/totals?from=2026-12&to=2026-12&reconcile=journal` または `get_revenue_schedule_totals` の同じ引数で照合できる。対象は取引先を絞らない全社の一か月。`revenue:read` と `journal:read` を持ち、両方の機能を使える人に限る。
+
+- `reconciliation` の `journal_minor` は損益振替を含めない損益計算書の収益、`recorded_minor` は計上済みの月の合計、`difference_minor` は前者から後者を引いた額。予定は含めない。差があれば `difference`、同額なら `matched`。同額でも個別の取引の対応までは保証しない。
+- 他通貨や税込の計上額が混じれば `not_comparable` とし、計上合計と差を `null` にする。仕訳の側には税込・税抜の指定がないので運用を先に確認する。売上以外の収益科目や予定を作らなかった取引も差になる。照合中にどの月でも計上の版が増えたら、異なる時点の額を比べないように409（`revenue_schedule_changed`）を返す。改めて照合する。
+
 ## 法令と保守
 
 - 売上の予定と計上の記録を直接定める法令は無い。どの月の売上にするかは、導入先が会計方針で決める。この記録は判定しない。帳簿の作成と保存は[[journals|仕訳と帳簿]]に従う。
@@ -91,7 +100,6 @@ reviewed: 2026-12-26
 ## まだ持たないこと
 
 - 計上済みの月から仕訳の下書きを作ること。仕訳は、一つの元の記録から一つだけ作れる。
-- 帳簿の売上と、この記録の合計を比べること。
 
 ## 対象外
 

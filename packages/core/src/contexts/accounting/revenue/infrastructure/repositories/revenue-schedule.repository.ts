@@ -1,3 +1,4 @@
+import { HiddenProjectIdsSql } from "@open-base/core/work/project/interface/queries/hidden-project-ids-sql"
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, sql, type SQL } from "drizzle-orm"
@@ -55,6 +56,25 @@ type RevenueScheduleQuery = CatalogQuery &
 export class RevenueScheduleRepository {
   constructor(private readonly c: Context) {}
 
+  /** 元の案件を見せられないときは、識別子や名前を含む予定も検索、再送、更新の対象から外す。 */
+  private get hidden() {
+    return new HiddenProjectIdsSql().execute({
+      employeeId: this.c.var.revisions.access.employeeId ?? null,
+    })
+  }
+
+  private visible(snapshot: SQL) {
+    return sql`(json_extract(${snapshot}, '$.basis.type') IS NOT 'project' OR json_extract(${snapshot}, '$.basis.id') NOT IN (${this.hidden}))`
+  }
+
+  private projectGuards(schedule: RevenueScheduleEntity) {
+    const basis = schedule.version.basis
+
+    return basis?.type === "project"
+      ? [batchGuard(this.c.env.DB, sql`${basis.id} NOT IN (${this.hidden})`)]
+      : []
+  }
+
   /**
    * 売上の計上の版を識別子の順に一覧する。検索語は計上の名前と相手の名前の一部に一致させる。計上済みの額と、まだ割り振って
    * いない額を計算して付ける。読んだ識別子と版だけを監査に残し、額、名前、検索語は残さない。
@@ -76,6 +96,7 @@ export class RevenueScheduleRepository {
         predicate: (search) =>
           sql`instr(lower(${this.at("$.counterparty.name")}), lower(${search})) > 0`,
         scope: and(
+          this.visible(sql`current.snapshot_json`),
           query.counterparty_id === undefined
             ? undefined
             : sql`${this.at("$.counterparty.id")} = ${query.counterparty_id}`,
@@ -112,7 +133,12 @@ export class RevenueScheduleRepository {
 
   /** 同じ冪等キーで記録した版と、最新の版を読む。 */
   async load(id: string, key: string) {
-    const loaded = await this.c.var.revisions.load(schedules, { id, key, compare: "latest" })
+    const loaded = await this.c.var.revisions.load(schedules, {
+      id,
+      key,
+      compare: "latest",
+      owner: this.visible(sql`${schedules.snapshotJson}`),
+    })
 
     return {
       replay: loaded.replay ? this.restore(loaded.replay) : null,
@@ -144,10 +170,12 @@ export class RevenueScheduleRepository {
     return this.c.var.revisions.save(storage, {
       command: this.toRow(schedule),
       key,
-      references:
-        sameSales.length === 0
+      references: [
+        ...this.projectGuards(schedule),
+        ...(sameSales.length === 0
           ? []
-          : [batchGuard(this.c.env.DB, sql`NOT ${this.heldOn(sameSales)}`)],
+          : [batchGuard(this.c.env.DB, sql`NOT ${this.heldOn(sameSales)}`)]),
+      ],
     })
   }
 

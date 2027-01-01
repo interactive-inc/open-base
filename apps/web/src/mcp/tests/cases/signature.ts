@@ -25,6 +25,12 @@ const signature = {
   sent_on: "2027-04-01",
   expires_on: "2027-04-30",
   completed_on: null,
+  transaction: {
+    on: "2027-04-01",
+    counterparty_name: "Buyer",
+    currency: "JPY",
+    amount_minor: 2000,
+  },
   reason: "Sent for signature",
 }
 const filters = {
@@ -33,6 +39,13 @@ const filters = {
   subject_id: signature.subject.id,
   external_document_id: signature.external_document.id,
   expires_by: "2027-04-30",
+  transaction_from: "2027-04-01",
+  transaction_to: "2027-04-30",
+  counterparty_name: "Buyer",
+  currency: "JPY",
+  min_amount_minor: 0,
+  max_amount_minor: 2000,
+  transaction_status: "priced",
 }
 
 export const signatureCases: ToolCase[] = [
@@ -41,7 +54,7 @@ export const signatureCases: ToolCase[] = [
     args: filters,
     method: "GET",
     path: "/commerce/signatures",
-    query: filters,
+    query: { ...filters, min_amount_minor: "0", max_amount_minor: "2000" },
   },
   {
     tool: "save_signature",

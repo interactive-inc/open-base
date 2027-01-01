@@ -3,6 +3,7 @@ import type { ResourceRevisionValue } from "@open-base/core/company/revision/dom
 import { CompanyLedgerDaySql } from "@open-base/core/company/revision/interface/queries/company-ledger-day-sql"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { EndAccountDelegations } from "@open-base/core/system/workflow/interface/operations/end-account-delegations"
 import { sql, type SQL } from "drizzle-orm"
 
 type Props = Readonly<{
@@ -64,6 +65,18 @@ export class CompanyTodayAdapter {
           company_units.archived_at)
           IS NOT (excluded.code, excluded.name, excluded.kind, excluded.parent_id, NULL)`,
 
+      // アカウントとの対応が切れた時、または新しい雇用に切り替わった時に、旧い対応での委任を閉じる。
+      new EndAccountDelegations().prepare({
+        at: this.c.var.now(),
+        accounts: sql`${people}
+          SELECT prior.account_id FROM asked_employees
+          JOIN company_employees AS prior ON prior.id = asked_employees.id
+          LEFT JOIN ledger_employees AS current ON current.id = prior.id
+          WHERE prior.account_id IS NOT NULL AND (
+            current.account_id IS NOT prior.account_id
+            OR (current.status IN ('active','leave') AND prior.employment_id <> current.employment_id)
+          )`,
+      }),
       sql`${scoped} UPDATE company_employees SET code = NULL, account_id = NULL WHERE id IN ${employees}`,
       sql`${people} INSERT INTO company_employees
         (id, name, code, email, phone, account_id, status, employment_id, removed_at, created_at, updated_at)

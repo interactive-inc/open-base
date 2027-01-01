@@ -1,3 +1,4 @@
+import { HiddenProjectIdsSql } from "@open-base/core/work/project/interface/queries/hidden-project-ids-sql"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { projectRecords as projects } from "@open-base/core/database/schema/work/project"
@@ -14,7 +15,7 @@ export class AreKnownProjects {
     return checkCondition(
       this.c.env.DB,
       sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(props.ids)}) wanted
-      WHERE NOT EXISTS (SELECT 1 FROM ${projects} WHERE ${projects.id} = wanted.value AND ${projects.kind} = 'project'))`,
+      WHERE NOT EXISTS (SELECT 1 FROM ${projects} WHERE ${projects.id} = wanted.value AND ${projects.kind} = 'project' AND ${projects.id} NOT IN (${new HiddenProjectIdsSql().execute({ employeeId: this.c.var.revisions.employeeId })})))`,
     )
   }
 }

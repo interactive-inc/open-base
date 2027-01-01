@@ -234,7 +234,11 @@ test("手続きと案件を両方限った委任は、どちらにも合う案�
       proposals.findDelegation({ ...task, caseId, candidateAccountIds: [delegator], at }),
     ),
   )
-  expect(found).toEqual([{ id: delegation.id, representedAccountId: delegator }, null, null])
+  expect(found).toEqual([
+    { id: delegation.id, representedAccountId: delegator, createdAt: delegation.createdAt },
+    null,
+    null,
+  ])
   // 照会を通さずに判断しても、範囲の外の案件ではデータベースが断る。
   const decide = (caseId: string) =>
     driver.decide({

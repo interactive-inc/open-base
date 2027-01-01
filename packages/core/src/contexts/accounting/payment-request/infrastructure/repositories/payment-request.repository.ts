@@ -1,5 +1,8 @@
+import { ArePurchasesPayable } from "@open-base/core/commerce/purchase/interface/queries/are-purchases-payable"
+import { ReadPurchasePayments } from "@open-base/core/commerce/purchase/interface/queries/read-purchase-payments"
+import { PaymentReconciliationService } from "@open-base/core/accounting/payment-request/domain/services/payment-reconciliation.service"
 import { z } from "zod"
-import { ApplicationError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, sql, type SQL } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
@@ -73,6 +76,7 @@ type PaymentRequestQuery = CatalogQuery &
     status?: z.infer<typeof rowSchema>["status"]
     /** 支払の期日の範囲。渡すと、期日の順に並べる。 */
     due_scope?: "any"
+    reconcile?: "purchases"
     due_from?: string
     due_by?: string
     /** 請求書の日付の範囲。 */
@@ -160,9 +164,52 @@ export class PaymentRequestRepository {
       isShown: true,
     })
 
+    const linked =
+      query.reconcile === "purchases" && !query.history
+        ? found.filter(
+            (item) =>
+              item.request.version.status === "approved" &&
+              item.request.version.purchase_ids.length > 0,
+          )
+        : null
+
+    const payments = linked
+      ? await new ReadPurchasePayments(this.c).execute({
+          ids: linked.flatMap((item) => item.request.version.purchase_ids),
+        })
+      : null
+
+    if (linked?.length) {
+      // 実績を読んでいる間に取り消され、同じ発注が別の依頼に移っていれば、旧依頼に結び付けない。
+      const versions = linked.map((item) => ({ id: item.row.id, revision: item.row.revision }))
+
+      const unchanged = await checkCondition(
+        this.c.env.DB,
+        sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(versions)}) seen
+          WHERE (SELECT max(revision) FROM ${requests} WHERE record_id = json_extract(seen.value,'$.id'))
+            IS NOT json_extract(seen.value,'$.revision'))`,
+      )
+
+      if (!unchanged) {
+        throw new ConflictError("payment_request_revision_conflict")
+      }
+    }
+
+    const byId = payments && new Map(payments.map((purchase) => [purchase.id, purchase]))
+    const reconciliation = new PaymentReconciliationService()
+
     return found.map((item) => ({
       ...item.row,
       approval_payload: item.request.approvalPayload(accounts),
+      ...(byId
+        ? {
+            reconciliation: reconciliation.compare(
+              item.request.version,
+              byId,
+              this.c.var.revisions.today,
+            ),
+          }
+        : {}),
     }))
   }
 
@@ -207,7 +254,13 @@ export class PaymentRequestRepository {
       key,
       references: [
         ...(request.version.isActive && request.version.purchase_ids.length > 0
-          ? [batchGuard(this.c.env.DB, sql`NOT ${this.takenBy(request.version)}`)]
+          ? [
+              batchGuard(this.c.env.DB, sql`NOT ${this.takenBy(request.version)}`),
+              new ArePurchasesPayable(this.c).guard({
+                ids: request.version.purchase_ids,
+                counterpartyId: request.version.payee.counterparty!.id,
+              }),
+            ]
           : []),
         ...links,
       ],

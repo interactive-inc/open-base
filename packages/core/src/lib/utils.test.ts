@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest"
 import {
   addMonths,
+  monthIntervalAt,
   lastDayOfMonth,
   bytesToBase64Url,
   calendarDate,
@@ -216,4 +217,25 @@ test("月の移動は初日を基準にし、うるう年と 100 年未満の年
   expect(addMonths("2027-12-30", 2)).toBe("2028-02-29")
   expect(addMonths("2027-12-30", 3)).toBe("2028-03-30")
   expect(addMonths("2026-01-01", 0)).toBe("2026-01-01")
+})
+
+test("契約の起算日に合わせ、月末・うるう日と暦の最終月を扱う", () => {
+  expect(monthIntervalAt("2024-01-31", "2024-01-30", 1)).toBeNull()
+  expect(monthIntervalAt("2024-01-31", "2024-02-28", 1)).toEqual({
+    from: "2024-01-31",
+    next: "2024-02-29",
+  })
+  expect(monthIntervalAt("2024-01-31", "2024-02-29", 1)).toEqual({
+    from: "2024-02-29",
+    next: "2024-03-31",
+  })
+  expect(monthIntervalAt("2024-01-31", "2024-04-30", 3)).toEqual({
+    from: "2024-04-30",
+    next: "2024-07-31",
+  })
+  expect(monthIntervalAt("2024-02-29", "2025-02-28", 12)).toEqual({
+    from: "2025-02-28",
+    next: "2026-02-28",
+  })
+  expect(monthIntervalAt("9999-11-01", "9999-12-01", 1)).toEqual({ from: "9999-12-01", next: null })
 })

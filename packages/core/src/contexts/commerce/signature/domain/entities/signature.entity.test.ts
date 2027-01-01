@@ -26,7 +26,7 @@ const filed = { ...completed, expected_revision: 3, documents: [original, signed
 const open = (fields: Fields) => SignatureEntity.open(new SignatureChangeValue(fields), today)
 const change = (previous: Fields, next: Fields) =>
   new SignatureEntity({
-    version: new SignatureChangeValue({ expires_on: null, ...previous }),
+    version: new SignatureChangeValue({ expires_on: null, transaction: null, ...previous }),
     addedDocuments: [],
   }).change(new SignatureChangeValue(next), today)
 const refused = (code: string) => ({ constructor: ConflictError, code })
@@ -212,4 +212,56 @@ test("送った日と締結の日は、記録する日より後にしない", ()
     expect(change(prepared, { ...sent, sent_on: on })).toMatchObject(expected)
     expect(change(sent, { ...completed, signers, completed_on: on })).toMatchObject(expected)
   }
+})
+
+test("送付・締結・取り消し後も検索項目だけは補い、訂正できる。署名の事実と書類は変えられない", () => {
+  const transaction = {
+    on: "2027-04-03",
+    currency: "JPY",
+    amount_minor: 100,
+    counterparty_name: "Seller",
+  }
+  for (const previous of [sent, completed, cancelledAfter(sent)]) {
+    const indexed = {
+      ...previous,
+      transaction,
+      reason: "Added index",
+      expected_revision: previous.expected_revision + 1,
+    }
+    expect(change(previous, indexed)).toMatchObject({
+      version: { transaction },
+      addedDocuments: [],
+    })
+    for (const changes of [
+      { name: "Another title" },
+      { signers: previous.signers.toReversed() },
+      { subject: null },
+      { sent_on: "2027-03-31" },
+      { documents: [] },
+      { external_document: { service: "Signing service", id: "new" } },
+    ]) {
+      expect(change(previous, { ...indexed, ...changes })).toBeInstanceOf(ConflictError)
+    }
+    const correction = {
+      ...indexed,
+      transaction: { ...transaction, amount_minor: 110 },
+      expected_revision: indexed.expected_revision + 1,
+      reason: "Corrected amount",
+    }
+    expect(change(indexed, correction)).toMatchObject({
+      version: { transaction: correction.transaction },
+      addedDocuments: [],
+    })
+    expect(change(indexed, { ...correction, transaction: null })).toMatchObject(
+      refused("signature_content_fixed"),
+    )
+  }
+
+  expect(change({ ...sent, transaction }, completed)).toMatchObject({ version: { transaction } })
+  expect(
+    change(
+      { ...completed, transaction },
+      { ...filed, transaction: { ...transaction, amount_minor: 110 } },
+    ),
+  ).toMatchObject(refused("signature_content_fixed"))
 })

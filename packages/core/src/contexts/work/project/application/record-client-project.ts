@@ -1,4 +1,4 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import type { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ProjectReferenceSourceValue } from "@open-base/core/work/project/domain/values/project-reference-source.value"
@@ -16,6 +16,7 @@ type Props = Readonly<
         name: string
         customer_id: string
         owner_employee_id: string
+        member_employee_ids?: readonly string[] | null | undefined
         description: string
         status: "cancelled" | "planned" | "active" | "completed"
         starts_on: string | null
@@ -60,6 +61,7 @@ type Props = Readonly<
     isOpportunityCancelled: boolean
     /** 新しく指す目標が有効で、記録する人に見えるか。 */
     isObjectiveVisible: boolean
+    areNewMembersActive: boolean
     /** 新しく割り当てる受注の明細。確定している受注か明細が無ければ null。 */
     orderLine: { customer_id: string; offering_id: string; quantity: number } | null
   }
@@ -93,6 +95,7 @@ export class RecordClientProject {
             opportunity_id: props.opportunity_id,
             objective: props.objective,
             owner_employee_id: props.owner_employee_id,
+            member_employee_ids: props.member_employee_ids,
             description: props.description,
             status: props.status,
             starts_on: props.starts_on,
@@ -128,6 +131,14 @@ export class RecordClientProject {
     }
 
     const added = command.referencesAddedTo(previous?.version ?? null)
+
+    if (!command.canSetMembers(previous?.version ?? null, this.c.var.revisions.employeeId)) {
+      return new ForbiddenError("project_owner_required")
+    }
+
+    if (added.members.length > 0 && !props.areNewMembersActive) {
+      return new ConflictError("project_member_unavailable")
+    }
 
     if (added.customerId && props.customerSource.isLocal && !props.isCustomerActive) {
       return new ConflictError("project_customer_inactive")

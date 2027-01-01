@@ -620,8 +620,10 @@ test("承認を省く設定があるときだけ、契約で決めた額の中�
     409,
     "idempotency_key_reused",
   )
-  // 同じ依頼は、同時に発注しても一つだけ発注になる。
-  const next = await requestUnder(reference)
+  // 同じ月の枠は使い切った。前月分は別枠だが、同じ依頼の同時発注は一つだけ通る。
+  const repeated = await requestUnder(reference)
+  await expectRefusal(await call(path, repeated), 409, "purchase_approval_required")
+  const next = { ...repeated, notice: { ...notice, ordered_on: "2026-05-31" } }
   const rivals = await Promise.all([call(path, next), call(path, next)])
   expect(rivals.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
   // 統制の記録では、承認を照合したことにしない。
@@ -807,4 +809,97 @@ test("分納は明細ごとの未検収数量と期限を持ち、超過受領�
   expect(await listed(call, "?id=" + req.id)).toMatchObject([
     { remaining_acceptance_quantities: [0], status: "accepted" },
   ])
+})
+
+test("契約の総額は別々の発注、契約改定、減額後の再増額でも守り、取消だけ枠を戻す", async () => {
+  const { subjectOf, call, fixture } = await setup(
+    ["counterparty:read", "contract:read", "contract:write"],
+    { PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT: "true" },
+  )
+  expect((await call("external/counterparties", await subjectOf(supplier))).status).toBe(200)
+  const agreement = {
+    ...contract,
+    pricing: { method: "fixed", currency: "JPY", amount_minor: 1_000_000 },
+  }
+  expect((await call("commerce/contracts", agreement)).status).toBe(200)
+  const amount = (total_minor: number) => ({
+    total_minor,
+    lines: [{ ...request.lines[0]!, unit_minor: total_minor, amount_minor: total_minor }],
+  })
+  const place = async (total: number, revision = 1) => {
+    const draft = {
+      ...request,
+      id: crypto.randomUUID(),
+      ...amount(total),
+      contract: { id: agreement.id, revision },
+    }
+    expect((await call(path, draft)).status).toBe(200)
+    return {
+      ...draft,
+      expected_revision: 1,
+      notice,
+      status: "ordered",
+      change: { type: "ordered", application_number: null },
+    }
+  }
+  const orders = [await place(600_000), await place(600_000)]
+  const keys = orders.map(() => crypto.randomUUID())
+  const results = await Promise.all(orders.map((order, index) => call(path, order, keys[index])))
+  expect(results.map((result) => result.status).sort((a, b) => a - b)).toEqual([200, 409])
+  const won = results.findIndex((result) => result.status === 200)
+  const first = orders[won]!
+  const second = orders[1 - won]!
+  expect(await (await call(path, first, keys[won])).json()).toEqual({ id: first.id, revision: 2 })
+  expect(await (await call(path, second)).text()).toContain("purchase_approval_required")
+  expect(
+    (
+      await call("commerce/contracts", {
+        ...agreement,
+        expected_revision: 1,
+        terms: "Revised scope",
+        change: { type: "amended", agreed_on: "2026-06-01", effective_on: "2026-06-01" },
+      })
+    ).status,
+  ).toBe(200)
+  const other = await place(600_000, 2)
+  expect((await call(path, other)).status).toBe(409)
+  const amend = (total: number, expected_revision: number) =>
+    call(path, {
+      ...first,
+      expected_revision,
+      ...amount(total),
+      change: { type: "amended", agreed_on: "2026-06-02" },
+    })
+  expect((await amend(400_000, 2)).status).toBe(200)
+  expect((await call(path, other)).status).toBe(200)
+  expect(await (await amend(400_001, 3)).text()).toContain("purchase_approval_required")
+  expect(
+    (
+      await call(path, {
+        ...other,
+        expected_revision: 2,
+        status: "cancelled",
+        change: { type: "cancelled" },
+      })
+    ).status,
+  ).toBe(200)
+  expect((await amend(600_000, 3)).status).toBe(200)
+
+  // 超過分は通常承認で発注でき、その分も次の承認省略の判定に含める。
+  const { submit, approve } = await prepareReview(fixture, call, "purchase_review")
+  const approval = await submit((await listed(call, "?id=" + second.id))[0]!.approval_payload!)
+  await approve(approval, 1)
+  await approve(approval, 2)
+  expect(
+    (
+      await call(
+        path,
+        { ...second, change: { type: "ordered", application_number: approval.id } },
+        undefined,
+        undefined,
+        procedure,
+      )
+    ).status,
+  ).toBe(200)
+  expect((await call(path, await place(1, 2))).status).toBe(409)
 })

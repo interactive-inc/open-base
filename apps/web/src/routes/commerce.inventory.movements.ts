@@ -20,6 +20,8 @@ import { InventoryMovementRepository } from "@open-base/core/commerce/inventory/
 const querySchema = z.strictObject({
   id: z.uuid().lowercase().optional(),
   item_id: z.uuid().lowercase().optional(),
+  lot_number: z.string().trim().min(1).max(100).optional(),
+  serial_number: z.string().trim().min(1).max(100).optional(),
   location_id: z.uuid().lowercase().optional(),
   kind: z.enum(["receipt", "issue", "transfer", "adjustment"]).optional(),
   offset: z.coerce.number().int().min(0).default(0),

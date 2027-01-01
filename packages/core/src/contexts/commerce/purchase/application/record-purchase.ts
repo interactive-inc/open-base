@@ -244,6 +244,10 @@ export class RecordPurchase {
       return new ConflictError("purchase_recipient_unavailable")
     }
 
+    if (purchase.needsContractLimit && !props.isApprovalWaivedUnderContract) {
+      return new ConflictError("purchase_approval_required")
+    }
+
     if (!purchase.checksReferences) {
       return this.deps.purchaseRepository.save(purchase, props.key)
     }

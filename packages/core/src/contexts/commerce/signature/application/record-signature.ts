@@ -36,6 +36,15 @@ type Props = Readonly<{
   sent_on: string | null
   expires_on?: string | null | undefined
   completed_on: string | null
+  transaction?:
+    | {
+        on: string
+        counterparty_name: string
+        currency: string | null
+        amount_minor: number | null
+      }
+    | null
+    | undefined
   reason: string
   key: string
   today: string

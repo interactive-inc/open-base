@@ -1,3 +1,7 @@
+import { ConflictError } from "@open-base/core/lib/errors"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { checkCondition } from "@open-base/core/lib/d1/check-condition"
+import { ReadSupplierContractLimit } from "@open-base/core/commerce/contract/interface/queries/read-supplier-contract-limit"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, sql } from "drizzle-orm"
@@ -234,10 +238,53 @@ export class PurchaseRepository {
     }
   }
 
-  save(purchase: PurchaseEntity, key: string) {
+  async save(purchase: PurchaseEntity, key: string) {
+    const references: D1PreparedStatement[] = []
+
+    if (purchase.needsContractLimit) {
+      const contract = purchase.version.contract
+      const notice = purchase.version.notice
+
+      if (!contract || !notice) {
+        return new ConflictError("purchase_approval_required")
+      }
+
+      const limit = await new ReadSupplierContractLimit(this.c).execute({
+        id: contract.id,
+        revision: contract.revision,
+        supplierId: purchase.version.counterparty_id,
+        currency: purchase.version.currency,
+        orderedOn: notice.ordered_on,
+        today: this.c.var.revisions.today,
+      })
+
+      if (!limit) {
+        return new ConflictError("purchase_approval_required")
+      }
+
+      // 人が承認した発注も含め、同じ契約の最新の発注額だけを数える。再増額のときは自分を新額で置き換える。
+      // 非負の整数の和は安全な整数を超えたら必ず上限超過。total ならその先でも整数の桁あふれを起こさない。
+      const within = sql`(SELECT total(json_extract(p.snapshot_json,'$.total_minor'))<=${limit.amount - purchase.version.total_minor}
+          AND count(*) FILTER (WHERE json_extract(p.snapshot_json,'$.currency') IS NOT ${purchase.version.currency})=0
+        FROM ${purchaseCatalogRevisions} p
+        WHERE json_extract(p.snapshot_json,'$.contract.id')=${contract.id}
+          ${limit.cycle ? sql`AND json_extract(p.snapshot_json,'$.notice.ordered_on')>=${limit.cycle.from}` : sql``}
+          ${limit.cycle?.next ? sql`AND json_extract(p.snapshot_json,'$.notice.ordered_on')<${limit.cycle.next}` : sql``}
+          AND p.record_id<>${purchase.id}
+          AND json_extract(p.snapshot_json,'$.status') NOT IN ('requested','cancelled')
+          AND p.revision=(SELECT max(revision) FROM ${purchaseCatalogRevisions} WHERE record_id=p.record_id))`
+
+      if (!(await checkCondition(this.c.env.DB, within))) {
+        return new ConflictError("purchase_approval_required")
+      }
+
+      references.push(limit.guard, batchGuard(this.c.env.DB, within))
+    }
+
     return this.c.var.revisions.save(storage, {
       command: this.toRow(purchase),
       key,
+      references,
     })
   }
 

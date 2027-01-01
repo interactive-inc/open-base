@@ -112,7 +112,7 @@ export class FileRepository {
     const linksByFile = groupBy(
       await this.currentLinks(
         rows.map((row) => row.record_id),
-        sql`AND ${visible}`,
+        sql`AND ${visible} AND ${new FileAccessAdapter(this.c).projectScope(sql`${links.fileId}`, query.visibleTypes.includes("project"))}`,
       ),
       (link) => link.file_id,
     )
@@ -171,6 +171,7 @@ export class FileRepository {
       id,
       key,
       compare: "latest",
+      owner: new FileAccessAdapter(this.c).projectScope(sql`${files.recordId}`, true),
       head: heads,
     })
 
@@ -204,13 +205,19 @@ export class FileRepository {
         writableTypes && file.revision > 1
           ? [new FileAccessAdapter(this.c).writeGuard(file.id, writableTypes), ...attachment]
           : attachment,
-      after: [this.insertLinks(file.id, file.version.links)],
+      after: [
+        this.insertLinks(file.id, file.version.links),
+        ...this.projectGuard(file.id, file.version.links),
+      ],
     })
   }
 
   /** ファイルを記録に付け、付けたことを同じバッチで監査に残す。先に消されるか付けられていれば断る。 */
   link(id: string, link: FileLinkValue) {
-    return this.changeLink(id, link, "file.link.added", [this.insertLinks(id, [link])])
+    return this.changeLink(id, link, "file.link.added", [
+      this.insertLinks(id, [link]),
+      ...this.projectGuard(id, [link]),
+    ])
   }
 
   /**
@@ -270,6 +277,13 @@ export class FileRepository {
 
       throw error
     }
+  }
+
+  /** 案件を付ける前の確認後に担当者が変わっても、同じバッチで付け直しを止める。 */
+  private projectGuard(id: string, added: ReadonlyArray<FileLinkValue>) {
+    return added.some((link) => link.type === "project")
+      ? [batchGuard(this.c.env.DB, new FileAccessAdapter(this.c).projectScope(sql`${id}`, true))]
+      : []
   }
 
   private insertLinks(id: string, added: ReadonlyArray<FileLinkValue>) {

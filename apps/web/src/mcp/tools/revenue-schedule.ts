@@ -30,8 +30,13 @@ export function registerRevenueScheduleTools(server: McpServer) {
   )
   server.tool(
     "get_revenue_schedule_totals",
-    "Add up the latest revision of every revenue schedule by month, currency and price_basis (exclusive or inclusive of tax), from one month to another, both included. planned_minor is what is planned and not recorded yet, recorded_minor what has been recorded. Amounts of different currencies or tax bases are never added together, and months without a line are left out. Set counterparty_id to count one counterparty only. The audit keeps the IDs and revisions that were counted, never the amounts.",
-    { from: month, to: month, counterparty_id: z.uuid().lowercase().optional() },
+    "Add up the latest revision of every revenue schedule by month, currency and price_basis (exclusive or inclusive of tax), from one month to another, both included. planned_minor is what is planned and not recorded yet, recorded_minor what has been recorded. Amounts of different currencies or tax bases are never added together, and months without a line are left out. Set counterparty_id to count one counterparty only. The audit keeps the IDs and revisions that were counted, never the amounts. For one company-wide month with tax-exclusive JPY books, reconcile=journal compares recorded revenue with the income statement. Requires journal:read. No currency or tax conversion.",
+    {
+      from: month,
+      to: month,
+      counterparty_id: z.uuid().lowercase().optional(),
+      reconcile: z.literal("journal").optional(),
+    },
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest(`${root}/totals`, { query })),
   )

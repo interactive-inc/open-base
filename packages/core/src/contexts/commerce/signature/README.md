@@ -13,13 +13,19 @@
 - 期限は、省いた版に前の版のものを `SignatureChangeValue.carriedFrom` で引き継いでから保存する。期限の項目が無い古い版は、読むときに `null` で補う。
 - 送った日と締結の日は、記録する日より後にしない。会社の今日は、入口が値で渡す。
 
+## 取引の検索
+
+`transaction` に、書類の取引日、取引先名、金額と通貨を残す。宛先や指す先から推定しない。金額の記載が無ければ金額と通貨が共に `null`、旧版などの未入力なら `transaction` 自体が `null`。検索項目を省いた版は前の値を引き継ぐ。締結と取り消しの後も、`SignatureChangeValue.reindexes` が検索項目と理由以外の中身に変更がないと確かめた場合は追記できる。
+
+`SignatureRepository.list` が日付、通貨ごとの金額、取引先名を同じ版で照合する。`signature_transaction_date`、`signature_transaction_amount`、`signature_transaction_party` の三つの索引を使う。標準では最新版だけを対象とし、履歴では旧版にある取引もその版で探せる。
+
 ## 書類
 
 足した書類は、`SignatureDocumentAdapter` がSystemの添付として確かめ、版の追記と同じバッチで結ぶ。一つの添付は一つの記録だけに結ぶので、契約に結んだ原本は指せない。取り出しは `interface/queries/read-signature-document` が、版が指すものだけを、監査に残してから開く。
 
 ## 閲覧と監査
 
-保存、閲覧、書類の取り出しを、対象 `signature` の監査に識別子と版で残す。題、宛先、理由を、監査に入れない。
+保存、閲覧、書類の取り出しを、対象 `signature` の監査に識別子と版で残す。題、宛先、理由、取引の検索項目を監査に入れない。
 
 ## データベースの保護
 
@@ -32,4 +38,4 @@
 
 ## 検証
 
-版の形と状態の移り変わりは `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物、絞り込みと索引の使い方、署名が済んだかの答えは `infrastructure/repositories` の隣のローカルD1の試験で確かめる。権限、二重と逆順の結果、同時の書き込み、添付、監査は `apps/web/src/routes/commerce.signatures.d1.test.ts`、書類の取り出しは隣の `documents.$attachmentId` の試験、行のあるDBへの移行は `apps/web/src/api/http/commerce` の `signature-migration` と `signature-expiry-migration` の試験で確かめる。
+版の形と状態の移り変わりは `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物、絞り込みと索引の使い方、署名が済んだかの答えは `infrastructure/repositories` の隣のローカルD1の試験で確かめる。権限、取引の範囲と組合せ、訂正前後の検索、二重と逆順の結果、同時の書き込み、添付、監査は `apps/web/src/routes/commerce.signatures.d1.test.ts`、書類の取り出しは隣の `documents.$attachmentId` の試験、行のあるDBへの移行は `apps/web/src/api/http/commerce` の `signature-migration` と `signature-expiry-migration` の試験で確かめる。

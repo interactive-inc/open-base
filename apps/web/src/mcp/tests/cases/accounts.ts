@@ -14,6 +14,13 @@ const link = {
 }
 
 export const accountCases: ReadonlyArray<ToolCase> = [
+  {
+    tool: "get_employee_offboarding",
+    args: { employee_id: "employee-1" },
+    method: "GET",
+    path: "/company/employee-lifecycle/offboarding",
+    query: { employee_id: "employee-1" },
+  },
   { tool: "list_accounts", args: {}, method: "GET", path: "/system/accounts" },
   { tool: "get_account", args: { account_id: ids.a }, method: "GET", path: account },
   {

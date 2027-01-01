@@ -14,6 +14,11 @@ risk: 高
 enablement: required
 feature_key: null
 permissions:
+  - employee:read
+  - iam:read
+  - application:read:all
+  - equipment:read
+  - license:read
   - employee:attributes:read
   - employee:lifecycle:apply
   - employee:lifecycle:read:all
@@ -70,6 +75,15 @@ reviewed: 2026-12-19
 - 申請を最後に承認した人の権限が、発令を保存する前に変わったときは、承認だけが残り、発令は残らない。もう一度承認すると、発令を確定する。
 - 承認された申請を発令するときは、全ての段階の承認を、その時の会社の資格で確かめ直す。承認した後に休職した人の承認は数え、退職した人の承認は数えない。数えて人数が足りなければ発令しない。
 - 機械用の資格情報では、権限があっても公開のAPIから確定できない。確定できる人の代理で動くAIは、本人と同じ権限でMCPから確定できる。
+
+## 退職時の回収を点検する
+
+人事、権限管理、申請の管理を兼ねる在籍者が `GET /api/company/employee-lifecycle/offboarding?employee_id=従業員ID` または `get_employee_offboarding` を使う。`employee:read`、`iam:read`、`application:read:all` に加え、有効な台帳ごとに `equipment:read`、`license:read` が要る。権限が足りないときは対象の有無を返さない。開示した従業員の識別子と版を監査に残す。
+
+- `employment` は会社の今日の在籍状態。`recovery` は照会時の回収状況。残っていれば `pending`、残りがなくてもアカウントを照合できないか、備品かライセンスを使っていなければ `unchecked`、両方を含む全点検項目が空なら `clear`。退職の発効も、社外を含む引き継ぎ完了も表さない。
+- `accounts` は対応を先に外した人を見落とさないよう、対応の履歴に載った全候補を数える。訂正前や将来の対応も含むため、停止前に本人との対応を必ず確認する。ロックだけなら要回収。`roles` は直接とグループ経由、`delegations` は任せた分と任された分を分け、未開始で未取消の委任も数える。相手や申請内容は返さない。
+- `equipment` と `license_assignments` は未返却の備品と未回収の割当の識別子と版。無効な台帳は `null`。回収を各台帳で記録して再照会する。点検自体は権限、委任、貸与を変更しない。処理中の変更は再照会して確認する。
+- 退職前に[[client-project|案件の責任者]]、未決の申請、代理を引き継ぐ。退職発効後に残った精算は担当者が行う。本人への証明、外部の資格の喪失、端末の現物、外部アカウントの停止は[[operational-acceptance|別の確認項目]]として扱う。
 
 ## 法令と保守
 
