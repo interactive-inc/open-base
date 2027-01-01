@@ -14,17 +14,17 @@ const link = {
 }
 
 export const accountCases: ReadonlyArray<ToolCase> = [
-  { tool: "accounts_list", args: {}, method: "GET", path: "/system/accounts" },
-  { tool: "accounts_show", args: { account_id: ids.a }, method: "GET", path: account },
+  { tool: "list_accounts", args: {}, method: "GET", path: "/system/accounts" },
+  { tool: "get_account", args: { account_id: ids.a }, method: "GET", path: account },
   {
-    tool: "accounts_create",
+    tool: "create_account",
     args: { step_up_token: stepUp },
     method: "POST",
     path: "/system/accounts",
     headers: { "x-system-step-up": stepUp },
   },
   {
-    tool: "accounts_update_status",
+    tool: "update_account_status",
     args: { account_id: ids.a, status: "suspended", step_up_token: stepUp },
     method: "PATCH",
     path: account,
@@ -32,19 +32,19 @@ export const accountCases: ReadonlyArray<ToolCase> = [
     body: { status: "suspended" },
   },
   {
-    tool: "account_identities_list",
+    tool: "list_account_identities",
     args: { account_id: ids.a },
     method: "GET",
     path: `${account}/identities`,
   },
   {
-    tool: "account_identities_show",
+    tool: "get_account_identity",
     args: { account_id: ids.a, identity_id: ids.b },
     method: "GET",
     path: `${account}/identities/${ids.b}`,
   },
   {
-    tool: "account_identities_create",
+    tool: "create_account_identity",
     args: {
       account_id: ids.a,
       identity: {
@@ -66,27 +66,27 @@ export const accountCases: ReadonlyArray<ToolCase> = [
     },
   },
   {
-    tool: "account_identities_delete",
+    tool: "delete_account_identity",
     args: { account_id: ids.a, identity_id: ids.b, step_up_token: stepUp },
     method: "DELETE",
     path: `${account}/identities/${ids.b}`,
     headers: { "x-system-step-up": stepUp },
   },
   {
-    tool: "account_passkey_enrollments_create",
+    tool: "create_passkey_enrollment",
     args: { account_id: ids.a, step_up_token: stepUp },
     method: "POST",
     path: `${account}/passkey-enrollments`,
     headers: { "x-system-step-up": stepUp },
   },
   {
-    tool: "account_role_bindings_list",
+    tool: "list_account_role_bindings",
     args: { account_id: ids.a },
     method: "GET",
     path: `${account}/role-bindings`,
   },
   {
-    tool: "account_role_bindings_create",
+    tool: "create_account_role_binding",
     args: { account_id: ids.a, role_id: ids.c, step_up_token: stepUp },
     method: "POST",
     path: `${account}/role-bindings`,
@@ -94,21 +94,21 @@ export const accountCases: ReadonlyArray<ToolCase> = [
     body: { role_id: ids.c, resource: null },
   },
   {
-    tool: "account_role_bindings_delete",
+    tool: "delete_account_role_binding",
     args: { account_id: ids.a, binding_id: ids.c, step_up_token: stepUp },
     method: "DELETE",
     path: `${account}/role-bindings/${ids.c}`,
     headers: { "x-system-step-up": stepUp },
   },
   {
-    tool: "account_directory_list",
+    tool: "list_account_directory",
     args: { status: "active", limit: 20 },
     method: "GET",
     path: "/company/account-directory",
     query: { status: "active", limit: "20" },
   },
   {
-    tool: "account_employee_links_list",
+    tool: "list_ledger_account_employee_links",
     args: { organization_id: ids.organization, id: ["link-1", "link-2"], as_of: "2026-11-01" },
     method: "GET",
     path: "/company/account-employee-links",
@@ -116,7 +116,7 @@ export const accountCases: ReadonlyArray<ToolCase> = [
     headers: { "x-company-organization-id": ids.organization },
   },
   {
-    tool: "account_employee_links_save",
+    tool: "save_ledger_account_employee_links",
     args: {
       organization_id: ids.organization,
       expected_revision: 3,

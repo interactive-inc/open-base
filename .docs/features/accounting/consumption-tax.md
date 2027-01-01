@@ -35,7 +35,7 @@ reviewed: 2026-12-19
 
 ## できること
 
-- `tax_groups=1` と期間の初日 `from`、末日 `to` を指定する。[[invoicing|請求と入金]]の `invoice_records` は交付日の売上と返還、[[journals|仕訳と帳簿]]の `journal_trial_balance` は計上日の貸借と逆仕訳を、それぞれの参照権限で集計する。区分、軽減の有無、税率ごとに、各版に記録した税抜額、税額、税込額を一度だけ加算する。請求書とその仕訳は同じ取引になるので、両帳簿の集計を足さない。
+- `tax_groups=1` と期間の初日 `from`、末日 `to` を指定する。[[invoicing|請求と入金]]の `list_invoices` は交付日の売上と返還、[[journals|仕訳と帳簿]]の `get_trial_balance` は計上日の貸借と逆仕訳を、それぞれの参照権限で集計する。区分、軽減の有無、税率ごとに、各版に記録した税抜額、税額、税込額を一度だけ加算する。請求書とその仕訳は同じ取引になるので、両帳簿の集計を足さない。
 - 標準税率、軽減税率（飲食料品、定期購読の新聞）、非課税、不課税、免税の区分を、明細ごとに付けて計算する。区分は `standard`、`reduced_food`、`reduced_newspaper`、`exempt`、`out_of_scope`、`zero_rated`。
 - 税率と経過措置の規則を、施行日と最後に当てる日の付いた版として持つ。版は2019年10月1日、2027年4月1日、2029年4月1日の三つで、根拠、出典、確認日を持つ。
 - 請求書ごとに、税率ごとの税抜と税込の対価の合計と税額を計算する。明細の金額は税抜か税込かを選べ、税込の合計は税率の分だけ割り戻す。明細ごとに当てた税率、規則の版、判定に使った日付を返す。
@@ -43,7 +43,7 @@ reviewed: 2026-12-19
 - 自社と取引先の消費税の登録情報を、版で持つ。課税事業者か、適格請求書発行事業者の登録番号と登録の期間、登録を確かめた日と方法、自社の請求書の端数処理（切り捨て、切り上げ、四捨五入）を記録し、登録、変更、訂正、取消を版として足す。
 - 取引の日付で選ぶ規則の版を一覧し、ある日に当てる版を示す。
 
-APIは `/api/accounting/taxes/profiles`（登録情報）、`/api/accounting/taxes/calculations`（請求書の税額）、`/api/accounting/taxes/deductions`（控除の割合）、`/api/accounting/taxes/rules`（規則の版）、MCPは `tax_profile_records`、`tax_profile_save`、`tax_calculate`、`tax_deduction`、`tax_rules` を使う。計算は保存せず、結果を記録に固定するのは請求と仕訳の側になる。他のcontextからは `accounting/tax/interface/operations/tax-calculator` で計算し、`tax-registrations` で登録情報を読み、`interface/queries/is-tax-profile-version-current` で使った登録情報の版が最新のままかを保存の前に確かめる。
+APIは `/api/accounting/taxes/profiles`（登録情報）、`/api/accounting/taxes/calculations`（請求書の税額）、`/api/accounting/taxes/deductions`（控除の割合）、`/api/accounting/taxes/rules`（規則の版）、MCPは `list_consumption_tax_profiles`、`save_consumption_tax_profile`、`calculate_consumption_tax`、`get_purchase_tax_deduction`、`list_consumption_tax_rules` を使う。計算は保存せず、結果を記録に固定するのは請求と仕訳の側になる。他のcontextからは `accounting/tax/interface/operations/tax-calculator` で計算し、`tax-registrations` で登録情報を読み、`interface/queries/is-tax-profile-version-current` で使った登録情報の版が最新のままかを保存の前に確かめる。
 
 ## 業務の規則
 

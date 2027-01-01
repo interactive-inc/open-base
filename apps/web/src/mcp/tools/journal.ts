@@ -20,14 +20,14 @@ const code = z.string().regex(/^[0-9A-Za-z][0-9A-Za-z_.-]{0,19}$/)
 /** 勘定科目、仕訳、元帳、試算表と締め。計上と締めは承認を受けてから確定し、このツールは承認しない。 */
 export function registerJournalTools(server: McpServer) {
   server.tool(
-    "journal_account_records",
+    "list_journal_accounts",
     "List the chart of accounts your company defined: code, name, category, validity and sub-accounts. Search by code. Set history with an ID to inspect revisions.",
     catalogQuery,
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/journals/accounts", { query })),
   )
   server.tool(
-    "journal_account_save",
+    "save_journal_account",
     "Register, update or void an account in the chart of accounts only with explicit user intent. Code and category never change; sub-accounts can be added but not removed. Accounts used by posted lines cannot be voided. Expected revision 0 registers an account. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: journalAccountInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
@@ -41,8 +41,8 @@ export function registerJournalTools(server: McpServer) {
       ),
   )
   server.tool(
-    "journal_entry_records",
-    "Search journal entries by entry date range, amount range (debit total in yen), counterparty ID, status, or description and source record ID. Drafts include the approval_payload to submit as an application request; posted entries include their posting number and corrections. record_attachment_url gives the URL that saves a piece of evidence.",
+    "list_journal_entries",
+    "Search journal entries by entry date range, amount range (debit total in yen), counterparty ID, status, or description and source record ID. Drafts include the approval_payload to submit as an application request; posted entries include their posting number and corrections. get_record_attachment_url gives the URL that saves a piece of evidence.",
     {
       ...catalogQuery,
       from: z.iso.date().optional(),
@@ -56,7 +56,7 @@ export function registerJournalTools(server: McpServer) {
     async (query) => jsonResult(await apiRequest("/accounting/journals/entries", { query })),
   )
   server.tool(
-    "journal_approval_lines",
+    "list_journal_approval_lines",
     "Read only the lines for an exact journal posting application you can decide or have decided. Use journal_record_id and journal_record_revision from its payload. The read is audited.",
     {
       journal_record_id: z.uuid().lowercase(),
@@ -75,7 +75,7 @@ export function registerJournalTools(server: McpServer) {
       ),
   )
   server.tool(
-    "journal_entry_save",
+    "save_journal_entry",
     "Optionally assign the entire draft to one organization_id active on the entry date. Draft, revise, post or discard a journal entry only with explicit user intent. Debits must equal credits in integer yen. Lines with a tax category get their tax calculated by the consumption tax rules, and tax lines must match it. Post only a draft revision another person approved, with its application number; this tool cannot approve. Entries in a closed period cannot be posted. Correct a posted entry with a reversal (same lines with sides swapped) and a replacement. Posting a reversal needs a step-up token from `base step-up`. Retry with the same body and key.",
     {
       idempotency_key: z.uuid().lowercase(),
@@ -94,7 +94,7 @@ export function registerJournalTools(server: McpServer) {
       ),
   )
   server.tool(
-    "journal_ledger",
+    "get_account_ledger",
     "Show the general ledger of one account, or a sub-ledger with a sub-account code or counterparty ID, for a date range: opening balance, posted lines with running balance, and closing balance.",
     {
       account_code: code,
@@ -109,8 +109,8 @@ export function registerJournalTools(server: McpServer) {
     async (query) => jsonResult(await apiRequest("/accounting/journals/ledgers", { query })),
   )
   server.tool(
-    "journal_trial_balance",
-    "Show the trial balance of posted entries for a date range: opening, debit, credit and closing per account, and whether debits equal credits. Filter by exact organization_id or set tax_groups to 1 for posted tax totals by debit/credit, category and rate. Transfers require company-wide figures. Set statements to 1 for the balance sheet and profit and loss, or transfer_to to the equity account code for a fiscal period transfer proposal. Add a fresh id and use journal_entry_save with explicit user intent for a draft. Posting requires independent approval before closing the final month.",
+    "get_trial_balance",
+    "Show the trial balance of posted entries for a date range: opening, debit, credit and closing per account, and whether debits equal credits. Filter by exact organization_id or set tax_groups to 1 for posted tax totals by debit/credit, category and rate. Transfers require company-wide figures. Set statements to 1 for the balance sheet and profit and loss, or transfer_to to the equity account code for a fiscal period transfer proposal. Add a fresh id and use save_journal_entry with explicit user intent for a draft. Posting requires independent approval before closing the final month.",
     {
       from: z.iso.date(),
       to: z.iso.date(),
@@ -126,14 +126,14 @@ export function registerJournalTools(server: McpServer) {
     async (query) => jsonResult(await apiRequest("/accounting/journals/trial-balances", { query })),
   )
   server.tool(
-    "journal_period_records",
+    "list_accounting_periods",
     "List month and fiscal-year closing periods with their status and the approval_payload of a pending close or reopen request.",
     catalogQuery,
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/journals/periods", { query })),
   )
   server.tool(
-    "journal_period_save",
+    "save_accounting_period",
     "Request, confirm or withdraw closing or reopening a month or fiscal year only with explicit user intent. A fiscal year closes after all its months; a month in a closed fiscal year cannot reopen. Confirm only with the application number another person approved; this tool cannot approve. Confirming needs a step-up token from `base step-up`. Retry with the same body and key.",
     {
       idempotency_key: z.uuid().lowercase(),

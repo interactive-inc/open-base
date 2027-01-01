@@ -14,7 +14,7 @@ const pages = {
 /** 承認・却下・差し戻しは人がブラウザーで行う。MCPは開く画面のURLを返すだけで判断を記録しない。 */
 export function registerDecisionTools(server: McpServer) {
   server.registerTool(
-    "decision_url",
+    "get_decision_url",
     {
       description:
         "Return the browser page where a person approves, rejects or returns an application request or a review sheet. Approve, reject and return are done by a person in the browser; this tool only returns the URL to open and never records a decision. Use an application request number or a review sheet UUID.",

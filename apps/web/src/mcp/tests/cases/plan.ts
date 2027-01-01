@@ -33,14 +33,14 @@ const key = crypto.randomUUID()
 
 export const planCases: ToolCase[] = [
   {
-    tool: "plan_phase_records",
+    tool: "list_project_phases",
     args: { project_id: projectId, limit: 10 },
     method: "GET",
     path: "/work/plans/phases",
     query: { project_id: projectId, limit: "10" },
   },
   {
-    tool: "plan_phase_save",
+    tool: "save_project_phase",
     args: { idempotency_key: key, record: phase },
     method: "POST",
     path: "/work/plans/phases",
@@ -48,20 +48,20 @@ export const planCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "plan_phase_impact",
+    tool: "list_affected_project_phases",
     args: { phase_id: phaseId },
     method: "GET",
     path: `/work/plans/phases/${phaseId}/impact`,
   },
   {
-    tool: "plan_report_records",
+    tool: "list_daily_work_reports",
     args: { phase_id: phaseId, from: "2027-04-01" },
     method: "GET",
     path: "/work/plans/reports",
     query: { phase_id: phaseId, from: "2027-04-01" },
   },
   {
-    tool: "plan_report_save",
+    tool: "save_daily_work_report",
     args: { idempotency_key: key, record: report },
     method: "POST",
     path: "/work/plans/reports",
@@ -69,14 +69,14 @@ export const planCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "plan_phase_delete",
+    tool: "delete_project_phase",
     args: { phase_id: phaseId, expected_revision: 2 },
     method: "DELETE",
     path: `/work/plans/phases/${phaseId}`,
     query: { expected_revision: "2" },
   },
   {
-    tool: "plan_report_delete",
+    tool: "delete_daily_work_report",
     args: { report_id: report.id, expected_revision: 1 },
     method: "DELETE",
     path: `/work/plans/reports/${report.id}`,

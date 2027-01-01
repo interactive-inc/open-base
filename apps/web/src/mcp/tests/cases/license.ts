@@ -26,14 +26,14 @@ const key = crypto.randomUUID()
 
 export const licenseCases: ToolCase[] = [
   {
-    tool: "license_records",
+    tool: "list_software_licenses",
     args: { renews_by: "2027-04-30", limit: 10 },
     method: "GET",
     path: "/asset/licenses",
     query: { renews_by: "2027-04-30", limit: "10" },
   },
   {
-    tool: "license_save",
+    tool: "save_software_license",
     args: { idempotency_key: key, record: license },
     method: "POST",
     path: "/asset/licenses",
@@ -41,14 +41,14 @@ export const licenseCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "license_assignment_records",
+    tool: "list_license_assignments",
     args: { license_id: id, active: true },
     method: "GET",
     path: "/asset/licenses/assignments",
     query: { license_id: id, active: "true" },
   },
   {
-    tool: "license_assignment_save",
+    tool: "save_license_assignment",
     args: { idempotency_key: key, record: assignment },
     method: "POST",
     path: "/asset/licenses/assignments",
@@ -56,14 +56,14 @@ export const licenseCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "license_delete",
+    tool: "delete_software_license",
     args: { id, expected_revision: 2 },
     method: "DELETE",
     path: `/asset/licenses/${id}`,
     query: { expected_revision: "2" },
   },
   {
-    tool: "license_assignment_delete",
+    tool: "delete_license_assignment",
     args: { id: assignment.id, expected_revision: 1 },
     method: "DELETE",
     path: `/asset/licenses/assignments/${assignment.id}`,

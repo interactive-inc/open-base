@@ -32,7 +32,7 @@ const request = {
 
 export const paymentRequestCases: ToolCase[] = [
   {
-    tool: "payment_request_records",
+    tool: "list_payment_requests",
     args: {
       counterparty_id: request.payee.counterparty.id,
       purchase_id: request.purchase_ids[0],
@@ -53,7 +53,7 @@ export const paymentRequestCases: ToolCase[] = [
     },
   },
   {
-    tool: "payment_request_save",
+    tool: "save_payment_request",
     args: { idempotency_key: key, record: request },
     method: "POST",
     path: "/accounting/payment-requests",

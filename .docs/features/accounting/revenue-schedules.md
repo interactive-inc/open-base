@@ -49,7 +49,7 @@ reviewed: 2026-12-26
 - 相手（`counterparty_id`）、元の記録（`basis_id`。受注なら全ての明細）、計上の名前と相手の名前の一部（`search`）で絞る。月の範囲（`from`、`to`。両端を含む）と状態（`status`）は、同じ月が全てに合う計上を返す。`to` に先月、`status` に `planned` を渡すと、計上の漏れが見つかる。
 - 計上済みの額（`recorded_minor`）と、まだ月に割り振っていない額（`unscheduled_minor`）を計算して返す。
 - 全ての計上を、月ごとに、まだ計上していない予定（`planned_minor`）と計上済み（`recorded_minor`）に分けて合計する。通貨と、税抜か税込かが違う額は足さずに、別の行で返す。取引先でも絞れる。
-- APIは `GET`・`POST /api/accounting/revenue-schedules` と `GET /api/accounting/revenue-schedules/totals`。MCPは `revenue_schedule_records`、`revenue_schedule_save`、`revenue_schedule_totals`。
+- APIは `GET`・`POST /api/accounting/revenue-schedules` と `GET /api/accounting/revenue-schedules/totals`。MCPは `list_revenue_schedules`、`save_revenue_schedule`、`get_revenue_schedule_totals`。
 
 権限は、参照と合計が `revenue:read`、記録が `revenue:write`。記録には、参照の権限と在籍も要る。予定を立てる版と直す版には、[[customers|取引先]]の機能と `counterparty:read` が要る（`counterparty_reference_forbidden`）。受注、案件、契約を指す最初の版には、その機能と参照の権限が要る（`revenue_schedule_basis_forbidden`）。
 

@@ -30,14 +30,14 @@ const meeting = {
 
 export const committeeCases: ToolCase[] = [
   {
-    tool: "committee_records",
+    tool: "list_safety_committees",
     args: { search: "Example" },
     method: "GET",
     path: "/safety/committees",
     query: { search: "Example" },
   },
   {
-    tool: "committee_save",
+    tool: "save_safety_committee",
     args: { idempotency_key: key, record: committee },
     method: "POST",
     path: "/safety/committees",
@@ -45,14 +45,14 @@ export const committeeCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "committee_meeting_records",
+    tool: "list_safety_committee_meetings",
     args: { committee_id: id },
     method: "GET",
     path: "/safety/committees/meetings",
     query: { committee_id: id },
   },
   {
-    tool: "committee_meeting_save",
+    tool: "save_safety_committee_meeting",
     args: { idempotency_key: key, record: meeting },
     method: "POST",
     path: "/safety/committees/meetings",

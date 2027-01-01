@@ -165,14 +165,14 @@ const purchase = {
 }
 export const commerceCases: ToolCase[] = [
   {
-    tool: "counterparty_records",
+    tool: "list_counterparties",
     args: { owner_employee_id: "employee-1", code: "C-0001" },
     method: "GET",
     path: "/external/counterparties",
     query: { owner_employee_id: "employee-1", code: "C-0001" },
   },
   {
-    tool: "counterparty_records",
+    tool: "list_counterparties",
     args: { ids: [opportunity.id, "00000000-0000-4000-8000-000000000001"] },
     rejectedArgs: [{ ids: [] }],
     method: "GET",
@@ -180,21 +180,21 @@ export const commerceCases: ToolCase[] = [
     query: { ids: [opportunity.id, "00000000-0000-4000-8000-000000000001"] },
   },
   {
-    tool: "counterparty_delete",
+    tool: "delete_counterparty",
     args: { id: opportunity.id, expected_revision: 1 },
     method: "DELETE",
     path: `/external/counterparties/${opportunity.id}`,
     query: { expected_revision: "1" },
   },
   {
-    tool: "contract_records",
+    tool: "list_contracts",
     args: { due_from: "2027-03-01", due_by: "2027-03-31", owner_employee_id: "employee-1" },
     method: "GET",
     path: "/commerce/contracts",
     query: { due_from: "2027-03-01", due_by: "2027-03-31", owner_employee_id: "employee-1" },
   },
   {
-    tool: "contract_records",
+    tool: "list_contracts",
     args: { status: "draft" },
     rejectedArgs: [{ status: "signed" }],
     method: "GET",
@@ -202,7 +202,7 @@ export const commerceCases: ToolCase[] = [
     query: { status: "draft" },
   },
   {
-    tool: "opportunity_aggregate",
+    tool: "aggregate_opportunities",
     args: conditions,
     rejectedArgs: [
       { ...conditions, group_by: "unknown" },
@@ -213,7 +213,7 @@ export const commerceCases: ToolCase[] = [
     query: conditions,
   },
   {
-    tool: "opportunity_report_records",
+    tool: "list_opportunity_reports",
     args: { id: report.id, history: true, limit: 10 },
     rejectedArgs: [{ id: "invalid" }],
     method: "GET",
@@ -221,7 +221,7 @@ export const commerceCases: ToolCase[] = [
     query: { id: report.id, history: "true", limit: "10" },
   },
   {
-    tool: "opportunity_report_save",
+    tool: "save_opportunity_report",
     args: { idempotency_key: reportKey, record: report },
     rejectedArgs: [
       { record: report },
@@ -236,7 +236,7 @@ export const commerceCases: ToolCase[] = [
     body: report,
   },
   {
-    tool: "opportunity_dashboard",
+    tool: "run_opportunity_dashboard",
     args: { id: report.id, revision: 1 },
     rejectedArgs: [{ id: report.id, revision: 0 }],
     method: "GET",
@@ -244,7 +244,7 @@ export const commerceCases: ToolCase[] = [
     query: { id: report.id, revision: "1" },
   },
   {
-    tool: "opportunity_dashboard",
+    tool: "run_opportunity_dashboard",
     args: { dashboard: report.dashboard, offset: 8 },
     rejectedArgs: [{ dashboard: report.dashboard, offset: -1 }],
     method: "GET",
@@ -252,7 +252,7 @@ export const commerceCases: ToolCase[] = [
     query: { dashboard: report.dashboard, offset: "8" },
   },
   {
-    tool: "opportunity_records",
+    tool: "list_opportunities",
     args: {
       stage_id: stage.id,
       owner_employee_id: "employee-1",
@@ -274,14 +274,14 @@ export const commerceCases: ToolCase[] = [
     },
   },
   {
-    tool: "quotation_records",
+    tool: "list_quotations",
     args: { opportunity_id: opportunity.id, number: quotation.number },
     method: "GET",
     path: "/commerce/quotations",
     query: { opportunity_id: opportunity.id, number: quotation.number },
   },
   {
-    tool: "activity_records",
+    tool: "list_sales_activities",
     args: {
       references: [
         { type: "person", id: opportunity.id },
@@ -298,7 +298,7 @@ export const commerceCases: ToolCase[] = [
     },
   },
   {
-    tool: "activity_summary",
+    tool: "summarize_sales_activities",
     args: {
       references: [
         { type: "lead", id: opportunity.id },
@@ -315,25 +315,26 @@ export const commerceCases: ToolCase[] = [
     },
   },
   {
-    tool: "activity_counts",
+    tool: "count_sales_activities",
     args: { from: "2026-01-01", to: "2026-01-31" },
     method: "GET",
     path: "/commerce/activities/counts",
     query: { from: "2026-01-01", to: "2026-01-31" },
   },
   {
-    tool: "purchase_records",
+    tool: "list_purchases",
     args: { due_by: "2026-08-31" },
     method: "GET",
     path: "/commerce/purchases",
     query: { due_by: "2026-08-31" },
   },
 ]
-for (const [name, path, record] of [
-  ["opportunity", "/commerce/opportunities", opportunity],
-  ["opportunity_stage", "/commerce/opportunities/stages", stage],
+for (const [listTool, saveTool, path, record] of [
+  ["list_opportunities", "save_opportunity", "/commerce/opportunities", opportunity],
+  ["list_opportunity_stages", "save_opportunity_stage", "/commerce/opportunities/stages", stage],
   [
-    "order",
+    "list_orders",
+    "save_order",
     "/commerce/orders",
     {
       id: crypto.randomUUID(),
@@ -346,23 +347,23 @@ for (const [name, path, record] of [
       reason: "Received",
     },
   ],
-  ["quotation", "/commerce/quotations", quotation],
-  ["price_list", "/catalog/price-lists", priceList],
-  ["contract", "/commerce/contracts", contract],
-  ["purchase", "/commerce/purchases", purchase],
-  ["activity", "/commerce/activities", activity],
+  ["list_quotations", "save_quotation", "/commerce/quotations", quotation],
+  ["list_price_lists", "save_price_lists", "/catalog/price-lists", priceList],
+  ["list_contracts", "save_contract", "/commerce/contracts", contract],
+  ["list_purchases", "save_purchase", "/commerce/purchases", purchase],
+  ["list_sales_activities", "save_sales_activity", "/commerce/activities", activity],
 ] as const) {
   const key = crypto.randomUUID()
   commerceCases.push(
     {
-      tool: name + "_records",
+      tool: listTool,
       args: { id: record.id },
       method: "GET",
       path,
       query: { id: record.id },
     },
     {
-      tool: name + "_save",
+      tool: saveTool,
       args: { idempotency_key: key, record },
       method: "POST",
       path,
@@ -374,20 +375,20 @@ for (const [name, path, record] of [
 
 const offeringId = crypto.randomUUID()
 commerceCases.push({
-  tool: "offering_delete",
+  tool: "delete_product",
   args: { id: offeringId, expected_revision: 2 },
   method: "DELETE",
   path: `/catalog/offerings/${offeringId}`,
   query: { expected_revision: "2" },
 })
-for (const [name, path, record] of [
-  ["opportunity", "/commerce/opportunities", opportunity],
-  ["opportunity_stage", "/commerce/opportunities/stages", stage],
-  ["activity", "/commerce/activities", activity],
-  ["price_list", "/catalog/price-lists", priceList],
+for (const [deleteTool, path, record] of [
+  ["delete_opportunity", "/commerce/opportunities", opportunity],
+  ["delete_opportunity_stage", "/commerce/opportunities/stages", stage],
+  ["delete_sales_activity", "/commerce/activities", activity],
+  ["delete_price_list", "/catalog/price-lists", priceList],
 ] as const) {
   commerceCases.push({
-    tool: name + "_delete",
+    tool: deleteTool,
     args: { id: record.id, expected_revision: 1 },
     method: "DELETE",
     path: `${path}/${record.id}`,

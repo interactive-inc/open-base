@@ -32,7 +32,7 @@ const linkedRecords = {
 /** 添付の取り出し、未紐づけ添付の削除、保全（削除停止）とその解除を扱う。 */
 export function registerAttachmentTools(server: McpServer) {
   registerApiTool(server, {
-    name: "attachments_download",
+    name: "download_attachment",
     description:
       "Download one of my own attachments that is not yet linked to a record to a local file. The content is not returned in the conversation.",
     annotations: toolAnnotations.readOnly,
@@ -44,7 +44,7 @@ export function registerAttachmentTools(server: McpServer) {
   })
   // 本体は会話に載せない。人がサインインしたブラウザーで開くURLだけを返す。
   server.registerTool(
-    "record_attachment_url",
+    "get_record_attachment_url",
     {
       description:
         "Return the URL that saves an original, a receipt or an invoice attached to a recruitment application (current selectors only), a contract, an expense, a journal entry, a payment request, a regulation or a signature record, or a version of a file put on a business record (kind file). The content is not returned in the conversation: a signed-in person who can read that record opens the URL in a browser, and the download is audited. Take the ID, revision and attachment_id from the record tools; an attachment is found only under a revision that lists it. A person deciding a request about an expense or a payment request can open its evidence with application_number: in the request payload, the ID is expense_record_id or payment_request_record_id, the revision is expense_record_revision or payment_request_record_revision, and the attachment is an ID in evidence of expense_terms or payment_request_terms. That needs expense:read or payment_request:request.",
@@ -101,14 +101,14 @@ export function registerAttachmentTools(server: McpServer) {
     },
   )
   registerApiTool(server, {
-    name: "attachments_purge_unlinked",
+    name: "purge_unlinked_attachments",
     description: `Physically delete attachments that stayed unlinked past the retention period, up to 100 at a time. If some cannot be deleted, the rest are still deleted and the 503 error gives purged_count and failed_attachment_ids; the next call retries them. Cannot be undone. Requires system:admin. ${intentNote}`,
     annotations: toolAnnotations.destructive,
     input: {},
     request: () => ({ path: "/system/attachments/purge-unlinked", method: "POST" }),
   })
   registerApiTool(server, {
-    name: "attachment_preservations_list",
+    name: "list_attachment_preservations",
     description:
       "List holds and retentions placed on an attachment and their releases. Requires system:admin.",
     annotations: toolAnnotations.readOnly,
@@ -123,7 +123,7 @@ export function registerAttachmentTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "attachment_preservations_create",
+    name: "create_attachment_preservation",
     description: `Place a hold or a retention on an attachment whose content matches sha256, so it is not deleted. Requires system:admin. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -139,7 +139,7 @@ export function registerAttachmentTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "attachment_preservations_release",
+    name: "release_attachment_preservation",
     description: `Release one hold or retention of an attachment. Requires system:admin. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.destructive,
     input: {

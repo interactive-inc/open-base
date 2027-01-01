@@ -32,7 +32,7 @@ reviewed: 2026-12-26
 - 期間の営業日を、早い順の日付の並びで受け取る。並びの長さが日数に、ある日までの数がその日の何日目かになる。月の途中で、営業日の進みと[[sales-targets|営業目標]]の進みを比べるときに使う。
 - 暦を全ての版ごと消す。
 
-APIは `/api/company/calendars`（一覧と保存）、`/api/company/calendars/:calendar`（削除。`expected_revision` に読んだ最新の版）、`/api/company/calendars/business-days`（`from` と `to` の両方を含む期間の営業日）を使う。MCPは `company_calendar_records`、`company_calendar_save`、`company_calendar_delete`、`company_calendar_business_days` を使う。
+APIは `/api/company/calendars`（一覧と保存）、`/api/company/calendars/:calendar`（削除。`expected_revision` に読んだ最新の版）、`/api/company/calendars/business-days`（`from` と `to` の両方を含む期間の営業日）を使う。MCPは `list_company_calendars`、`save_company_calendar`、`delete_company_calendar`、`list_business_days` を使う。
 
 ## 業務の規則
 

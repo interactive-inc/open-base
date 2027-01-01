@@ -19,14 +19,14 @@ const account = {
 
 export const bankAccountCases: ToolCase[] = [
   {
-    tool: "bank_account_records",
+    tool: "list_counterparty_bank_accounts",
     args: { counterparty_id: account.counterparty_id, status: "active", search: "Example" },
     method: "GET",
     path: "/external/bank-accounts",
     query: { counterparty_id: account.counterparty_id, status: "active", search: "Example" },
   },
   {
-    tool: "bank_account_save",
+    tool: "save_counterparty_bank_account",
     args: { idempotency_key: key, record: account },
     method: "POST",
     path: "/external/bank-accounts",
@@ -34,7 +34,7 @@ export const bankAccountCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "bank_account_delete",
+    tool: "delete_counterparty_bank_account",
     args: { id: account.id, expected_revision: 1 },
     method: "DELETE",
     path: `/external/bank-accounts/${account.id}`,

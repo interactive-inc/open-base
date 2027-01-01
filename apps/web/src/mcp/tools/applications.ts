@@ -24,20 +24,20 @@ const templateBody = {
   approver_roles: z.array(z.string().max(100)).max(20).optional(),
 }
 const decisionNote =
-  "Approve and reject are done by a person in the browser; use decision_url for the page."
+  "Approve and reject are done by a person in the browser; use get_decision_url for the page."
 
 /** 申請の参照・提出・取下げ・再提出、申請書式と承認経路、承認の委任、経路の修復を扱う。判断はしない。 */
 export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
-    name: "application_templates_list",
+    name: "list_application_templates",
     description:
-      "List application templates with procedure revisions and completion operation keys. Use application_templates_show for input schemas.",
+      "List application templates with procedure revisions and completion operation keys. Use get_application_template for input schemas.",
     annotations: toolAnnotations.readOnly,
     input: { category: z.string().optional().describe("Filter by template category") },
     request: ({ category }) => ({ path: "/company/application-templates", query: { category } }),
   })
   registerApiTool(server, {
-    name: "application_requests_submit",
+    name: "submit_application",
     description: `Submit an application request using the template's input schema. ${intentNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -57,7 +57,7 @@ export function registerApplicationTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "application_requests_mine",
+    name: "search_applications",
     description: "List my own application requests.",
     annotations: toolAnnotations.readOnly,
     input: {
@@ -66,14 +66,14 @@ export function registerApplicationTools(server: McpServer) {
     request: ({ status }) => ({ path: "/company/application-requests", query: { status } }),
   })
   registerApiTool(server, {
-    name: "application_requests_inbox",
+    name: "list_inbox_applications",
     description: `List application requests waiting for my approval. ${decisionNote}`,
     annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/company/application-requests/inbox" }),
   })
   registerApiTool(server, {
-    name: "application_requests_show",
+    name: "get_application",
     description:
       "Get an application request by number, including its payload and approval history. Pass version to read what was submitted before a resubmission; decision_target.proposal_version is the version you are reading.",
     annotations: toolAnnotations.readOnly,
@@ -87,7 +87,7 @@ export function registerApplicationTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "application_requests_admin_list",
+    name: "list_all_applications",
     description:
       "List every application request for audit and administration. Requires application:read:all. Omit include unless the submitted contents are needed. With include=payload use a smaller page if the reply exceeds 900000 bytes.",
     annotations: toolAnnotations.readOnly,
@@ -107,14 +107,14 @@ export function registerApplicationTools(server: McpServer) {
     request: (query) => ({ path: "/company/application-requests/admin", query }),
   })
   registerApiTool(server, {
-    name: "application_requests_me",
+    name: "list_my_applications",
     description: "List application requests I submitted, newest first.",
     annotations: toolAnnotations.readOnly,
     input: page,
     request: (query) => ({ path: "/company/application-requests/me", query }),
   })
   registerApiTool(server, {
-    name: "application_requests_withdraw",
+    name: "withdraw_application",
     description: `Withdraw my application request while it is waiting for a decision, including personnel action and personal data erasure requests. The decision history is kept. ${intentNote}`,
     annotations: toolAnnotations.destructive,
     input: { application_id: applicationId },
@@ -124,7 +124,7 @@ export function registerApplicationTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "application_requests_resubmit",
+    name: "resubmit_application",
     description: `Resubmit my returned application request with corrected values. ${intentNote} ${decisionNote}`,
     annotations: toolAnnotations.write,
     input: { application_id: applicationId, payload },
@@ -135,7 +135,7 @@ export function registerApplicationTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "application_workflow_repairs_list",
+    name: "list_application_workflow_repairs",
     description:
       "List application requests whose current approval step has no qualified candidate. Requires workflow audit and template management permissions.",
     annotations: toolAnnotations.readOnly,
@@ -143,7 +143,7 @@ export function registerApplicationTools(server: McpServer) {
     request: (query) => ({ path: "/company/application-requests/workflow-repairs", query }),
   })
   registerApiTool(server, {
-    name: "application_requests_reassign_workflow_step",
+    name: "reassign_application_workflow_step",
     description: `Assign new candidate employees to the current approval step of a stuck application request. This does not decide the request. ${intentNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -162,7 +162,7 @@ export function registerApplicationTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "application_templates_show",
+    name: "get_application_template",
     description:
       "Read a template, its field schema and completion_operation_key (null for no operation). Use code@revision for procedure settings.",
     annotations: toolAnnotations.readOnly,
@@ -170,7 +170,7 @@ export function registerApplicationTools(server: McpServer) {
     request: ({ code }) => ({ path: `/company/application-templates/${segment(code)}` }),
   })
   registerApiTool(server, {
-    name: "application_templates_create",
+    name: "create_application_template",
     description: `Create an application template. Pair personnel_action_request with company.personnel-action.apply and configure a rejection-only workflow. Requires application_template:manage. ${intentNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -183,7 +183,7 @@ export function registerApplicationTools(server: McpServer) {
     request: (body) => ({ path: "/company/application-templates", method: "POST", json: body }),
   })
   registerApiTool(server, {
-    name: "application_templates_update",
+    name: "update_application_template",
     description: `Replace an application template's name, category, description and field schema. Requires application_template:manage. ${intentNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -198,7 +198,7 @@ export function registerApplicationTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "application_templates_delete",
+    name: "delete_application_template",
     description: `Delete an application template. Requires application_template:manage. ${intentNote}`,
     annotations: toolAnnotations.destructive,
     input: { code: templateCode },
@@ -208,7 +208,7 @@ export function registerApplicationTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "application_templates_workflow_show",
+    name: "get_application_template_workflow",
     description:
       "Read the approval workflow. Use revision (0 if null) for expected_revision when saving, and procedure_revision for procedure settings. Requires application_template:manage.",
     annotations: toolAnnotations.readOnly,
@@ -216,8 +216,8 @@ export function registerApplicationTools(server: McpServer) {
     request: ({ code }) => ({ path: `/company/application-templates/${segment(code)}/workflow` }),
   })
   registerApiTool(server, {
-    name: "application_templates_workflow_save",
-    description: `Replace the approval workflow of an application template using the workflow revision (0 if null) as expected_revision. The result includes the new procedure_revision for procedure settings. Steps use the shape returned by application_templates_workflow_show (key, name, approvers, approval_mode, conditions, rejection_behavior, ...); the API validates them. Set exclude_prior_deciders on a step to keep everyone who decided an earlier step, and whoever they decided for, from deciding it too. Requires application_template:manage. ${intentNote} After a revision conflict read again.`,
+    name: "save_application_template_workflow",
+    description: `Replace the approval workflow of an application template using the workflow revision (0 if null) as expected_revision. The result includes the new procedure_revision for procedure settings. Steps use the shape returned by get_application_template_workflow (key, name, approvers, approval_mode, conditions, rejection_behavior, ...); the API validates them. Set exclude_prior_deciders on a step to keep everyone who decided an earlier step, and whoever they decided for, from deciding it too. Requires application_template:manage. ${intentNote} After a revision conflict read again.`,
     annotations: toolAnnotations.write,
     input: {
       code: templateCode,
@@ -231,14 +231,14 @@ export function registerApplicationTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "approval_delegations_list",
+    name: "list_approval_delegations",
     description: "List approval delegations where I am the delegator or the delegate.",
     annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/company/approval-delegations" }),
   })
   registerApiTool(server, {
-    name: "approval_delegations_create",
+    name: "create_approval_delegation",
     description: `Delegate my own decisions to an active employee for a period. Optionally limit to one template or to one application and version. Use application.number and application.version from id and decision_target.proposal_version. ${intentNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -253,7 +253,7 @@ export function registerApplicationTools(server: McpServer) {
     request: (body) => ({ path: "/company/approval-delegations", method: "POST", json: body }),
   })
   registerApiTool(server, {
-    name: "approval_delegations_revoke",
+    name: "revoke_approval_delegation",
     description: `Revoke an approval delegation I created. ${intentNote}`,
     annotations: toolAnnotations.destructive,
     input: { delegation_id: positiveIntText.describe("Approval delegation number") },

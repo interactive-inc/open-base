@@ -39,8 +39,8 @@ reviewed: 2026-12-25
 - 地域や販路で価格を分ける会社は、価格表を登録し、プランに価格表ごとの価格を持たせる（[[decisions/037-price-lists-hold-only-a-name|判断の記録]]）。
 - 名称やコードで探し、履歴を見る。
 - 変更の理由は省ける。書いたときは版に残す。
-- 誤って登録した商品・サービスや片付けた記録を、全ての版ごと消す。商品・サービスは危険度の低い記録なので訂正すれば済む（[[decisions/013-low-value-records-are-loose|判断の記録]]）。APIは `/api/catalog/offerings` と `/api/catalog/offerings/:offering`（削除）、MCPは `offering_records`、`offering_save`、`offering_delete`。
-- 価格表の名前と使用中かどうかを直し、どこからも指していない価格表を消す。APIは `/api/catalog/price-lists` と `/api/catalog/price-lists/:priceList`（削除）、MCPは `price_list_records`、`price_list_save`、`price_list_delete`。商品・サービスと同じ権限を使う。
+- 誤って登録した商品・サービスや片付けた記録を、全ての版ごと消す。商品・サービスは危険度の低い記録なので訂正すれば済む（[[decisions/013-low-value-records-are-loose|判断の記録]]）。APIは `/api/catalog/offerings` と `/api/catalog/offerings/:offering`（削除）、MCPは `list_products`、`save_products`、`delete_product`。
+- 価格表の名前と使用中かどうかを直し、どこからも指していない価格表を消す。APIは `/api/catalog/price-lists` と `/api/catalog/price-lists/:priceList`（削除）、MCPは `list_price_lists`、`save_price_lists`、`delete_price_list`。商品・サービスと同じ権限を使う。
 
 ## 業務の規則
 

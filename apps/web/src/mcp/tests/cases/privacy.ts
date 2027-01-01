@@ -75,14 +75,14 @@ const notice = {
 
 export const privacyCases: ToolCase[] = [
   {
-    tool: "compliance_privacy_request_records",
+    tool: "list_privacy_requests",
     args: { person_id: personId, kind: "disclosure" },
     method: "GET",
     path: "/compliance/privacy-requests",
     query: { person_id: personId, kind: "disclosure" },
   },
   {
-    tool: "compliance_privacy_request_save",
+    tool: "save_privacy_request",
     args: { idempotency_key: key, record: request },
     method: "POST",
     path: "/compliance/privacy-requests",
@@ -90,14 +90,14 @@ export const privacyCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "compliance_privacy_verifications",
+    tool: "list_privacy_verifications",
     args: { request_id: requestId, limit: 10 },
     method: "GET",
     path: `/compliance/privacy-requests/${requestId}/verifications`,
     query: { limit: "10" },
   },
   {
-    tool: "compliance_privacy_verification_record",
+    tool: "record_privacy_verification",
     args: { idempotency_key: key, record: verification },
     method: "POST",
     path: `/compliance/privacy-requests/${requestId}/verifications`,
@@ -105,13 +105,13 @@ export const privacyCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "compliance_privacy_actions",
+    tool: "list_privacy_actions",
     args: { request_id: requestId },
     method: "GET",
     path: `/compliance/privacy-requests/${requestId}/actions`,
   },
   {
-    tool: "compliance_privacy_action_record",
+    tool: "record_privacy_action",
     args: { idempotency_key: key, record: action },
     method: "POST",
     path: `/compliance/privacy-requests/${requestId}/actions`,
@@ -119,7 +119,7 @@ export const privacyCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "compliance_privacy_disclose",
+    tool: "export_personal_data",
     args: { idempotency_key: key, record: disclosure },
     method: "POST",
     path: `/compliance/privacy-requests/${requestId}/disclosures`,
@@ -127,7 +127,7 @@ export const privacyCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "compliance_privacy_erasure_hand_off",
+    tool: "hand_off_privacy_erasure",
     args: { idempotency_key: key, record: erasure },
     method: "POST",
     path: `/compliance/privacy-requests/${requestId}/erasures`,
@@ -135,14 +135,14 @@ export const privacyCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "compliance_privacy_provision_records",
+    tool: "list_personal_data_provisions",
     args: { person_id: personId, direction: "provided", retention_ended_before: "2026-01-01" },
     method: "GET",
     path: "/compliance/privacy-provisions",
     query: { person_id: personId, direction: "provided", retention_ended_before: "2026-01-01" },
   },
   {
-    tool: "compliance_privacy_provision_save",
+    tool: "save_personal_data_provision",
     args: { idempotency_key: key, record: provision },
     method: "POST",
     path: "/compliance/privacy-provisions",
@@ -150,14 +150,14 @@ export const privacyCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "compliance_privacy_notice_records",
+    tool: "list_privacy_notices",
     args: { search: "Retained" },
     method: "GET",
     path: "/compliance/privacy-notices",
     query: { search: "Retained" },
   },
   {
-    tool: "compliance_privacy_notice_save",
+    tool: "save_privacy_notice",
     args: { idempotency_key: key, record: notice },
     method: "POST",
     path: "/compliance/privacy-notices",

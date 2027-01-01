@@ -33,8 +33,14 @@ portless
 
 ローカルの MCP クライアントで [`.mcp.json`](.mcp.json) の `base` を有効にします。ツール一覧はログイン前でも取得でき、無効にした機能のツールも含みます。業務の操作には CLI でログインした本人の権限が適用されます。
 
-- [目標管理と評価](.docs/features/talent/performance-review.md#mcp-で評価票を提出する)は標準で有効です。`review_sheets_list` で自分の評価票を取得できます。初期化直後は空の一覧が返ります。
-- [図書貸出](.docs/features/app/connected-apps.md#図書貸出の操作例)を試すには、`apps/web/.env` に `ENABLED_OPT_IN_APPS=collection` を設定してサーバーを再起動します。`collection_change` の `command` に[台帳の定義例](examples/library.json)を渡すと、下書きが作成されます。
+- [目標管理と評価](.docs/features/talent/performance-review.md#mcp-で評価票を提出する)は標準で有効です。`list_review_sheets` で自分の評価票を取得できます。初期化直後は空の一覧が返ります。
+- [図書貸出](.docs/features/app/connected-apps.md#図書貸出の操作例)を試すには、`apps/web/.env` に `ENABLED_OPT_IN_APPS=collection` を設定してサーバーを再起動します。`change_collection` の `command` に[台帳の定義例](examples/library.json)を渡すと、下書きが作成されます。
+
+### 以前のツール名を使っている場合
+
+`tools/list` で一覧を取り直してください。説明に「[非推奨]」とある旧名も引き続き呼び出せます。保存した手順や自動実行の設定には、説明にある移行先の名前を使ってください。たとえば `review_sheets_list` の移行先は `list_review_sheets` です。ツールごとに実行を許可するクライアントでは、新しい名前の許可も確認してください。
+
+[新旧の対応表](apps/web/src/mcp/deprecated-tool-names.ts) · [公開名の決め方](.docs/decisions/047-mcp-public-names.md)
 
 ## 開発と検証
 

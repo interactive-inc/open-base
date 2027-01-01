@@ -50,14 +50,14 @@ reviewed: 2026-12-26
 - 間違えて作った商談を取り消し、一覧と見込みから外す。戻すこともできる。
 - 誤って記録した商談と、一度も使っていない段階を、全ての版ごと消す。版の理由は省け、書いたときは版に残す。
 
-APIは `/api/commerce/opportunities`（`stage_id`、`owner_employee_id`、`organization_unit_id`、`lead_id`、`campaign_id`、`status` で絞れる。`search` は、名前の一部か、取引先か関係者の識別子に一致する商談を探す）と `/api/commerce/opportunities/stages`、消すときは `DELETE /api/commerce/opportunities/:opportunity` と `DELETE /api/commerce/opportunities/stages/:stage`（`expected_revision` に読んだ最新の版）を使う。MCPは `opportunity_records`、`opportunity_save`、`opportunity_delete`、`opportunity_stage_records`、`opportunity_stage_save`、`opportunity_stage_delete` を使う。
+APIは `/api/commerce/opportunities`（`stage_id`、`owner_employee_id`、`organization_unit_id`、`lead_id`、`campaign_id`、`status` で絞れる。`search` は、名前の一部か、取引先か関係者の識別子に一致する商談を探す）と `/api/commerce/opportunities/stages`、消すときは `DELETE /api/commerce/opportunities/:opportunity` と `DELETE /api/commerce/opportunities/stages/:stage`（`expected_revision` に読んだ最新の版）を使う。MCPは `list_opportunities`、`save_opportunity`、`delete_opportunity`、`list_opportunity_stages`、`save_opportunity_stage`、`delete_opportunity_stage` を使う。
 
 ## 商談の集計と保存
 
-- `GET /api/commerce/opportunities/aggregate` と `opportunity_aggregate` は在籍と `opportunity:read` を確認する。`from`、`to` は両端を含む会社の暦日で最長366日。商談の期日 `close_on` で絞る。一覧でも同じ期間を指定できる。期日未定と取消は集計に含めない。
+- `GET /api/commerce/opportunities/aggregate` と `aggregate_opportunities` は在籍と `opportunity:read` を確認する。`from`、`to` は両端を含む会社の暦日で最長366日。商談の期日 `close_on` で絞る。一覧でも同じ期間を指定できる。期日未定と取消は集計に含めない。
 - `group_by` は段階 `stage`、担当 `employee`、部門 `department`、期日の月 `month` のいずれか。担当・部門の未設定は `null` にまとめる。絞り込みは `outcome`（`open`、`won`、`lost`）、`stage_id`、`owner_employee_id`、`organization_unit_id`。件数、金額未定の件数、金額が決まった商談の合計円を返す。100組を超える場合や整数を正確に表せない場合は422を返す。
-- `GET` と `POST /api/commerce/opportunities/reports` は本人の条件を一覧・保存する。道具は `opportunity_report_records` と `opportunity_report_save`。`conditions` に集計と同じ条件を渡し、題、説明、任意の `dashboard` 名と `position` を保存する。初版は `expected_revision=0`、訂正や非表示（`archived=true`）は現在の版を指定する。同じ要求の再送には同じ冪等キーを使う。
-- `GET /api/commerce/opportunities/dashboard` と `opportunity_dashboard` は `dashboard` 名で位置順に最新の条件を8件ずつ実行する。`id` と任意の `revision` で一つの条件も実行できる。毎回閲覧権限を確かめる。返すのは条件の版と、実行時の商談から数えた結果。過去の数字そのものは保存しない。
+- `GET` と `POST /api/commerce/opportunities/reports` は本人の条件を一覧・保存する。道具は `list_opportunity_reports` と `save_opportunity_report`。`conditions` に集計と同じ条件を渡し、題、説明、任意の `dashboard` 名と `position` を保存する。初版は `expected_revision=0`、訂正や非表示（`archived=true`）は現在の版を指定する。同じ要求の再送には同じ冪等キーを使う。
+- `GET /api/commerce/opportunities/dashboard` と `run_opportunity_dashboard` は `dashboard` 名で位置順に最新の条件を8件ずつ実行する。`id` と任意の `revision` で一つの条件も実行できる。毎回閲覧権限を確かめる。返すのは条件の版と、実行時の商談から数えた結果。過去の数字そのものは保存しない。
 
 ## 業務の規則
 

@@ -91,12 +91,12 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
       second = clients[2]!
     const tools = await owner.listTools()
     expect(
-      tools.tools.find((tool) => tool.name === "review_sheets_command")?.annotations,
+      tools.tools.find((tool) => tool.name === "run_review_sheet_command")?.annotations,
     ).toMatchObject({ readOnlyHint: false, idempotentHint: true })
     const cycleId = crypto.randomUUID(),
       sheetId = crypto.randomUUID()
     const cycle = await owner.callTool({
-      name: "review_cycles_create",
+      name: "create_review_cycle",
       arguments: {
         id: cycleId,
         name: "目標管理",
@@ -112,7 +112,7 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
     expect(payload(cycle).id).toBe(cycleId)
     // 会社の責任で判断者を決める段階も、APIと同じ書き方で受け付ける。
     const governed = await owner.callTool({
-      name: "review_cycles_create",
+      name: "create_review_cycle",
       arguments: {
         id: crypto.randomUUID(),
         name: "役員の評価",
@@ -139,7 +139,7 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
     })
     expect(governed.isError, JSON.stringify(governed)).not.toBe(true)
     const created = await owner.callTool({
-      name: "review_sheets_create",
+      name: "create_review_sheet",
       arguments: {
         id: sheetId,
         cycle_id: cycleId,
@@ -155,18 +155,21 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
         idempotency_key: key,
         command: { operation: "submit_goals", expected_revision: 1, reason: "目標を提出" },
       }
-    const submitted = await owner.callTool({ name: "review_sheets_command", arguments: submitArgs })
+    const submitted = await owner.callTool({
+      name: "run_review_sheet_command",
+      arguments: submitArgs,
+    })
     expect(submitted.isError, JSON.stringify(submitted)).not.toBe(true)
     expect(
-      payload(await owner.callTool({ name: "review_sheets_command", arguments: submitArgs })),
+      payload(await owner.callTool({ name: "run_review_sheet_command", arguments: submitArgs })),
     ).toEqual(payload(submitted))
     const inbox = payload(
-      await first.callTool({ name: "review_sheets_list", arguments: { scope: "inbox" } }),
+      await first.callTool({ name: "list_review_sheets", arguments: { scope: "inbox" } }),
     )
     expect(inbox.data).toMatchObject([{ id: sheetId }])
     for (const [index, client] of [first, second].entries()) {
       const read = payload(
-        await client.callTool({ name: "review_sheets_show", arguments: { sheet_id: sheetId } }),
+        await client.callTool({ name: "get_review_sheet", arguments: { sheet_id: sheetId } }),
       )
       const command = {
         operation: "decide",
@@ -177,7 +180,7 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
       }
       // 判断はMCPでは受け付けない。人がブラウザーの専用画面で行う。
       const refused = await client.callTool({
-        name: "review_sheets_command",
+        name: "run_review_sheet_command",
         arguments: { sheet_id: sheetId, idempotency_key: crypto.randomUUID(), command },
       })
       expect(refused.isError, JSON.stringify(refused)).toBe(true)
@@ -216,7 +219,7 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
       )
     }
     const history = payload(
-      await owner.callTool({ name: "review_sheets_history", arguments: { sheet_id: sheetId } }),
+      await owner.callTool({ name: "get_review_sheet_history", arguments: { sheet_id: sheetId } }),
     )
     expect(history.data).toHaveLength(4)
     await f.database
@@ -227,7 +230,7 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
         "INSERT INTO system_iam_role_permissions (role_id, permission_key) SELECT id, 'application:read:all' FROM system_iam_roles WHERE key = 'custom:review-test'",
       )
       .run()
-    for (const name of ["review_sheets_show", "review_sheets_history"]) {
+    for (const name of ["get_review_sheet", "get_review_sheet_history"]) {
       expect((await first.callTool({ name, arguments: { sheet_id: sheetId } })).isError).toBe(true)
     }
     const current = payload(submitted)
@@ -235,7 +238,7 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
     expect(
       (
         await first.callTool({
-          name: "foundation_request",
+          name: "request_foundation_api",
           arguments: { path: `/company/application-requests/${approval.number}` },
         })
       ).isError,

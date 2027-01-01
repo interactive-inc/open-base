@@ -51,7 +51,7 @@ const conversion = {
 
 export const leadCases: ToolCase[] = [
   {
-    tool: "lead_records",
+    tool: "list_leads",
     args: {
       ids: [lead.id],
       unassigned: true,
@@ -73,7 +73,7 @@ export const leadCases: ToolCase[] = [
     },
   },
   {
-    tool: "lead_save",
+    tool: "save_lead",
     args: { idempotency_key: key, record: lead },
     method: "POST",
     path: "/marketing/leads",
@@ -81,7 +81,7 @@ export const leadCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "lead_convert",
+    tool: "convert_lead",
     args: { id: lead.id, idempotency_key: key, conversion },
     rejectedArgs: [
       { id: lead.id, idempotency_key: key, conversion: { ...conversion, expected_revision: 0 } },
@@ -101,7 +101,7 @@ export const leadCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "lead_delete",
+    tool: "delete_lead",
     args: { id: lead.id, expected_revision: 1 },
     method: "DELETE",
     path: `/marketing/leads/${lead.id}`,

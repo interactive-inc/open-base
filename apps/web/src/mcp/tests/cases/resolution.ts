@@ -122,20 +122,20 @@ const inspection = {
 
 export const resolutionCases: ToolCase[] = [
   {
-    tool: "resolution_meetings",
+    tool: "list_corporate_meetings",
     args: { body: "board", status: "held" },
     method: "GET",
     path: "/governance/meetings",
     query: { body: "board", status: "held" },
   },
   {
-    tool: "resolution_meeting_detail",
+    tool: "get_corporate_meeting",
     args: { meeting_id: meetingId },
     method: "GET",
     path: `/governance/meetings/${meetingId}`,
   },
   {
-    tool: "resolution_meeting_save",
+    tool: "save_corporate_meeting",
     args: { idempotency_key: key, record: meeting },
     method: "POST",
     path: "/governance/meetings",
@@ -143,7 +143,7 @@ export const resolutionCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "resolution_result_record",
+    tool: "record_resolution_result",
     args: { idempotency_key: key, record: result },
     method: "POST",
     path: `/governance/meetings/${meetingId}/resolutions`,
@@ -151,7 +151,7 @@ export const resolutionCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "resolution_minutes_save",
+    tool: "save_meeting_minutes",
     args: { idempotency_key: key, record: minutes },
     method: "POST",
     path: `/governance/meetings/${meetingId}/minutes`,
@@ -159,7 +159,7 @@ export const resolutionCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "resolution_signature_record",
+    tool: "record_meeting_minutes_signature",
     args: { idempotency_key: key, record: signature },
     method: "POST",
     path: `/governance/meetings/${meetingId}/signatures`,
@@ -167,20 +167,20 @@ export const resolutionCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "resolution_written_records",
+    tool: "list_written_resolutions",
     args: { body: "board", limit: 10 },
     method: "GET",
     path: "/governance/written-resolutions",
     query: { body: "board", limit: "10" },
   },
   {
-    tool: "resolution_written_detail",
+    tool: "get_written_resolution",
     args: { written_resolution_id: writtenId },
     method: "GET",
     path: `/governance/written-resolutions/${writtenId}`,
   },
   {
-    tool: "resolution_written_save",
+    tool: "save_written_resolution",
     args: { idempotency_key: key, record: written },
     method: "POST",
     path: "/governance/written-resolutions",
@@ -188,7 +188,7 @@ export const resolutionCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "resolution_consent_record",
+    tool: "record_resolution_consent",
     args: { idempotency_key: key, record: consent },
     method: "POST",
     path: `/governance/written-resolutions/${writtenId}/consents`,
@@ -196,13 +196,13 @@ export const resolutionCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "resolution_articles",
+    tool: "list_resolution_policies",
     args: {},
     method: "GET",
     path: "/governance/resolution-articles",
   },
   {
-    tool: "resolution_articles_save",
+    tool: "save_resolution_policy",
     args: { idempotency_key: key, record: articles },
     method: "POST",
     path: "/governance/resolution-articles",
@@ -210,14 +210,14 @@ export const resolutionCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "resolution_inspections",
+    tool: "list_resolution_inspections",
     args: { id: inspection.id, history: true },
     method: "GET",
     path: "/governance/resolution-inspections",
     query: { id: inspection.id, history: "true" },
   },
   {
-    tool: "resolution_inspection_save",
+    tool: "save_resolution_inspection",
     args: { idempotency_key: key, record: inspection },
     method: "POST",
     path: "/governance/resolution-inspections",

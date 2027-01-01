@@ -56,20 +56,20 @@ const report = {
 
 export const incidentCases: ToolCase[] = [
   {
-    tool: "compliance_incident_records",
+    tool: "list_data_incidents",
     args: { status: "open", kind: "leak" },
     method: "GET",
     path: "/compliance/incidents",
     query: { status: "open", kind: "leak" },
   },
   {
-    tool: "compliance_incident_detail",
+    tool: "get_data_incident",
     args: { incident_id: incidentId },
     method: "GET",
     path: `/compliance/incidents/${incidentId}`,
   },
   {
-    tool: "compliance_incident_save",
+    tool: "save_data_incident",
     args: { idempotency_key: key, record: incident },
     method: "POST",
     path: "/compliance/incidents",
@@ -77,14 +77,14 @@ export const incidentCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "compliance_incident_entries",
+    tool: "list_data_incident_entries",
     args: { incident_id: incidentId, limit: 10 },
     method: "GET",
     path: `/compliance/incidents/${incidentId}/entries`,
     query: { limit: "10" },
   },
   {
-    tool: "compliance_incident_entry_append",
+    tool: "append_data_incident_entry",
     args: { idempotency_key: key, record: entry },
     method: "POST",
     path: `/compliance/incidents/${incidentId}/entries`,
@@ -92,7 +92,7 @@ export const incidentCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "compliance_incident_judgment_save",
+    tool: "save_data_incident_judgment",
     args: { idempotency_key: key, record: judgment },
     method: "POST",
     path: `/compliance/incidents/${incidentId}/judgments`,
@@ -100,7 +100,7 @@ export const incidentCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "compliance_incident_report_record",
+    tool: "record_data_incident_report",
     args: { idempotency_key: key, record: report },
     method: "POST",
     path: `/compliance/incidents/${incidentId}/reports`,
@@ -108,14 +108,14 @@ export const incidentCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "compliance_incident_remind",
+    tool: "remind_data_incident_assignee",
     args: { incident_id: incidentId, record: { deadline: "final" } },
     method: "POST",
     path: `/compliance/incidents/${incidentId}/reminders`,
     body: { deadline: "final" },
   },
   {
-    tool: "compliance_incident_deadlines",
+    tool: "list_data_incident_deadlines",
     args: { within_days: 5 },
     method: "GET",
     path: "/compliance/incident-deadlines",

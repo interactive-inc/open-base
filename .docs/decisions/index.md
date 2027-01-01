@@ -47,3 +47,4 @@
 - [[decisions/044-product-independent-interfaces|共通の業務記録と導入先の連携を分ける]]
 - [[decisions/045-sql-dependencies|保存先の依存を検査する]]
 - [[decisions/046-operational-handoffs|業務の引き渡しと集計の正本を区別する]]
+- [[decisions/047-mcp-public-names|MCP ツールの公開名を業務上の操作と対象で決める]]

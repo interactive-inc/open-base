@@ -48,10 +48,10 @@ function listCase(tool: string, path: string) {
 }
 
 export const companyRecordCases: ReadonlyArray<ToolCase> = [
-  listCase("company_employees_list", "/company/employees"),
-  saveCase("company_employees_save", "/company/employees", "employee", { personId: "person-1" }),
+  listCase("list_ledger_employees", "/company/employees"),
+  saveCase("save_ledger_employees", "/company/employees", "employee", { personId: "person-1" }),
   {
-    ...listCase("company_officers_list", "/company/officers"),
+    ...listCase("list_officer_terms", "/company/officers"),
     args: {
       organization_id: ids.organization,
       kind: "auditor",
@@ -79,7 +79,7 @@ export const companyRecordCases: ReadonlyArray<ToolCase> = [
     const resources = [{ ...officer, revision: 2 }]
     const corrections = [{ type: "officer", id: "officer-1", revision: 2, correctsRevision: 1 }]
     return {
-      tool: "company_officers_save",
+      tool: "save_officer_terms",
       args: { ...command, reason: "Correct", resources, evidenceReferences: evidence, corrections },
       method: "POST",
       path: "/company/officers",
@@ -87,28 +87,28 @@ export const companyRecordCases: ReadonlyArray<ToolCase> = [
       body: { reason: "Correct", resources, evidenceReferences: evidence, corrections },
     } satisfies ToolCase
   })(),
-  listCase("company_people_list", "/company/people"),
-  saveCase("company_people_save", "/company/people", "person", { officialName: "Example Person" }),
-  listCase("company_person_external_accounts_list", "/company/person-external-accounts"),
+  listCase("list_ledger_people", "/company/people"),
+  saveCase("save_ledger_people", "/company/people", "person", { officialName: "Example Person" }),
+  listCase("list_ledger_person_external_accounts", "/company/person-external-accounts"),
   saveCase(
-    "company_person_external_accounts_save",
+    "save_ledger_person_external_accounts",
     "/company/person-external-accounts",
     "person-external-account",
     { personId: "person-1", provider: "chat", subject: "U0001", workspace: "T0001" },
   ),
   {
-    ...listCase("company_employments_list", "/company/employments"),
+    ...listCase("list_ledger_employments", "/company/employments"),
     args: { organization_id: ids.organization, employee_id: "employee-1", include_ended: true },
     query: { employee_id: "employee-1", include_ended: "true" },
   },
-  saveCase("company_employments_save", "/company/employments", "employment", {
+  saveCase("save_ledger_employments", "/company/employments", "employment", {
     employeeId: "employee-1",
     status: "ACTIVE",
     employmentType: "FULL_TIME",
   }),
-  listCase("company_profile_list", "/company/profile"),
+  listCase("get_ledger_profile", "/company/profile"),
   {
-    ...saveCase("company_profile_save", "/company/profile", "company-profile", {
+    ...saveCase("save_ledger_profile", "/company/profile", "company-profile", {
       displayName: "Example",
       locale: "en-US",
       timeZone: "UTC",
@@ -141,18 +141,18 @@ export const companyRecordCases: ReadonlyArray<ToolCase> = [
     },
   },
   {
-    ...listCase("company_definitions_list", "/company/definitions"),
+    ...listCase("list_ledger_definitions", "/company/definitions"),
     args: { organization_id: ids.organization, type: "grade", id: "grade-1" },
     query: { id: "grade-1", type: "grade" },
   },
-  saveCase("company_definitions_save", "/company/definitions", "grade", {
+  saveCase("save_ledger_definitions", "/company/definitions", "grade", {
     code: "G1",
     officialName: "Grade 1",
   }),
-  listCase("organization_snapshots_list", "/company/organization-snapshots"),
+  listCase("get_ledger_organization_snapshot", "/company/organization-snapshots"),
   {
     ...saveCase(
-      "organization_changes_create",
+      "apply_organization_changes",
       "/company/organization-changes",
       "organization-unit",
       {
@@ -172,7 +172,7 @@ export const companyRecordCases: ReadonlyArray<ToolCase> = [
     },
   },
   {
-    tool: "employment_start_corrections_list",
+    tool: "list_employment_start_corrections",
     args: { organization_id: ids.organization, employment_id: "employment-1" },
     method: "GET",
     path: "/company/employment-start-corrections",
@@ -180,7 +180,7 @@ export const companyRecordCases: ReadonlyArray<ToolCase> = [
     headers: organization,
   },
   {
-    tool: "employment_start_corrections_create",
+    tool: "correct_employment_start",
     args: {
       ...command,
       employmentId: "employment-1",
@@ -201,7 +201,7 @@ export const companyRecordCases: ReadonlyArray<ToolCase> = [
     },
   },
   {
-    tool: "company_changes_list",
+    tool: "list_ledger_changes",
     args: { organization_id: ids.organization, limit: 10, resource_type: "employee" },
     method: "GET",
     path: "/company/changes",
@@ -209,7 +209,7 @@ export const companyRecordCases: ReadonlyArray<ToolCase> = [
     headers: organization,
   },
   {
-    tool: "company_resource_history",
+    tool: "get_ledger_resource_history",
     args: { organization_id: ids.organization, type: "employee", id: "employee-1", limit: 5 },
     method: "GET",
     path: "/company/resource-history/employee/employee-1",
@@ -217,7 +217,7 @@ export const companyRecordCases: ReadonlyArray<ToolCase> = [
     headers: organization,
   },
   {
-    tool: "grade_assignment_history",
+    tool: "get_grade_assignment_history",
     args: {
       organization_id: ids.organization,
       employee_id: "employee-1",

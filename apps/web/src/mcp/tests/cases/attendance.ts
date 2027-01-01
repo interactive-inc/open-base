@@ -2,23 +2,33 @@ import type { ToolCase } from "@/mcp/tests/support/tool-cases"
 
 const interval = { starts_at: "2099-01-02T00:00:00.000Z", ends_at: "2099-01-02T09:00:00.000Z" }
 export const attendanceCases: ToolCase[] = []
-for (const [name, path, details] of [
-  ["shift", "/attendance/shifts", { action: "clock_in" }],
-  ["schedule", "/attendance/schedules", { action: "plan", ...interval }],
-  ["leave", "/attendance/leave", { action: "notify", category: "annual", ...interval }],
+for (const [listTool, saveTool, path, details] of [
+  ["list_shifts", "save_shift", "/attendance/shifts", { action: "clock_in" }],
+  [
+    "list_work_schedules",
+    "save_work_schedule",
+    "/attendance/schedules",
+    { action: "plan", ...interval },
+  ],
+  [
+    "list_leave_records",
+    "save_leave_record",
+    "/attendance/leave",
+    { action: "notify", category: "annual", ...interval },
+  ],
 ] as const) {
   const record = { id: crypto.randomUUID(), expected_revision: 0, reason: "Record", ...details }
   const key = crypto.randomUUID()
   attendanceCases.push(
     {
-      tool: name + "_records",
+      tool: listTool,
       args: { id: record.id },
       method: "GET",
       path,
       query: { id: record.id },
     },
     {
-      tool: name + "_save",
+      tool: saveTool,
       args: { idempotency_key: key, record },
       method: "POST",
       path,
@@ -44,14 +54,14 @@ const grant = {
 }
 attendanceCases.push(
   {
-    tool: "leave_grant_records",
+    tool: "list_leave_grants",
     args: { on: "2026-01-01" },
     method: "GET",
     path: "/attendance/leave/grants",
     query: { on: "2026-01-01" },
   },
   {
-    tool: "leave_grant_save",
+    tool: "save_leave_grant",
     args: { record: grant, idempotency_key: key },
     method: "POST",
     path: "/attendance/leave/grants",

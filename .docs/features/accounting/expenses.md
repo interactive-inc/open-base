@@ -55,7 +55,7 @@ reviewed: 2026-12-19
 - `journal` の機能を有効にし `EXPENSE_JOURNAL_ACCOUNTS` を設定すると、承認の版から費用と未払金の、払い戻しの版から未払金と支払いの[[journals|仕訳と帳簿]]の下書きを同じバッチで作る。下書きには証憑の添付を付け、計上しない。
 - 経費を、支払った日の範囲、税込の合計の範囲、取引先、従業員、状態、支払先の名称と登録番号と用途と証憑の名前の語、スキャナ保存の入力までの日数で組み合わせて検索する。版の履歴も返す。
 
-APIは `/api/accounting/expenses` と `/api/accounting/expenses/:expense/revisions/:revision/evidence/:attachmentId`（証憑）、MCPは `expense_records`、`expense_save` と、証憑を開くURLを示す `record_attachment_url` を使う。判断する人は、`application_number` に申請の番号を付けて証憑を開く。
+APIは `/api/accounting/expenses` と `/api/accounting/expenses/:expense/revisions/:revision/evidence/:attachmentId`（証憑）、MCPは `list_expense_claims`、`save_expense_claim` と、証憑を開くURLを示す `get_record_attachment_url` を使う。判断する人は、`application_number` に申請の番号を付けて証憑を開く。
 
 承認と取消に使う承認の手続きを `EXPENSE_APPROVAL_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `expense_action`、`expense_record_id`、`expense_terms` と、数の `expense_record_revision` を必須の項目として置く。`expense_action` は `approve` か `void`。`expense_terms` は判断する人に見せる要約で、証憑は添付の識別子（`evidence`）で載せる。承認する人の会社上の資格は手続きの判断の規則で決める。設定が無ければ承認と取消を受け付けない。下書きと承認した経費の一覧は、申請に回す本文を `approval_payload` として返す。
 

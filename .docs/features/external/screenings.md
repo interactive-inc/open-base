@@ -37,7 +37,7 @@ reviewed: 2026-12-25
 - 誤った結果を直し、前の結果と直した理由を履歴で見る。相手を取り違えた結果と、要らなくなった依頼は取り消す（`cancelled`）。
 - 相手と状態で絞る。状態を `requested` にすると、まだ確かめていない依頼が並ぶ。
 - 結果の付いていない依頼を、全ての版ごと消す。
-- APIは `GET`・`POST /api/external/screenings` と `DELETE /api/external/screenings/:screening`（`expected_revision` に読んだ最新の版）。MCPは `screening_records`、`screening_save`、`screening_delete`。
+- APIは `GET`・`POST /api/external/screenings` と `DELETE /api/external/screenings/:screening`（`expected_revision` に読んだ最新の版）。MCPは `list_counterparty_screenings`、`save_counterparty_screening`、`delete_counterparty_screening`。
 
 ## 業務の規則
 

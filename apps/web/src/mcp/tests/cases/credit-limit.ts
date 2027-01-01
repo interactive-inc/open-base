@@ -19,21 +19,21 @@ const limit = {
 
 export const creditLimitCases: ToolCase[] = [
   {
-    tool: "credit_limit_records",
+    tool: "list_credit_limits",
     args: { counterparty_id: limit.counterparty_id, status: "requested", search: "Example" },
     method: "GET",
     path: "/external/credit-limits",
     query: { counterparty_id: limit.counterparty_id, status: "requested", search: "Example" },
   },
   {
-    tool: "credit_limit_effective",
+    tool: "get_effective_credit_limit",
     args: { counterparty_id: limit.counterparty_id, on: "2027-04-01" },
     method: "GET",
     path: "/external/credit-limits/effective",
     query: { counterparty_id: limit.counterparty_id, on: "2027-04-01" },
   },
   {
-    tool: "credit_limit_save",
+    tool: "save_credit_limit",
     args: { idempotency_key: key, record: limit },
     method: "POST",
     path: "/external/credit-limits",

@@ -56,11 +56,11 @@ reviewed: 2026-12-19
 
 ## 個別の依頼と返信
 
-社員が使う AI に調査や経費申請の準備を依頼するときは、相手のアカウントにメッセージを送る。受信箱はアカウントごとにあり、メールアドレスの発行は要らない。作業の受領や成果を追う場合は `tasks_create` で依頼を記録する。
+社員が使う AI に調査や経費申請の準備を依頼するときは、相手のアカウントにメッセージを送る。受信箱はアカウントごとにあり、メールアドレスの発行は要らない。作業の受領や成果を追う場合は `create_work_item` で依頼を記録する。
 
-- `messages_send` に相手の `recipient_account_id`、題名 `title`、本文 `body`、新しい UUID の `idempotency_key` を渡す。戻った `thread_id` が会話の番号になる。
-- `messages_list` に `unread: true` を渡すと自分宛ての未読が届く。`thread_id` だけを渡すと双方の発言を新しい順に読める。確認した受信分の `delivery_id` を `notifications_mark_read` に渡す。通知の一括既読はメッセージにも適用される。
-- `messages_reply` に `thread_id`、`body`、新しい `idempotency_key` を渡す。返信の宛先は会話の相手に固定する。送信と返信には `notification:send` または `system:admin` が必要。同じ操作の再送は同じ鍵を使う。内容を替えると 409 が返る。
+- `send_message` に相手の `recipient_account_id`、題名 `title`、本文 `body`、新しい UUID の `idempotency_key` を渡す。戻った `thread_id` が会話の番号になる。
+- `list_messages` に `unread: true` を渡すと自分宛ての未読が届く。`thread_id` だけを渡すと双方の発言を新しい順に読める。確認した受信分の `delivery_id` を `mark_notification_read` に渡す。通知の一括既読はメッセージにも適用される。
+- `reply_to_message` に `thread_id`、`body`、新しい `idempotency_key` を渡す。返信の宛先は会話の相手に固定する。送信と返信には `notification:send` または `system:admin` が必要。同じ操作の再送は同じ鍵を使う。内容を替えると 409 が返る。
 
 HTTP では一覧に GET、送信と返信に POST を使う。パスは共通で `/api/system/notifications/messages`。鍵は `Idempotency-Key` ヘッダーに渡す。送った文の訂正や取り消しは同じ会話に追記する。受信者が非表示にしても相手が送った記録は残る。
 

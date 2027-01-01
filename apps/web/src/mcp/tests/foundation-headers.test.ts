@@ -1,9 +1,9 @@
 import { testToolCases, stepUp } from "@/mcp/tests/support/tool-cases"
 
 /** 汎用の呼び出しでも、Companyの会社ID・期待版とSystemの再認証トークンを送れる。 */
-testToolCases("foundation_request forwards organization, if-match and step-up headers", [
+testToolCases("request_foundation_api forwards organization, if-match and step-up headers", [
   {
-    tool: "foundation_request",
+    tool: "request_foundation_api",
     args: {
       path: "/company/resource-history/person/person:example",
       organization_id: "organization",
@@ -21,13 +21,13 @@ testToolCases("foundation_request forwards organization, if-match and step-up he
     ],
   },
   {
-    tool: "foundation_request",
+    tool: "request_foundation_api",
     args: { path: "/company/resource-history/person/person%3Aexample" },
     method: "GET",
     path: "/company/resource-history/person/person%3Aexample",
   },
   {
-    tool: "foundation_request",
+    tool: "request_foundation_api",
     args: {
       path: "/company/organization-units",
       method: "POST",
@@ -46,7 +46,7 @@ testToolCases("foundation_request forwards organization, if-match and step-up he
     body: { reason: "Register" },
   },
   {
-    tool: "foundation_request",
+    tool: "request_foundation_api",
     args: { path: "/system/batch-jobs", step_up_token: stepUp },
     method: "GET",
     path: "/system/batch-jobs",

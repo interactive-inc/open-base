@@ -31,14 +31,14 @@ const key = crypto.randomUUID()
 
 export const fixedAssetCases: ToolCase[] = [
   {
-    tool: "fixed_asset_records",
+    tool: "list_fixed_assets",
     args: { status: "in_service", municipality: "Example City" },
     method: "GET",
     path: "/accounting/fixed-assets",
     query: { status: "in_service", municipality: "Example City" },
   },
   {
-    tool: "fixed_asset_save",
+    tool: "save_fixed_asset",
     args: { idempotency_key: key, record: asset },
     method: "POST",
     path: "/accounting/fixed-assets",
@@ -46,21 +46,21 @@ export const fixedAssetCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "fixed_asset_schedule",
+    tool: "get_depreciation_schedule",
     args: { asset_id: id, starts_on: "2027-04-01", ends_on: "2028-03-31", years: 3 },
     method: "GET",
     path: `/accounting/fixed-assets/${id}/schedule`,
     query: { starts_on: "2027-04-01", ends_on: "2028-03-31", years: "3" },
   },
   {
-    tool: "fixed_asset_runs",
+    tool: "list_depreciation_runs",
     args: { through_month: "2027-09" },
     method: "GET",
     path: "/accounting/fixed-assets/runs",
     query: { through_month: "2027-09" },
   },
   {
-    tool: "fixed_asset_run",
+    tool: "record_depreciation_run",
     args: { idempotency_key: key, record: run },
     method: "POST",
     path: "/accounting/fixed-assets/runs",
@@ -68,7 +68,7 @@ export const fixedAssetCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "fixed_asset_property_tax",
+    tool: "get_fixed_asset_property_tax",
     args: { year: 2028 },
     method: "GET",
     path: "/accounting/fixed-assets/property-tax",

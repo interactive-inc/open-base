@@ -25,14 +25,14 @@ const key = crypto.randomUUID()
 
 export const targetCases: ToolCase[] = [
   {
-    tool: "target_records",
+    tool: "list_sales_targets",
     args: { active_on: "2027-05-01", scope: "company" },
     method: "GET",
     path: "/commerce/targets",
     query: { active_on: "2027-05-01", scope: "company" },
   },
   {
-    tool: "target_save",
+    tool: "save_sales_target",
     args: { idempotency_key: key, record: target },
     method: "POST",
     path: "/commerce/targets",
@@ -40,20 +40,20 @@ export const targetCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "target_outlook",
+    tool: "get_sales_target_outlook",
     args: { target_id: id },
     method: "GET",
     path: `/commerce/targets/${id}/outlook`,
   },
   {
-    tool: "target_snapshot_records",
+    tool: "list_sales_target_snapshots",
     args: { target_id: id },
     method: "GET",
     path: "/commerce/targets/snapshots",
     query: { target_id: id },
   },
   {
-    tool: "target_snapshot_save",
+    tool: "save_sales_target_snapshot",
     args: { idempotency_key: key, record: snapshot },
     method: "POST",
     path: "/commerce/targets/snapshots",
@@ -61,14 +61,14 @@ export const targetCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "target_delete",
+    tool: "delete_sales_target",
     args: { id: target.id, expected_revision: 1 },
     method: "DELETE",
     path: `/commerce/targets/${target.id}`,
     query: { expected_revision: "1" },
   },
   {
-    tool: "target_snapshot_delete",
+    tool: "delete_sales_target_snapshot",
     args: { id: snapshot.id, expected_revision: 1 },
     method: "DELETE",
     path: `/commerce/targets/snapshots/${snapshot.id}`,

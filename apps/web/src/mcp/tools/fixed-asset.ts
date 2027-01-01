@@ -13,7 +13,7 @@ import { fixedAssetRunInputSchema } from "@/api/http/accounting/fixed-asset-run-
  */
 export function registerFixedAssetTools(server: McpServer) {
   server.tool(
-    "fixed_asset_records",
+    "list_fixed_assets",
     "List fixed assets with their name, category, acquisition and service dates, whole-yen cost, method (straight_line, declining_balance, lump_sum, immediate, immediate_sme), useful life the user determined, property tax class, organization unit, location, status (pending, in_service, disposed, sold, withdrawn), the applied rule version and the disposal result. Requests waiting for approval include the approval_payload to submit as an application request. Narrow by status, method, organization_unit_id or municipality, search the name or category, and set history with an ID to read every version.",
     {
       id: z.uuid().lowercase().optional(),
@@ -33,7 +33,7 @@ export function registerFixedAssetTools(server: McpServer) {
     async (query) => jsonResult(await apiRequest("/accounting/fixed-assets", { query })),
   )
   server.tool(
-    "fixed_asset_save",
+    "save_fixed_asset",
     "Register, correct, dispose of or sell a fixed asset only with explicit user intent. Optionally link an equipment record by id and revision with equipment:read. Expected revision 0 registers it directly when the cost is below the approval threshold; otherwise save a drafted revision, have another person approve its approval_payload and then save registered with the application number. Corrections that change the cost, dates, method, useful life or opening balance need the same approval when either cost reaches the threshold: save correction_requested with the corrected content, then corrected with the application number. Once depreciation is recorded the acquisition and service dates, method and opening balance never change. Disposal and sale always need approval: save disposal_requested with the date, fiscal year, proceeds and reason, then disposed with the application number; recording depreciates through the disposal month, fixes the gain or loss and opens a journal draft when accounts are configured, and is refused in a closed journal period. withdrawn cancels a pending request. This tool cannot approve. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: fixedAssetInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
@@ -47,7 +47,7 @@ export function registerFixedAssetTools(server: McpServer) {
       ),
   )
   server.tool(
-    "fixed_asset_schedule",
+    "get_depreciation_schedule",
     "Read the recorded depreciation of one fixed asset and the projected depreciation per fiscal year after the last record, until it is fully depreciated or the number of years is reached. The projection is not saved and assumes 12-month fiscal years after the first. Give starts_on and ends_on of the fiscal year to project from when nothing is recorded yet.",
     {
       asset_id: z.uuid().lowercase(),
@@ -62,7 +62,7 @@ export function registerFixedAssetTools(server: McpServer) {
       ),
   )
   server.tool(
-    "fixed_asset_runs",
+    "list_depreciation_runs",
     "List depreciation runs with their fiscal year, last month, lines per asset, total and journal draft. Narrow by through_month or the fiscal year's starts_on, and search the reason.",
     {
       id: z.uuid().lowercase().optional(),
@@ -79,7 +79,7 @@ export function registerFixedAssetTools(server: McpServer) {
     async (query) => jsonResult(await apiRequest("/accounting/fixed-assets/runs", { query })),
   )
   server.tool(
-    "fixed_asset_run",
+    "record_depreciation_run",
     "Record depreciation for a period only with explicit user intent. Each asset in service is depreciated from the month after its last record through through_month of the given fiscal year, which must match the journal's fiscal year. The run is refused when the journal period containing the month's last day is closed, when any asset missed the previous fiscal year, or when the small asset special rule would exceed the year's cap. At most 200 assets per run; when remaining is true, record another run for the same month. A positive total opens one journal draft when accounts are configured. Requires journal read access. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: fixedAssetRunInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
@@ -93,7 +93,7 @@ export function registerFixedAssetTools(server: McpServer) {
       ),
   )
   server.tool(
-    "fixed_asset_property_tax",
+    "get_fixed_asset_property_tax",
     "Read the material for the depreciable assets declaration of a year: assets held on January 1 that have a property tax class, grouped by municipality with their acquisition cost and date, useful life and location. Assets expensed at once and lump-sum assets are only counted. This does not compute the assessed value or file anything; the deadline shown is January 31.",
     { year: z.number().int().min(1990).max(2999) },
     toolAnnotations.readOnly,

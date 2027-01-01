@@ -31,21 +31,21 @@ const resourceType = z
 /** System Account・Identity・Role binding と、Company の Account 対応を扱う。パスワードは受け取らない。 */
 export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
-    name: "accounts_list",
+    name: "list_accounts",
     description: "List System Accounts without Company profile data. Requires iam:read.",
     annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/system/accounts" }),
   })
   registerApiTool(server, {
-    name: "accounts_show",
+    name: "get_account",
     description: "Read one System Account without Company profile data. Requires iam:read.",
     annotations: toolAnnotations.readOnly,
     input: { account_id: accountId },
     request: ({ account_id }) => ({ path: `/system/accounts/${segment(account_id)}` }),
   })
   registerApiTool(server, {
-    name: "accounts_create",
+    name: "create_account",
     description: `Create an opaque System Account without a Company person. Requires iam:write. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.write,
     input: { step_up_token: stepUpToken },
@@ -56,7 +56,7 @@ export function registerAccountTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "accounts_update_status",
+    name: "update_account_status",
     description: `Activate, suspend or lock a System Account. Suspending the last root or yourself is rejected. Requires iam:write. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.destructive,
     input: {
@@ -72,14 +72,14 @@ export function registerAccountTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "account_identities_list",
+    name: "list_account_identities",
     description: "List the sign-in identities bound to an Account. Requires iam:read.",
     annotations: toolAnnotations.readOnly,
     input: { account_id: accountId },
     request: ({ account_id }) => ({ path: `/system/accounts/${segment(account_id)}/identities` }),
   })
   registerApiTool(server, {
-    name: "account_identities_show",
+    name: "get_account_identity",
     description: "Read one sign-in identity bound to an Account. Requires iam:read.",
     annotations: toolAnnotations.readOnly,
     input: { account_id: accountId, identity_id: z.uuid().lowercase() },
@@ -88,7 +88,7 @@ export function registerAccountTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "account_identities_create",
+    name: "create_account_identity",
     description: `Bind a passkey invitation or an external identity provider subject to an Account. Password identities are created by a person in the CLI, not here. Requires iam:write. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -116,7 +116,7 @@ export function registerAccountTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "account_identities_delete",
+    name: "delete_account_identity",
     description: `Remove a sign-in identity from an Account. The last active identity and the last root are protected. Requires iam:write. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.destructive,
     input: { account_id: accountId, identity_id: z.uuid().lowercase(), step_up_token: stepUpToken },
@@ -127,7 +127,7 @@ export function registerAccountTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "account_passkey_enrollments_create",
+    name: "create_passkey_enrollment",
     description: `Reissue a passkey enrollment invitation for an Account that lost its passkey. Requires iam:write. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.write,
     input: { account_id: accountId, step_up_token: stepUpToken },
@@ -138,7 +138,7 @@ export function registerAccountTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "account_role_bindings_list",
+    name: "list_account_role_bindings",
     description:
       "List the System Role binding history of an Account, including roles that come from its departments and teams. group_id is the department or team a role comes from, and null for a role granted to the Account itself. Requires iam:read.",
     annotations: toolAnnotations.readOnly,
@@ -148,7 +148,7 @@ export function registerAccountTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "account_role_bindings_create",
+    name: "create_account_role_binding",
     description: `Grant a System Role to an Account, optionally scoped to one resource. Self-grants and permissions you do not hold are rejected. Requires iam:write. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -168,7 +168,7 @@ export function registerAccountTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "account_role_bindings_delete",
+    name: "delete_account_role_binding",
     description: `Revoke a System Role binding from an Account. The last root is protected. Requires iam:write. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.destructive,
     input: { account_id: accountId, binding_id: z.uuid().lowercase(), step_up_token: stepUpToken },
@@ -179,7 +179,7 @@ export function registerAccountTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "account_directory_list",
+    name: "list_account_directory",
     description: "List Accounts with their Company contact mapping. Requires iam:read.",
     annotations: toolAnnotations.readOnly,
     input: {
@@ -190,7 +190,7 @@ export function registerAccountTools(server: McpServer) {
     request: (query) => ({ path: "/company/account-directory", query }),
   })
   registerApiTool(server, {
-    name: "account_employee_links_list",
+    name: "list_ledger_account_employee_links",
     description: "List links between System Accounts and Company employees in one organization.",
     annotations: toolAnnotations.readOnly,
     input: { organization_id: organizationId, ...companyListQuery },
@@ -201,7 +201,7 @@ export function registerAccountTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "account_employee_links_save",
+    name: "save_ledger_account_employee_links",
     description: `Create, revise or void links between System Accounts and Company employees. Each resource is a full account-employee-link revision. ${intentNote} Reuse idempotency_key when retrying.`,
     annotations: toolAnnotations.write,
     input: {

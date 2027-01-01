@@ -30,39 +30,51 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
   try {
     await client.connect(transport)
     const tools = await client.listTools()
-    expect(tools.tools.some((tool) => tool.name === "foundation_request")).toBe(true)
+    expect(tools.tools.some((tool) => tool.name === "request_foundation_api")).toBe(true)
     expect(tools.tools.some((tool) => /life_event/.test(tool.name))).toBe(false)
     const result = await client.callTool({
-      name: "foundation_request",
+      name: "request_foundation_api",
       arguments: { path: "/system/health" },
     })
     expect(result.isError).not.toBe(true)
+    const previous = await client.callTool({
+      name: "foundation_request",
+      arguments: { path: "/system/health" },
+    })
+    expect(previous).toEqual(result)
+    const refused = await client.callTool({
+      name: "foundation_request",
+      arguments: { path: "/accounting/expenses" },
+    })
+    expect(refused.isError).toBe(true)
     for (const path of [
       "/accounting/expenses",
       "/system/../accounting",
       "https://example.com/system",
     ]) {
-      const result = await client.callTool({ name: "foundation_request", arguments: { path } })
+      const result = await client.callTool({ name: "request_foundation_api", arguments: { path } })
       expect(result.isError).toBe(true)
     }
-    expect(requests).toEqual(["/api/system/health"])
+    expect(requests).toEqual(["/api/system/health", "/api/system/health"])
     const id = crypto.randomUUID()
     const key = crypto.randomUUID()
     for (const name of [
-      "external_contact_records",
-      "counterparty_records",
-      "offering_records",
-      "project_records",
+      "list_external_contact_points",
+      "list_counterparties",
+      "list_products",
+      "list_client_project_records",
     ]) {
       const result = await client.callTool({
         name,
         arguments:
-          name === "project_records" ? { kind: "project", customer_id: id } : { search: "Example" },
+          name === "list_client_project_records"
+            ? { kind: "project", customer_id: id }
+            : { search: "Example" },
       })
       expect(result.isError).not.toBe(true)
     }
     const saved = await client.callTool({
-      name: "counterparty_save",
+      name: "save_counterparty",
       arguments: {
         idempotency_key: key,
         record: {
@@ -109,14 +121,14 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
       reason: "Record work",
     }
     for (const [name, record] of [
-      ["external_contact_save", contact],
-      ["offering_save", offering],
-      ["project_save", effort],
+      ["save_external_contact_point", contact],
+      ["save_products", offering],
+      ["save_client_project_records", effort],
     ] as const) {
       const result = await client.callTool({ name, arguments: { idempotency_key: key, record } })
       expect(result.isError).not.toBe(true)
     }
-    expect(requests.slice(1)).toEqual([
+    expect(requests.slice(2)).toEqual([
       "/api/external/contacts",
       "/api/external/counterparties",
       "/api/catalog/offerings",
@@ -133,17 +145,17 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
       { key, body: effort },
     ])
     const definitions = await client.callTool({
-      name: "routine_definitions",
+      name: "list_work_definitions",
       arguments: { slug: "example-follow-up", revision: 1 },
     })
     expect(definitions.isError).not.toBe(true)
     const executions = await client.callTool({
-      name: "routine_runs",
+      name: "list_work_runs",
       arguments: { slug: "example-follow-up", tag: "customer" },
     })
     expect(executions.isError).not.toBe(true)
     const report = await client.callTool({
-      name: "routine_record",
+      name: "record_work_run",
       arguments: {
         execution: {
           id: crypto.randomUUID(),
@@ -160,19 +172,19 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
     })
     expect(report.isError).not.toBe(true)
     const deleted = await client.callTool({
-      name: "routine_delete_definition",
+      name: "delete_work_definition",
       arguments: { slug: "example-follow-up", expected_revision: 1 },
     })
     expect(deleted.isError).not.toBe(true)
     const cascaded = await client.callTool({
-      name: "routine_delete_definition",
+      name: "delete_work_definition",
       arguments: { slug: "example-follow-up", expected_revision: 1, with_runs: true },
     })
     expect(cascaded.isError).not.toBe(true)
     const runId = crypto.randomUUID()
     const reporter = crypto.randomUUID()
     const removed = await client.callTool({
-      name: "routine_delete_run",
+      name: "delete_work_run",
       arguments: { run_id: runId, reporter_account_id: reporter },
     })
     expect(removed.isError).not.toBe(true)

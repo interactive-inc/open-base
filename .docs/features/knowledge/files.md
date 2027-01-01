@@ -39,13 +39,13 @@ reviewed: 2027-01-01
 - 一つの記録に付いたファイルを、新しく付けた順に一覧する。一つのファイルの全ての版を一覧する。どちらも、付いている記録と、付けた人と時刻を返す。
 - 付けられる記録は、[[activities|活動]]、[[external-organizations|組織]]、[[external-people|人物]]、[[leads|リード]]、[[sales-pipeline|商談]]、[[quotations|見積]]、[[contracts|契約]]、[[purchasing|購買]]、[[client-project|案件]]、[[campaigns|キャンペーン]]、[[assets|備品と施設]]、[[screenings|取引前の確認]]。
 - APIは `GET`・`POST /api/knowledge/files`、`DELETE /api/knowledge/files/:file`、付ける `PUT` と外す `DELETE /api/knowledge/files/:file/links/:type/:record`、本体の `GET /api/knowledge/files/:file/revisions/:revision/attachments/:attachmentId`。
-- MCPは `file_records`、`file_save`、`file_link`、`file_unlink`、`file_delete`。本体は会話に返さず、`record_attachment_url` が取り出すURLを示す。
+- MCPは `list_files`、`save_file`、`link_file`、`unlink_file`、`delete_file`。本体は会話に返さず、`get_record_attachment_url` が取り出すURLを示す。
 
 ## ファイルを探す
 
-- `GET /api/knowledge/files?search=提案` または MCP の `file_records` に `{"search":"提案"}` を渡す。今読めるファイルの最新の版から、題名かファイル名に「提案」を含むものを識別子順に返す。英字は半角の大文字と小文字を区別しない。複数の記録に付いたファイルも一度だけ返す。
+- `GET /api/knowledge/files?search=提案` または MCP の `list_files` に `{"search":"提案"}` を渡す。今読めるファイルの最新の版から、題名かファイル名に「提案」を含むものを識別子順に返す。英字は半角の大文字と小文字を区別しない。複数の記録に付いたファイルも一度だけ返す。
 - 商談など付け先が分かるときは `link=opportunity:<ID>` で指定する。MCP は `{"link":{"type":"opportunity","id":"<ID>"}}`。その記録に付いたファイルを新しく付けた順に返す。`search` を一緒に渡せば、その記録の中だけで探せる。
-- `folder=営業/提案` で最新の分類が一致するものだけを返す。階層は `/` で区切り、全体で255字まで。空の階層、前後の空白、`.` と `..`、バックスラッシュ、制御文字は使えない。分類名を変えるときも `file_save` で版を足す。分類を外すときは `null`。フォルダーだけの権限や保管先は持たない。
+- `folder=営業/提案` で最新の分類が一致するものだけを返す。階層は `/` で区切り、全体で255字まで。空の階層、前後の空白、`.` と `..`、バックスラッシュ、制御文字は使えない。分類名を変えるときも `save_file` で版を足す。分類を外すときは `null`。フォルダーだけの権限や保管先は持たない。
 - `link` か `folder` を指定したときは `content` で本文も探せる。例は `{"folder":"営業/提案","content":"保守料金"}`。対象は最新の版のうち256 KiB以下のUTF-8テキスト（種類が `text/` で始まるもの）。大文字小文字を区別せずに部分一致を調べる。候補を一度に最大4件まで、通常の取り出しと同じ権限、検査、監査で開く。応答は該当した版の情報だけ。本文も平文の索引もDBに複製しない。該当が0件の頁でも、`next_offset` が空になるまでその値で続きを調べる。
 - 一つのファイルは `id=<ID>` で読む。過去の版も見るには `history=true` を付ける。`id` と分類や検索条件は併用できない。
 - 付け先、分類、検索語のいずれも指定しない全件一覧は提供しない。部分一致の検索で該当がない場合は、範囲内の全ファイルの最新版を調べる。件数が多いときは付け先を絞る。

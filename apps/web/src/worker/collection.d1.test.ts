@@ -146,7 +146,7 @@ async function setup(withTeams = false) {
     return JSON.parse(text)
   }
   const change = (commandId: string, command: object, who = admin.accountId) =>
-    invoke(who, "collection_change", {
+    invoke(who, "change_collection", {
       command: { appId: "library", commandId, reason: "test", ...command },
     })
   const draft = appInputSchema.parse(
@@ -158,7 +158,7 @@ async function setup(withTeams = false) {
     throw new Error("Expected a draft")
   }
   const definition = draft.definition
-  expect(await invoke(admin.accountId, "collection_change", { command: draft })).toMatchObject({
+  expect(await invoke(admin.accountId, "change_collection", { command: draft })).toMatchObject({
     sequence: 1,
   })
   expect(
@@ -236,7 +236,7 @@ test("公開した台帳をMCPから検索し貸出・再送・返却を行う",
     ).first<number>("n"),
   ).toBe(1)
   const withNames = (who: string) =>
-    invoke(who, "collection_search", {
+    invoke(who, "search_collection", {
       query: {
         appId: "library",
         collectionId: "loans",
@@ -260,7 +260,7 @@ test("公開した台帳をMCPから検索し貸出・再送・返却を行う",
     ),
   ).toContain("403")
   const availability = () =>
-    invoke(observer.accountId, "collection_search", {
+    invoke(observer.accountId, "search_collection", {
       query: {
         appId: "library",
         collectionId: "books",
@@ -276,12 +276,12 @@ test("公開した台帳をMCPから検索し貸出・再送・返却を行う",
   expect(taken).toMatchObject({ records: [{ occupied: true }] })
   expect(JSON.stringify(taken)).not.toContain(member.employeeId)
   expect(
-    await invoke(observer.accountId, "collection_search", {
+    await invoke(observer.accountId, "search_collection", {
       query: { appId: "library", collectionId: "loans" },
     }),
   ).toMatchObject({ records: [] })
   const search = () =>
-    invoke(member.accountId, "collection_search", {
+    invoke(member.accountId, "search_collection", {
       query: { appId: "library", collectionId: "loans" },
     })
   const active = await search()
@@ -295,7 +295,7 @@ test("公開した台帳をMCPから検索し貸出・再送・返却を行う",
     ],
   })
   const closed = () =>
-    invoke(member.accountId, "collection_search", {
+    invoke(member.accountId, "search_collection", {
       query: { appId: "library", collectionId: "loans", state: "closed" },
     })
   expect(
@@ -307,7 +307,7 @@ test("公開した台帳をMCPから検索し貸出・再送・返却を行う",
   expect(returned.records[0].endedAt).toBeGreaterThanOrEqual(active.records[0].createdAt)
   expect(await availability()).toMatchObject({ records: [{ occupied: false }] })
   const inspect = (account: string, query: object) =>
-    invoke(account, "collection_inspect", { query })
+    invoke(account, "inspect_collection", { query })
   expect(await inspect(member.accountId, { view: "catalog" })).toMatchObject({
     apps: [{ id: "library", version: 1 }],
   })
@@ -431,7 +431,7 @@ test("公開した台帳をMCPから検索し貸出・再送・返却を行う",
     }),
   ).toMatchObject({ sequence: 9 })
   expect(
-    await invoke(observer.accountId, "collection_search", {
+    await invoke(observer.accountId, "search_collection", {
       query: { appId: "library", collectionId: "loans" },
     }),
   ).toMatchObject({ records: [{ values: { borrower: observer.employeeId } }] })
@@ -511,7 +511,7 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
     const call = (name: string, args: object) => invokeToken(token, name, args)
     const expiresAt = Date.now() + 60000
     const grant = (mode: string, collectionId: string, operations: string[], channel = "mcp") =>
-      invoke(admin.accountId, "collection_agent_grant", {
+      invoke(admin.accountId, "set_collection_agent_access", {
         step_up_token: step,
         command: {
           action: "grant",
@@ -532,7 +532,7 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
   }
   const delegated = await agent()
   const get = (collectionId: string) =>
-    delegated.call("collection_search", { query: { appId: "library", collectionId } })
+    delegated.call("search_collection", { query: { appId: "library", collectionId } })
   const denied = async (promise: Promise<unknown>) =>
     expect(await promise.catch((e: unknown) => (e instanceof Error ? e.message : null))).toContain(
       "403",
@@ -569,7 +569,7 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
     action: "create",
     values: { book: "b1" },
   }
-  expect(await delegated.call("collection_change", { command })).toMatchObject({ sequence: 4 })
+  expect(await delegated.call("change_collection", { command })).toMatchObject({ sequence: 4 })
   expect(await get("loans")).toMatchObject({
     records: [{ values: { borrower: admin.employeeId } }],
   })
@@ -583,7 +583,7 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
     grant: { id: delegated.grantId, sponsorId: admin.accountId },
   })
   await denied(
-    delegated.call("collection_agent_grant", {
+    delegated.call("set_collection_agent_access", {
       step_up_token: step,
       command: { action: "revoke", grantId: delegated.grantId, appId: "library", reason: "denied" },
     }),
@@ -604,7 +604,7 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
   expect(await grants.resolve({ ...scope, now: delegated.expiresAt })).toBeNull()
   expect(await grants.resolve({ ...scope, organizationId: crypto.randomUUID() })).toBeNull()
   const revoke = () =>
-    invoke(admin.accountId, "collection_agent_grant", {
+    invoke(admin.accountId, "set_collection_agent_access", {
       step_up_token: step,
       command: { action: "revoke", grantId: delegated.grantId, appId: "library", reason: "done" },
     })
@@ -616,7 +616,7 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
   const autonomous = await agent()
   await autonomous.grant("autonomous", "books", ["search", "create"])
   const create = () =>
-    autonomous.call("collection_change", {
+    autonomous.call("change_collection", {
       command: {
         ...command,
         collectionId: "books",
@@ -627,7 +627,7 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
     })
   await denied(create())
   expect(
-    await autonomous.call("collection_search", {
+    await autonomous.call("search_collection", {
       query: { appId: "library", collectionId: "books" },
     }),
   ).toMatchObject({ records: [{ recordId: "b1" }] })
@@ -660,7 +660,7 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
   await apiOnly.grant("delegated", "loans", ["search"], "api")
   expect((await directSearch(env, apiOnly.token, "loans")).status).toBe(200)
   await denied(
-    apiOnly.call("collection_search", { query: { appId: "library", collectionId: "loans" } }),
+    apiOnly.call("search_collection", { query: { appId: "library", collectionId: "loans" } }),
   )
   await change("new_draft", {
     action: "draft",
@@ -670,7 +670,7 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
   await change("publish_new", { action: "publish", version: 2, expectedPublishedVersion: 1 })
   expect((await directSearch(env, apiOnly.token, "loans")).status).toBe(403)
   await denied(
-    autonomous.call("collection_search", { query: { appId: "library", collectionId: "books" } }),
+    autonomous.call("search_collection", { query: { appId: "library", collectionId: "books" } }),
   )
 }, 30000)
 
@@ -800,7 +800,7 @@ test("緊急閲覧は通知・受領・再認証を要求し、一人一回に�
       .bind(crypto.randomUUID(), account, hash, Date.now(), Date.now() + 60000)
       .run()
     return (command: object) =>
-      invoke(account, "collection_history_exception", { command, step_up_token: step })
+      invoke(account, "manage_collection_history_exception", { command, step_up_token: step })
   }
   const issue = await caller(admin.accountId),
     read = await caller(member.accountId),
@@ -827,7 +827,7 @@ test("緊急閲覧は通知・受領・再認証を要求し、一人一回に�
   await expectRejected(read(pending), "403")
   await expectRejected(other(pending), "403")
   await expectRejected(
-    invoke(admin.accountId, "collection_history_exception", {
+    invoke(admin.accountId, "manage_collection_history_exception", {
       command: pending,
       step_up_token: "0".repeat(64),
     }),
@@ -1031,7 +1031,7 @@ test("同姓同名の借り手を改名・兼務・異動後も従業員IDで区
     )
   }
   const names = () =>
-    invoke(admin.accountId, "collection_search", {
+    invoke(admin.accountId, "search_collection", {
       query: {
         appId: "library",
         collectionId: "loans",
@@ -1139,11 +1139,11 @@ test("同姓同名の借り手を改名・兼務・異動後も従業員IDで区
 test("公開差分の確認後に表示範囲を変更し、元の定義で復旧しても更新内容は残る", async () => {
   const { env, invoke, admin, member, change, definition } = await setup()
   const inspect = () =>
-    invoke(admin.accountId, "collection_inspect", {
+    invoke(admin.accountId, "inspect_collection", {
       query: { appId: "library", view: "definition" },
     })
   const search = () =>
-    invoke(member.accountId, "collection_search", {
+    invoke(member.accountId, "search_collection", {
       query: { appId: "library", collectionId: "books" },
     })
   const restricted = structuredClone(definition)
@@ -1239,8 +1239,8 @@ test("直接APIと二つのMCP入口で本人の範囲を保ち、資格の宛�
   expect(records).toMatchObject({
     records: [{ recordId: "L1", values: { borrower: member.employeeId } }],
   })
-  expect(await invokeToken(direct, "collection_search", { query })).toEqual(records)
-  expect(await invokeToken(connector, "collection_search", { query }, "/connector")).toEqual(
+  expect(await invokeToken(direct, "search_collection", { query })).toEqual(records)
+  expect(await invokeToken(connector, "search_collection", { query }, "/connector")).toEqual(
     records,
   )
   expect((await directSearch(env, connector, "loans")).status).toBe(401)
@@ -1266,8 +1266,8 @@ test("直接APIと二つのMCP入口で本人の範囲を保ち、資格の宛�
     .bind(Date.now(), member.accountId)
     .run()
   expect((await directSearch(env, direct, "loans")).status).toBe(403)
-  await expectRejected(invokeToken(direct, "collection_search", { query }), "403")
-  await expectRejected(invokeToken(connector, "collection_search", { query }, "/connector"), "403")
+  await expectRejected(invokeToken(direct, "search_collection", { query }), "403")
+  await expectRejected(invokeToken(connector, "search_collection", { query }, "/connector"), "403")
 }, 30000)
 
 test("MCPの内側の拒否と検索負荷を入力値なしで監査に関連付ける", async () => {
@@ -1280,12 +1280,12 @@ test("MCPの内側の拒否と検索負荷を入力値なしで監査に関連�
       collectionId: "books",
       filters: [{ field: "title", operator: "contains", value: "private-search-term" }],
     }
-    await invoke(member.accountId, "collection_search", { query })
+    await invoke(member.accountId, "search_collection", { query })
     expect(events).toHaveLength(0)
     env.APP_OPERATION_LOGS = "1"
-    await invoke(member.accountId, "collection_search", { query })
+    await invoke(member.accountId, "search_collection", { query })
     await expectRejected(
-      invoke(member.accountId, "collection_inspect", {
+      invoke(member.accountId, "inspect_collection", {
         query: {
           view: "history",
           appId: "library",
@@ -1339,10 +1339,10 @@ test("未導入の現場アプリはどの入口でも無効になり、再有�
   env.ENABLED_OPT_IN_APPS = "none"
   const args = { query: { appId: "library", collectionId: "books" } }
   expect((await directSearch(env, direct, "books")).status).toBe(404)
-  await expectRejected(invokeToken(direct, "collection_search", args), "not found")
-  await expectRejected(invokeToken(connector, "collection_search", args, "/connector"), "not found")
+  await expectRejected(invokeToken(direct, "search_collection", args), "not found")
+  await expectRejected(invokeToken(connector, "search_collection", args, "/connector"), "not found")
   env.ENABLED_OPT_IN_APPS = "collection"
-  expect(await invokeToken(direct, "collection_search", args)).toMatchObject({
+  expect(await invokeToken(direct, "search_collection", args)).toMatchObject({
     records: [{ recordId: "b1" }],
   })
 }, 30000)
@@ -1380,7 +1380,7 @@ test("二人の同時貸出と返却中の訂正は各一件だけ確定し、�
       .bind(id)
       .first<number>("revision"),
   ).toBe(2)
-  const occupancy = await invoke(other.accountId, "collection_search", {
+  const occupancy = await invoke(other.accountId, "search_collection", {
     query: {
       appId: "library",
       collectionId: "books",
@@ -1411,11 +1411,11 @@ test("全体の運用ログは同時に呼ぶ二つのMCPの成否と内部API�
   }
   try {
     await Promise.all([
-      invokeToken(direct, "collection_search", { query }),
+      invokeToken(direct, "search_collection", { query }),
       expectRejected(
         invokeToken(
           connector,
-          "collection_inspect",
+          "inspect_collection",
           {
             query: {
               view: "history",
@@ -1431,8 +1431,8 @@ test("全体の運用ログは同時に呼ぶ二つのMCPの成否と内部API�
     ])
     const events = logs.map((line) => JSON.parse(line))
     for (const [channel, tool, status] of [
-      ["mcp", "collection_search", 200],
-      ["connector", "collection_inspect", 403],
+      ["mcp", "search_collection", 200],
+      ["connector", "inspect_collection", 403],
     ] as const) {
       const operation = events.find((e) => e.event === "app_operation" && e.channel === channel)
       const call = events.find((e) => e.event === "mcp_tool" && e.channel === channel)
@@ -1448,7 +1448,7 @@ test("全体の運用ログは同時に呼ぶ二つのMCPの成否と内部API�
         throw new Error("sensitive-error")
       },
     }
-    expect(await invokeToken(direct, "collection_search", { query })).toMatchObject({ records: [] })
+    expect(await invokeToken(direct, "search_collection", { query })).toMatchObject({ records: [] })
   } finally {
     log.mockRestore()
   }
@@ -1469,7 +1469,7 @@ test("取引先と商品の拡張を標準項目で絞り、未登録行を含�
     const collectionId = "fields"
     const query = { appId, collectionId }
     const search = (options: object = {}, account = admin.accountId) =>
-      invoke(account, "collection_search", { query: { ...query, ...options } })
+      invoke(account, "search_collection", { query: { ...query, ...options } })
     await change("draft", {
       appId,
       action: "draft",

@@ -31,14 +31,14 @@ const addition = {
 
 export const campaignCases: ToolCase[] = [
   {
-    tool: "campaign_records",
+    tool: "list_campaigns",
     args: { status: "active", channel: "call", starts_from: "2027-04-01", limit: 10 },
     method: "GET",
     path: "/marketing/campaigns",
     query: { status: "active", channel: "call", starts_from: "2027-04-01", limit: "10" },
   },
   {
-    tool: "campaign_save",
+    tool: "save_campaign",
     args: { idempotency_key: key, record: campaign },
     method: "POST",
     path: "/marketing/campaigns",
@@ -46,28 +46,28 @@ export const campaignCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "campaign_delete",
+    tool: "delete_campaign",
     args: { id: campaign.id, expected_revision: 1 },
     method: "DELETE",
     path: `/marketing/campaigns/${campaign.id}`,
     query: { expected_revision: "1" },
   },
   {
-    tool: "campaign_summary",
+    tool: "get_campaign_summary",
     args: { campaign_ids: [campaign.id] },
     method: "GET",
     path: "/marketing/campaigns/summaries",
     query: { campaign_id: campaign.id },
   },
   {
-    tool: "campaign_member_records",
+    tool: "list_campaign_members",
     args: { member: { type: "lead", id: member.id }, status: "pending", limit: 10 },
     method: "GET",
     path: "/marketing/campaigns/members",
     query: { member: `lead:${member.id}`, status: "pending", limit: "10" },
   },
   {
-    tool: "campaign_member_add",
+    tool: "add_campaign_members",
     args: { idempotency_key: key, addition },
     method: "POST",
     path: "/marketing/campaigns/members/additions",
@@ -75,7 +75,7 @@ export const campaignCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "campaign_member_save",
+    tool: "save_campaign_member",
     args: { idempotency_key: key, record: member },
     method: "POST",
     path: "/marketing/campaigns/members",
@@ -83,7 +83,7 @@ export const campaignCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "campaign_member_delete",
+    tool: "remove_campaign_member",
     args: { campaign_id: campaign.id, type: "lead", id: member.id, expected_revision: 1 },
     method: "DELETE",
     path: `/marketing/campaigns/${campaign.id}/members/lead/${member.id}`,

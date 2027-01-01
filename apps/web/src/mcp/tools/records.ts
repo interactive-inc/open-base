@@ -9,7 +9,7 @@ import { intentNote } from "@/mcp/lib/intent-note"
 /** 個人情報の消去の申請と実行を扱う。 */
 export function registerRecordTools(server: McpServer) {
   registerApiTool(server, {
-    name: "personal_data_erasure_requests_create",
+    name: "request_personal_data_erasure",
     description: `Request erasure of an attachment or of an employee's personal data through an approval template. The erasure runs only after a person approves it in the browser. Requires personal_data:erase or system:admin. ${intentNote}`,
     annotations: toolAnnotations.write,
     input: {
@@ -31,7 +31,7 @@ export function registerRecordTools(server: McpServer) {
     }),
   })
   registerApiTool(server, {
-    name: "personal_data_erasure_execute",
+    name: "execute_personal_data_erasure",
     description: `Execute the erasure of an approved erasure request. Cannot be undone. Requires personal_data:erase or system:admin. ${intentNote}`,
     annotations: toolAnnotations.destructive,
     input: { application_id: positiveIntText.describe("Approved erasure request number") },

@@ -24,7 +24,7 @@ export function registerShareholderTools(server: McpServer) {
   const post = (target: string, idempotencyKey: string, json: unknown) =>
     apiRequest(target, { method: "POST", json, idempotencyKey })
   server.tool(
-    "shareholder_classes",
+    "list_share_classes",
     "List share classes of the shareholder register with name, issued shares and effective date. Pass an id with history true for every version. Reads record the IDs and revisions in the audit.",
     { id: z.uuid().lowercase().optional(), history: z.boolean().optional(), ...range },
     toolAnnotations.readOnly,
@@ -36,7 +36,7 @@ export function registerShareholderTools(server: McpServer) {
       ),
   )
   server.tool(
-    "shareholder_class_save",
+    "save_share_class",
     "Record a share class or a new version of it only with explicit user intent: name, issued shares at the effective date and a reason. The effective date is never before the previous version or the last recorded movement. Recording common stock as one class is required even without class shares. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: shareClassInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
@@ -44,14 +44,14 @@ export function registerShareholderTools(server: McpServer) {
       jsonResult(await post(`${root}/shareholder-classes`, idempotency_key, record)),
   )
   server.tool(
-    "shareholder_records",
+    "list_shareholders",
     "List the latest version of shareholder register entries. Names and addresses of individual shareholders are returned only with the personal-data permission; otherwise only the entry ID, revision and kind. There is no search by name or address. Reads record the IDs and revisions in the audit.",
     { id: z.uuid().lowercase().optional(), ...range },
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest(`${root}/shareholders`, { query })),
   )
   server.tool(
-    "shareholder_detail",
+    "get_shareholder",
     "Read one shareholder register entry: every version, the link versions to an external person or organization and the current holdings per class with acquired date and certificate numbers. Individual entries and their links are withheld without the personal-data permission; holdings are always returned. Reads record the IDs and revisions in the audit.",
     { shareholder_id: z.uuid().lowercase() },
     toolAnnotations.readOnly,
@@ -59,7 +59,7 @@ export function registerShareholderTools(server: McpServer) {
       jsonResult(await apiRequest(`${root}/shareholders/${segment(shareholder_id)}`)),
   )
   server.tool(
-    "shareholder_save",
+    "save_shareholder",
     "Record a shareholder register entry or a new version only with explicit user intent: individual or corporation (fixed), the name and address exactly as written in the register, an effective date not before the previous version and a reason. Entries are never matched to external people, organizations or employees automatically. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: shareholderInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
@@ -67,7 +67,7 @@ export function registerShareholderTools(server: McpServer) {
       jsonResult(await post(`${root}/shareholders`, idempotency_key, record)),
   )
   server.tool(
-    "shareholder_link",
+    "link_shareholder",
     "Link a shareholder register entry to an external person or organization, or unlink it with subject null, only with explicit user intent and the evidence a person checked. Never link on a name or address match. A person records it in their own session; agents are refused. The entry keeps its own name and address. High risk. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: shareholderLinkInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
@@ -81,7 +81,7 @@ export function registerShareholderTools(server: McpServer) {
       ),
   )
   server.tool(
-    "shareholder_movements",
+    "list_share_movements",
     "List share movements (transfer, issuance, cancellation, split, consolidation, other) with the effective date, lines of share changes per shareholder and class, evidence documents and the recorded decision. Filter by shareholder or class. Reads record the IDs in the audit.",
     {
       id: z.uuid().lowercase().optional(),
@@ -93,7 +93,7 @@ export function registerShareholderTools(server: McpServer) {
     async (query) => jsonResult(await apiRequest(`${root}/shareholder-movements`, { query })),
   )
   server.tool(
-    "shareholder_movement_record",
+    "record_share_movement",
     "Record a share movement only with explicit user intent: kind, effective date (not before the last recorded movement, not in the future), lines of share changes (increases carry the acquired date), evidence documents and optionally who decided it with a reference. Holdings may never go negative and the held total of each touched class must equal its issued shares at the effective date. Transfer approval and registration are not judged here, only recorded. Certificate numbers only when the company issues certificates. A person records it in their own session; agents are refused. Correct mistakes with a reverse movement. High risk. Retry with the same body and key.",
     {
       idempotency_key: z.uuid().lowercase(),
@@ -104,14 +104,14 @@ export function registerShareholderTools(server: McpServer) {
       jsonResult(await post(`${root}/shareholder-movements`, idempotency_key, record)),
   )
   server.tool(
-    "shareholder_register",
+    "get_shareholder_register",
     "Read the shareholder register as of a date (default today in the company time zone): share classes with issued shares, held shares and whether they balance, and shareholders holding shares on that date with the entry version effective that day. Individual names and addresses only with the personal-data permission. Reads record the IDs and revisions in the audit.",
     { as_of: z.iso.date().optional() },
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest(`${root}/shareholder-register`, { query })),
   )
   server.tool(
-    "shareholder_inspections",
+    "list_shareholder_register_inspections",
     "List requests to inspect or copy the shareholder register with requester type, stated reason, received date, status, response date, refusal reason and who responded. Requester names only with the personal-data permission. Pass an id with history true for every version. Reads record the IDs and revisions in the audit.",
     {
       id: z.uuid().lowercase().optional(),
@@ -128,7 +128,7 @@ export function registerShareholderTools(server: McpServer) {
       ),
   )
   server.tool(
-    "shareholder_inspection_save",
+    "save_shareholder_register_inspection",
     "Record a request to inspect or copy the shareholder register, or the response to it, only with explicit user intent. The requester (shareholder, creditor or other with a name), kinds, stated reason and received date never change. A response is complied or refused with the responded date; a refusal names one reason from the Companies Act article 125 paragraph 3 and is recorded by a person in their own session; agents are refused. Whether to refuse is never judged here. Answered requests take no further versions. Retry with the same body and key.",
     {
       idempotency_key: z.uuid().lowercase(),

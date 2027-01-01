@@ -24,10 +24,10 @@ test("MCP does not record decisions and returns the decision page URL", async ()
   try {
     const { tools } = await client.listTools()
     const names = tools.map((tool) => tool.name)
-    expect(names).toContain("decision_url")
+    expect(names).toContain("get_decision_url")
     expect(names).not.toContain("application_requests_approve")
     expect(names).not.toContain("application_requests_reject")
-    const command = tools.find((tool) => tool.name === "review_sheets_command")
+    const command = tools.find((tool) => tool.name === "run_review_sheet_command")
     expect(JSON.stringify(command?.inputSchema)).not.toContain("decide")
 
     const origin = server.url.origin
@@ -36,7 +36,7 @@ test("MCP does not record decisions and returns the decision page URL", async ()
       ["application", "12", `${origin}/decisions/applications/12`],
       ["review_sheet", sheetId, `${origin}/decisions/reviews/${sheetId}`],
     ] as const) {
-      const result = await client.callTool({ name: "decision_url", arguments: { kind, id } })
+      const result = await client.callTool({ name: "get_decision_url", arguments: { kind, id } })
       expect(result.isError).not.toBe(true)
       const content = result.content as Array<{ type: string; text: string }>
       expect(JSON.parse(content[0]?.text ?? "{}")).toMatchObject({ url })
@@ -46,13 +46,13 @@ test("MCP does not record decisions and returns the decision page URL", async ()
       ["application", sheetId],
       ["review_sheet", "12"],
     ] as const) {
-      const result = await client.callTool({ name: "decision_url", arguments: { kind, id } })
+      const result = await client.callTool({ name: "get_decision_url", arguments: { kind, id } })
       expect(result.isError).toBe(true)
     }
 
     for (const action of ["approve", "reject"]) {
       const result = await client.callTool({
-        name: "foundation_request",
+        name: "request_foundation_api",
         arguments: {
           path: `/company/application-requests/12/${action}`,
           method: "POST",
@@ -63,7 +63,7 @@ test("MCP does not record decisions and returns the decision page URL", async ()
     }
     for (const action of ["approve", "reject", "return"]) {
       const result = await client.callTool({
-        name: "review_sheets_command",
+        name: "run_review_sheet_command",
         arguments: {
           sheet_id: sheetId,
           idempotency_key: crypto.randomUUID(),

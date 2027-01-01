@@ -3,14 +3,14 @@ import type { ToolCase } from "@/mcp/tests/support/tool-cases"
 
 export const notificationCases: ReadonlyArray<ToolCase> = [
   {
-    tool: "messages_list",
+    tool: "list_messages",
     args: { unread: true },
     method: "GET",
     path: "/system/notifications/messages",
     query: { unread: "true" },
   },
   {
-    tool: "messages_send",
+    tool: "send_message",
     args: {
       recipient_account_id: ids.a,
       title: "Question",
@@ -23,7 +23,7 @@ export const notificationCases: ReadonlyArray<ToolCase> = [
     headers: { "idempotency-key": ids.b },
   },
   {
-    tool: "messages_reply",
+    tool: "reply_to_message",
     args: { thread_id: ids.c, body: "Answer", idempotency_key: ids.d },
     method: "POST",
     path: "/system/notifications/messages",
@@ -31,53 +31,53 @@ export const notificationCases: ReadonlyArray<ToolCase> = [
     headers: { "idempotency-key": ids.d },
   },
   {
-    tool: "notifications_list",
+    tool: "list_notifications",
     args: { read: false, limit: 10 },
     method: "GET",
     path: "/system/notifications",
     query: { read: "false", limit: "10" },
   },
   {
-    tool: "notifications_unread_count",
+    tool: "count_unread_notifications",
     args: {},
     method: "GET",
     path: "/system/notifications/unread-count",
   },
   {
-    tool: "notifications_show",
+    tool: "get_notification",
     args: { id: "delivery-1" },
     method: "GET",
     path: "/system/notifications/delivery-1",
   },
   {
-    tool: "notifications_mark_read",
+    tool: "mark_notification_read",
     args: { id: "delivery-1" },
     method: "PATCH",
     path: "/system/notifications/delivery-1",
     body: { read: true },
   },
   {
-    tool: "notifications_mark_all_read",
+    tool: "mark_all_notifications_read",
     args: {},
     method: "PATCH",
     path: "/system/notifications",
     body: { read: true },
   },
   {
-    tool: "notifications_delete",
+    tool: "dismiss_notification",
     args: { id: "delivery-1" },
     method: "DELETE",
     path: "/system/notifications/delivery-1",
   },
   {
-    tool: "company_notifications_send",
+    tool: "publish_employee_notification",
     args: { recipient_employee_code: "E001", kind: "reminder", title: "Reminder" },
     method: "POST",
     path: "/company/notifications",
     body: { recipient_employee_code: "E001", kind: "reminder", title: "Reminder" },
   },
   {
-    tool: "system_notifications_send",
+    tool: "publish_account_notification",
     args: {
       recipient_account_ids: [ids.a],
       kind: "example:reminder",

@@ -53,21 +53,21 @@ const address = {
 
 export const contactCases: ToolCase[] = [
   {
-    tool: "external_contact_records",
+    tool: "list_external_contact_points",
     args: { person_id: personId, search: "example.com" },
     method: "GET",
     path: "/external/contacts",
     query: { person_id: personId, search: "example.com" },
   },
   {
-    tool: "external_contact_records",
+    tool: "list_external_contact_points",
     args: { value: "03-0000-0000" },
     method: "GET",
     path: "/external/contacts",
     query: { value: "03-0000-0000" },
   },
   {
-    tool: "external_contact_save",
+    tool: "save_external_contact_point",
     args: { idempotency_key: key, record: phone },
     method: "POST",
     path: "/external/contacts",
@@ -75,7 +75,7 @@ export const contactCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "external_contact_save",
+    tool: "save_external_contact_point",
     args: { idempotency_key: key, record: fax },
     method: "POST",
     path: "/external/contacts",
@@ -83,7 +83,7 @@ export const contactCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "external_contact_save",
+    tool: "save_external_contact_point",
     args: { idempotency_key: key, record: address },
     method: "POST",
     path: "/external/contacts",
@@ -91,7 +91,7 @@ export const contactCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "external_contact_save",
+    tool: "save_external_contact_point",
     args: { idempotency_key: key, record: contact },
     method: "POST",
     path: "/external/contacts",
@@ -99,7 +99,7 @@ export const contactCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "external_contact_delete",
+    tool: "delete_external_contact_point",
     args: { id: contact.id, expected_revision: 1 },
     method: "DELETE",
     path: `/external/contacts/${contact.id}`,

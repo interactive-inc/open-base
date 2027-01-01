@@ -16,14 +16,14 @@ const key = crypto.randomUUID()
 
 export const announcementCases: ToolCase[] = [
   {
-    tool: "announcement_records",
+    tool: "list_announcements",
     args: { pending: true, limit: 10 },
     method: "GET",
     path: "/knowledge/announcements",
     query: { pending: "true", limit: "10" },
   },
   {
-    tool: "announcement_save",
+    tool: "save_announcement",
     args: { idempotency_key: key, record: announcement },
     method: "POST",
     path: "/knowledge/announcements",
@@ -31,13 +31,13 @@ export const announcementCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "announcement_acknowledgments",
+    tool: "list_announcement_acknowledgments",
     args: { id },
     method: "GET",
     path: `/knowledge/announcements/${id}/acknowledgments`,
   },
   {
-    tool: "announcement_acknowledge",
+    tool: "acknowledge_announcement",
     args: { idempotency_key: key, id, record: { revision: 2 } },
     method: "POST",
     path: `/knowledge/announcements/${id}/acknowledgments`,
@@ -45,7 +45,7 @@ export const announcementCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "announcement_remind",
+    tool: "remind_announcement_recipients",
     args: { idempotency_key: key, id, record: { revision: 2, reason: "Due this week" } },
     method: "POST",
     path: `/knowledge/announcements/${id}/reminders`,
@@ -53,7 +53,7 @@ export const announcementCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "announcement_delete",
+    tool: "delete_announcement",
     args: { id, expected_revision: 3 },
     method: "DELETE",
     path: `/knowledge/announcements/${id}`,

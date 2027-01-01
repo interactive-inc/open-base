@@ -50,10 +50,10 @@ reviewed: 2026-12-20
 - 面接の評価を、評価した人の名前と段階とともに一件ずつ記録し、選考の段階を順に進める。不採用、候補者の取下げ、誤登録の取消、候補者の情報の訂正を記録する。
 - 内定の案を条件とともに記録して承認に回し、承認を受けた案の版だけを内定にする。募集の時の条件と違う項目を版に残す。承諾か辞退を記録する。
 - 承諾した候補者を、会社の台帳に登録した従業員へ一度だけ引き渡す。
-- 応募の一覧と `recruitment_application_records` に `disclosure_candidate_id` を指定すると、候補者一人の開示用の記録を応募番号、版の順で読める。`offset` と `limit` でページを送り、検索や期限の条件とは併用しない。本人の氏名、連絡先、応募日、応募時に示した求人の版と条件、選考の経過、承認を受けた内定と本人の回答だけを返す。開示に応じる判断と本人への送付は導入先が行う。
+- 応募の一覧と `list_job_applications` に `disclosure_candidate_id` を指定すると、候補者一人の開示用の記録を応募番号、版の順で読める。`offset` と `limit` でページを送り、検索や期限の条件とは併用しない。本人の氏名、連絡先、応募日、応募時に示した求人の版と条件、選考の経過、承認を受けた内定と本人の回答だけを返す。開示に応じる判断と本人への送付は導入先が行う。
 - 選考を終えた候補者と消去の期限を一覧し、期限を過ぎた候補者か、本人が求めた候補者の情報を消去する。
 
-APIは `/api/talent/recruitments/postings`、`/api/talent/recruitments/applications`、`/api/talent/recruitments/erasures`、MCPは `recruitment_posting_records`、`recruitment_posting_save`、`recruitment_application_records`、`recruitment_application_save`、`recruitment_erasure_records`、`recruitment_erasure_execute` を使う。
+APIは `/api/talent/recruitments/postings`、`/api/talent/recruitments/applications`、`/api/talent/recruitments/erasures`、MCPは `list_job_postings`、`save_job_posting`、`list_job_applications`、`save_job_application`、`list_candidate_erasure_deadlines`、`erase_candidate` を使う。
 
 内定に使う承認の手続きを `RECRUITMENT_OFFER_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `application_id`、`offer_terms` と、数の `application_revision` を必須の項目として置く。設定が無ければ内定を受け付けない。
 
@@ -97,7 +97,7 @@ APIは `/api/talent/recruitments/postings`、`/api/talent/recruitments/applicati
 
 - 応募を受け付けるときに限り、操作者が預けた未使用の添付を `documents` に最大10件指定できる。各要素は `attachment_id` と `sha256`。以降は省略すると同じ書類を引き継ぎ、差し替えや他の応募との共用はできない。
 - 添付には氏名を含めず、ファイル名を `resume.pdf`、`application.pdf`、`portfolio.pdf` のいずれかにする。拡張子の直前に `-1` から `-9` を付けてもよい。鍵を破棄しても添付の名前や照合用の値は残る。個人番号など収集しない項目が本文にないことを、預ける前に導入先で確かめる。
-- 取り出しは `GET /api/talent/recruitments/applications/{application}/revisions/{revision}/documents/{attachmentId}` を使う。MCP では `record_attachment_url` の種別を `recruitment_application` にする。過去の版も、今その求人の選考に関わり、`recruitment:read` を持つ人に限る。取り出し時に再確認して監査を残す。本人開示用の記録には書類も添付の識別子も含めない。
+- 取り出しは `GET /api/talent/recruitments/applications/{application}/revisions/{revision}/documents/{attachmentId}` を使う。MCP では `get_record_attachment_url` の種別を `recruitment_application` にする。過去の版も、今その求人の選考に関わり、`recruitment:read` を持つ人に限る。取り出し時に再確認して監査を残す。本人開示用の記録には書類も添付の識別子も含めない。
 - 書類の受付前に、消去の承認手続きを `RECRUITMENT_ERASURE_PROCEDURE` に `手続きのキー@版` で設定する。書式は文字の `candidate_id`、`erasure_basis`、`applications_hash`、`documents_hash` を必須にする。
 - 書類がある候補者の消去は `recruitment:erase` と `personal_data:erase` を持つ人が行う。まず消去の入力に `prepare_approval: true` を足して書類の数と申請の本文を確認する。返った `approval_payload` をそのまま申請し、本人やその代理以外の承認後に `prepare_approval` を外して `application_number` に申請番号を指定する。候補者、消去の区分、応募の版や書類が変わると承認は使えない。
 - 応募の全版の消去と、全書類の復号鍵の破棄と、監査記録を同じバッチで行う。保全中の書類が1件でもあれば全て取り消す。書類のない候補者の消去には引き続き `recruitment:erase` を使う。

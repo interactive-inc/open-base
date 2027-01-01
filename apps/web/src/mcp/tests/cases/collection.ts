@@ -29,7 +29,7 @@ const pending = {
 }
 export const collectionCases: readonly ToolCase[] = [
   {
-    tool: "collection_history_exception",
+    tool: "manage_collection_history_exception",
     args: { command: pending, step_up_token: stepUp },
     method: "POST",
     path: "/app/collections/exceptions",
@@ -37,7 +37,7 @@ export const collectionCases: readonly ToolCase[] = [
     headers: { "x-system-step-up": stepUp },
   },
   {
-    tool: "collection_history_exception",
+    tool: "manage_collection_history_exception",
     args: { command: cancel, step_up_token: stepUp },
     method: "POST",
     path: "/app/collections/exceptions",
@@ -45,7 +45,7 @@ export const collectionCases: readonly ToolCase[] = [
     headers: { "x-system-step-up": stepUp },
   },
   {
-    tool: "collection_agent_grant",
+    tool: "set_collection_agent_access",
     args: { command: revoke, step_up_token: stepUp },
     method: "POST",
     path: "/app/collections/grants",
@@ -53,21 +53,21 @@ export const collectionCases: readonly ToolCase[] = [
     headers: { "x-system-step-up": stepUp },
   },
   {
-    tool: "collection_inspect",
+    tool: "inspect_collection",
     args: { query: { view: "catalog" } },
     method: "POST",
     path: "/app/collections/inspect",
     body: { view: "catalog", limit: 20 },
   },
   {
-    tool: "collection_change",
+    tool: "change_collection",
     args: { command },
     method: "POST",
     path: "/app/collections",
     body: command,
   },
   {
-    tool: "collection_search",
+    tool: "search_collection",
     args: { query },
     method: "POST",
     path: "/app/collections/search",

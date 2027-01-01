@@ -22,7 +22,7 @@ const page = {
  */
 export function registerPersonTools(server: McpServer) {
   server.tool(
-    "external_person_records",
+    "list_external_people",
     "List people outside your company with name, optional kana reading, aliases, external links and status. Search matches the name, the reading or an alias. Set link_kind and link_id together to find the person whose latest version holds that external link (an ID in another system; email IDs match case-insensitively). ids returns those people at once, for example the members of a campaign. Reads record the person IDs and revisions in the audit, never names, search words or links. Set history with an ID to read every version.",
     {
       ...page,
@@ -42,7 +42,7 @@ export function registerPersonTools(server: McpServer) {
     },
   )
   server.tool(
-    "external_person_save",
+    "save_external_person",
     "Register or correct a person outside your company only with explicit user intent. Expected revision 0 registers them. Links are kind and ID pairs naming the same person in another system; no other person may hold the same link. Omit aliases or links to keep the previous version's values, or send an empty list to remove them all. Never merge people because names or email addresses match, and never link them to employees automatically. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: personInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
@@ -52,7 +52,7 @@ export function registerPersonTools(server: McpServer) {
       ),
   )
   server.tool(
-    "external_person_register",
+    "register_external_person",
     "Find or register a person outside your company by external links only with explicit user intent. If exactly one person's latest version holds any of the links, add the missing links and the given name and aliases as aliases, without changing their name, reading or status; nothing is added when nothing is missing. If none holds them, create one. If the links belong to different people, nothing is written and their IDs are returned so the user can decide. An email address matches only when sent as a link of kind email; names never match on their own. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), registration: personRegistrationSchema },
     { ...toolAnnotations.write, idempotentHint: true },
@@ -66,7 +66,7 @@ export function registerPersonTools(server: McpServer) {
       ),
   )
   server.tool(
-    "external_person_note_records",
+    "list_external_person_notes",
     "Read notes on a person outside your company. Notes are personal data: reading needs the note permission and records the note IDs and revisions you read in the audit, never the note text.",
     { person_id: z.uuid().lowercase(), ...page },
     toolAnnotations.readOnly,
@@ -74,7 +74,7 @@ export function registerPersonTools(server: McpServer) {
       jsonResult(await apiRequest(`${root}/${segment(person_id)}/notes`, { query })),
   )
   server.tool(
-    "external_person_note_save",
+    "save_external_person_note",
     "Write, correct or retract a note on a person outside your company only with explicit user intent. The person never changes and a retracted note takes no further versions. Do not put personal numbers or sensitive personal data in notes. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: personNoteInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
@@ -88,7 +88,7 @@ export function registerPersonTools(server: McpServer) {
       ),
   )
   server.tool(
-    "external_person_delete",
+    "delete_external_person",
     "Delete a person outside your company with all versions, including an inactive one, together with their external links. A person still referenced by a note, affiliation, contact, counterparty, inquiry, privacy request or provision, shareholder link, activity, campaign member list, file, any version of an opportunity or quotation, or the latest version of a lead is refused: delete or re-point those first. Registering again with the same key afterwards creates a new person. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
@@ -101,7 +101,7 @@ export function registerPersonTools(server: McpServer) {
       ),
   )
   server.tool(
-    "external_person_note_delete",
+    "delete_external_person_note",
     "Delete a note on a person outside your company with all its versions, including a retracted one. A note of another person is not found. The note text is not kept in the audit. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
     {
       person_id: z.uuid().lowercase(),

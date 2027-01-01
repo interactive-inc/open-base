@@ -16,14 +16,14 @@ const key = crypto.randomUUID()
 const path = "/asset/equipment"
 export const equipmentCases: ToolCase[] = [
   {
-    tool: "equipment_records",
+    tool: "list_equipment",
     args: { id: record.id },
     method: "GET",
     path,
     query: { id: record.id },
   },
   {
-    tool: "equipment_save",
+    tool: "save_equipment",
     args: { idempotency_key: key, record },
     method: "POST",
     path,
@@ -40,14 +40,14 @@ const checked = {
 }
 equipmentCases.push(
   {
-    tool: "equipment_records",
+    tool: "list_equipment",
     args: { inspection_result: "missing", not_inspected_since: "2027-05-01" },
     method: "GET",
     path,
     query: { inspection_result: "missing", not_inspected_since: "2027-05-01" },
   },
   {
-    tool: "equipment_save",
+    tool: "save_equipment",
     args: { idempotency_key: key, record: checked },
     method: "POST",
     path,
@@ -64,7 +64,7 @@ const lent = {
   holder_id: crypto.randomUUID(),
 }
 equipmentCases.push({
-  tool: "equipment_save",
+  tool: "save_equipment",
   args: { idempotency_key: key, record: lent },
   method: "POST",
   path,
@@ -84,14 +84,14 @@ const slot = {
 const bookingPath = "/asset/bookings"
 equipmentCases.push(
   {
-    tool: "booking_records",
+    tool: "list_facility_bookings",
     args: { id: slot.id },
     method: "GET",
     path: bookingPath,
     query: { id: slot.id },
   },
   {
-    tool: "booking_save",
+    tool: "save_facility_booking",
     args: { idempotency_key: key, record: slot },
     method: "POST",
     path: bookingPath,
@@ -101,14 +101,14 @@ equipmentCases.push(
 )
 equipmentCases.push(
   {
-    tool: "equipment_delete",
+    tool: "delete_equipment",
     args: { id: record.id, expected_revision: 3 },
     method: "DELETE",
     path: `${path}/${record.id}`,
     query: { expected_revision: "3" },
   },
   {
-    tool: "booking_delete",
+    tool: "delete_facility_booking",
     args: { id: slot.id, expected_revision: 1 },
     method: "DELETE",
     path: `${bookingPath}/${slot.id}`,

@@ -46,14 +46,14 @@ const key = crypto.randomUUID()
 
 export const objectiveCases: ToolCase[] = [
   {
-    tool: "objective_records",
+    tool: "list_objectives",
     args: { active_on: "2027-05-01", limit: 10 },
     method: "GET",
     path: "/goal/objectives",
     query: { active_on: "2027-05-01", limit: "10" },
   },
   {
-    tool: "objective_save",
+    tool: "save_objective",
     args: { idempotency_key: key, record: objective },
     method: "POST",
     path: "/goal/objectives",
@@ -61,14 +61,14 @@ export const objectiveCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "objective_indicator_records",
+    tool: "list_objective_indicators",
     args: { objective_id: id },
     method: "GET",
     path: "/goal/objectives/indicators",
     query: { objective_id: id },
   },
   {
-    tool: "objective_indicator_save",
+    tool: "save_objective_indicator",
     args: { idempotency_key: key, record: indicator },
     method: "POST",
     path: "/goal/objectives/indicators",
@@ -76,14 +76,14 @@ export const objectiveCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "objective_measurement_records",
+    tool: "list_objective_measurements",
     args: { indicator_id: indicatorId, from: "2027-04-01" },
     method: "GET",
     path: "/goal/objectives/measurements",
     query: { indicator_id: indicatorId, from: "2027-04-01" },
   },
   {
-    tool: "objective_measurement_save",
+    tool: "save_objective_measurement",
     args: { idempotency_key: key, record: measurement },
     method: "POST",
     path: "/goal/objectives/measurements",
@@ -92,9 +92,9 @@ export const objectiveCases: ToolCase[] = [
   },
   ...(
     [
-      ["objective_delete", "/goal/objectives", id],
-      ["objective_indicator_delete", "/goal/objectives/indicators", indicatorId],
-      ["objective_measurement_delete", "/goal/objectives/measurements", measurement.id],
+      ["delete_objective", "/goal/objectives", id],
+      ["delete_objective_indicator", "/goal/objectives/indicators", indicatorId],
+      ["delete_objective_measurement", "/goal/objectives/measurements", measurement.id],
     ] as const
   ).map(([tool, path, target]) => ({
     tool,

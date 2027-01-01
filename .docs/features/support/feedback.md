@@ -39,7 +39,7 @@ reviewed: 2026-12-27
 - 管理する人は、全員の報告を読み、返信し、終了と再開をし、種類とラベルを替える。替えるたびに版が残る。
 - 管理する人は、ラベルを作り、名前を変え、消す。報告は全ての版と返信ごと消せる。
 - APIは `GET`・`POST /api/support/feedback`、`DELETE /api/support/feedback/:feedback`、`POST /api/support/feedback/:feedback/changes`、`GET`・`POST /api/support/feedback/:feedback/replies`、`GET`・`POST /api/support/feedback/labels`、`DELETE /api/support/feedback/labels/:label`。
-- MCPは `feedback_records`、`feedback_report`、`feedback_change`、`feedback_delete`、`feedback_replies`、`feedback_reply`、`feedback_labels`、`feedback_label_save`、`feedback_label_delete`。
+- MCPは `list_feedback_reports`、`create_feedback_report`、`update_feedback_report`、`delete_feedback_report`、`list_feedback_replies`、`create_feedback_reply`、`list_feedback_labels`、`save_feedback_label`、`delete_feedback_label`。
 
 ## 使い分け
 

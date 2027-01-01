@@ -53,7 +53,7 @@ const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: tru
 /** 評価の操作を公開する。判断者や所有者を引数から指定させずAPIの本人認証を使う。 */
 export function registerReviewTools(server: McpServer) {
   server.registerTool(
-    "review_cycles_list",
+    "list_review_cycles",
     {
       description:
         "List review periods and their fixed approval procedure references. Requires review:read.",
@@ -63,7 +63,7 @@ export function registerReviewTools(server: McpServer) {
     async (args) => result(await apiRequest("/talent/reviews/cycles", { query: args })),
   )
   server.registerTool(
-    "review_cycles_show",
+    "get_review_cycle",
     {
       description:
         "Read a review period and the complete frozen goal and evaluation approval workflows, including return/reject policy.",
@@ -73,7 +73,7 @@ export function registerReviewTools(server: McpServer) {
     async ({ cycle_id }) => result(await apiRequest(`/talent/reviews/cycles/${cycle_id}`)),
   )
   server.registerTool(
-    "review_cycles_create",
+    "create_review_cycle",
     {
       description:
         "Create an immutable review period, evaluation sections/weights/score scale, and separate goal/evaluation approval workflows. Requires review:manage. Omitted workflows use the employee's current direct manager with return for corrections. Reuse the same idempotency_key when retrying the same request. Requires explicit user intent.",
@@ -123,7 +123,7 @@ export function registerReviewTools(server: McpServer) {
       ),
   )
   server.registerTool(
-    "review_sheets_list",
+    "list_review_sheets",
     {
       description:
         "List my review sheets or scope=inbox for requests I am currently qualified to decide. scope=all requires review:read:all. Results are paginated.",
@@ -137,7 +137,7 @@ export function registerReviewTools(server: McpServer) {
     async (args) => result(await apiRequest("/talent/reviews/sheets", { query: args })),
   )
   server.registerTool(
-    "review_sheets_create",
+    "create_review_sheet",
     {
       description:
         "Create my goal sheet for a review period. Goal IDs are stable UUIDs; weights must total 100 within each evaluation section before submission. The authenticated employee is the owner. Reuse idempotency_key on retry. Requires explicit user intent.",
@@ -160,17 +160,17 @@ export function registerReviewTools(server: McpServer) {
       ),
   )
   server.registerTool(
-    "review_sheets_show",
+    "get_review_sheet",
     {
       description:
-        "Read a review sheet, its revision, and its current decision_target. Owners, current qualified reviewers, and authorized company-wide readers can access it. Approve, return and reject are done by a person in the browser; use decision_url to get the page.",
+        "Read a review sheet, its revision, and its current decision_target. Owners, current qualified reviewers, and authorized company-wide readers can access it. Approve, return and reject are done by a person in the browser; use get_decision_url to get the page.",
       inputSchema: { sheet_id: uuid },
       annotations: read,
     },
     async ({ sheet_id }) => result(await apiRequest(`/talent/reviews/sheets/${sheet_id}`)),
   )
   server.registerTool(
-    "review_sheets_history",
+    "get_review_sheet_history",
     {
       description:
         "Read immutable review history with reasons, actor chain, ratings and frozen snapshots. Uses the same current read authorization as the sheet.",
@@ -181,10 +181,10 @@ export function registerReviewTools(server: McpServer) {
       result(await apiRequest(`/talent/reviews/sheets/${sheet_id}/history`, { query })),
   )
   server.registerTool(
-    "review_sheets_command",
+    "run_review_sheet_command",
     {
       description:
-        "Revise goals, record self-assessment, submit goals/evaluation, or cancel. Requires explicit user intent. Use expected_revision from a fresh read. This tool does not accept decisions: approve, return and reject are done by a person in the browser, and decision_url returns the page to open. Approved goals require explicit reopen_goals before amendment; this invalidates the active goal approval and clears self-assessment, so revised goals must be approved again. Finalized sheets cannot be rewritten. Reuse the same idempotency_key for retries; after a 409 read again and confirm the changed content before a new command.",
+        "Revise goals, record self-assessment, submit goals/evaluation, or cancel. Requires explicit user intent. Use expected_revision from a fresh read. This tool does not accept decisions: approve, return and reject are done by a person in the browser, and get_decision_url returns the page to open. Approved goals require explicit reopen_goals before amendment; this invalidates the active goal approval and clears self-assessment, so revised goals must be approved again. Finalized sheets cannot be rewritten. Reuse the same idempotency_key for retries; after a 409 read again and confirm the changed content before a new command.",
       inputSchema: { sheet_id: uuid, idempotency_key: uuid, command },
       annotations: write,
     },

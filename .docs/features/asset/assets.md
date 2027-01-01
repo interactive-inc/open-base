@@ -44,7 +44,7 @@ reviewed: 2026-12-26
 - 棚卸しで、現物が無かった物と壊れていた物を最後の点検の結果で絞り（`inspection_result`）、廃棄に回す。廃棄した物は出なくなる。
 - 名称や保管場所を訂正する。
 - 修理に出し、復帰させる。廃棄する。各版の理由は省ける。書いたときは版に残す。
-- 誤って登録した備品や片付けた備品を、貸与、返却、修理、廃棄の記録を含めて全ての版ごと消す。備品と施設は危険度の低い記録なので訂正すれば済む（[[decisions/013-low-value-records-are-loose|判断の記録]]）。APIは `/api/asset/equipment` と `/api/asset/equipment/:equipment`（削除）、MCPは `equipment_records`、`equipment_save`、`equipment_delete`。
+- 誤って登録した備品や片付けた備品を、貸与、返却、修理、廃棄の記録を含めて全ての版ごと消す。備品と施設は危険度の低い記録なので訂正すれば済む（[[decisions/013-low-value-records-are-loose|判断の記録]]）。APIは `/api/asset/equipment` と `/api/asset/equipment/:equipment`（削除）、MCPは `list_equipment`、`save_equipment`、`delete_equipment`。
 
 ## 業務の規則
 

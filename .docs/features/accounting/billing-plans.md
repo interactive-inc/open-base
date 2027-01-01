@@ -50,7 +50,7 @@ reviewed: 2026-12-26
 - 請求した回を請求済みにし、請求した日と請求書の番号を残す。間違えたときと、請求書を取り消したときは、請求前に戻す。
 - 相手（`counterparty_id`）、元の記録（`basis_id`）、予定と相手の名前の一部（`search`）で絞る。`billing_by` に日を渡すと、その日までに請求する、請求前の回がある予定を返す。日の決まっていない回は当たらない。
 - 請求済みの額（`billed_minor`）、まだ回に割り振っていない額（`unscheduled_minor`）、総額を全て請求し終えたか（`fully_billed`）を計算して返す。
-- APIは `GET`・`POST /api/accounting/billing-plans`。MCPは `billing_plan_records`、`billing_plan_save`。
+- APIは `GET`・`POST /api/accounting/billing-plans`。MCPは `list_billing_plans`、`save_billing_plan`。
 
 権限は、参照が `billing:read`、記録が `billing:write`。記録には、参照の権限と在籍も要る。予定を立てる版と直す版には、[[customers|取引先]]の機能と `counterparty:read` が要る（`counterparty_reference_forbidden`）。受注、案件、契約を指す最初の版には、その機能と参照の権限が要る（`billing_plan_basis_forbidden`）。
 

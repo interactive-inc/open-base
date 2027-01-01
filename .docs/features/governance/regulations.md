@@ -40,13 +40,13 @@ reviewed: 2026-12-20
 - 下書きを承認に回し、下書きを記録した人以外の承認を受けた版を確定する。確定の版には1から始まる通し番号を付ける。一度も確定していない下書きは取り消せる。
 - 改定は、確定した規程に改定の要点と理由を持つ下書きを足して確定する。改定前の版は本文、上限の値、原本ごと残り、一覧の `history` で並べて読める。
 - 確定の版ごとに周知の方法（掲示か備え付け、書面の交付、電子）と日付を記録する。届出の日付と、過半数代表者の意見などの意見を聴いた日付と要旨も記録できる。意見の聴取は下書きの版にも記録できる。誤った記録は理由とともに取り消す。
-- 周知の際に `target_employee_ids` を渡すと、周知日に在籍する従業員を一度に1人から1,000人まで固定する。確認の一覧と `regulation_acknowledgments` に確定の版を `coverage_revision` で指定すると、取り消していない周知の対象者を重複なく数え、対象者数、確認した人数、未確認の従業員の識別子を返す。対象者の指定がない周知からは人数を推定しない。対象者の指定で閲覧や確認の権限は変わらない。
+- 周知の際に `target_employee_ids` を渡すと、周知日に在籍する従業員を一度に1人から1,000人まで固定する。確認の一覧と `list_regulation_acknowledgments` に確定の版を `coverage_revision` で指定すると、取り消していない周知の対象者を重複なく数え、対象者数、確認した人数、未確認の従業員の識別子を返す。対象者の指定がない周知からは人数を推定しない。対象者の指定で閲覧や確認の権限は変わらない。
 - 届出や意見の聴取に原本を一つ添えられる。`document` に添付の識別子、ハッシュ、ファイル名、種類と大きさを渡す。手続きと同時にその版に結び、規程の原本と同じ経路で `regulation:read` を持つ人だけが読み出せる。周知しても、確認の権限だけでは手続きの原本は読めない。
 - 従業員は、周知を記録した確定の版を確認したことを記録する。規程の参照の権限を持つ人は、版ごとに誰がいつ確認したかを読む。
 - 最後に確定した協定の版の終了日の `notice_days` 日前から終了日まで、更新の担当者に題名だけを通知し、知らせた記録を残す。終了日が指定の日までの規程を一覧で探せる。
 - ある日に有効で、その日までに周知を記録した規程と協定の版を出す。他の機能はこの版の識別子、版、通し番号、上限の値を読み、計算に使った版を自分の記録に残す。
 
-APIは `/api/governance/regulations`（版の一覧と保存）、`/api/governance/regulations/:regulation/revisions/:revision/documents/:attachmentId`（原本）、`/api/governance/regulations/effective`（ある日に有効な版）、`/api/governance/regulations/:regulation/events`（手続きの記録）、`/api/governance/regulations/:regulation/acknowledgments`（確認）。MCPは `regulation_records`、`regulation_save`、`regulation_effective`、`regulation_events`、`regulation_event_record`、`regulation_acknowledgments`、`regulation_acknowledge` と、原本を開くURLを示す `record_attachment_url`。一覧は状態、種類、題名、`expires_by`（最後に確定した版の終了日）で絞れる。有効な版は `on` に日付を指定し、省略すると会社の暦日の今日を使う。
+APIは `/api/governance/regulations`（版の一覧と保存）、`/api/governance/regulations/:regulation/revisions/:revision/documents/:attachmentId`（原本）、`/api/governance/regulations/effective`（ある日に有効な版）、`/api/governance/regulations/:regulation/events`（手続きの記録）、`/api/governance/regulations/:regulation/acknowledgments`（確認）。MCPは `list_regulations`、`save_regulation`、`list_effective_regulations`、`list_regulation_events`、`record_regulation_event`、`list_regulation_acknowledgments`、`acknowledge_regulation` と、原本を開くURLを示す `get_record_attachment_url`。一覧は状態、種類、題名、`expires_by`（最後に確定した版の終了日）で絞れる。有効な版は `on` に日付を指定し、省略すると会社の暦日の今日を使う。
 
 確定に使う承認の手続きを `REGULATION_APPROVAL_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `regulation_action`、`regulation_record_id`、`regulation_terms` と、数の `regulation_record_revision` を必須の項目として置く。`regulation_action` はいまは `establish` だけ。設定が無ければ確定を受け付けない。
 

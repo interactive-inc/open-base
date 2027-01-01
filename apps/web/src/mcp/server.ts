@@ -1,3 +1,4 @@
+import { registerToolAliases } from "@/mcp/lib/register-tool-aliases"
 import { resourceHistoryPath } from "@/api/http/company/resource-history-path"
 import { registerReviewTools } from "@/mcp/tools/reviews"
 import { registerCollectionTools } from "@/mcp/tools/collection"
@@ -137,11 +138,17 @@ export function createToolServer(props: Props) {
     version: "0.1.0",
   })
 
-  const server = props.instrument?.(target) ?? target
+  registerToolAliases(props.instrument?.(target) ?? target, (server) => {
+    registerTools(server, props)
+  })
+  return target
+}
+
+function registerTools(server: McpServer, props: Props) {
   const uploadAttachment = props.uploadAttachment
   if (uploadAttachment) {
     server.tool(
-      "attachments_upload",
+      "upload_attachment",
       "Upload a local file (receipt, certificate) and get an attachment_id to submit with a record. The file is read from the machine running this MCP server.",
       {
         file_path: z.string().describe("Absolute path to a local file of any type"),
@@ -160,8 +167,8 @@ export function createToolServer(props: Props) {
 
   // SystemとCompanyの全APIを同じ認証・認可境界で利用する。
   server.tool(
-    "foundation_request",
-    "Call a System or Company API endpoint using the current authenticated account. Mutations require explicit user intent; API authorization and validation apply. Application approve and reject are not accepted; use decision_url. Step-up grants and password changes are not accepted; a person runs `base step-up` in the CLI and passes the token as step_up_token.",
+    "request_foundation_api",
+    "Call a System or Company API endpoint using the current authenticated account. Mutations require explicit user intent; API authorization and validation apply. Application approve and reject are not accepted; use get_decision_url. Step-up grants and password changes are not accepted; a person runs `base step-up` in the CLI and passes the token as step_up_token.",
     {
       path: z
         .union([
@@ -177,7 +184,8 @@ export function createToolServer(props: Props) {
         .refine(
           (path) => !/^\/company\/application-requests\/[^/]+\/(approve|reject)$/.test(path),
           {
-            message: "Approve and reject are done by a person in the browser. Use decision_url.",
+            message:
+              "Approve and reject are done by a person in the browser. Use get_decision_url.",
           },
         )
         // パスワードやIdPのトークンをMCPへ渡させない。再認証は人がCLIで行う。
@@ -243,6 +251,4 @@ export function createToolServer(props: Props) {
   registerConnectorTools(server)
   registerAttachmentTools(server)
   registerRecordTools(server)
-
-  return target
 }

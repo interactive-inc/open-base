@@ -2,7 +2,7 @@ import type { ToolCase } from "@/mcp/tests/support/tool-cases"
 
 export const routineCases: ToolCase[] = [
   {
-    tool: "routine_replace_definition",
+    tool: "replace_work_definition",
     args: {
       slug: "example-old",
       expected_revision: 2,

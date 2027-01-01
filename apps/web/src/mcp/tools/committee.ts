@@ -9,7 +9,7 @@ import { committeeMeetingInputSchema } from "@/api/http/safety/committee-meeting
 /** 安全委員会と衛生委員会の構成、開催、議事の記録。構成が法令を満たすかを判定しない。 */
 export function registerCommitteeTools(server: McpServer) {
   server.tool(
-    "committee_records",
+    "list_safety_committees",
     "List safety and health committees with their members. This tool does not judge whether the composition meets the law. Set history with an ID to read every version.",
     {
       id: z.uuid().lowercase().optional(),
@@ -22,7 +22,7 @@ export function registerCommitteeTools(server: McpServer) {
     async (query) => jsonResult(await apiRequest("/safety/committees", { query })),
   )
   server.tool(
-    "committee_save",
+    "save_safety_committee",
     "Register, amend or dissolve a safety and health committee only with explicit user intent. Every member must be an active employee. Expected revision 0 registers it with a null reason; later versions need a reason. Dissolving is final. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: committeeInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
@@ -36,7 +36,7 @@ export function registerCommitteeTools(server: McpServer) {
       ),
   )
   server.tool(
-    "committee_meeting_records",
+    "list_safety_committee_meetings",
     "List committee meetings with the opinions, measures and the last date each record must be kept. Filter by committee_id. Set history with an ID to read every version.",
     {
       id: z.uuid().lowercase().optional(),
@@ -49,7 +49,7 @@ export function registerCommitteeTools(server: McpServer) {
     async (query) => jsonResult(await apiRequest("/safety/committees/meetings", { query })),
   )
   server.tool(
-    "committee_meeting_save",
+    "save_safety_committee_meeting",
     "Record a committee meeting that was held, only with explicit user intent. Attendees must be members of the committee. Never write health information about an individual. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: committeeMeetingInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },

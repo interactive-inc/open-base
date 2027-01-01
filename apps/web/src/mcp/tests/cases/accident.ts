@@ -33,14 +33,14 @@ const report = {
 
 export const accidentCases: ToolCase[] = [
   {
-    tool: "accident_records",
+    tool: "list_work_accidents",
     args: { employee_id: employee },
     method: "GET",
     path: "/safety/accidents",
     query: { employee_id: employee },
   },
   {
-    tool: "accident_save",
+    tool: "save_work_accident",
     args: { idempotency_key: key, record: accident },
     method: "POST",
     path: "/safety/accidents",
@@ -48,14 +48,14 @@ export const accidentCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "accident_report_records",
+    tool: "list_work_accident_reports",
     args: { accident_id: id },
     method: "GET",
     path: "/safety/accidents/reports",
     query: { accident_id: id },
   },
   {
-    tool: "accident_report_save",
+    tool: "save_work_accident_report",
     args: { idempotency_key: key, record: report },
     method: "POST",
     path: "/safety/accidents/reports",

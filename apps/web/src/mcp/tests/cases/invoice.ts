@@ -52,28 +52,28 @@ const keys = [crypto.randomUUID(), crypto.randomUUID()] as const
 
 export const invoiceCases: ToolCase[] = [
   {
-    tool: "invoice_records",
+    tool: "list_invoices",
     args: { from: "2027-04-01", status: "issued", kind: "invoice", number: invoice.number },
     method: "GET",
     path: "/accounting/invoices",
     query: { from: "2027-04-01", status: "issued", kind: "invoice", number: invoice.number },
   },
   {
-    tool: "invoice_records",
+    tool: "list_invoices",
     args: { tax_groups: "1", from: "2027-04-01", to: "2027-04-30" },
     method: "GET",
     path: "/accounting/invoices",
     query: { tax_groups: "1", from: "2027-04-01", to: "2027-04-30" },
   },
   {
-    tool: "invoice_approval_lines",
+    tool: "list_invoice_approval_lines",
     args: { invoice_record_id: invoice.id, invoice_record_revision: 2, application_number: 9 },
     method: "GET",
     path: `/accounting/invoices/${invoice.id}/revisions/2/approval-lines`,
     query: { application_number: "9" },
   },
   {
-    tool: "invoice_save",
+    tool: "save_invoice",
     args: { idempotency_key: keys[0], record: invoice },
     method: "POST",
     path: "/accounting/invoices",
@@ -81,21 +81,21 @@ export const invoiceCases: ToolCase[] = [
     headers: { "idempotency-key": keys[0] },
   },
   {
-    tool: "invoice_payment_records",
+    tool: "list_invoice_payments",
     args: { invoice_id: invoice.id },
     method: "GET",
     path: "/accounting/invoices/payments",
     query: { invoice_id: invoice.id },
   },
   {
-    tool: "invoice_payment_approval_payload",
+    tool: "prepare_invoice_payment_approval",
     args: { record: payment },
     method: "POST",
     path: "/accounting/invoices/payments",
     body: { preview: payment },
   },
   {
-    tool: "invoice_payment_save",
+    tool: "save_invoice_payment",
     args: { idempotency_key: keys[1], record: payment },
     method: "POST",
     path: "/accounting/invoices/payments",
@@ -103,7 +103,7 @@ export const invoiceCases: ToolCase[] = [
     headers: { "idempotency-key": keys[1] },
   },
   {
-    tool: "invoice_receivables",
+    tool: "list_receivables",
     args: {
       overdue_on: "2027-06-01",
       as_of: "2027-05-31",

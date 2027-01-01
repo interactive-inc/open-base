@@ -13,14 +13,14 @@ const key = crypto.randomUUID()
 const path = "/talent/recognition"
 export const recognitionCases: ToolCase[] = [
   {
-    tool: "recognition_records",
+    tool: "list_peer_recognitions",
     args: { id: record.id },
     method: "GET",
     path,
     query: { id: record.id },
   },
   {
-    tool: "recognition_save",
+    tool: "save_peer_recognition",
     args: { idempotency_key: key, record },
     method: "POST",
     path,
@@ -28,7 +28,7 @@ export const recognitionCases: ToolCase[] = [
     headers: { "idempotency-key": key },
   },
   {
-    tool: "recognition_delete",
+    tool: "delete_peer_recognition",
     args: { id: record.id, expected_revision: 1 },
     method: "DELETE",
     path: `${path}/${record.id}`,

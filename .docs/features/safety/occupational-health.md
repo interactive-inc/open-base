@@ -42,7 +42,7 @@ reviewed: 2026-12-20
 ## 使い方
 
 - APIは、健康の記録が `/api/safety/health` の下の `designations`、`records`、`access-events`、委員会が `/api/safety/committees` と `/api/safety/committees/meetings`、労働災害が `/api/safety/accidents` と `/api/safety/accidents/reports`。
-- MCPは `committee_` と `accident_` で始まるツールと、担当者の指定を読む `health_designation_records`。健康の記録の読み書きと指定の変更はMCPに出さない。人の本人に限る操作で、中身をAIの提供元へ渡さないため。
+- MCPでは委員会を `list_safety_committees`、労働災害を `list_work_accidents`、健康情報の担当者の指定を `list_health_information_designations` で確認する。健康の記録の読み書きと指定の変更はMCPに出さない。人の本人に限る操作で、中身をAIの提供元へ渡さないため。
 - 担当者の指定の承認の手続きは `HEALTH_DESIGNATION_APPROVAL_PROCEDURE` に `<手続きの名前>@<版>` で設定する。未設定なら指定を記録できない。手続きの入力は `health_action`、`health_designation_id`、`health_designation_revision`、`health_terms` の四つで、案の版が返す `approval_payload` をそのまま申請する。
 - 健康の記録の一件の読み取りと担当者の指定の危険度は重大、健康の記録の一覧と書き込みと閲覧の記録、労働災害は高、委員会は中とする。
 

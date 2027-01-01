@@ -44,10 +44,10 @@ reviewed: 2026-12-19
 
 ## MCP で評価票を提出する
 
-1. 人事が `review_cycles_create` で評価期間を作る。
-2. 本人が `review_sheets_create` で目標を登録し、`review_sheets_show` で評価票の版と判断対象 `decision_target` を確認する。
-3. 本人が `review_sheets_command` で目標を提出する。`command.operation` に `submit_goals`、`command.expected_revision` に確認した版を指定する。訂正、自己評価、取消にも同じツールを使う。
-4. 評価者は `review_sheets_list` に `scope: "inbox"` を指定し、現在判断できる評価票を選ぶ。`decision_url` に `kind: "review_sheet"` と評価票の ID を渡し、返された URL をブラウザで開いて承認・差し戻し・却下を行う。
+1. 人事が `create_review_cycle` で評価期間を作る。
+2. 本人が `create_review_sheet` で目標を登録し、`get_review_sheet` で評価票の版と判断対象 `decision_target` を確認する。
+3. 本人が `run_review_sheet_command` で目標を提出する。`command.operation` に `submit_goals`、`command.expected_revision` に確認した版を指定する。訂正、自己評価、取消にも同じツールを使う。
+4. 評価者は `list_review_sheets` に `scope: "inbox"` を指定し、現在判断できる評価票を選ぶ。`get_decision_url` に `kind: "review_sheet"` と評価票の ID を渡し、返された URL をブラウザで開いて承認・差し戻し・却下を行う。
 
 書き込みには理由と UUID の `idempotency_key` が必要。同じ要求の再送には同じキーを使う。409 が返ったら評価票を読み直し、変更内容を確認してから新しい要求を送る。
 

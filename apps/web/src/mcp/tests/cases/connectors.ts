@@ -10,9 +10,9 @@ const connector = {
 }
 
 export const connectorCases: ReadonlyArray<ToolCase> = [
-  { tool: "connectors_list", args: {}, method: "GET", path: "/system/connectors" },
+  { tool: "list_connectors", args: {}, method: "GET", path: "/system/connectors" },
   {
-    tool: "connectors_create",
+    tool: "create_connector",
     args: { ...connector, step_up_token: stepUp },
     method: "POST",
     path: "/system/connectors",
@@ -20,7 +20,7 @@ export const connectorCases: ReadonlyArray<ToolCase> = [
     body: connector,
   },
   {
-    tool: "connectors_update",
+    tool: "update_connector",
     args: {
       connector_id: ids.a,
       name: "Example",

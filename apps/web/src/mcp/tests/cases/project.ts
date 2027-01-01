@@ -21,21 +21,21 @@ const project = {
 }
 export const projectCases: ToolCase[] = [
   {
-    tool: "project_records",
+    tool: "list_client_project_records",
     args: { kind: "effort", employee_id: "employee:1", from: "2027-04-01", to: "2027-04-30" },
     method: "GET",
     path: "/work/projects",
     query: { kind: "effort", employee_id: "employee:1", from: "2027-04-01", to: "2027-04-30" },
   },
   {
-    tool: "project_records",
+    tool: "list_client_project_records",
     args: { kind: "project", opportunity_id: project.opportunity_id },
     method: "GET",
     path: "/work/projects",
     query: { kind: "project", opportunity_id: project.opportunity_id },
   },
   {
-    tool: "project_records",
+    tool: "list_client_project_records",
     args: {
       kind: "project",
       status: ["planned", "active"],
@@ -50,7 +50,7 @@ export const projectCases: ToolCase[] = [
     },
   },
   {
-    tool: "project_save",
+    tool: "save_client_project_records",
     args: { idempotency_key: id, record: project },
     method: "POST",
     path: "/work/projects",
@@ -58,7 +58,7 @@ export const projectCases: ToolCase[] = [
     headers: { "idempotency-key": id },
   },
   {
-    tool: "project_delete",
+    tool: "delete_client_project_record",
     args: { kind: "effort", id, expected_revision: 2 },
     method: "DELETE",
     path: `/work/projects/${id}`,
