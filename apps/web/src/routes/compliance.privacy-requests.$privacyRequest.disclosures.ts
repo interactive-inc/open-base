@@ -8,12 +8,12 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { PrivacyRecordOwnersGateway } from "@/api/http/compliance/privacy-record-owners"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { PrivacyShareholderExportAdapter } from "@open-base/core/compliance/privacy/infrastructure/adapters/privacy-shareholder-export.adapter"
-import { PrivacyProvisionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-provision.repository"
+import { PrivacyShareholderExportAdapter } from "@open-base/core/privacy/privacy/infrastructure/adapters/privacy-shareholder-export.adapter"
+import { PrivacyProvisionRepository } from "@open-base/core/privacy/privacy/infrastructure/repositories/privacy-provision.repository"
 import { privacyDisclosureCommandSchema } from "@/api/http/compliance/privacy-disclosure-command"
-import { RecordPrivacyDisclosure } from "@open-base/core/compliance/privacy/application/record-privacy-disclosure"
-import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
-import { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
+import { RecordPrivacyDisclosure } from "@open-base/core/privacy/privacy/application/record-privacy-disclosure"
+import { PrivacyRequestRepository } from "@open-base/core/privacy/privacy/infrastructure/repositories/privacy-request.repository"
+import { PrivacyActionRepository } from "@open-base/core/privacy/privacy/infrastructure/repositories/privacy-action.repository"
 
 const params = z.strictObject({ privacyRequest: z.uuid().lowercase() })
 

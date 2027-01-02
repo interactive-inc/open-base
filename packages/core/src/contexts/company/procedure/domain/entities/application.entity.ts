@@ -1,6 +1,6 @@
 import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
-import type { SystemAttestationView } from "@open-base/core/system/workflow/domain/values/system-attestation-view.value"
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
+import type { SystemAttestationView } from "@open-base/core/approval/workflow/domain/values/system-attestation-view.value"
+import type { SystemProposalView } from "@open-base/core/approval/workflow/domain/values/system-proposal-view.value"
 
 type Props = Readonly<{
   /** 申請の今の版。 */

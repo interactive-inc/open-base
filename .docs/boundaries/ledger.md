@@ -2,7 +2,7 @@
 name: 帳簿
 slug: ledger
 kind: 中核
-contexts: accounting/journal, accounting/budget, accounting/fixed-asset
+contexts: ledger/journal, ledger/budget, ledger/fixed-asset
 status: 目標
 ---
 
@@ -25,9 +25,9 @@ status: 目標
 - [[fixed-assets|固定資産と償却]]（必須）
 - [[journals|仕訳と帳簿]]（必須）
 
-## 今のコード
+## コード
 
-集約は `accounting/journal`、`accounting/budget`、`accounting/fixed-asset` に分かれている。
+集約は `ledger/journal`、`ledger/budget`、`ledger/fixed-asset`。
 
 - 直接使う境界: [[boundaries/tax|消費税]]、[[boundaries/approval|承認]]、[[boundaries/attachment|添付]]。
 - 直接使われる境界: [[boundaries/billing|請求と売上]]、[[boundaries/expense|経費]]、[[boundaries/procurement|購買と支払の依頼]]、[[boundaries/profitability|採算]]。

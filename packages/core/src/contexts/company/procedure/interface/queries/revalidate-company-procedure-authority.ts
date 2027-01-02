@@ -1,4 +1,4 @@
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { CompanyProcedureStep } from "@open-base/core/company/procedure/domain/values/company-procedure-step.value"
 import type { ProcedureAuthoritySubject } from "@open-base/core/company/procedure/domain/values/procedure-authority-subject.value"

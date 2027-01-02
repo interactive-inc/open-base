@@ -7,11 +7,11 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
-import { ReadDepartmentPeriods } from "@open-base/core/external/organization/interface/queries/read-department-periods"
-import { RecordAffiliation } from "@open-base/core/external/affiliation/application/record-affiliation"
-import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
+import { IsKnownOrganization } from "@open-base/core/party/organization/interface/queries/read-known-organization"
+import { IsKnownPerson } from "@open-base/core/party/person/interface/queries/read-known-person"
+import { ReadDepartmentPeriods } from "@open-base/core/party/organization/interface/queries/read-department-periods"
+import { RecordAffiliation } from "@open-base/core/party/affiliation/application/record-affiliation"
+import { AffiliationRepository } from "@open-base/core/party/affiliation/infrastructure/repositories/affiliation.repository"
 
 const uuid = z.uuid().lowercase().optional()
 const querySchema = z

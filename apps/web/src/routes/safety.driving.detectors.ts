@@ -7,8 +7,8 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { alcoholDetectorInputSchema } from "@/api/http/safety/alcohol-detector-input"
-import { RecordAlcoholDetector } from "@open-base/core/safety/driving/application/record-alcohol-detector"
-import { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-detector.repository"
+import { RecordAlcoholDetector } from "@open-base/core/fleet/driving/application/record-alcohol-detector"
+import { AlcoholDetectorRepository } from "@open-base/core/fleet/driving/infrastructure/repositories/alcohol-detector.repository"
 
 /** 記録の識別子と置き場所で絞る。管理の名前では検索しない。 */
 const querySchema = z

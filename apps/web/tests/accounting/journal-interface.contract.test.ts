@@ -2,7 +2,7 @@ import { sourceFiles, sourceText } from "@tests/sources"
 import ts from "typescript"
 import { describe, expect, test } from "vitest"
 
-const root = "packages/core/src/contexts/accounting/journal/interface/"
+const root = "packages/core/src/contexts/ledger/journal/interface/"
 const files = sourceFiles(root + "**/*.ts")
 const parse = (file: string) =>
   ts.createSourceFile(file, sourceText(file), ts.ScriptTarget.Latest, true)

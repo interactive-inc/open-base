@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { AuditCheckpointValue } from "@open-base/core/app/collection/domain/values/audit-checkpoint.value"
+import { AuditCheckpointValue } from "@open-base/core/collection/collection/domain/values/audit-checkpoint.value"
 
 const input = z.strictObject({
   previous: z.string().regex(/^[a-f0-9]{64}$/),

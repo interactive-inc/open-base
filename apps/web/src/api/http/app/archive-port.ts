@@ -1,6 +1,6 @@
 import type { Bindings } from "@/bindings"
-import { AuditCheckpointValue } from "@open-base/core/app/collection/domain/values/audit-checkpoint.value"
-import type { ArchivePort } from "@open-base/core/app/collection/infrastructure/adapters/archive-port"
+import { AuditCheckpointValue } from "@open-base/core/collection/collection/domain/values/audit-checkpoint.value"
+import type { ArchivePort } from "@open-base/core/collection/collection/infrastructure/adapters/archive-port"
 
 /** 監査の保管先の Worker を、版の順に読み書きする接続点にする。 */
 export function archivePort(service: NonNullable<Bindings["APP_AUDIT_ARCHIVE"]>): ArchivePort {

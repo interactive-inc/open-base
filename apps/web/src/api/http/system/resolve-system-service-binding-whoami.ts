@@ -1,5 +1,5 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { ResolveServiceBindingAccount } from "@open-base/core/system/identity/interface/queries/resolve-service-binding-account"
+import { ResolveServiceBindingAccount } from "@open-base/core/access/identity/interface/queries/resolve-service-binding-account"
 
 /** Service Binding RPCの `whoami` が返す値。structured cloneで渡せる値だけを持つ。 */
 type SystemServiceBindingWhoamiResult =

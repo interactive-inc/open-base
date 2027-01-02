@@ -2,7 +2,7 @@
 name: 承認
 slug: approval
 kind: 汎用
-contexts: system/workflow
+contexts: approval/workflow
 status: 目標
 ---
 
@@ -23,9 +23,9 @@ status: 目標
 
 - [[approvals|申請と承認]]（必須）
 
-## 今のコード
+## コード
 
-集約は `system/workflow` に分かれている。
+集約は `approval/workflow` の一つ。
 
 - 直接使う境界: [[boundaries/access|認証と権限]]、[[boundaries/audit|監査]]。
 - 直接使われる境界: 全ての境界から使ってよい。今は17の境界が使う。

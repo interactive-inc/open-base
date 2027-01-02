@@ -5,7 +5,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { SystemAttachmentReadError } from "@/api/http/system/errors"
 import { toAttachmentResponse } from "@/api/http/system/to-attachment-response"
-import { ReadRecruitmentDocument } from "@open-base/core/talent/recruitment/interface/queries/read-recruitment-document"
+import { ReadRecruitmentDocument } from "@open-base/core/recruitment/recruitment/interface/queries/read-recruitment-document"
 
 const params = z.strictObject({
   application: z.uuid().lowercase(),

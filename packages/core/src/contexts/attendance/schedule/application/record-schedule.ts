@@ -2,8 +2,8 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { ScheduleRepository } from "@open-base/core/attendance/schedule/infrastructure/repositories/schedule.repository"
 import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
+import { ApprovedSubmission } from "@open-base/core/approval/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/approval/workflow/domain/values/submission-evidence.value"
 import { ScheduleEntity } from "@open-base/core/attendance/schedule/domain/entities/schedule.entity"
 import { ScheduleChangeValue } from "@open-base/core/attendance/schedule/domain/values/schedule-change.value"
 

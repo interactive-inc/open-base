@@ -1,9 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ReadPersonStatuses } from "@open-base/core/external/person/interface/queries/read-person-statuses"
-import { ReadPersonAffiliations } from "@open-base/core/external/affiliation/interface/queries/read-person-affiliations"
-import { ReadContactEmail } from "@open-base/core/external/contact/interface/queries/read-contact-email"
-import { ReadLeadEmail } from "@open-base/core/marketing/lead/interface/queries/read-lead-email"
-import { CampaignMemberRepository } from "@open-base/core/marketing/campaign/infrastructure/repositories/campaign-member.repository"
+import { ReadPersonStatuses } from "@open-base/core/party/person/interface/queries/read-person-statuses"
+import { ReadPersonAffiliations } from "@open-base/core/party/affiliation/interface/queries/read-person-affiliations"
+import { ReadContactEmail } from "@open-base/core/party/contact/interface/queries/read-contact-email"
+import { ReadLeadEmail } from "@open-base/core/sales/lead/interface/queries/read-lead-email"
+import { CampaignMemberRepository } from "@open-base/core/sales/campaign/infrastructure/repositories/campaign-member.repository"
 
 type Member = Readonly<{
   campaign_id: string

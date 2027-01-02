@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { RevenueScheduleChangeValue } from "@open-base/core/accounting/revenue/domain/values/revenue-schedule-change.value"
+import { RevenueScheduleChangeValue } from "@open-base/core/billing/revenue/domain/values/revenue-schedule-change.value"
 
 const id = z.uuid().lowercase()
 const text = z.string().trim().min(1).max(200)

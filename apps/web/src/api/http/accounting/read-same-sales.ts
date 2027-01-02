@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ReadOrderLineProjects } from "@open-base/core/work/project/interface/queries/read-order-line-projects"
-import { ReadProjectOrderLine } from "@open-base/core/work/project/interface/queries/read-project-order-line"
+import { ReadOrderLineProjects } from "@open-base/core/delivery/project/interface/queries/read-order-line-projects"
+import { ReadProjectOrderLine } from "@open-base/core/delivery/project/interface/queries/read-project-order-line"
 
 type Props = Readonly<{
   basis:

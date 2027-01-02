@@ -9,11 +9,12 @@ import { resolve } from "node:path"
 
 const featureKeys = Object.keys(featureRouteRegistry)
 
-test("機能キーは業務contextの名前と一致する", () => {
+test("機能キーは業務の集約の名前と一致する", () => {
   const root = resolve(import.meta.dirname, "../../../../../../packages/core/src/contexts")
+  const foundation = new Set(["access", "approval", "attachment", "audit", "company", "messaging"])
   const contexts = new Set(
     readdirSync(root, { withFileTypes: true })
-      .filter((area) => area.isDirectory() && area.name !== "system" && area.name !== "company")
+      .filter((area) => area.isDirectory() && !foundation.has(area.name))
       .flatMap((area) => readdirSync(resolve(root, area.name))),
   )
   expect(featureKeys.filter((key) => !contexts.has(key))).toEqual([])

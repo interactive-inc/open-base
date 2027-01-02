@@ -1,6 +1,6 @@
 import type { DBAdapter } from "better-auth"
 import { ensureAuthUser } from "./ensure-auth-user.ts"
-import type { FindPasswordSignInAccount } from "@open-base/core/system/identity/interface/queries/find-password-sign-in-account"
+import type { FindPasswordSignInAccount } from "@open-base/core/access/identity/interface/queries/find-password-sign-in-account"
 
 /** Systemの現在の資格情報を認証基盤へ同期し、失効した資格情報を削除する。 */
 export async function syncPasswordCredential(

@@ -8,7 +8,7 @@ import { grantPermissions } from "@tests/grant-permissions"
 import { prepareReview } from "@tests/prepare-review"
 import { insertPendingAttachments } from "@tests/system/insert-pending-attachments.test-support"
 import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
-import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
+import { JournalDrafts } from "@open-base/core/ledger/journal/interface/operations/journal-drafts"
 
 const root = "accounting/journals"
 const procedure = "journal_review@1"

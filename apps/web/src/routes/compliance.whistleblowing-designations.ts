@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { WhistleblowingEmployeeAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-employee.adapter"
+import { WhistleblowingEmployeeAdapter } from "@open-base/core/whistleblowing/whistleblowing/infrastructure/adapters/whistleblowing-employee.adapter"
 import { whistleblowingDesignationInputSchema } from "@/api/http/compliance/whistleblowing-designation-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { readRequestSubmission } from "@/api/http/read-request-submission"
@@ -10,8 +10,8 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireWhistleblowingManager } from "@/api/http/compliance/require-whistleblowing-manager"
-import { RecordWhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/application/record-whistleblowing-designation"
-import { WhistleblowingDesignationRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-designation.repository"
+import { RecordWhistleblowingDesignation } from "@open-base/core/whistleblowing/whistleblowing/application/record-whistleblowing-designation"
+import { WhistleblowingDesignationRepository } from "@open-base/core/whistleblowing/whistleblowing/infrastructure/repositories/whistleblowing-designation.repository"
 
 const querySchema = z
   .strictObject({

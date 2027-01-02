@@ -86,6 +86,10 @@ export function readMembership(documents: readonly Source[], registered: readonl
         errors.push(`${boundary}: ${context} という集約はありません`)
       }
 
+      if (!context.startsWith(boundary + "/")) {
+        errors.push(`${context} は、境界 ${boundary} のフォルダにありません`)
+      }
+
       membership.set(context, boundary)
     }
   }

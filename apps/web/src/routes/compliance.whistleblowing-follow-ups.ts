@@ -6,10 +6,10 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { anonymousReporter } from "@/api/http/compliance/anonymous-reporter"
-import { FollowUpWhistleblowingReport } from "@open-base/core/compliance/whistleblowing/application/follow-up-whistleblowing-report"
-import { WhistleblowingReportRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
-import { WhistleblowingReporterMessageRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-reporter-message.repository"
-import { WhistleblowingFollowUpLimitAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-follow-up-limit.adapter"
+import { FollowUpWhistleblowingReport } from "@open-base/core/whistleblowing/whistleblowing/application/follow-up-whistleblowing-report"
+import { WhistleblowingReportRepository } from "@open-base/core/whistleblowing/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
+import { WhistleblowingReporterMessageRepository } from "@open-base/core/whistleblowing/whistleblowing/infrastructure/repositories/whistleblowing-reporter-message.repository"
+import { WhistleblowingFollowUpLimitAdapter } from "@open-base/core/whistleblowing/whistleblowing/infrastructure/adapters/whistleblowing-follow-up-limit.adapter"
 
 // @authorization public - 確認の番号のハッシュで通報を探して状態と通報者への通知だけを返し、情報を足し、誤った番号は時刻だけを数えて上限で断り、送った人を残さない
 export const POST = factory.createHandlers(

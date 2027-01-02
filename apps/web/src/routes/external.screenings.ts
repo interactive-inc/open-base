@@ -1,4 +1,4 @@
-import { IsPartyCleared } from "@open-base/core/external/screening/interface/queries/is-party-cleared"
+import { IsPartyCleared } from "@open-base/core/party/screening/interface/queries/is-party-cleared"
 import { screeningInputSchema } from "@/api/http/external/screening-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
@@ -9,10 +9,10 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
-import { RecordScreening } from "@open-base/core/external/screening/application/record-screening"
-import { ScreeningRepository } from "@open-base/core/external/screening/infrastructure/repositories/screening.repository"
+import { IsKnownOrganization } from "@open-base/core/party/organization/interface/queries/read-known-organization"
+import { IsKnownPerson } from "@open-base/core/party/person/interface/queries/read-known-person"
+import { RecordScreening } from "@open-base/core/party/screening/application/record-screening"
+import { ScreeningRepository } from "@open-base/core/party/screening/infrastructure/repositories/screening.repository"
 
 const uuid = z.uuid().lowercase().optional()
 const querySchema = z

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, expect, test } from "vitest"
@@ -74,6 +74,22 @@ test("別名、srcへの参照、未宣言の依存、解決できない自己�
     "dist/contexts/system/b/use.d.ts: 依存に宣言していない参照です: hono",
     "dist/contexts/system/b/use.d.ts: 自己参照の解決先が配布物にありません: @example/core/system/a/missing",
     "dist/contexts/system/b/use.d.ts: exports に無い自己参照です: @example/core/company/a/value",
+  ])
+})
+
+test("前の経路は長い鍵を優先して解決し、先の無い exports を検出する", () => {
+  const directory = packedPackage({
+    "dist/contexts/access/c/value.js": "export const value = 1\n",
+    "dist/contexts/access/c/use.js": 'export { value } from "@example/core/system/c/value"\n',
+  })
+  const file = join(directory, "package.json")
+  const pkg = JSON.parse(readFileSync(file, "utf8"))
+  pkg.exports["./system/c/*"] = "./dist/contexts/access/c/*.js"
+  pkg.exports["./system/d/*"] = "./dist/contexts/access/d/*.js"
+  writeFileSync(file, JSON.stringify(pkg))
+
+  expect(inspectCorePackage(directory)).toEqual([
+    "package.json: exports ./system/d/* の先が配布物にありません: ./dist/contexts/access/d/*.js",
   ])
 })
 

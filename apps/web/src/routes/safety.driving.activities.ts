@@ -7,11 +7,11 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { IsVehicleRegistered } from "@open-base/core/asset/vehicle/interface/queries/is-vehicle-registered"
+import { IsVehicleRegistered } from "@open-base/core/fleet/vehicle/interface/queries/is-vehicle-registered"
 import { drivingActivityInputSchema } from "@/api/http/safety/driving-activity-input"
-import { RecordDrivingActivity } from "@open-base/core/safety/driving/application/record-driving-activity"
-import { IsDrivingManager } from "@open-base/core/safety/driving/interface/queries/is-driving-manager"
-import { DrivingActivityRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-activity.repository"
+import { RecordDrivingActivity } from "@open-base/core/fleet/driving/application/record-driving-activity"
+import { IsDrivingManager } from "@open-base/core/fleet/driving/interface/queries/is-driving-manager"
+import { DrivingActivityRepository } from "@open-base/core/fleet/driving/infrastructure/repositories/driving-activity.repository"
 
 const querySchema = z
   .strictObject({

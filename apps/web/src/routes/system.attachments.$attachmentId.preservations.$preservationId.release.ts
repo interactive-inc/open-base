@@ -1,6 +1,6 @@
-import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
+import { AttachmentPreservationRepository } from "@open-base/core/attachment/attachment/infrastructure/repositories/attachment-preservation.repository"
 import { SystemAttachmentPreservationHttpError } from "@/api/http/system/errors"
-import { ReleaseAttachmentPreservation } from "@open-base/core/system/attachment/application/release-attachment-preservation"
+import { ReleaseAttachmentPreservation } from "@open-base/core/attachment/attachment/application/release-attachment-preservation"
 import { requireAttachmentPreservationAccess } from "@/api/http/system/require-attachment-preservation-access"
 import { toAttachmentPreservationHttpFailure } from "@/api/http/system/to-attachment-preservation-http-failure"
 import { attachmentPreservationSchema } from "@/api/http/system/attachment-preservation.schema"

@@ -8,8 +8,8 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { recruitmentErasureInputSchema } from "@/api/http/talent/recruitment-erasure-input"
-import { EraseCandidate } from "@open-base/core/talent/recruitment/application/erase-candidate"
-import { CandidateErasureRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/candidate-erasure.repository"
+import { EraseCandidate } from "@open-base/core/recruitment/recruitment/application/erase-candidate"
+import { CandidateErasureRepository } from "@open-base/core/recruitment/recruitment/infrastructure/repositories/candidate-erasure.repository"
 
 // @authorization permission - 在籍と消去の権限を検査し、選考を終えた候補者の識別子と期限だけを、閲覧を監査に記録してから返す
 export const GET = factory.createHandlers(

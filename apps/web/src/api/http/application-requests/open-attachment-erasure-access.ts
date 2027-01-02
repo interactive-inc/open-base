@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { type ApplicationError, ForbiddenError, UnexpectedError } from "@open-base/core/lib/errors"
-import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/permissions"
+import { AuthorizeSystemRead } from "@open-base/core/access/authorization/interface/queries/authorize-system-read"
+import { SystemFeaturePermission } from "@open-base/core/access/authorization/permissions"
 import { withSystemAccess } from "@/api/http/system/with-system-access"
 import type { Variables } from "@/bindings"
 

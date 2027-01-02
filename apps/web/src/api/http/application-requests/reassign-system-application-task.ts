@@ -1,5 +1,5 @@
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
+import { RequireActiveAccount } from "@open-base/core/access/identity/interface/queries/require-active-account"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
@@ -14,13 +14,13 @@ import {
   UnexpectedError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
-import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import { PrepareWorkflowReassignment } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-reassignment"
-import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
-import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
-import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
+import type { ResolvedDecisionTask } from "@open-base/core/approval/workflow/domain/values/resolved-decision-task.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/approval/workflow/domain/values/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/approval/workflow/domain/values/proposal-digest.value"
+import { PrepareWorkflowReassignment } from "@open-base/core/approval/workflow/interface/operations/prepare-workflow-reassignment"
+import { SaveWorkflowCase } from "@open-base/core/approval/workflow/interface/operations/save-workflow-case"
+import { FindWorkflowCase } from "@open-base/core/approval/workflow/interface/queries/find-workflow-case"
+import { InvalidSystemWorkflowError } from "@open-base/core/approval/workflow/domain/errors"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { parseSystemProcedurePolicy } from "@/api/http/application-templates/parse-system-procedure-policy"
 

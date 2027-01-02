@@ -1,4 +1,4 @@
-import type { ReviewCycleEntity } from "@open-base/core/talent/review/domain/entities/review-cycle.entity"
+import type { ReviewCycleEntity } from "@open-base/core/review/review/domain/entities/review-cycle.entity"
 
 /** 評価期間をAPIの応答の形にする。 */
 export function reviewCycleResponse(cycle: ReviewCycleEntity) {

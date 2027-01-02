@@ -10,11 +10,11 @@ import { ResolveCompanyProcedureTaskSnapshotAdapter } from "@open-base/core/comp
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 import type { CompanyEmployeeDirectoryEntry } from "@open-base/core/company/workforce/domain/values/employee-directory-entry.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import { SystemAccountDirectory } from "@open-base/core/access/identity/interface/queries/system-account-directory"
+import { CanonicalSystemJsonValue } from "@open-base/core/approval/workflow/domain/values/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/approval/workflow/domain/values/proposal-digest.value"
+import type { ResolvedDecisionTask } from "@open-base/core/approval/workflow/domain/values/resolved-decision-task.value"
 
 type Props = Readonly<{
   policy: CompanyProcedureDecisionValue

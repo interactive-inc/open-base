@@ -5,7 +5,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { IsPriceListReferencedByQuotations } from "@open-base/core/commerce/quotation/interface/queries/is-price-list-referenced-by-quotations"
+import { IsPriceListReferencedByQuotations } from "@open-base/core/sales/quotation/interface/queries/is-price-list-referenced-by-quotations"
 import { DeletePriceList } from "@open-base/core/catalog/offering/application/delete-price-list"
 import { PriceListRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/price-list.repository"
 

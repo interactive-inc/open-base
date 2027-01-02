@@ -1,7 +1,7 @@
 import type { ApplicationError } from "@open-base/core/lib/errors"
 import { z } from "zod"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
-import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
+import type { SubmissionEvidence } from "@open-base/core/approval/workflow/domain/values/submission-evidence.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { EraseExpiredHealthRecords } from "@open-base/core/safety/health/application/erase-expired-health-records"
 import { HealthErasureRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-erasure.repository"

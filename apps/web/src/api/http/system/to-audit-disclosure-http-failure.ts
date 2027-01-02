@@ -1,5 +1,5 @@
-import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
-import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
+import { AuthorizationRecheckFailureValue } from "@open-base/core/access/authorization/domain/values/authorization-recheck-failure.value"
+import { SystemAuditDisclosureError } from "@open-base/core/audit/audit/domain/errors"
 import type { SystemHTTPExceptionProps } from "@/api/http/system/errors"
 
 /** 開示設定の検証・版競合・資格失効をHTTPの失敗へ変換する。 */

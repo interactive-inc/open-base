@@ -2,7 +2,7 @@
 name: 採用
 slug: recruitment
 kind: 支援
-contexts: talent/recruitment
+contexts: recruitment/recruitment
 status: 目標
 ---
 
@@ -23,9 +23,9 @@ status: 目標
 
 - [[features/talent/recruitment|採用]]（必須）
 
-## 今のコード
+## コード
 
-集約は `talent/recruitment` に分かれている。
+集約は `recruitment/recruitment` の一つ。
 
 - 直接使う境界: [[boundaries/approval|承認]]、[[boundaries/attachment|添付]]。
 - 直接使われる境界: 無い。

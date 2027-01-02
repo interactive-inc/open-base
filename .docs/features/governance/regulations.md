@@ -9,7 +9,7 @@ aliases:
   - 労使協定
   - 規程の周知
 layer: business
-context: governance/regulation
+context: regulation/regulation
 status: 実装済
 decision: 要相談
 risk: 中
@@ -110,7 +110,7 @@ APIは `/api/governance/regulations`（版の一覧と保存）、`/api/governan
 
 ## 対象外
 
-- [[attendance-schedules|勤務予定と残業申請]]が上限の値を読むこと。公開操作 `governance/regulation/interface/queries/read-effective-regulations` はあるが、残業申請は上限を判定しないため、まだ呼んでいない。どの上限のキーを読み、使った版をどこに残すかを決めてから結ぶ。理由は[[scope/overtime-warning|残業の上限を超えそうな人の警告]]。
+- [[attendance-schedules|勤務予定と残業申請]]が上限の値を読むこと。公開操作 `regulation/regulation/interface/queries/read-effective-regulations` はあるが、残業申請は上限を判定しないため、まだ呼んでいない。どの上限のキーを読み、使った版をどこに残すかを決めてから結ぶ。理由は[[scope/overtime-warning|残業の上限を超えそうな人の警告]]。
 - [[announcements|社内告知]]を使った周知。告知の版を規程の版に添える公開操作が無く、告知の確認と規程の確認を結び付ける規則も無いため、周知の記録はこの機能が持つ。理由は[[scope/other-feature|ほかの機能が持つもの]]。
 - 改定前の版との本文の差分の自動の計算。改定の要点と理由を版に持ち、前の版の本文は残るので、版を並べて読める。理由は[[scope/unproven-need|使う場面がまだ示されていないもの]]。
 - 更新の担当者に決まった日に自動で知らせること。知らせる操作は、期間の中で利用者かAIが行う。理由は[[scope/scheduled-start|決まった時刻に動く処理]]。

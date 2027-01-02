@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { PeriodChangeValue } from "@open-base/core/accounting/journal/domain/values/period-change.value"
+import { PeriodChangeValue } from "@open-base/core/ledger/journal/domain/values/period-change.value"
 
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 

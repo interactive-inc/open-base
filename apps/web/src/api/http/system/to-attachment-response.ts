@@ -1,10 +1,10 @@
 import { writeOwnedBytes } from "@open-base/core/lib/write-owned-bytes"
 import type { Context } from "hono"
 import type { SystemHonoEnv } from "@/api/http/system/system-hono-env"
-import type { AttachmentEntity } from "@open-base/core/system/attachment/domain/entities/attachment.entity"
-import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachment-bytes.value"
-import type { AttachmentRangeValue } from "@open-base/core/system/attachment/domain/values/attachment-range.value"
+import type { AttachmentEntity } from "@open-base/core/attachment/attachment/domain/entities/attachment.entity"
+import { SystemAttachmentError } from "@open-base/core/attachment/attachment/domain/errors"
+import type { AttachmentBytes } from "@open-base/core/attachment/attachment/domain/values/attachment-bytes.value"
+import type { AttachmentRangeValue } from "@open-base/core/attachment/attachment/domain/values/attachment-range.value"
 
 /**
  * 添付の本体を流して返す応答。HTMLやSVGも預かるので、どの種類も開いた画面の中で動かさず、ファイルとして保存させる。

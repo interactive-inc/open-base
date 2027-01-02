@@ -6,8 +6,8 @@ import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { IsReferencedByFiles } from "@open-base/core/knowledge/file/interface/queries/is-referenced-by-files"
-import { DeleteScreening } from "@open-base/core/external/screening/application/delete-screening"
-import { ScreeningRepository } from "@open-base/core/external/screening/infrastructure/repositories/screening.repository"
+import { DeleteScreening } from "@open-base/core/party/screening/application/delete-screening"
+import { ScreeningRepository } from "@open-base/core/party/screening/infrastructure/repositories/screening.repository"
 
 const params = z.strictObject({ screening: z.uuid().lowercase() })
 const query = z.strictObject({

@@ -8,8 +8,8 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { RecordPrivacyNotice } from "@open-base/core/compliance/privacy/application/record-privacy-notice"
-import { PrivacyNoticeRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-notice.repository"
+import { RecordPrivacyNotice } from "@open-base/core/privacy/privacy/application/record-privacy-notice"
+import { PrivacyNoticeRepository } from "@open-base/core/privacy/privacy/infrastructure/repositories/privacy-notice.repository"
 
 // @authorization permission - 在籍と個人情報の請求の参照権限を検査し、公表事項の版を記録した人と時刻とともに返す
 export const GET = factory.createHandlers(

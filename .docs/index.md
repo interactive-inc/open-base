@@ -41,7 +41,7 @@
 ## 原則
 
 - 主な利用の入口はMCPとし、認可と不変条件はAPI側で強制する。
-- 承認はSystem、会社上の資格はCompany、業務の事実は各業務contextが持つ。依存は業務context、Company、Systemの一方向。
+- 承認はSystem、会社上の資格はCompany、業務の事実は各業務の境界が持つ。依存は業務、Company、Systemの一方向。
 - 未定義、候補ゼロ、評価できない操作は拒否する。
 - 法令に関わる機能は記録の真正性と保存を持ち、法定の判定と申告は導入先に任せる。[[decisions/001-record-not-judge|判断の記録]]
 - 機能と操作の[[features/system/risk-levels|危険度]]に応じて、監査、承認、再認証の統制をかける。
@@ -81,7 +81,7 @@
 今のコードを直す。
 
 - [[architecture|設計]]。責務の層、依存の方向、コードで検査する境界。
-- [[contexts|今のコードの分け方]]。18の分類と85のcontext、受入のシナリオ。
+- [[contexts|コードの分け方]]。38の境界の中の86の集約、受入のシナリオ。
 - [[api-schema|API Schema]]。認証、エンドポイントの構造、エラー。
 - [[references/laws/index|法令と保守]]。機能が従う法令と、改正と切り替えの予定。
 
@@ -91,4 +91,4 @@
 - [[operational-acceptance|業務の受入条件]]、[[business-year|小さな会社の一年]]、[[recovery|隔離環境での復旧検証]]。
 - [実装と検品の記録](implementation-review.md)、[法令対応と完成条件の調査](readiness-review.md)、[勤怠の記録と法令の照合](attendance-compliance.md)、[機能ごとの残作業と受入例](feature-readiness.md)。調べた版に限る記録。
 
-目標を書くのは、境界の地図、計画、提案の判断だけ。ほかの文書は今のコードを書く。
+目標を書くのは、計画と提案の判断だけ。ほかの文書は今のコードを書く。

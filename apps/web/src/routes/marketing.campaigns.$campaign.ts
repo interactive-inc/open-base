@@ -5,11 +5,11 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { IsReferencedByActivities } from "@open-base/core/commerce/activity/interface/queries/is-referenced-by-activities"
-import { IsReferencedByOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/is-referenced-by-opportunities"
+import { IsReferencedByActivities } from "@open-base/core/sales/activity/interface/queries/is-referenced-by-activities"
+import { IsReferencedByOpportunities } from "@open-base/core/sales/opportunity/interface/queries/is-referenced-by-opportunities"
 import { IsReferencedByFiles } from "@open-base/core/knowledge/file/interface/queries/is-referenced-by-files"
-import { DeleteCampaign } from "@open-base/core/marketing/campaign/application/delete-campaign"
-import { CampaignRepository } from "@open-base/core/marketing/campaign/infrastructure/repositories/campaign.repository"
+import { DeleteCampaign } from "@open-base/core/sales/campaign/application/delete-campaign"
+import { CampaignRepository } from "@open-base/core/sales/campaign/infrastructure/repositories/campaign.repository"
 
 const params = z.strictObject({ campaign: z.uuid().lowercase() })
 const query = z.strictObject({

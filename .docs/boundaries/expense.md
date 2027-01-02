@@ -2,7 +2,7 @@
 name: 経費
 slug: expense
 kind: 支援
-contexts: accounting/expense
+contexts: expense/expense
 status: 目標
 ---
 
@@ -23,9 +23,9 @@ status: 目標
 
 - [[expenses|経費精算]]（必須）
 
-## 今のコード
+## コード
 
-集約は `accounting/expense` に分かれている。
+集約は `expense/expense` の一つ。
 
 - 直接使う境界: [[boundaries/ledger|帳簿]]、[[boundaries/tax|消費税]]、[[boundaries/approval|承認]]、[[boundaries/attachment|添付]]。
 - 直接使われる境界: [[boundaries/profitability|採算]]。

@@ -31,7 +31,7 @@ import { featureSlugs } from "@/api/http/risk/feature-slugs"
 import type { OperationRiskEntry } from "@/api/http/risk/operation-risk-entry"
 import { operationRiskCatalog } from "@/api/http/risk/operation-risk.catalog"
 import { routeOperations } from "@/api/route-operations"
-import { RiskLevelValue } from "@open-base/core/system/authorization/domain/values/risk-level.value"
+import { RiskLevelValue } from "@open-base/core/access/authorization/domain/values/risk-level.value"
 
 const ROOT = resolve(import.meta.dirname, "../..")
 const ROUTES = resolve(ROOT, "apps/web/src/routes")

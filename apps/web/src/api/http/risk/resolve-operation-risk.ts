@@ -1,5 +1,5 @@
-import { OperationRiskValue } from "@open-base/core/system/authorization/domain/values/operation-risk.value"
-import { RiskLevelValue } from "@open-base/core/system/authorization/domain/values/risk-level.value"
+import { OperationRiskValue } from "@open-base/core/access/authorization/domain/values/operation-risk.value"
+import { RiskLevelValue } from "@open-base/core/access/authorization/domain/values/risk-level.value"
 import type { OperationRiskEntry } from "@/api/http/risk/operation-risk-entry"
 
 const UNREADABLE = Symbol("unreadable")

@@ -1,4 +1,4 @@
-import { SignatureChangeValue } from "@open-base/core/commerce/signature/domain/values/signature-change.value"
+import { SignatureChangeValue } from "@open-base/core/contract/signature/domain/values/signature-change.value"
 import { z } from "zod"
 
 const text = z.string().trim().min(1).max(200)

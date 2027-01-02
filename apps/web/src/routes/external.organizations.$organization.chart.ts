@@ -6,9 +6,9 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { CheckDepartmentTreeService } from "@open-base/core/external/organization/domain/services/check-department-tree.service"
-import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
-import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
+import { CheckDepartmentTreeService } from "@open-base/core/party/organization/domain/services/check-department-tree.service"
+import { OrganizationRepository } from "@open-base/core/party/organization/infrastructure/repositories/organization.repository"
+import { OrganizationDepartmentRepository } from "@open-base/core/party/organization/infrastructure/repositories/organization-department.repository"
 
 const checkDepartmentTreeService = new CheckDepartmentTreeService()
 

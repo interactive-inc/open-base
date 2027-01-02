@@ -1,8 +1,8 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { HealthRecordValue } from "@open-base/core/safety/health/domain/values/health-record.value"
 import { HealthDesignationValue } from "@open-base/core/safety/health/domain/values/health-designation.value"
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
-import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SystemProposalView } from "@open-base/core/approval/workflow/domain/values/system-proposal-view.value"
+import { ApprovedSubmission } from "@open-base/core/approval/workflow/domain/values/approved-submission.value"
 import { HealthDesignationEntity } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
 import { HealthRecordEntity } from "@open-base/core/safety/health/domain/entities/health-record.entity"
 

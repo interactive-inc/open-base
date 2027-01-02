@@ -1,5 +1,5 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { NotificationEmailRepository } from "@open-base/core/system/notification/infrastructure/repositories/notification-email.repository"
+import { NotificationEmailRepository } from "@open-base/core/messaging/notification/infrastructure/repositories/notification-email.repository"
 import type { Bindings } from "@/bindings"
 import { z } from "zod"
 

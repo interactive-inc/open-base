@@ -1,4 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { AuditEventFiltersValue } from "@open-base/core/company/audit/domain/values/audit-event-filters.value"
 import { parseExactSecond } from "@/api/http/audit/parse-exact-second"
 import { ValidationError } from "@open-base/core/lib/errors"

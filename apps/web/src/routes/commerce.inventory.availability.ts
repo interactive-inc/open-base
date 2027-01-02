@@ -3,7 +3,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { ReadInventoryAvailability } from "@open-base/core/commerce/inventory/interface/queries/read-inventory-availability"
+import { ReadInventoryAvailability } from "@open-base/core/inventory/inventory/interface/queries/read-inventory-availability"
 
 const querySchema = z.strictObject({
   item_id: z.uuid().lowercase().optional(),

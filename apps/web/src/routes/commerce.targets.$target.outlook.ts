@@ -6,7 +6,7 @@ import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { resolveTargetOutlookReader } from "@/api/http/commerce/resolve-target-outlook-reader"
-import { ReadTargetOutlook } from "@open-base/core/commerce/target/interface/queries/read-target-outlook"
+import { ReadTargetOutlook } from "@open-base/core/sales/target/interface/queries/read-target-outlook"
 
 const params = z.strictObject({ target: z.uuid().lowercase() })
 

@@ -4,8 +4,8 @@ import type { HonoEnv } from "@/bindings"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
-import { ReadExpenseEvidence } from "@open-base/core/accounting/expense/interface/queries/read-expense-evidence"
-import { ReadPaymentRequestEvidence } from "@open-base/core/accounting/payment-request/interface/queries/read-payment-request-evidence"
+import { ReadExpenseEvidence } from "@open-base/core/expense/expense/interface/queries/read-expense-evidence"
+import { ReadPaymentRequestEvidence } from "@open-base/core/procurement/payment-request/interface/queries/read-payment-request-evidence"
 import { toHttpException } from "@/lib/to-http-exception"
 
 const revision = z.number().int().positive()

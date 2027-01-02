@@ -1,12 +1,12 @@
-import { EmailValue } from "@open-base/core/system/identity/domain/values/email.value"
+import { EmailValue } from "@open-base/core/access/identity/domain/values/email.value"
 import { hasUniqueKeys } from "@open-base/core/lib/utils"
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import { IamRoleIdValue } from "@open-base/core/access/authorization/domain/values/iam-role-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
+import { IdentitySubjectValue } from "@open-base/core/access/identity/domain/values/identity-subject.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/approval/workflow/domain/values/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/approval/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
 
 const schema = z

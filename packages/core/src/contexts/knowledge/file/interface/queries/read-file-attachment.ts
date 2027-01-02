@@ -2,7 +2,7 @@ import { FileAccessAdapter } from "@open-base/core/knowledge/file/infrastructure
 import { fileRevisions as files } from "@open-base/core/database/schema/knowledge/file"
 import type { HiddenProjectIds } from "@open-base/core/knowledge/file/domain/values/hidden-project-ids.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ReadLinkedAttachment } from "@open-base/core/system/attachment/interface/queries/read-linked-attachment"
+import { ReadLinkedAttachment } from "@open-base/core/attachment/attachment/interface/queries/read-linked-attachment"
 import { z } from "zod"
 
 /** 版のうち、本体を開くのに使う項目。 */

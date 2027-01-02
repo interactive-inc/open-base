@@ -1,11 +1,11 @@
 import { CompanyGovernanceDecisionPlanValue } from "@open-base/core/company/procedure/domain/values/company-governance-decision-plan.value"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { CompanyGovernanceAuthorityResolution } from "@open-base/core/company/organization/domain/values/company-governance-authority-resolution.value"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
-import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
+import type { ResolvedDecisionTask } from "@open-base/core/approval/workflow/domain/values/resolved-decision-task.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/approval/workflow/domain/values/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/approval/workflow/domain/values/proposal-digest.value"
 
 type Command = Readonly<{
   resolution: CompanyGovernanceAuthorityResolution

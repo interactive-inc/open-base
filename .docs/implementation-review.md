@@ -10,7 +10,7 @@
 
 - `vp run check` は成功。型、配布物、553操作の認可と危険度、所有者の依存、未使用コード、整形を検査した。静的検査はエラーなし。警告は変更前の136件から134件になった。
 - `vp run test` は成功。単体2,689件、ローカルD1の統合2,471件、CLI 73件の計5,233件が通過した。別に、基盤の初期化、本人確認、再認証、機械主体、作業承認、通知と監査の受入試験も通過した。
-- [支払依頼と口座の試験](../packages/core/src/contexts/accounting/payment-request/infrastructure/repositories/payment-request.repository.d1.test.ts)では、取引先が無い口座と、保存前に古くなった口座で失敗した。取引先と有効な口座の版を先にそろえ、依頼の保存後に口座を訂正する手順で、古い承認の拒否、訂正前の番号の閲覧範囲と閲覧の監査を確認した。
+- [支払依頼と口座の試験](../packages/core/src/contexts/procurement/payment-request/infrastructure/repositories/payment-request.repository.d1.test.ts)では、取引先が無い口座と、保存前に古くなった口座で失敗した。取引先と有効な口座の版を先にそろえ、依頼の保存後に口座を訂正する手順で、古い承認の拒否、訂正前の番号の閲覧範囲と閲覧の監査を確認した。
 
 ## 導入時に残る確認
 
@@ -68,7 +68,7 @@
 - [x] [F806 固定資産と償却](features/accounting/fixed-assets.md)。旧年度の根拠を確認できない場合と賦課期日当日の除却を識別。未確認の算定を確認済みにしない。旧制度に対する算定の妥当性は未検証。 [試験](../apps/web/src/routes/accounting.fixed-assets.d1.test.ts)
 - [x] [F902 株主名簿](features/governance/shareholder-register.md)。発行済み総数だけが更新されたときに差を検出し、異動を再送しても二重に加算しない。 [試験](../apps/web/src/routes/governance.shareholders.d1.test.ts)
 - [x] [F001 認証とアカウント](features/system/identity.md)。停止前に得たブラウザーと端末の資格を使っても、停止後の要求は拒否される。 [試験](../apps/web/src/worker/gateway.d1.test.ts)
-- [x] [F002 ロールと権限](features/system/roles-and-permissions.md)。委任取消と権限変更を競合させ、取消が先なら保存を戻し、再送でも権限を追加しない。 [試験](../packages/core/src/contexts/system/authorization/interface/queries/authorize-delegated-role-change.d1.test.ts)
+- [x] [F002 ロールと権限](features/system/roles-and-permissions.md)。委任取消と権限変更を競合させ、取消が先なら保存を戻し、再送でも権限を追加しない。 [試験](../packages/core/src/contexts/access/authorization/interface/queries/authorize-delegated-role-change.d1.test.ts)
 - [x] [F003 AIの代理実行と例外権限](features/system/ai-authority.md)。自律実行を許す範囲の空一覧、資格の取り違え、有効中と期限直後を検査。保管や再試行の間に切れた委任も拒否する。 [試験](../apps/web/src/api/http/risk/control-operation.d1.test.ts)
 - [x] [F005 監査と証跡](features/system/audit.md)。別の空の保存先に戻し、件数の変わらない改変、失効の巻き戻しと添付の復活を検出した。 [試験](../scripts/web/verify-restoration.test.ts)
 - [x] [F006 通知と外部連携](features/system/notifications-and-integrations.md)。月の超過時間の境界を検査。通知先本人の確認、未達と代替の連絡、産業医への提供、取消を分けて記録する。 [試験1](../apps/web/src/routes/attendance.shifts.notices.d1.test.ts)、[試験2](../packages/core/src/contexts/attendance/shift/domain/values/shift-month.value.test.ts)

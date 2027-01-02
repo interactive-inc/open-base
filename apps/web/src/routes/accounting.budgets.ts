@@ -9,11 +9,11 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
-import { ReadJournalAccounts } from "@open-base/core/accounting/journal/interface/queries/read-journal-accounts"
+import { ReadJournalAccounts } from "@open-base/core/ledger/journal/interface/queries/read-journal-accounts"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { budgetInputSchema } from "@/api/http/accounting/budget-input"
-import { RecordBudget } from "@open-base/core/accounting/budget/application/record-budget"
-import { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
+import { RecordBudget } from "@open-base/core/ledger/budget/application/record-budget"
+import { BudgetRepository } from "@open-base/core/ledger/budget/infrastructure/repositories/budget.repository"
 
 const querySchema = catalogQuerySchema.safeExtend({
   status: z.enum(["draft", "confirmed", "cancelled"]).optional(),

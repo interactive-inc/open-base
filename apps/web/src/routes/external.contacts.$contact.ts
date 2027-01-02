@@ -5,11 +5,11 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { IsContactReferenced } from "@open-base/core/accounting/invoice/interface/queries/is-contact-referenced"
-import { IsContactReferencedBySignatures } from "@open-base/core/commerce/signature/interface/queries/is-contact-referenced-by-signatures"
+import { IsContactReferenced } from "@open-base/core/billing/invoice/interface/queries/is-contact-referenced"
+import { IsContactReferencedBySignatures } from "@open-base/core/contract/signature/interface/queries/is-contact-referenced-by-signatures"
 import { IsExternalReferencedByInquiries } from "@open-base/core/support/inquiry/interface/queries/is-external-referenced-by-inquiries"
-import { DeleteContact } from "@open-base/core/external/contact/application/delete-contact"
-import { ContactRepository } from "@open-base/core/external/contact/infrastructure/repositories/contact.repository"
+import { DeleteContact } from "@open-base/core/party/contact/application/delete-contact"
+import { ContactRepository } from "@open-base/core/party/contact/infrastructure/repositories/contact.repository"
 
 const params = z.strictObject({ contact: z.uuid().lowercase() })
 const query = z.strictObject({

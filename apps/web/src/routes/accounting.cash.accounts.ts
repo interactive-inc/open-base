@@ -8,8 +8,8 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { cashAccountInputSchema } from "@/api/http/accounting/cash-account-input"
-import { RecordCashAccount } from "@open-base/core/accounting/cash/application/record-cash-account"
-import { CashAccountRepository } from "@open-base/core/accounting/cash/infrastructure/repositories/cash-account.repository"
+import { RecordCashAccount } from "@open-base/core/cash/cash/application/record-cash-account"
+import { CashAccountRepository } from "@open-base/core/cash/cash/infrastructure/repositories/cash-account.repository"
 
 const querySchema = catalogQuerySchema.safeExtend({
   status: z.enum(["active", "closed"]).optional(),

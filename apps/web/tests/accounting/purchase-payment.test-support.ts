@@ -6,7 +6,7 @@ import { prepareReview } from "@tests/prepare-review"
 import {
   notice,
   requested,
-} from "@open-base/core/commerce/purchase/test/purchase-command.test-support"
+} from "@open-base/core/procurement/purchase/test/purchase-command.test-support"
 
 const purchasePath = "commerce/purchases"
 const paymentPath = "accounting/payment-requests"

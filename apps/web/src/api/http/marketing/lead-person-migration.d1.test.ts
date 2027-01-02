@@ -6,10 +6,10 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { ConvertLead } from "@open-base/core/marketing/lead/application/convert-lead"
-import { RecordLead } from "@open-base/core/marketing/lead/application/record-lead"
-import { LeadRepository } from "@open-base/core/marketing/lead/infrastructure/repositories/lead.repository"
-import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
+import { ConvertLead } from "@open-base/core/sales/lead/application/convert-lead"
+import { RecordLead } from "@open-base/core/sales/lead/application/record-lead"
+import { LeadRepository } from "@open-base/core/sales/lead/infrastructure/repositories/lead.repository"
+import { leadOf } from "@open-base/core/sales/lead/test/lead.test-support"
 
 const names = readdirSync(CORE_MIGRATIONS_DIRECTORY)
   .filter((name) => name.endsWith(".sql"))

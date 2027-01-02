@@ -4,7 +4,7 @@ import type { PersonnelActionRequestRecord } from "@open-base/core/company/perso
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import { UnexpectedError } from "@open-base/core/lib/errors"
-import { ReadSystemWorkflowReferences } from "@open-base/core/system/workflow/interface/queries/read-system-workflow-references"
+import { ReadSystemWorkflowReferences } from "@open-base/core/approval/workflow/interface/queries/read-system-workflow-references"
 import { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 
 type Props = Readonly<{

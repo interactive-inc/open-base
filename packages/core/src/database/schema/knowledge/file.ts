@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
 import { index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
+import { systemAccounts } from "@open-base/core/database/schema/access/identity/system-account"
 import { catalogHeadTable } from "@open-base/core/lib/d1/catalog-head-table"
 
 /** 業務の記録に付けるファイルの版。題名と、結んだ添付を追記する。 */

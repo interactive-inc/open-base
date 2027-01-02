@@ -1,4 +1,4 @@
-import { ContractChangeValue } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
+import { ContractChangeValue } from "@open-base/core/contract/contract/domain/values/contract-change.value"
 import { z } from "zod"
 
 const text = z.string().trim().min(1).max(200)

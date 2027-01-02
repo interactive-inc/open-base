@@ -1,13 +1,13 @@
-import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
-import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
-import { PurgeUnlinkedAttachments } from "@open-base/core/system/attachment/application/purge-unlinked-attachments"
-import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
+import { AttachmentObjectAdapter } from "@open-base/core/attachment/attachment/infrastructure/adapters/attachment-object.adapter"
+import { AttachmentRepository } from "@open-base/core/attachment/attachment/infrastructure/repositories/attachment.repository"
+import { PurgeUnlinkedAttachments } from "@open-base/core/attachment/attachment/application/purge-unlinked-attachments"
+import { SystemAttachmentError } from "@open-base/core/attachment/attachment/domain/errors"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import {
   SystemAttachmentPurgeUnavailableError,
   SystemForbiddenError,
 } from "@/api/http/system/errors"
-import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
+import { AuthorizeSystemRead } from "@open-base/core/access/authorization/interface/queries/authorize-system-read"
 import { ForbiddenError } from "@open-base/core/lib/errors"
 import { withSystemAccess } from "@/api/http/system/with-system-access"
 import { systemFactory } from "@/api/http/system/system-factory"

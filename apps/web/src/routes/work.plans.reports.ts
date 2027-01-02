@@ -7,11 +7,11 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { IsProjectOpen } from "@open-base/core/work/project/interface/queries/is-project-open"
+import { IsProjectOpen } from "@open-base/core/delivery/project/interface/queries/is-project-open"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { RecordPlanReport } from "@open-base/core/work/plan/application/record-plan-report"
-import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
-import { PlanReportRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-report.repository"
+import { RecordPlanReport } from "@open-base/core/delivery/plan/application/record-plan-report"
+import { PlanPhaseRepository } from "@open-base/core/delivery/plan/infrastructure/repositories/plan-phase.repository"
+import { PlanReportRepository } from "@open-base/core/delivery/plan/infrastructure/repositories/plan-report.repository"
 
 const querySchema = catalogQuerySchema
   .safeExtend({

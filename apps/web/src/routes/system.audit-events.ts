@@ -1,8 +1,8 @@
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import { SystemAuditEventValue } from "@open-base/core/audit/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/audit/audit/domain/values/system-audit-action.value"
 import { systemAuditPageBoundarySchema } from "@/api/http/system/system-audit-page-boundary.schema"
-import { AuthorizeAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-audit-disclosure"
-import { AuthorizeSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
+import { AuthorizeAuditDisclosure } from "@open-base/core/audit/audit/interface/queries/authorize-audit-disclosure"
+import { AuthorizeSystemAuditDisclosure } from "@open-base/core/audit/audit/interface/queries/authorize-system-audit-disclosure"
 import { auditReadFailure } from "@/api/http/system/audit-read-failure"
 import { systemAuditEventResponseSchema } from "@/api/http/system/system-audit-event-response.schema"
 import {
@@ -10,10 +10,10 @@ import {
   SystemAuditUnavailableError,
   SystemForbiddenError,
 } from "@/api/http/system/errors"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import { SystemAuditEventQuery } from "@open-base/core/system/audit/interface/queries/system-audit-event-query"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/permissions"
+import { StableSystemAuditJsonValue } from "@open-base/core/audit/audit/domain/values/stable-system-audit-json.value"
+import { SystemAuditEventQuery } from "@open-base/core/audit/audit/interface/queries/system-audit-event-query"
+import { SystemAuditWriter } from "@open-base/core/audit/audit/interface/operations/system-audit-writer"
+import { SystemFeaturePermission } from "@open-base/core/access/authorization/permissions"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"

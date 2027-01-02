@@ -1,6 +1,6 @@
 import type { ShiftChangeValue } from "@open-base/core/attendance/shift/domain/values/shift-change.value"
 import { ShiftTimelineValue } from "@open-base/core/attendance/shift/domain/values/shift-timeline.value"
-import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { ApprovedSubmission } from "@open-base/core/approval/workflow/domain/values/approved-submission.value"
 import { calendarDate } from "@open-base/core/lib/utils"
 
 type Props = Readonly<{

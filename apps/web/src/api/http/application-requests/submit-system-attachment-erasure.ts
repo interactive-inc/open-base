@@ -12,10 +12,10 @@ import {
   UnexpectedError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
-import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
-import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
-import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
-import { AttachmentErasureRequestAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-erasure-request.adapter"
+import { ReadSystemProcedure } from "@open-base/core/approval/workflow/interface/queries/read-system-procedure"
+import { AttachmentErasureError } from "@open-base/core/attachment/attachment/application/errors"
+import { AttachmentErasureRequestValue } from "@open-base/core/attachment/attachment/domain/values/attachment-erasure-request.value"
+import { AttachmentErasureRequestAdapter } from "@open-base/core/attachment/attachment/infrastructure/adapters/attachment-erasure-request.adapter"
 import { openAttachmentErasureAccess } from "@/api/http/application-requests/open-attachment-erasure-access"
 import { toErasureApplicationError } from "@/api/http/application-requests/to-erasure-application-error"
 

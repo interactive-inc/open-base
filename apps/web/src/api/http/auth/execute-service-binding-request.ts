@@ -1,7 +1,7 @@
-import { DelegatedRequestPolicyService } from "@open-base/core/system/authorization/domain/services/delegated-request-policy.service"
+import { DelegatedRequestPolicyService } from "@open-base/core/access/authorization/domain/services/delegated-request-policy.service"
 import type { Bindings } from "@/bindings"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { ResolveServiceBindingAccount } from "@open-base/core/system/identity/interface/queries/resolve-service-binding-account"
+import { ResolveServiceBindingAccount } from "@open-base/core/access/identity/interface/queries/resolve-service-binding-account"
 import { SystemServiceBindingAccountChannel } from "@/api/http/system/system-service-binding-account-channel"
 import { z } from "zod"
 

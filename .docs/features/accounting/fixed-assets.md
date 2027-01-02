@@ -8,7 +8,7 @@ aliases:
   - 償却資産の申告
   - 少額減価償却資産
 layer: business
-context: accounting/fixed-asset
+context: ledger/fixed-asset
 status: 実装済
 decision: 要相談
 risk: 高

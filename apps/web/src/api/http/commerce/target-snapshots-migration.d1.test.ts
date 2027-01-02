@@ -6,8 +6,8 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
-import { IsOpportunityReferencedByTargetSnapshots } from "@open-base/core/commerce/target/interface/queries/is-opportunity-referenced-by-target-snapshots"
+import { TargetSnapshotRepository } from "@open-base/core/sales/target/infrastructure/repositories/target-snapshot.repository"
+import { IsOpportunityReferencedByTargetSnapshots } from "@open-base/core/sales/target/interface/queries/is-opportunity-referenced-by-target-snapshots"
 
 const names = readdirSync(CORE_MIGRATIONS_DIRECTORY)
   .filter((name) => name.endsWith(".sql"))

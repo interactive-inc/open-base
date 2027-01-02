@@ -8,7 +8,7 @@ aliases:
   - 軽減税率
   - 税額計算
 layer: business
-context: accounting/tax
+context: tax/tax
 status: 実装済
 decision: 決定
 risk: 高
@@ -63,7 +63,7 @@ reviewed: 2026-12-19
 - 自社と取引先の消費税の登録情報を、版で持つ。課税事業者か、適格請求書発行事業者の登録番号と登録の期間、登録を確かめた日と方法、自社の請求書の端数処理（切り捨て、切り上げ、四捨五入）を記録し、登録、変更、訂正、取消を版として足す。
 - 取引の日付で選ぶ規則の版を一覧し、ある日に当てる版を示す。
 
-APIは `/api/accounting/taxes/profiles`（登録情報）、`/api/accounting/taxes/calculations`（請求書の税額）、`/api/accounting/taxes/deductions`（控除の割合）、`/api/accounting/taxes/rules`（規則の版）、MCPは `list_consumption_tax_profiles`、`save_consumption_tax_profile`、`calculate_consumption_tax`、`get_purchase_tax_deduction`、`list_consumption_tax_rules` を使う。計算は保存せず、結果を記録に固定するのは請求と仕訳の側になる。他のcontextからは `accounting/tax/interface/operations/tax-calculator` で計算し、`tax-registrations` で登録情報を読み、`interface/queries/is-tax-profile-version-current` で使った登録情報の版が最新のままかを保存の前に確かめる。
+APIは `/api/accounting/taxes/profiles`（登録情報）、`/api/accounting/taxes/calculations`（請求書の税額）、`/api/accounting/taxes/deductions`（控除の割合）、`/api/accounting/taxes/rules`（規則の版）、MCPは `list_consumption_tax_profiles`、`save_consumption_tax_profile`、`calculate_consumption_tax`、`get_purchase_tax_deduction`、`list_consumption_tax_rules` を使う。計算は保存せず、結果を記録に固定するのは請求と仕訳の側になる。他のcontextからは `tax/tax/interface/operations/tax-calculator` で計算し、`tax-registrations` で登録情報を読み、`interface/queries/is-tax-profile-version-current` で使った登録情報の版が最新のままかを保存の前に確かめる。
 
 ## 業務の規則
 

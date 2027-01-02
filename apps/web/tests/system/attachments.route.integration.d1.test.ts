@@ -1,4 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { setTimeout as delay } from "node:timers/promises"
@@ -14,7 +14,7 @@ import { createAttachmentUpload } from "@tests/system/create-attachment-upload.t
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
-import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
+import { SystemAccessTokenAdapter } from "@open-base/core/access/identity/infrastructure/adapters/system-access-token.adapter"
 
 const now = new Date("2026-08-20T09:00:00.000Z")
 

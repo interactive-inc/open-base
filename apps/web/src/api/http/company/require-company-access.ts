@@ -6,8 +6,8 @@ import {
   CompanyReadUnavailableError,
 } from "@/api/http/company/errors"
 import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
-import { PrepareChangeAudit } from "@open-base/core/system/audit/interface/operations/prepare-change-audit"
-import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
+import { PrepareChangeAudit } from "@open-base/core/audit/audit/interface/operations/prepare-change-audit"
+import { AuthorizeSystemRead } from "@open-base/core/access/authorization/interface/queries/authorize-system-read"
 
 /**
  * 会社の台帳と人事発令へ書く主体。認証で読んだ権限が今も同じことを確かめ、同じ確かめを保存のバッチの先頭にも並べて、

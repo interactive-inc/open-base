@@ -1,6 +1,6 @@
 import { UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { PrepareSystemNotification } from "@open-base/core/system/notification/interface/operations/prepare-system-notification"
+import { PrepareSystemNotification } from "@open-base/core/messaging/notification/interface/operations/prepare-system-notification"
 
 /**
  * 社内告知の通知の文を、Systemの通知の公開操作で作る。題名だけを送り、本文は告知の側で読ませる。同じ公開の鍵の

@@ -8,7 +8,7 @@ aliases:
   - 入金消込
   - 適格請求書
 layer: business
-context: accounting/invoice
+context: billing/invoice
 status: 実装済
 decision: 決定
 risk: 高

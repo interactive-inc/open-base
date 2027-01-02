@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { IsCustomerContract } from "@open-base/core/commerce/contract/interface/queries/is-customer-contract"
-import { ReadOrderAgreement } from "@open-base/core/commerce/order/interface/queries/read-order-agreement"
-import { IsCustomerProject } from "@open-base/core/work/project/interface/queries/is-customer-project"
+import { IsCustomerContract } from "@open-base/core/contract/contract/interface/queries/is-customer-contract"
+import { ReadOrderAgreement } from "@open-base/core/sales/order/interface/queries/read-order-agreement"
+import { IsCustomerProject } from "@open-base/core/delivery/project/interface/queries/is-customer-project"
 
 type Props = Readonly<{
   basis:

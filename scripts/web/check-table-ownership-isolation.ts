@@ -1,4 +1,4 @@
-import { coreRoot, webRoot, composed, routeOwner } from "./ownership"
+import { coreRoot, webRoot, composed, routeOwner, isPlatform, isCompany } from "./ownership"
 import { DatabaseSync } from "node:sqlite"
 import { z } from "zod"
 import { globSync, readdirSync, readFileSync } from "node:fs"
@@ -49,17 +49,11 @@ export function canOwnerReference(source: string, target: string): boolean {
   if (source === "auth" || source === "lib" || target === "auth") {
     return false
   }
-  if (target.startsWith("system/") || target === "system") {
-    return true
-  }
-  return isCompany(target) && source !== "system" && !source.startsWith("system/")
+  return isPlatform(target) || (isCompany(target) && !isPlatform(source))
 }
 
 function isFoundation(name: string) {
-  return name === "system" || name.startsWith("system/") || isCompany(name)
-}
-function isCompany(name: string) {
-  return name === "company" || name.startsWith("company/")
+  return isPlatform(name) || isCompany(name)
 }
 
 /**
@@ -79,23 +73,23 @@ const AUTH_TABLES: ReadonlySet<string> = new Set([
 const UNDECLARED_TABLE_OWNERS: Readonly<Record<string, readonly string[]>> = {
   "company/audit": ["company_audit_event_details"],
   "company/revision": ["company_resource_effective_periods"],
-  "work/project": ["project_current"],
-  "system/authorization": ["system_group_members"],
-  "system/delivery": [
+  "delivery/project": ["project_current"],
+  "access/authorization": ["system_group_members"],
+  "messaging/delivery": [
     "system_dead_letters",
     "system_inbox_messages",
     "system_jobs",
     "system_operation_receipts",
     "system_outbox_messages",
   ],
-  "system/integration": [
+  "access/integration": [
     "system_external_assertions",
     "system_integration_exchanges",
     "system_reconciliation_items",
     "system_reconciliation_runs",
   ],
   // 記録の保全は廃止した。導入先に残る記録を消さないため、表だけを残す。
-  "system/record": [
+  "audit/record": [
     "system_preserved_records",
     "system_record_coverage_entries",
     "system_record_coverage_pages",

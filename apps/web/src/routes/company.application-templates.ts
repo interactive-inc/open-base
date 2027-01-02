@@ -1,8 +1,8 @@
 import { applicationTemplateSummary } from "@/api/http/application-templates/application-template-summary"
 import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
 import { publishSystemProcedure } from "@/api/http/application-templates/publish-system-procedure"
-import { ReadSystemProcedureNumber } from "@open-base/core/system/workflow/interface/queries/read-system-procedure-number"
-import { ReadSystemProcedures } from "@open-base/core/system/workflow/interface/queries/read-system-procedures"
+import { ReadSystemProcedureNumber } from "@open-base/core/approval/workflow/interface/queries/read-system-procedure-number"
+import { ReadSystemProcedures } from "@open-base/core/approval/workflow/interface/queries/read-system-procedures"
 import { findUnknownCompanyApproverRoles } from "@/api/http/application-templates/find-unknown-company-approver-roles"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/errors"
@@ -16,7 +16,7 @@ import {
   ConflictError as ApplicationConflictError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
-import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
+import { ProcedureKeyValue } from "@open-base/core/approval/workflow/domain/values/procedure-key.value"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

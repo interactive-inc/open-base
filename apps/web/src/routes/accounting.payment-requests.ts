@@ -11,12 +11,12 @@ import { isFeatureReadable } from "@/api/http/features/is-feature-readable"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { paymentRequestInputSchema } from "@/api/http/accounting/payment-request-input"
-import { RecordPaymentRequest } from "@open-base/core/accounting/payment-request/application/record-payment-request"
-import { PaymentRequestRepository } from "@open-base/core/accounting/payment-request/infrastructure/repositories/payment-request.repository"
-import { ArePurchasesPayable } from "@open-base/core/commerce/purchase/interface/queries/are-purchases-payable"
-import { IsBankAccountPayable } from "@open-base/core/external/bank-account/interface/queries/is-bank-account-payable"
-import { ReadBankAccountVersions } from "@open-base/core/external/bank-account/interface/queries/read-bank-account-versions"
-import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import { RecordPaymentRequest } from "@open-base/core/procurement/payment-request/application/record-payment-request"
+import { PaymentRequestRepository } from "@open-base/core/procurement/payment-request/infrastructure/repositories/payment-request.repository"
+import { ArePurchasesPayable } from "@open-base/core/procurement/purchase/interface/queries/are-purchases-payable"
+import { IsBankAccountPayable } from "@open-base/core/party/bank-account/interface/queries/is-bank-account-payable"
+import { ReadBankAccountVersions } from "@open-base/core/party/bank-account/interface/queries/read-bank-account-versions"
+import { IsCustomerVersionCurrent } from "@open-base/core/party/counterparty/interface/queries/is-customer-version-current"
 
 const minor = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional()
 

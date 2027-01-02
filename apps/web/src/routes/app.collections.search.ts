@@ -8,7 +8,7 @@ import { factory } from "@/api/http/factory"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { collectionAuthorization } from "@/api/http/app/collection-authorization"
 import { searchInputSchema } from "@/api/http/app/search-input"
-import { SearchRecords } from "@open-base/core/app/collection/interface/queries/search-records"
+import { SearchRecords } from "@open-base/core/collection/collection/interface/queries/search-records"
 
 // @authorization permission - 公開中の定義と閲覧者の行・項目の権限を照合する
 export const POST = factory.createHandlers(

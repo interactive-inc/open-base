@@ -5,9 +5,9 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
 import { isFeatureReadable } from "@/api/http/features/is-feature-readable"
-import { ReadCashForecast } from "@open-base/core/accounting/cash/interface/queries/read-cash-forecast"
-import { ReadOutstandingInvoices } from "@open-base/core/accounting/invoice/interface/queries/read-outstanding-invoices"
-import { ReadUnpaidPaymentRequests } from "@open-base/core/accounting/payment-request/interface/queries/read-unpaid-payment-requests"
+import { ReadCashForecast } from "@open-base/core/cash/cash/interface/queries/read-cash-forecast"
+import { ReadOutstandingInvoices } from "@open-base/core/billing/invoice/interface/queries/read-outstanding-invoices"
+import { ReadUnpaidPaymentRequests } from "@open-base/core/procurement/payment-request/interface/queries/read-unpaid-payment-requests"
 
 const querySchema = z.strictObject({
   until: z.iso.date(),

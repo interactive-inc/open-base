@@ -2,7 +2,7 @@
 name: 給与の結果
 slug: payroll
 kind: 支援
-contexts: accounting/payroll
+contexts: payroll/payroll
 status: 目標
 ---
 
@@ -19,9 +19,9 @@ status: 目標
 
 - [[payroll-results|給与の結果]]（必須）
 
-## 今のコード
+## コード
 
-集約は `accounting/payroll` に分かれている。
+集約は `payroll/payroll` の一つ。
 
 - 直接使う境界: 無い。
 - 直接使われる境界: 無い。

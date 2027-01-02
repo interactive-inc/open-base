@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ListUsableApplicationPermissions } from "@open-base/core/system/authorization/interface/queries/list-usable-application-permissions"
+import { ListUsableApplicationPermissions } from "@open-base/core/access/authorization/interface/queries/list-usable-application-permissions"
 import {
   SystemIAMUnavailableError,
   SystemPermissionUnregisteredError,

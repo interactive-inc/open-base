@@ -7,7 +7,7 @@ aliases:
   - 署名の依頼
   - 署名済みの書類
 layer: business
-context: commerce/signature
+context: contract/signature
 status: 実装済
 decision: 決定
 risk: 中

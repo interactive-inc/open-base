@@ -1,6 +1,6 @@
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import type { employedApiFixture } from "@tests/employed-api"
 
 const employeeId = WorkforceIdValue.restore("employee", "EMP/1:社員")

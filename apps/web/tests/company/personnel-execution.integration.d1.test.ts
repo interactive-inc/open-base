@@ -8,12 +8,12 @@ import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/
 import type { CompanyProcedureStep } from "@open-base/core/company/procedure/domain/values/company-procedure-step.value"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
-import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
-import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
+import { SystemProcedureRepository } from "@open-base/core/approval/workflow/infrastructure/repositories/system-procedure.repository"
+import { ProcedureDefinitionEntity } from "@open-base/core/approval/workflow/domain/entities/procedure-definition.entity"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
-import { PrepareWorkflowReassignment } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-reassignment"
-import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
+import { PrepareWorkflowReassignment } from "@open-base/core/approval/workflow/interface/operations/prepare-workflow-reassignment"
+import { SaveWorkflowCase } from "@open-base/core/approval/workflow/interface/operations/save-workflow-case"
 
 async function createFixture(delegated = false, reassigned = false, exclusive = false) {
   const c = await createGovernanceTaskTestContext()

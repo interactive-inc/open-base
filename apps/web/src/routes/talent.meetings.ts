@@ -1,14 +1,14 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { RecordMeeting } from "@open-base/core/talent/meeting/application/record-meeting"
+import { RecordMeeting } from "@open-base/core/people/meeting/application/record-meeting"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { meetingInputSchema } from "@/api/http/talent/meeting-input"
-import { MeetingRepository } from "@open-base/core/talent/meeting/infrastructure/repositories/meeting.repository"
+import { MeetingRepository } from "@open-base/core/people/meeting/infrastructure/repositories/meeting.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 // @authorization permission - 在籍と面談台帳の参照権限を検査する

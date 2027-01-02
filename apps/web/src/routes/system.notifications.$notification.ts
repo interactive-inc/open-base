@@ -5,10 +5,10 @@ import {
   SystemNotificationTransitionInvalidError,
   SystemNotificationUnavailableError,
 } from "@/api/http/system/errors"
-import { DismissSystemNotification } from "@open-base/core/system/notification/application/dismiss-system-notification"
-import { MarkSystemNotificationRead } from "@open-base/core/system/notification/application/mark-system-notification-read"
-import { NotificationDeliveryRepository } from "@open-base/core/system/notification/infrastructure/repositories/notification-delivery.repository"
-import { NotificationInbox } from "@open-base/core/system/notification/interface/queries/notification-inbox"
+import { DismissSystemNotification } from "@open-base/core/messaging/notification/application/dismiss-system-notification"
+import { MarkSystemNotificationRead } from "@open-base/core/messaging/notification/application/mark-system-notification-read"
+import { NotificationDeliveryRepository } from "@open-base/core/messaging/notification/infrastructure/repositories/notification-delivery.repository"
+import { NotificationInbox } from "@open-base/core/messaging/notification/interface/queries/notification-inbox"
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { toNotificationResponse } from "@/api/http/notifications/to-notification-response"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"

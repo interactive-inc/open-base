@@ -8,11 +8,11 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { cashMovementInputSchema } from "@/api/http/accounting/cash-movement-input"
-import { RecordCashMovement } from "@open-base/core/accounting/cash/application/record-cash-movement"
+import { RecordCashMovement } from "@open-base/core/cash/cash/application/record-cash-movement"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { ReadApprovedPaymentRequest } from "@open-base/core/accounting/payment-request/interface/queries/read-approved-payment-request"
-import { CashAccountRepository } from "@open-base/core/accounting/cash/infrastructure/repositories/cash-account.repository"
-import { CashMovementRepository } from "@open-base/core/accounting/cash/infrastructure/repositories/cash-movement.repository"
+import { ReadApprovedPaymentRequest } from "@open-base/core/procurement/payment-request/interface/queries/read-approved-payment-request"
+import { CashAccountRepository } from "@open-base/core/cash/cash/infrastructure/repositories/cash-account.repository"
+import { CashMovementRepository } from "@open-base/core/cash/cash/infrastructure/repositories/cash-movement.repository"
 
 const querySchema = catalogQuerySchema
   .safeExtend({

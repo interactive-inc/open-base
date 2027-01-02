@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { FixedAssetYearValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-year.value"
+import { FixedAssetYearValue } from "@open-base/core/ledger/fixed-asset/domain/values/fixed-asset-year.value"
 
 export const fixedAssetRunInputSchema = z
   .strictObject({

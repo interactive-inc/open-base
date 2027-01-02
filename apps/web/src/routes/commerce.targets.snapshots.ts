@@ -8,11 +8,11 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { resolveTargetOutlookReader } from "@/api/http/commerce/resolve-target-outlook-reader"
-import { TargetOutlookAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-outlook.adapter"
+import { TargetOutlookAdapter } from "@open-base/core/sales/target/infrastructure/adapters/target-outlook.adapter"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { targetSnapshotInputSchema } from "@/api/http/commerce/target-snapshot-input"
-import { TakeTargetSnapshot } from "@open-base/core/commerce/target/application/take-target-snapshot"
-import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
+import { TakeTargetSnapshot } from "@open-base/core/sales/target/application/take-target-snapshot"
+import { TargetSnapshotRepository } from "@open-base/core/sales/target/infrastructure/repositories/target-snapshot.repository"
 
 const querySchema = catalogQuerySchema.safeExtend({ target_id: z.uuid().lowercase().optional() })
 

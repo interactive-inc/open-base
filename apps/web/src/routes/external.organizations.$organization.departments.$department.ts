@@ -5,10 +5,10 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { IsPartyReferencedByAffiliations } from "@open-base/core/external/affiliation/interface/queries/is-party-referenced-by-affiliations"
-import { IsOwnerReferencedByContacts } from "@open-base/core/external/contact/interface/queries/is-owner-referenced-by-contacts"
-import { DeleteOrganizationDepartment } from "@open-base/core/external/organization/application/delete-organization-department"
-import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
+import { IsPartyReferencedByAffiliations } from "@open-base/core/party/affiliation/interface/queries/is-party-referenced-by-affiliations"
+import { IsOwnerReferencedByContacts } from "@open-base/core/party/contact/interface/queries/is-owner-referenced-by-contacts"
+import { DeleteOrganizationDepartment } from "@open-base/core/party/organization/application/delete-organization-department"
+import { OrganizationDepartmentRepository } from "@open-base/core/party/organization/infrastructure/repositories/organization-department.repository"
 
 const params = z.strictObject({
   organization: z.uuid().lowercase(),

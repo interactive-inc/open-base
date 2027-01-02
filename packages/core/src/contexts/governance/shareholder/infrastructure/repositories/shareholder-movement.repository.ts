@@ -1,7 +1,7 @@
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
+import { SystemAttachmentLinks } from "@open-base/core/attachment/attachment/interface/operations/system-attachment-links"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { shareholderMovements as movements } from "@open-base/core/database/schema/governance/shareholder"

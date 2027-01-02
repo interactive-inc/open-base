@@ -5,9 +5,9 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { IsVehicleReferencedByDriving } from "@open-base/core/safety/driving/interface/queries/is-vehicle-referenced-by-driving"
-import { DeleteVehicle } from "@open-base/core/asset/vehicle/application/delete-vehicle"
-import { VehicleRepository } from "@open-base/core/asset/vehicle/infrastructure/repositories/vehicle.repository"
+import { IsVehicleReferencedByDriving } from "@open-base/core/fleet/driving/interface/queries/is-vehicle-referenced-by-driving"
+import { DeleteVehicle } from "@open-base/core/fleet/vehicle/application/delete-vehicle"
+import { VehicleRepository } from "@open-base/core/fleet/vehicle/infrastructure/repositories/vehicle.repository"
 
 const params = z.strictObject({ vehicle: z.uuid().lowercase() })
 const query = z.strictObject({

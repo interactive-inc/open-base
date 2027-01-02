@@ -8,9 +8,9 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { feedbackReportInputSchema } from "@/api/http/support/feedback-report-input"
-import { ReportFeedback } from "@open-base/core/support/feedback/application/report-feedback"
-import { FeedbackRepository } from "@open-base/core/support/feedback/infrastructure/repositories/feedback.repository"
-import { FeedbackLabelRepository } from "@open-base/core/support/feedback/infrastructure/repositories/feedback-label.repository"
+import { ReportFeedback } from "@open-base/core/feedback/feedback/application/report-feedback"
+import { FeedbackRepository } from "@open-base/core/feedback/feedback/infrastructure/repositories/feedback.repository"
+import { FeedbackLabelRepository } from "@open-base/core/feedback/feedback/infrastructure/repositories/feedback-label.repository"
 
 const querySchema = catalogQuerySchema.safeExtend({
   type: z.enum(["bug", "request", "question"]).optional(),

@@ -10,7 +10,7 @@ import {
   type CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { D1OrganizationProfileAdapter } from "@open-base/core/company/organization/infrastructure/adapters/d1-organization-profile.adapter"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/approval/workflow/domain/values/canonical-system-json.value"
 import { sql } from "drizzle-orm"
 import { companyProfileChangeReceipts } from "@open-base/core/database/schema/company/organization/receipts"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"

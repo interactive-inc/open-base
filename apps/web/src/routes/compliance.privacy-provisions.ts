@@ -8,10 +8,10 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import { AreKnownPeople } from "@open-base/core/external/person/interface/queries/are-known-people"
-import { RecordPrivacyProvision } from "@open-base/core/compliance/privacy/application/record-privacy-provision"
-import { PrivacyProvisionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-provision.repository"
+import { IsKnownOrganization } from "@open-base/core/party/organization/interface/queries/read-known-organization"
+import { AreKnownPeople } from "@open-base/core/party/person/interface/queries/are-known-people"
+import { RecordPrivacyProvision } from "@open-base/core/privacy/privacy/application/record-privacy-provision"
+import { PrivacyProvisionRepository } from "@open-base/core/privacy/privacy/infrastructure/repositories/privacy-provision.repository"
 
 const uuid = z.uuid().lowercase().optional()
 const querySchema = z

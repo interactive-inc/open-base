@@ -1,7 +1,7 @@
 import { expect } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
-import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
+import { SystemSecretValue } from "@open-base/core/access/identity/domain/values/system-secret.value"
 
 export const procedure = "whistleblowing_review@1"
 export const exclusions = "compliance/whistleblowing-exclusions"

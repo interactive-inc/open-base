@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
+import { CustomerChangeValue } from "@open-base/core/party/counterparty/domain/values/customer-change.value"
 
 const name = z.string().trim().min(1).max(200)
 

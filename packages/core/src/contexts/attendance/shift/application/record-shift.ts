@@ -2,8 +2,8 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { ShiftRepository } from "@open-base/core/attendance/shift/infrastructure/repositories/shift.repository"
 import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
+import { ApprovedSubmission } from "@open-base/core/approval/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/approval/workflow/domain/values/submission-evidence.value"
 import { ShiftEntity } from "@open-base/core/attendance/shift/domain/entities/shift.entity"
 import { ShiftChangeValue } from "@open-base/core/attendance/shift/domain/values/shift-change.value"
 

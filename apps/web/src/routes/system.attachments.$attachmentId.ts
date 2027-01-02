@@ -1,6 +1,6 @@
 /** /attachments/:attachmentId */
-import { ReadUnlinkedAttachment } from "@open-base/core/system/attachment/interface/queries/read-unlinked-attachment"
-import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
+import { ReadUnlinkedAttachment } from "@open-base/core/attachment/attachment/interface/queries/read-unlinked-attachment"
+import { AuthorizationRecheckFailureValue } from "@open-base/core/access/authorization/domain/values/authorization-recheck-failure.value"
 import { SystemAttachmentReadError, SystemInvalidSessionError } from "@/api/http/system/errors"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireAttachmentOwnerAccess } from "@/api/http/system/require-attachment-owner-access"

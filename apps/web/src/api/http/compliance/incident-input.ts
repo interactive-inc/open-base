@@ -35,7 +35,7 @@ export const incidentInputSchema = z.strictObject({
     .string()
     .regex(/^\S{1,128}$/)
     .nullable(),
-  /** 持ち主の種類（`external/person` のような分類とcontextの名前）、識別子、版。 */
+  /** 持ち主の種類（`external/person` のような、HTTPの先頭と集約の名前）、識別子、版。 */
   affected_records: z
     .array(
       z.strictObject({

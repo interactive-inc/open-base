@@ -1,0 +1,104 @@
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
+import type { JournalPeriodRepository } from "@open-base/core/ledger/journal/infrastructure/repositories/journal-period.repository"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ApprovedSubmission } from "@open-base/core/approval/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/approval/workflow/domain/values/submission-evidence.value"
+import { JournalPeriodEntity } from "@open-base/core/ledger/journal/domain/entities/journal-period.entity"
+import { PeriodChangeValue } from "@open-base/core/ledger/journal/domain/values/period-change.value"
+
+type Deps = Readonly<{
+  journalPeriodRepository: JournalPeriodRepository
+}>
+
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  period: { type: "month"; month: string } | { type: "year"; starts_on: string; ends_on: string }
+  status: "closed" | "open"
+  pending: "close" | "reopen" | null
+  change:
+    | { type: "close_requested" }
+    | { type: "closed"; application_number: number }
+    | { type: "reopen_requested" }
+    | { type: "reopened"; application_number: number }
+    | { type: "withdrawn" }
+  reason: string
+  key: string
+  accountId: string
+  procedure: string | undefined
+  /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
+  submission: SubmissionEvidence | ApplicationError | null
+}>
+
+/**
+ * 締めの版を一つ足す。締めと解除の確定は、直前の申請の版に結び付いた承認を確かめる。
+ * 年度と月の関係はデータベースも同じ規則で拒否する。
+ */
+export class RecordJournalPeriod {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const command = new PeriodChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      period: props.period,
+      status: props.status,
+      pending: props.pending,
+      change: props.change,
+      reason: props.reason,
+    })
+
+    const loaded = await this.deps.journalPeriodRepository.load(props.id, props.key)
+
+    if (loaded.replay) {
+      return sameJson(loaded.replay.version, command)
+        ? { id: props.id, revision: loaded.replay.revision }
+        : new ConflictError("idempotency_key_reused")
+    }
+
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
+      return new ConflictError("journal_period_revision_conflict")
+    }
+
+    const approval =
+      "application_number" in props.change && loaded.latest && loaded.recordedAt
+        ? ApprovedSubmission.verify({
+            submission: props.submission,
+            author: loaded.latest.requestedBy,
+            submittedAt: loaded.recordedAt,
+            procedure: props.procedure,
+          })
+        : null
+
+    if (approval instanceof UnavailableError) {
+      return new UnavailableError("journal_approval_unavailable", undefined, {
+        cause: approval,
+      })
+    }
+
+    if (approval instanceof ApplicationError) {
+      return new ConflictError("journal_approval_invalid", undefined, { cause: approval })
+    }
+
+    const others = await this.deps.journalPeriodRepository.findOverlapping(
+      command.range.starts_on,
+      command.range.ends_on,
+    )
+
+    const period = loaded.latest
+      ? loaded.latest.change(command, { accountId: props.accountId, approval, others })
+      : JournalPeriodEntity.open(command, { accountId: props.accountId, others })
+
+    if (period instanceof ApplicationError) {
+      return period
+    }
+
+    return this.deps.journalPeriodRepository.save(period, props.key)
+  }
+}

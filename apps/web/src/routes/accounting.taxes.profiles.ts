@@ -7,11 +7,11 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import { IsCustomerVersionCurrent } from "@open-base/core/party/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { taxProfileInputSchema } from "@/api/http/accounting/tax-profile-input"
-import { RecordTaxProfile } from "@open-base/core/accounting/tax/application/record-tax-profile"
-import { TaxProfileRepository } from "@open-base/core/accounting/tax/infrastructure/repositories/tax-profile.repository"
+import { RecordTaxProfile } from "@open-base/core/tax/tax/application/record-tax-profile"
+import { TaxProfileRepository } from "@open-base/core/tax/tax/infrastructure/repositories/tax-profile.repository"
 
 // @authorization permission - 在籍と消費税の参照権限を検査し、読んだ版を監査に残す
 export const GET = factory.createHandlers(

@@ -3,7 +3,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { ReadPayrollTotals } from "@open-base/core/accounting/payroll/interface/queries/read-payroll-totals"
+import { ReadPayrollTotals } from "@open-base/core/payroll/payroll/interface/queries/read-payroll-totals"
 
 const month = z.string().regex(/^(19|2\d)\d{2}-(0[1-9]|1[0-2])$/)
 

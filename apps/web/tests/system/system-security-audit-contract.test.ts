@@ -1,9 +1,9 @@
 import { productionSources, sourceText } from "@tests/sources"
-import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import { SystemAuditActionValue } from "@open-base/core/audit/audit/domain/values/system-audit-action.value"
 import { describe, expect, test } from "vitest"
 
 const catalogPath =
-  "packages/core/src/contexts/system/audit/domain/values/system-audit-action.value.ts"
+  "packages/core/src/contexts/audit/audit/domain/values/system-audit-action.value.ts"
 
 /** 認証・IAMの成功境界に監査を必須とするSystem table。 */
 const securityTables = Object.freeze({
@@ -23,9 +23,9 @@ const securityTables = Object.freeze({
 
 /** 文を実行せず返すだけの公開builder。呼び出し側が同じbatchへ監査を加える。 */
 const callerAuditedStatementBuilders = Object.freeze([
-  "packages/core/src/database/statements/system/identity.ts",
+  "packages/core/src/database/statements/access/identity.ts",
   // 再設定リンクの失効文。パスワードの変更・再発行・管理者の再設定が、監査の行と同じ batch に入れる。
-  "packages/core/src/contexts/system/identity/infrastructure/adapters/invalidate-system-password-reset-challenges.adapter.ts",
+  "packages/core/src/contexts/access/identity/infrastructure/adapters/invalidate-system-password-reset-challenges.adapter.ts",
 ])
 
 function securitySources(): ReadonlyArray<Readonly<{ path: string; source: string }>> {
@@ -98,7 +98,7 @@ describe("System security table writes", () => {
     const writers = securitySources().filter(
       ({ source }) =>
         writtenSecurityTables(source).length > 0 ||
-        /(?:@|@open-base\/core)\/database\/statements\/system\/identity\/account-changes\b/u.test(
+        /(?:@|@open-base\/core)\/database\/statements\/access\/identity\/account-changes\b/u.test(
           source,
         ),
     )

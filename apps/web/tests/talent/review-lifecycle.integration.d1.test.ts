@@ -4,10 +4,10 @@ import { rejects } from "node:assert/strict"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { expect, test } from "vitest"
-import type { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
+import type { ReviewSheetEntity } from "@open-base/core/review/review/domain/entities/review-sheet.entity"
 import { reviewFixture } from "@tests/talent/review-fixture.test-support"
-import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
-import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import { ReviewSheetRepository } from "@open-base/core/review/review/infrastructure/repositories/review-sheet.repository"
+import { ReviewAccessAdapter } from "@open-base/core/review/review/infrastructure/adapters/review-access.adapter"
 
 test("目標提出、二人の承認、自己評価、上長の評価と承認を通して確定し、理由と履歴を保全する", async () => {
   const f = await reviewFixture()

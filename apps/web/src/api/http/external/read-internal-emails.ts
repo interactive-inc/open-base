@@ -1,6 +1,6 @@
 import { EmployeeHoldsEmailSql } from "@open-base/core/company/workforce/interface/queries/employee-holds-email-sql"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { AccountHoldsEmailSql } from "@open-base/core/system/identity/interface/queries/account-holds-email-sql"
+import { AccountHoldsEmailSql } from "@open-base/core/access/identity/interface/queries/account-holds-email-sql"
 import { sql } from "drizzle-orm"
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"

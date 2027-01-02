@@ -1,7 +1,7 @@
 import { EmployeeHistoryEntity } from "@open-base/core/company/personnel/domain/entities/employee-history.entity"
 import { PersonnelReferencesValue } from "@open-base/core/company/personnel/domain/values/personnel-references.value"
 import { FingerprintPersonnelActionRequestService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action-request.service"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import {
   CompanyConflictError,
   CompanyNotFoundError,

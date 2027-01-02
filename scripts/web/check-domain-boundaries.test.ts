@@ -8,7 +8,7 @@ import {
 import { expect, test } from "vitest"
 
 test("評価は台帳の公開操作を使い、従業員の実体と永続化には触れない", () => {
-  const file = "talent/review/infrastructure/adapters/example.adapter.ts"
+  const file = "review/review/infrastructure/adapters/example.adapter.ts"
   expect(
     inspectDependencies(
       file,
@@ -33,12 +33,12 @@ test("同じ分類の別業務と基盤からの逆依存を検出する", () =>
   expect(
     inspectDependencies(
       "work/task/domain/values/example.value.ts",
-      'import("@/contexts/work/project/domain/project")',
+      'import("@/contexts/delivery/project/domain/project")',
     ),
   ).toHaveLength(1)
   expect(
     inspectDependencies(
-      "system/identity/domain/values/example.value.ts",
+      "access/identity/domain/values/example.value.ts",
       'import "@/contexts/company/personnel/application/transfer"',
     ),
   ).toHaveLength(1)
@@ -62,29 +62,29 @@ test("共有の定義、版、雇用から上位業務への逆参照を拒否�
   }
 })
 test("公開操作を呼べるのはドメインの外側で、永続化実装は公開しない", () => {
-  const path = "system/workflow/"
+  const path = "approval/workflow/"
   expect(
     inspectDependencies(
       path + "domain/values/example.value.ts",
-      'import "@/contexts/system/authorization/interface/operations/read"',
+      'import "@/contexts/access/authorization/interface/operations/read"',
     ),
   ).toHaveLength(1)
   expect(
     inspectDependencies(
       path + "infrastructure/adapters/example.adapter.ts",
-      'import type {Port} from "@/contexts/system/authorization/interface/ports/read"',
+      'import type {Port} from "@/contexts/access/authorization/interface/ports/read"',
     ),
   ).toEqual([])
   expect(
     inspectDependencies(
       path + "application/example.ts",
-      'import "@/contexts/system/identity/interface/../infrastructure/schema/user"',
+      'import "@/contexts/access/identity/interface/../infrastructure/schema/user"',
     ),
   ).toHaveLength(1)
   expect(
     inspectDependencies(
-      "database/schema/system/workflow/example.ts",
-      'import "@/database/schema/system/identity/user"',
+      "database/schema/approval/workflow/example.ts",
+      'import "@/database/schema/access/identity/user"',
     ),
   ).toEqual([])
 })
@@ -175,7 +175,7 @@ test("新しいアダプタから直接台帳の更新文を準備できない",
 })
 
 test("package名で書いた参照もcore内の別名と同じ所有境界で判定する", () => {
-  const file = "talent/review/infrastructure/adapters/example.adapter.ts"
+  const file = "review/review/infrastructure/adapters/example.adapter.ts"
   expect(
     inspectDependencies(
       file,
@@ -218,30 +218,28 @@ test("package名で書いた参照もcore内の別名と同じ所有境界で判
 
 test("業務の値と入力を検証ライブラリ別のディレクトリに集めない", () => {
   for (const folder of ["schemas", "catalogs", "definitions", "policies"]) {
-    expect(
-      inspectDomainPlacement("accounting/budget/domain/" + folder + "/example.ts"),
-    ).toHaveLength(1)
+    expect(inspectDomainPlacement("ledger/budget/domain/" + folder + "/example.ts")).toHaveLength(1)
   }
-  expect(
-    inspectDomainPlacement("accounting/budget/domain/values/example.definition.ts"),
-  ).toHaveLength(1)
-  expect(inspectDomainPlacement("accounting/budget/domain/values/example.value.ts")).toEqual([])
-  expect(inspectDomainPlacement("accounting/budget/application/commands/example.ts")).toEqual([])
+  expect(inspectDomainPlacement("ledger/budget/domain/values/example.definition.ts")).toHaveLength(
+    1,
+  )
+  expect(inspectDomainPlacement("ledger/budget/domain/values/example.value.ts")).toEqual([])
+  expect(inspectDomainPlacement("ledger/budget/application/commands/example.ts")).toEqual([])
 })
 
 test("lib の計算は同じ業務の保存処理にもユースケースにも依存しない", () => {
-  const file = "accounting/tax/lib/example.ts"
-  expect(
-    inspectDependencies(file, 'import "@open-base/core/accounting/tax/lib/tax-rate.rule"'),
-  ).toEqual([])
+  const file = "tax/tax/lib/example.ts"
+  expect(inspectDependencies(file, 'import "@open-base/core/tax/tax/lib/tax-rate.rule"')).toEqual(
+    [],
+  )
   expect(
     inspectDependencies(
       file,
-      'import "@open-base/core/accounting/tax/infrastructure/repositories/example.repository"',
+      'import "@open-base/core/tax/tax/infrastructure/repositories/example.repository"',
     ),
   ).toHaveLength(1)
   expect(
-    inspectDependencies(file, 'import "@open-base/core/accounting/tax/application/example"'),
+    inspectDependencies(file, 'import "@open-base/core/tax/tax/application/example"'),
   ).toHaveLength(1)
 })
 
@@ -249,7 +247,7 @@ test("公開ライブラリでも所有者間の依存方向を守り、内部�
   const company = "company/workforce/domain/values/example.value.ts"
   const shared = 'import "@open-base/core/company/kernel/domain/values/workforce-id.value"'
   expect(inspectDependencies(company, shared)).toEqual([])
-  expect(inspectDependencies("system/identity/application/example.ts", shared)).toHaveLength(1)
+  expect(inspectDependencies("access/identity/application/example.ts", shared)).toHaveLength(1)
   expect(
     inspectDependencies(company, 'import "@open-base/core/company/kernel/lib/internal"'),
   ).toHaveLength(1)
@@ -281,7 +279,7 @@ test("業務のlibに置いた部品は保存処理と公開操作の実体に�
 })
 
 test("他の業務は、公開したCompanyの語彙だけを使える", () => {
-  const file = "talent/review/application/example.ts"
+  const file = "review/review/application/example.ts"
   expect(
     inspectDependencies(
       file,
@@ -294,24 +292,24 @@ test("他の業務は、公開したCompanyの語彙だけを使える", () => {
 })
 
 test("ユースケースは、どの所有者の interface も読めない", () => {
-  const file = "accounting/budget/application/example.ts"
+  const file = "ledger/budget/application/example.ts"
   const read = (path: string) => `import type { Read } from "@open-base/core/${path}"`
   expect(
-    inspectDependencies(file, read("accounting/journal/interface/queries/read-journal-accounts")),
+    inspectDependencies(file, read("ledger/journal/interface/queries/read-journal-accounts")),
   ).toHaveLength(1)
   expect(
-    inspectDependencies(file, read("accounting/budget/interface/queries/read-budget-variance")),
+    inspectDependencies(file, read("ledger/budget/interface/queries/read-budget-variance")),
   ).toHaveLength(1)
   expect(
     inspectDependencies(
       file,
-      read("system/workflow/interface/operations/read-system-approval-evidence"),
+      read("approval/workflow/interface/operations/read-system-approval-evidence"),
     ),
   ).toHaveLength(1)
   expect(
     inspectDependencies(
-      "accounting/budget/infrastructure/adapters/example.adapter.ts",
-      read("accounting/journal/interface/queries/read-journal-accounts"),
+      "ledger/budget/infrastructure/adapters/example.adapter.ts",
+      read("ledger/journal/interface/queries/read-journal-accounts"),
     ),
   ).toEqual([])
 })
@@ -333,11 +331,11 @@ test("型参照と他の所有者が用意した文も依存に数え、重複�
   expect(inspectDependencyCoverage({ "company/organization": actual }, used)).toEqual([])
   expect(
     inspectDependencyCoverage(
-      { "company/organization": [...actual, "company/kernel", "system/audit"] },
+      { "company/organization": [...actual, "company/kernel", "audit/audit"] },
       used,
     ),
   ).toEqual([
     "重複した依存 company/organization → company/kernel",
-    "未使用の依存 company/organization → system/audit",
+    "未使用の依存 company/organization → audit/audit",
   ])
 })

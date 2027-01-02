@@ -2,7 +2,7 @@
 name: 使う人の報告
 slug: feedback
 kind: 支援
-contexts: support/feedback
+contexts: feedback/feedback
 status: 目標
 ---
 
@@ -19,9 +19,9 @@ status: 目標
 
 - [[features/support/feedback|使う人の報告]]（任意）
 
-## 今のコード
+## コード
 
-集約は `support/feedback` に分かれている。
+集約は `feedback/feedback` の一つ。
 
 - 直接使う境界: [[boundaries/company|人と組織]]、[[boundaries/access|認証と権限]]、[[boundaries/messaging|通知]]。
 - 直接使われる境界: 無い。

@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { IncidentDirectoryAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-directory.adapter"
+import { IncidentDirectoryAdapter } from "@open-base/core/incident/incident/infrastructure/adapters/incident-directory.adapter"
 import { incidentInputSchema } from "@/api/http/compliance/incident-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
@@ -9,8 +9,8 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { incidentCalendar } from "@/api/http/compliance/incident-calendar"
-import { RecordIncident } from "@open-base/core/compliance/incident/application/record-incident"
-import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
+import { RecordIncident } from "@open-base/core/incident/incident/application/record-incident"
+import { IncidentRepository } from "@open-base/core/incident/incident/infrastructure/repositories/incident.repository"
 
 const querySchema = z.strictObject({
   id: z.uuid().lowercase().optional(),

@@ -5,9 +5,9 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { IsOwnerReferencedByContacts } from "@open-base/core/external/contact/interface/queries/is-owner-referenced-by-contacts"
-import { DeleteAffiliation } from "@open-base/core/external/affiliation/application/delete-affiliation"
-import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
+import { IsOwnerReferencedByContacts } from "@open-base/core/party/contact/interface/queries/is-owner-referenced-by-contacts"
+import { DeleteAffiliation } from "@open-base/core/party/affiliation/application/delete-affiliation"
+import { AffiliationRepository } from "@open-base/core/party/affiliation/infrastructure/repositories/affiliation.repository"
 
 const params = z.strictObject({ affiliation: z.uuid().lowercase() })
 const query = z.strictObject({

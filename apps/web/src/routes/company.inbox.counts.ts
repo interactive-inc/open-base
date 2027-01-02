@@ -1,7 +1,7 @@
 import { InternalError, UnauthorizedError } from "@/lib/errors"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
+import { RequireActiveAccount } from "@open-base/core/access/identity/interface/queries/require-active-account"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 
 // @authorization authenticated - ログインしていれば誰でも読める。申請は自分が判断できる件数だけを数える

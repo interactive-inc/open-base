@@ -1,6 +1,6 @@
 /** /system/batch-jobs */
-import { ReadSystemBatchJobsAdapter } from "@open-base/core/system/delivery/infrastructure/adapters/read-system-batch-jobs.adapter"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/permissions"
+import { ReadSystemBatchJobsAdapter } from "@open-base/core/messaging/delivery/infrastructure/adapters/read-system-batch-jobs.adapter"
+import { SystemFeaturePermission } from "@open-base/core/access/authorization/permissions"
 import { SystemBatchUnavailableError, SystemForbiddenError } from "@/api/http/system/errors"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { systemFactory } from "@/api/http/system/system-factory"

@@ -1,9 +1,9 @@
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
-import { ReviewCommandValue } from "@open-base/core/talent/review/domain/values/review-command.value"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
+import { ReviewCommandValue } from "@open-base/core/review/review/domain/values/review-command.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/approval/workflow/domain/values/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/approval/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
 
 export async function reviewCommand(

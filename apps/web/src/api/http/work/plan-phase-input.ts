@@ -1,4 +1,4 @@
-import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
+import { PlanPhaseChangeValue } from "@open-base/core/delivery/plan/domain/values/plan-phase-change.value"
 import { z } from "zod"
 
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")

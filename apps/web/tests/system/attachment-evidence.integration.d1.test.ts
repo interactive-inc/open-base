@@ -6,8 +6,8 @@ import { countLocalD1Queries } from "@tests/system/count-local-d1-queries.test-s
 import { insertPendingAttachment } from "@tests/system/insert-pending-attachment.test-support"
 import { insertPendingAttachments } from "@tests/system/insert-pending-attachments.test-support"
 import { sql } from "drizzle-orm"
-import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
-import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
+import { AttachmentRepository } from "@open-base/core/attachment/attachment/infrastructure/repositories/attachment.repository"
+import { SystemAttachmentEvidence } from "@open-base/core/attachment/attachment/interface/operations/system-attachment-evidence"
 
 const FIRST_ID = "0b8a7a52-91f0-4c60-9d6e-000000000001"
 const SECOND_ID = "0b8a7a52-91f0-4c60-9d6e-000000000002"

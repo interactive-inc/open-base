@@ -1,6 +1,6 @@
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { ApplicationError, UnavailableError } from "@open-base/core/lib/errors"
-import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
+import { SystemAttachmentLinks } from "@open-base/core/attachment/attachment/interface/operations/system-attachment-links"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { hasUniqueKeys, omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"

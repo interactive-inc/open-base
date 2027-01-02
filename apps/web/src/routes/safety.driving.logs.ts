@@ -7,11 +7,11 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { ReadDrivingVehicle } from "@open-base/core/asset/vehicle/interface/queries/read-driving-vehicle"
+import { ReadDrivingVehicle } from "@open-base/core/fleet/vehicle/interface/queries/read-driving-vehicle"
 import { drivingLogInputSchema } from "@/api/http/safety/driving-log-input"
-import { RecordDrivingLog } from "@open-base/core/safety/driving/application/record-driving-log"
-import { IsDrivingManager } from "@open-base/core/safety/driving/interface/queries/is-driving-manager"
-import { DrivingLogRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-log.repository"
+import { RecordDrivingLog } from "@open-base/core/fleet/driving/application/record-driving-log"
+import { IsDrivingManager } from "@open-base/core/fleet/driving/interface/queries/is-driving-manager"
+import { DrivingLogRepository } from "@open-base/core/fleet/driving/infrastructure/repositories/driving-log.repository"
 
 /** 記録の識別子と車両で絞る。本文では検索しない。 */
 const querySchema = z

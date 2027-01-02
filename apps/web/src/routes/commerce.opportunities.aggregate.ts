@@ -3,7 +3,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { toHttpException } from "@/lib/to-http-exception"
-import { ReadOpportunityAggregate } from "@open-base/core/commerce/opportunity/interface/queries/read-opportunity-aggregate"
+import { ReadOpportunityAggregate } from "@open-base/core/sales/opportunity/interface/queries/read-opportunity-aggregate"
 import { opportunityConditions } from "@/api/http/commerce/opportunity-conditions"
 
 // @authorization permission - 在籍と商談を読む権限を集計時にも確かめる

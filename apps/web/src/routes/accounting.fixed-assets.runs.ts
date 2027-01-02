@@ -8,13 +8,13 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { readFixedAssetJournal } from "@/api/http/accounting/read-fixed-asset-journal"
-import { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
+import { ReadJournalDateClosure } from "@open-base/core/ledger/journal/interface/queries/read-journal-date-closure"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { fixedAssetRunInputSchema } from "@/api/http/accounting/fixed-asset-run-input"
-import { FixedAssetMonthValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-month.value"
-import { RecordFixedAssetRun } from "@open-base/core/accounting/fixed-asset/application/record-fixed-asset-run"
-import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
-import { FixedAssetRunRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset-run.repository"
+import { FixedAssetMonthValue } from "@open-base/core/ledger/fixed-asset/domain/values/fixed-asset-month.value"
+import { RecordFixedAssetRun } from "@open-base/core/ledger/fixed-asset/application/record-fixed-asset-run"
+import { FixedAssetRepository } from "@open-base/core/ledger/fixed-asset/infrastructure/repositories/fixed-asset.repository"
+import { FixedAssetRunRepository } from "@open-base/core/ledger/fixed-asset/infrastructure/repositories/fixed-asset-run.repository"
 
 const querySchema = catalogQuerySchema.safeExtend({
   through_month: z

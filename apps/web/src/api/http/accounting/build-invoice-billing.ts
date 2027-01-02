@@ -1,6 +1,6 @@
 import type { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { PrepareBillingPlanInvoice } from "@open-base/core/accounting/billing/interface/operations/prepare-billing-plan-invoice"
+import { PrepareBillingPlanInvoice } from "@open-base/core/billing/billing/interface/operations/prepare-billing-plan-invoice"
 import type { invoiceInputSchema } from "@/api/http/accounting/invoice-input"
 
 /** 予定を結ぶ請求書だけ、同じ主体で予定の一回と照合し、予定を進める文を返す。 */

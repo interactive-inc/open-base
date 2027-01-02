@@ -7,7 +7,7 @@ aliases:
   - 売上予測
   - フォーキャスト
 layer: business
-context: commerce/target
+context: sales/target
 status: 実装済
 decision: 要相談
 risk: 低

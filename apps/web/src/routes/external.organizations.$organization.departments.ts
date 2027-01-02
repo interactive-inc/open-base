@@ -8,9 +8,9 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { RecordOrganizationDepartment } from "@open-base/core/external/organization/application/record-organization-department"
-import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
-import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
+import { RecordOrganizationDepartment } from "@open-base/core/party/organization/application/record-organization-department"
+import { OrganizationRepository } from "@open-base/core/party/organization/infrastructure/repositories/organization.repository"
+import { OrganizationDepartmentRepository } from "@open-base/core/party/organization/infrastructure/repositories/organization-department.repository"
 
 const params = z.strictObject({ organization: z.uuid().lowercase() })
 

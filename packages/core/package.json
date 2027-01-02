@@ -11,102 +11,314 @@
   ],
   "type": "module",
   "exports": {
-    "./company/*": "./src/contexts/company/*.ts",
-    "./system/*": "./src/contexts/system/*.ts",
-    "./talent/*": "./src/contexts/talent/*.ts",
-    "./external/*": "./src/contexts/external/*.ts",
-    "./knowledge/*": "./src/contexts/knowledge/*.ts",
-    "./attendance/*": "./src/contexts/attendance/*.ts",
+    "./access/*": "./src/contexts/access/*.ts",
+    "./approval/*": "./src/contexts/approval/*.ts",
     "./asset/*": "./src/contexts/asset/*.ts",
+    "./attachment/*": "./src/contexts/attachment/*.ts",
+    "./attendance/*": "./src/contexts/attendance/*.ts",
+    "./audit/*": "./src/contexts/audit/*.ts",
+    "./billing/*": "./src/contexts/billing/*.ts",
+    "./cash/*": "./src/contexts/cash/*.ts",
     "./catalog/*": "./src/contexts/catalog/*.ts",
-    "./app/*": "./src/contexts/app/*.ts",
-    "./marketing/*": "./src/contexts/marketing/*.ts",
-    "./commerce/*": "./src/contexts/commerce/*.ts",
-    "./work/*": "./src/contexts/work/*.ts",
-    "./accounting/*": "./src/contexts/accounting/*.ts",
-    "./governance/*": "./src/contexts/governance/*.ts",
-    "./support/*": "./src/contexts/support/*.ts",
-    "./compliance/*": "./src/contexts/compliance/*.ts",
-    "./safety/*": "./src/contexts/safety/*.ts",
+    "./collection/*": "./src/contexts/collection/*.ts",
+    "./company/*": "./src/contexts/company/*.ts",
+    "./contract/*": "./src/contexts/contract/*.ts",
+    "./delivery/*": "./src/contexts/delivery/*.ts",
+    "./expense/*": "./src/contexts/expense/*.ts",
+    "./feedback/*": "./src/contexts/feedback/*.ts",
+    "./fleet/*": "./src/contexts/fleet/*.ts",
     "./goal/*": "./src/contexts/goal/*.ts",
+    "./governance/*": "./src/contexts/governance/*.ts",
+    "./incident/*": "./src/contexts/incident/*.ts",
+    "./inventory/*": "./src/contexts/inventory/*.ts",
+    "./knowledge/*": "./src/contexts/knowledge/*.ts",
+    "./ledger/*": "./src/contexts/ledger/*.ts",
+    "./messaging/*": "./src/contexts/messaging/*.ts",
+    "./party/*": "./src/contexts/party/*.ts",
+    "./payroll/*": "./src/contexts/payroll/*.ts",
+    "./people/*": "./src/contexts/people/*.ts",
+    "./privacy/*": "./src/contexts/privacy/*.ts",
+    "./procurement/*": "./src/contexts/procurement/*.ts",
+    "./profitability/*": "./src/contexts/profitability/*.ts",
+    "./recruitment/*": "./src/contexts/recruitment/*.ts",
+    "./regulation/*": "./src/contexts/regulation/*.ts",
+    "./review/*": "./src/contexts/review/*.ts",
+    "./safety/*": "./src/contexts/safety/*.ts",
+    "./sales/*": "./src/contexts/sales/*.ts",
+    "./support/*": "./src/contexts/support/*.ts",
+    "./tax/*": "./src/contexts/tax/*.ts",
+    "./whistleblowing/*": "./src/contexts/whistleblowing/*.ts",
+    "./work/*": "./src/contexts/work/*.ts",
     "./lib/*": "./src/lib/*.ts",
     "./database/*": "./src/database/*.ts",
+    "./accounting/billing/*": "./src/contexts/billing/billing/*.ts",
+    "./accounting/budget/*": "./src/contexts/ledger/budget/*.ts",
+    "./accounting/cash/*": "./src/contexts/cash/cash/*.ts",
+    "./accounting/expense/*": "./src/contexts/expense/expense/*.ts",
+    "./accounting/fixed-asset/*": "./src/contexts/ledger/fixed-asset/*.ts",
+    "./accounting/invoice/*": "./src/contexts/billing/invoice/*.ts",
+    "./accounting/journal/*": "./src/contexts/ledger/journal/*.ts",
+    "./accounting/payment-request/*": "./src/contexts/procurement/payment-request/*.ts",
+    "./accounting/payroll/*": "./src/contexts/payroll/payroll/*.ts",
+    "./accounting/profitability/*": "./src/contexts/profitability/profitability/*.ts",
+    "./accounting/revenue/*": "./src/contexts/billing/revenue/*.ts",
+    "./accounting/tax/*": "./src/contexts/tax/tax/*.ts",
+    "./app/collection/*": "./src/contexts/collection/collection/*.ts",
+    "./asset/vehicle/*": "./src/contexts/fleet/vehicle/*.ts",
+    "./commerce/activity/*": "./src/contexts/sales/activity/*.ts",
+    "./commerce/contract/*": "./src/contexts/contract/contract/*.ts",
+    "./commerce/inventory/*": "./src/contexts/inventory/inventory/*.ts",
+    "./commerce/opportunity/*": "./src/contexts/sales/opportunity/*.ts",
+    "./commerce/order/*": "./src/contexts/sales/order/*.ts",
+    "./commerce/purchase/*": "./src/contexts/procurement/purchase/*.ts",
+    "./commerce/quotation/*": "./src/contexts/sales/quotation/*.ts",
+    "./commerce/signature/*": "./src/contexts/contract/signature/*.ts",
+    "./commerce/target/*": "./src/contexts/sales/target/*.ts",
+    "./compliance/incident/*": "./src/contexts/incident/incident/*.ts",
+    "./compliance/privacy/*": "./src/contexts/privacy/privacy/*.ts",
+    "./compliance/whistleblowing/*": "./src/contexts/whistleblowing/whistleblowing/*.ts",
+    "./external/affiliation/*": "./src/contexts/party/affiliation/*.ts",
+    "./external/bank-account/*": "./src/contexts/party/bank-account/*.ts",
+    "./external/contact/*": "./src/contexts/party/contact/*.ts",
+    "./external/counterparty/*": "./src/contexts/party/counterparty/*.ts",
+    "./external/credit-limit/*": "./src/contexts/party/credit-limit/*.ts",
+    "./external/organization/*": "./src/contexts/party/organization/*.ts",
+    "./external/person/*": "./src/contexts/party/person/*.ts",
+    "./external/screening/*": "./src/contexts/party/screening/*.ts",
+    "./governance/regulation/*": "./src/contexts/regulation/regulation/*.ts",
+    "./marketing/campaign/*": "./src/contexts/sales/campaign/*.ts",
+    "./marketing/lead/*": "./src/contexts/sales/lead/*.ts",
+    "./safety/driving/*": "./src/contexts/fleet/driving/*.ts",
+    "./support/feedback/*": "./src/contexts/feedback/feedback/*.ts",
+    "./system/attachment/*": "./src/contexts/attachment/attachment/*.ts",
+    "./system/audit/*": "./src/contexts/audit/audit/*.ts",
+    "./system/authorization/*": "./src/contexts/access/authorization/*.ts",
+    "./system/delivery/*": "./src/contexts/messaging/delivery/*.ts",
+    "./system/identity/*": "./src/contexts/access/identity/*.ts",
+    "./system/integration/*": "./src/contexts/access/integration/*.ts",
+    "./system/notification/*": "./src/contexts/messaging/notification/*.ts",
+    "./system/workflow/*": "./src/contexts/approval/workflow/*.ts",
+    "./talent/development/*": "./src/contexts/people/development/*.ts",
+    "./talent/meeting/*": "./src/contexts/people/meeting/*.ts",
+    "./talent/recognition/*": "./src/contexts/people/recognition/*.ts",
+    "./talent/recruitment/*": "./src/contexts/recruitment/recruitment/*.ts",
+    "./talent/review/*": "./src/contexts/review/review/*.ts",
+    "./talent/survey/*": "./src/contexts/people/survey/*.ts",
+    "./work/plan/*": "./src/contexts/delivery/plan/*.ts",
+    "./work/project/*": "./src/contexts/delivery/project/*.ts",
+    "./database/schema/accounting/billing": "./src/database/schema/billing/billing.ts",
+    "./database/schema/accounting/budget": "./src/database/schema/ledger/budget.ts",
+    "./database/schema/accounting/cash": "./src/database/schema/cash/cash.ts",
+    "./database/schema/accounting/expense": "./src/database/schema/expense/expense.ts",
+    "./database/schema/accounting/fixed-asset": "./src/database/schema/ledger/fixed-asset.ts",
+    "./database/schema/accounting/invoice": "./src/database/schema/billing/invoice.ts",
+    "./database/schema/accounting/journal": "./src/database/schema/ledger/journal.ts",
+    "./database/schema/accounting/payment-request": "./src/database/schema/procurement/payment-request.ts",
+    "./database/schema/accounting/payroll": "./src/database/schema/payroll/payroll.ts",
+    "./database/schema/accounting/profitability": "./src/database/schema/profitability/profitability.ts",
+    "./database/schema/accounting/revenue": "./src/database/schema/billing/revenue.ts",
+    "./database/schema/accounting/tax": "./src/database/schema/tax/tax.ts",
+    "./database/schema/app/collection": "./src/database/schema/collection/collection.ts",
+    "./database/schema/asset/vehicle": "./src/database/schema/fleet/vehicle.ts",
+    "./database/schema/commerce/activity": "./src/database/schema/sales/activity.ts",
+    "./database/schema/commerce/contract": "./src/database/schema/contract/contract.ts",
+    "./database/schema/commerce/inventory": "./src/database/schema/inventory/inventory.ts",
+    "./database/schema/commerce/opportunity": "./src/database/schema/sales/opportunity.ts",
+    "./database/schema/commerce/order": "./src/database/schema/sales/order.ts",
+    "./database/schema/commerce/purchase": "./src/database/schema/procurement/purchase.ts",
+    "./database/schema/commerce/quotation": "./src/database/schema/sales/quotation.ts",
+    "./database/schema/commerce/signature": "./src/database/schema/contract/signature.ts",
+    "./database/schema/commerce/target": "./src/database/schema/sales/target.ts",
+    "./database/schema/compliance/incident": "./src/database/schema/incident/incident.ts",
+    "./database/schema/compliance/privacy": "./src/database/schema/privacy/privacy.ts",
+    "./database/schema/compliance/whistleblowing": "./src/database/schema/whistleblowing/whistleblowing.ts",
+    "./database/schema/external/affiliation": "./src/database/schema/party/affiliation.ts",
+    "./database/schema/external/bank-account": "./src/database/schema/party/bank-account.ts",
+    "./database/schema/external/contact": "./src/database/schema/party/contact.ts",
+    "./database/schema/external/counterparty": "./src/database/schema/party/counterparty.ts",
+    "./database/schema/external/credit-limit": "./src/database/schema/party/credit-limit.ts",
+    "./database/schema/external/organization": "./src/database/schema/party/organization.ts",
+    "./database/schema/external/person": "./src/database/schema/party/person.ts",
+    "./database/schema/external/screening": "./src/database/schema/party/screening.ts",
+    "./database/schema/governance/regulation": "./src/database/schema/regulation/regulation.ts",
+    "./database/schema/marketing/campaign": "./src/database/schema/sales/campaign.ts",
+    "./database/schema/marketing/lead": "./src/database/schema/sales/lead.ts",
+    "./database/schema/safety/driving": "./src/database/schema/fleet/driving.ts",
+    "./database/schema/support/feedback": "./src/database/schema/feedback/feedback.ts",
+    "./database/schema/system/attachment": "./src/database/schema/attachment/attachment.ts",
+    "./database/schema/system/audit/*": "./src/database/schema/audit/audit/*.ts",
+    "./database/schema/system/authorization/*": "./src/database/schema/access/authorization/*.ts",
+    "./database/schema/system/delivery/*": "./src/database/schema/messaging/delivery/*.ts",
+    "./database/schema/system/identity/*": "./src/database/schema/access/identity/*.ts",
+    "./database/schema/system/integration/*": "./src/database/schema/access/integration/*.ts",
+    "./database/schema/system/notification": "./src/database/schema/messaging/notification.ts",
+    "./database/schema/system/notification/*": "./src/database/schema/messaging/notification/*.ts",
+    "./database/schema/system/workflow/*": "./src/database/schema/approval/workflow/*.ts",
+    "./database/schema/talent/development": "./src/database/schema/people/development.ts",
+    "./database/schema/talent/meeting": "./src/database/schema/people/meeting.ts",
+    "./database/schema/talent/recognition": "./src/database/schema/people/recognition.ts",
+    "./database/schema/talent/recruitment": "./src/database/schema/recruitment/recruitment.ts",
+    "./database/schema/talent/review": "./src/database/schema/review/review.ts",
+    "./database/schema/talent/survey/*": "./src/database/schema/people/survey/*.ts",
+    "./database/schema/work/plan": "./src/database/schema/delivery/plan.ts",
+    "./database/schema/work/project": "./src/database/schema/delivery/project.ts",
+    "./database/statements/system/identity": "./src/database/statements/access/identity.ts",
     "./migrations/*": "./migrations/*",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
-      "./company/*": {
-        "types": "./dist/contexts/company/*.d.ts",
-        "import": "./dist/contexts/company/*.js"
+      "./access/*": {
+        "types": "./dist/contexts/access/*.d.ts",
+        "import": "./dist/contexts/access/*.js"
       },
-      "./system/*": {
-        "types": "./dist/contexts/system/*.d.ts",
-        "import": "./dist/contexts/system/*.js"
-      },
-      "./talent/*": {
-        "types": "./dist/contexts/talent/*.d.ts",
-        "import": "./dist/contexts/talent/*.js"
-      },
-      "./external/*": {
-        "types": "./dist/contexts/external/*.d.ts",
-        "import": "./dist/contexts/external/*.js"
-      },
-      "./knowledge/*": {
-        "types": "./dist/contexts/knowledge/*.d.ts",
-        "import": "./dist/contexts/knowledge/*.js"
-      },
-      "./attendance/*": {
-        "types": "./dist/contexts/attendance/*.d.ts",
-        "import": "./dist/contexts/attendance/*.js"
+      "./approval/*": {
+        "types": "./dist/contexts/approval/*.d.ts",
+        "import": "./dist/contexts/approval/*.js"
       },
       "./asset/*": {
         "types": "./dist/contexts/asset/*.d.ts",
         "import": "./dist/contexts/asset/*.js"
       },
+      "./attachment/*": {
+        "types": "./dist/contexts/attachment/*.d.ts",
+        "import": "./dist/contexts/attachment/*.js"
+      },
+      "./attendance/*": {
+        "types": "./dist/contexts/attendance/*.d.ts",
+        "import": "./dist/contexts/attendance/*.js"
+      },
+      "./audit/*": {
+        "types": "./dist/contexts/audit/*.d.ts",
+        "import": "./dist/contexts/audit/*.js"
+      },
+      "./billing/*": {
+        "types": "./dist/contexts/billing/*.d.ts",
+        "import": "./dist/contexts/billing/*.js"
+      },
+      "./cash/*": {
+        "types": "./dist/contexts/cash/*.d.ts",
+        "import": "./dist/contexts/cash/*.js"
+      },
       "./catalog/*": {
         "types": "./dist/contexts/catalog/*.d.ts",
         "import": "./dist/contexts/catalog/*.js"
       },
-      "./app/*": {
-        "types": "./dist/contexts/app/*.d.ts",
-        "import": "./dist/contexts/app/*.js"
+      "./collection/*": {
+        "types": "./dist/contexts/collection/*.d.ts",
+        "import": "./dist/contexts/collection/*.js"
       },
-      "./marketing/*": {
-        "types": "./dist/contexts/marketing/*.d.ts",
-        "import": "./dist/contexts/marketing/*.js"
+      "./company/*": {
+        "types": "./dist/contexts/company/*.d.ts",
+        "import": "./dist/contexts/company/*.js"
       },
-      "./commerce/*": {
-        "types": "./dist/contexts/commerce/*.d.ts",
-        "import": "./dist/contexts/commerce/*.js"
+      "./contract/*": {
+        "types": "./dist/contexts/contract/*.d.ts",
+        "import": "./dist/contexts/contract/*.js"
       },
-      "./work/*": {
-        "types": "./dist/contexts/work/*.d.ts",
-        "import": "./dist/contexts/work/*.js"
+      "./delivery/*": {
+        "types": "./dist/contexts/delivery/*.d.ts",
+        "import": "./dist/contexts/delivery/*.js"
       },
-      "./accounting/*": {
-        "types": "./dist/contexts/accounting/*.d.ts",
-        "import": "./dist/contexts/accounting/*.js"
+      "./expense/*": {
+        "types": "./dist/contexts/expense/*.d.ts",
+        "import": "./dist/contexts/expense/*.js"
+      },
+      "./feedback/*": {
+        "types": "./dist/contexts/feedback/*.d.ts",
+        "import": "./dist/contexts/feedback/*.js"
+      },
+      "./fleet/*": {
+        "types": "./dist/contexts/fleet/*.d.ts",
+        "import": "./dist/contexts/fleet/*.js"
+      },
+      "./goal/*": {
+        "types": "./dist/contexts/goal/*.d.ts",
+        "import": "./dist/contexts/goal/*.js"
       },
       "./governance/*": {
         "types": "./dist/contexts/governance/*.d.ts",
         "import": "./dist/contexts/governance/*.js"
       },
-      "./support/*": {
-        "types": "./dist/contexts/support/*.d.ts",
-        "import": "./dist/contexts/support/*.js"
+      "./incident/*": {
+        "types": "./dist/contexts/incident/*.d.ts",
+        "import": "./dist/contexts/incident/*.js"
       },
-      "./compliance/*": {
-        "types": "./dist/contexts/compliance/*.d.ts",
-        "import": "./dist/contexts/compliance/*.js"
+      "./inventory/*": {
+        "types": "./dist/contexts/inventory/*.d.ts",
+        "import": "./dist/contexts/inventory/*.js"
+      },
+      "./knowledge/*": {
+        "types": "./dist/contexts/knowledge/*.d.ts",
+        "import": "./dist/contexts/knowledge/*.js"
+      },
+      "./ledger/*": {
+        "types": "./dist/contexts/ledger/*.d.ts",
+        "import": "./dist/contexts/ledger/*.js"
+      },
+      "./messaging/*": {
+        "types": "./dist/contexts/messaging/*.d.ts",
+        "import": "./dist/contexts/messaging/*.js"
+      },
+      "./party/*": {
+        "types": "./dist/contexts/party/*.d.ts",
+        "import": "./dist/contexts/party/*.js"
+      },
+      "./payroll/*": {
+        "types": "./dist/contexts/payroll/*.d.ts",
+        "import": "./dist/contexts/payroll/*.js"
+      },
+      "./people/*": {
+        "types": "./dist/contexts/people/*.d.ts",
+        "import": "./dist/contexts/people/*.js"
+      },
+      "./privacy/*": {
+        "types": "./dist/contexts/privacy/*.d.ts",
+        "import": "./dist/contexts/privacy/*.js"
+      },
+      "./procurement/*": {
+        "types": "./dist/contexts/procurement/*.d.ts",
+        "import": "./dist/contexts/procurement/*.js"
+      },
+      "./profitability/*": {
+        "types": "./dist/contexts/profitability/*.d.ts",
+        "import": "./dist/contexts/profitability/*.js"
+      },
+      "./recruitment/*": {
+        "types": "./dist/contexts/recruitment/*.d.ts",
+        "import": "./dist/contexts/recruitment/*.js"
+      },
+      "./regulation/*": {
+        "types": "./dist/contexts/regulation/*.d.ts",
+        "import": "./dist/contexts/regulation/*.js"
+      },
+      "./review/*": {
+        "types": "./dist/contexts/review/*.d.ts",
+        "import": "./dist/contexts/review/*.js"
       },
       "./safety/*": {
         "types": "./dist/contexts/safety/*.d.ts",
         "import": "./dist/contexts/safety/*.js"
       },
-      "./goal/*": {
-        "types": "./dist/contexts/goal/*.d.ts",
-        "import": "./dist/contexts/goal/*.js"
+      "./sales/*": {
+        "types": "./dist/contexts/sales/*.d.ts",
+        "import": "./dist/contexts/sales/*.js"
+      },
+      "./support/*": {
+        "types": "./dist/contexts/support/*.d.ts",
+        "import": "./dist/contexts/support/*.js"
+      },
+      "./tax/*": {
+        "types": "./dist/contexts/tax/*.d.ts",
+        "import": "./dist/contexts/tax/*.js"
+      },
+      "./whistleblowing/*": {
+        "types": "./dist/contexts/whistleblowing/*.d.ts",
+        "import": "./dist/contexts/whistleblowing/*.js"
+      },
+      "./work/*": {
+        "types": "./dist/contexts/work/*.d.ts",
+        "import": "./dist/contexts/work/*.js"
       },
       "./lib/*": {
         "types": "./dist/lib/*.d.ts",
@@ -115,6 +327,454 @@
       "./database/*": {
         "types": "./dist/database/*.d.ts",
         "import": "./dist/database/*.js"
+      },
+      "./accounting/billing/*": {
+        "types": "./dist/contexts/billing/billing/*.d.ts",
+        "import": "./dist/contexts/billing/billing/*.js"
+      },
+      "./accounting/budget/*": {
+        "types": "./dist/contexts/ledger/budget/*.d.ts",
+        "import": "./dist/contexts/ledger/budget/*.js"
+      },
+      "./accounting/cash/*": {
+        "types": "./dist/contexts/cash/cash/*.d.ts",
+        "import": "./dist/contexts/cash/cash/*.js"
+      },
+      "./accounting/expense/*": {
+        "types": "./dist/contexts/expense/expense/*.d.ts",
+        "import": "./dist/contexts/expense/expense/*.js"
+      },
+      "./accounting/fixed-asset/*": {
+        "types": "./dist/contexts/ledger/fixed-asset/*.d.ts",
+        "import": "./dist/contexts/ledger/fixed-asset/*.js"
+      },
+      "./accounting/invoice/*": {
+        "types": "./dist/contexts/billing/invoice/*.d.ts",
+        "import": "./dist/contexts/billing/invoice/*.js"
+      },
+      "./accounting/journal/*": {
+        "types": "./dist/contexts/ledger/journal/*.d.ts",
+        "import": "./dist/contexts/ledger/journal/*.js"
+      },
+      "./accounting/payment-request/*": {
+        "types": "./dist/contexts/procurement/payment-request/*.d.ts",
+        "import": "./dist/contexts/procurement/payment-request/*.js"
+      },
+      "./accounting/payroll/*": {
+        "types": "./dist/contexts/payroll/payroll/*.d.ts",
+        "import": "./dist/contexts/payroll/payroll/*.js"
+      },
+      "./accounting/profitability/*": {
+        "types": "./dist/contexts/profitability/profitability/*.d.ts",
+        "import": "./dist/contexts/profitability/profitability/*.js"
+      },
+      "./accounting/revenue/*": {
+        "types": "./dist/contexts/billing/revenue/*.d.ts",
+        "import": "./dist/contexts/billing/revenue/*.js"
+      },
+      "./accounting/tax/*": {
+        "types": "./dist/contexts/tax/tax/*.d.ts",
+        "import": "./dist/contexts/tax/tax/*.js"
+      },
+      "./app/collection/*": {
+        "types": "./dist/contexts/collection/collection/*.d.ts",
+        "import": "./dist/contexts/collection/collection/*.js"
+      },
+      "./asset/vehicle/*": {
+        "types": "./dist/contexts/fleet/vehicle/*.d.ts",
+        "import": "./dist/contexts/fleet/vehicle/*.js"
+      },
+      "./commerce/activity/*": {
+        "types": "./dist/contexts/sales/activity/*.d.ts",
+        "import": "./dist/contexts/sales/activity/*.js"
+      },
+      "./commerce/contract/*": {
+        "types": "./dist/contexts/contract/contract/*.d.ts",
+        "import": "./dist/contexts/contract/contract/*.js"
+      },
+      "./commerce/inventory/*": {
+        "types": "./dist/contexts/inventory/inventory/*.d.ts",
+        "import": "./dist/contexts/inventory/inventory/*.js"
+      },
+      "./commerce/opportunity/*": {
+        "types": "./dist/contexts/sales/opportunity/*.d.ts",
+        "import": "./dist/contexts/sales/opportunity/*.js"
+      },
+      "./commerce/order/*": {
+        "types": "./dist/contexts/sales/order/*.d.ts",
+        "import": "./dist/contexts/sales/order/*.js"
+      },
+      "./commerce/purchase/*": {
+        "types": "./dist/contexts/procurement/purchase/*.d.ts",
+        "import": "./dist/contexts/procurement/purchase/*.js"
+      },
+      "./commerce/quotation/*": {
+        "types": "./dist/contexts/sales/quotation/*.d.ts",
+        "import": "./dist/contexts/sales/quotation/*.js"
+      },
+      "./commerce/signature/*": {
+        "types": "./dist/contexts/contract/signature/*.d.ts",
+        "import": "./dist/contexts/contract/signature/*.js"
+      },
+      "./commerce/target/*": {
+        "types": "./dist/contexts/sales/target/*.d.ts",
+        "import": "./dist/contexts/sales/target/*.js"
+      },
+      "./compliance/incident/*": {
+        "types": "./dist/contexts/incident/incident/*.d.ts",
+        "import": "./dist/contexts/incident/incident/*.js"
+      },
+      "./compliance/privacy/*": {
+        "types": "./dist/contexts/privacy/privacy/*.d.ts",
+        "import": "./dist/contexts/privacy/privacy/*.js"
+      },
+      "./compliance/whistleblowing/*": {
+        "types": "./dist/contexts/whistleblowing/whistleblowing/*.d.ts",
+        "import": "./dist/contexts/whistleblowing/whistleblowing/*.js"
+      },
+      "./external/affiliation/*": {
+        "types": "./dist/contexts/party/affiliation/*.d.ts",
+        "import": "./dist/contexts/party/affiliation/*.js"
+      },
+      "./external/bank-account/*": {
+        "types": "./dist/contexts/party/bank-account/*.d.ts",
+        "import": "./dist/contexts/party/bank-account/*.js"
+      },
+      "./external/contact/*": {
+        "types": "./dist/contexts/party/contact/*.d.ts",
+        "import": "./dist/contexts/party/contact/*.js"
+      },
+      "./external/counterparty/*": {
+        "types": "./dist/contexts/party/counterparty/*.d.ts",
+        "import": "./dist/contexts/party/counterparty/*.js"
+      },
+      "./external/credit-limit/*": {
+        "types": "./dist/contexts/party/credit-limit/*.d.ts",
+        "import": "./dist/contexts/party/credit-limit/*.js"
+      },
+      "./external/organization/*": {
+        "types": "./dist/contexts/party/organization/*.d.ts",
+        "import": "./dist/contexts/party/organization/*.js"
+      },
+      "./external/person/*": {
+        "types": "./dist/contexts/party/person/*.d.ts",
+        "import": "./dist/contexts/party/person/*.js"
+      },
+      "./external/screening/*": {
+        "types": "./dist/contexts/party/screening/*.d.ts",
+        "import": "./dist/contexts/party/screening/*.js"
+      },
+      "./governance/regulation/*": {
+        "types": "./dist/contexts/regulation/regulation/*.d.ts",
+        "import": "./dist/contexts/regulation/regulation/*.js"
+      },
+      "./marketing/campaign/*": {
+        "types": "./dist/contexts/sales/campaign/*.d.ts",
+        "import": "./dist/contexts/sales/campaign/*.js"
+      },
+      "./marketing/lead/*": {
+        "types": "./dist/contexts/sales/lead/*.d.ts",
+        "import": "./dist/contexts/sales/lead/*.js"
+      },
+      "./safety/driving/*": {
+        "types": "./dist/contexts/fleet/driving/*.d.ts",
+        "import": "./dist/contexts/fleet/driving/*.js"
+      },
+      "./support/feedback/*": {
+        "types": "./dist/contexts/feedback/feedback/*.d.ts",
+        "import": "./dist/contexts/feedback/feedback/*.js"
+      },
+      "./system/attachment/*": {
+        "types": "./dist/contexts/attachment/attachment/*.d.ts",
+        "import": "./dist/contexts/attachment/attachment/*.js"
+      },
+      "./system/audit/*": {
+        "types": "./dist/contexts/audit/audit/*.d.ts",
+        "import": "./dist/contexts/audit/audit/*.js"
+      },
+      "./system/authorization/*": {
+        "types": "./dist/contexts/access/authorization/*.d.ts",
+        "import": "./dist/contexts/access/authorization/*.js"
+      },
+      "./system/delivery/*": {
+        "types": "./dist/contexts/messaging/delivery/*.d.ts",
+        "import": "./dist/contexts/messaging/delivery/*.js"
+      },
+      "./system/identity/*": {
+        "types": "./dist/contexts/access/identity/*.d.ts",
+        "import": "./dist/contexts/access/identity/*.js"
+      },
+      "./system/integration/*": {
+        "types": "./dist/contexts/access/integration/*.d.ts",
+        "import": "./dist/contexts/access/integration/*.js"
+      },
+      "./system/notification/*": {
+        "types": "./dist/contexts/messaging/notification/*.d.ts",
+        "import": "./dist/contexts/messaging/notification/*.js"
+      },
+      "./system/workflow/*": {
+        "types": "./dist/contexts/approval/workflow/*.d.ts",
+        "import": "./dist/contexts/approval/workflow/*.js"
+      },
+      "./talent/development/*": {
+        "types": "./dist/contexts/people/development/*.d.ts",
+        "import": "./dist/contexts/people/development/*.js"
+      },
+      "./talent/meeting/*": {
+        "types": "./dist/contexts/people/meeting/*.d.ts",
+        "import": "./dist/contexts/people/meeting/*.js"
+      },
+      "./talent/recognition/*": {
+        "types": "./dist/contexts/people/recognition/*.d.ts",
+        "import": "./dist/contexts/people/recognition/*.js"
+      },
+      "./talent/recruitment/*": {
+        "types": "./dist/contexts/recruitment/recruitment/*.d.ts",
+        "import": "./dist/contexts/recruitment/recruitment/*.js"
+      },
+      "./talent/review/*": {
+        "types": "./dist/contexts/review/review/*.d.ts",
+        "import": "./dist/contexts/review/review/*.js"
+      },
+      "./talent/survey/*": {
+        "types": "./dist/contexts/people/survey/*.d.ts",
+        "import": "./dist/contexts/people/survey/*.js"
+      },
+      "./work/plan/*": {
+        "types": "./dist/contexts/delivery/plan/*.d.ts",
+        "import": "./dist/contexts/delivery/plan/*.js"
+      },
+      "./work/project/*": {
+        "types": "./dist/contexts/delivery/project/*.d.ts",
+        "import": "./dist/contexts/delivery/project/*.js"
+      },
+      "./database/schema/accounting/billing": {
+        "types": "./dist/database/schema/billing/billing.d.ts",
+        "import": "./dist/database/schema/billing/billing.js"
+      },
+      "./database/schema/accounting/budget": {
+        "types": "./dist/database/schema/ledger/budget.d.ts",
+        "import": "./dist/database/schema/ledger/budget.js"
+      },
+      "./database/schema/accounting/cash": {
+        "types": "./dist/database/schema/cash/cash.d.ts",
+        "import": "./dist/database/schema/cash/cash.js"
+      },
+      "./database/schema/accounting/expense": {
+        "types": "./dist/database/schema/expense/expense.d.ts",
+        "import": "./dist/database/schema/expense/expense.js"
+      },
+      "./database/schema/accounting/fixed-asset": {
+        "types": "./dist/database/schema/ledger/fixed-asset.d.ts",
+        "import": "./dist/database/schema/ledger/fixed-asset.js"
+      },
+      "./database/schema/accounting/invoice": {
+        "types": "./dist/database/schema/billing/invoice.d.ts",
+        "import": "./dist/database/schema/billing/invoice.js"
+      },
+      "./database/schema/accounting/journal": {
+        "types": "./dist/database/schema/ledger/journal.d.ts",
+        "import": "./dist/database/schema/ledger/journal.js"
+      },
+      "./database/schema/accounting/payment-request": {
+        "types": "./dist/database/schema/procurement/payment-request.d.ts",
+        "import": "./dist/database/schema/procurement/payment-request.js"
+      },
+      "./database/schema/accounting/payroll": {
+        "types": "./dist/database/schema/payroll/payroll.d.ts",
+        "import": "./dist/database/schema/payroll/payroll.js"
+      },
+      "./database/schema/accounting/profitability": {
+        "types": "./dist/database/schema/profitability/profitability.d.ts",
+        "import": "./dist/database/schema/profitability/profitability.js"
+      },
+      "./database/schema/accounting/revenue": {
+        "types": "./dist/database/schema/billing/revenue.d.ts",
+        "import": "./dist/database/schema/billing/revenue.js"
+      },
+      "./database/schema/accounting/tax": {
+        "types": "./dist/database/schema/tax/tax.d.ts",
+        "import": "./dist/database/schema/tax/tax.js"
+      },
+      "./database/schema/app/collection": {
+        "types": "./dist/database/schema/collection/collection.d.ts",
+        "import": "./dist/database/schema/collection/collection.js"
+      },
+      "./database/schema/asset/vehicle": {
+        "types": "./dist/database/schema/fleet/vehicle.d.ts",
+        "import": "./dist/database/schema/fleet/vehicle.js"
+      },
+      "./database/schema/commerce/activity": {
+        "types": "./dist/database/schema/sales/activity.d.ts",
+        "import": "./dist/database/schema/sales/activity.js"
+      },
+      "./database/schema/commerce/contract": {
+        "types": "./dist/database/schema/contract/contract.d.ts",
+        "import": "./dist/database/schema/contract/contract.js"
+      },
+      "./database/schema/commerce/inventory": {
+        "types": "./dist/database/schema/inventory/inventory.d.ts",
+        "import": "./dist/database/schema/inventory/inventory.js"
+      },
+      "./database/schema/commerce/opportunity": {
+        "types": "./dist/database/schema/sales/opportunity.d.ts",
+        "import": "./dist/database/schema/sales/opportunity.js"
+      },
+      "./database/schema/commerce/order": {
+        "types": "./dist/database/schema/sales/order.d.ts",
+        "import": "./dist/database/schema/sales/order.js"
+      },
+      "./database/schema/commerce/purchase": {
+        "types": "./dist/database/schema/procurement/purchase.d.ts",
+        "import": "./dist/database/schema/procurement/purchase.js"
+      },
+      "./database/schema/commerce/quotation": {
+        "types": "./dist/database/schema/sales/quotation.d.ts",
+        "import": "./dist/database/schema/sales/quotation.js"
+      },
+      "./database/schema/commerce/signature": {
+        "types": "./dist/database/schema/contract/signature.d.ts",
+        "import": "./dist/database/schema/contract/signature.js"
+      },
+      "./database/schema/commerce/target": {
+        "types": "./dist/database/schema/sales/target.d.ts",
+        "import": "./dist/database/schema/sales/target.js"
+      },
+      "./database/schema/compliance/incident": {
+        "types": "./dist/database/schema/incident/incident.d.ts",
+        "import": "./dist/database/schema/incident/incident.js"
+      },
+      "./database/schema/compliance/privacy": {
+        "types": "./dist/database/schema/privacy/privacy.d.ts",
+        "import": "./dist/database/schema/privacy/privacy.js"
+      },
+      "./database/schema/compliance/whistleblowing": {
+        "types": "./dist/database/schema/whistleblowing/whistleblowing.d.ts",
+        "import": "./dist/database/schema/whistleblowing/whistleblowing.js"
+      },
+      "./database/schema/external/affiliation": {
+        "types": "./dist/database/schema/party/affiliation.d.ts",
+        "import": "./dist/database/schema/party/affiliation.js"
+      },
+      "./database/schema/external/bank-account": {
+        "types": "./dist/database/schema/party/bank-account.d.ts",
+        "import": "./dist/database/schema/party/bank-account.js"
+      },
+      "./database/schema/external/contact": {
+        "types": "./dist/database/schema/party/contact.d.ts",
+        "import": "./dist/database/schema/party/contact.js"
+      },
+      "./database/schema/external/counterparty": {
+        "types": "./dist/database/schema/party/counterparty.d.ts",
+        "import": "./dist/database/schema/party/counterparty.js"
+      },
+      "./database/schema/external/credit-limit": {
+        "types": "./dist/database/schema/party/credit-limit.d.ts",
+        "import": "./dist/database/schema/party/credit-limit.js"
+      },
+      "./database/schema/external/organization": {
+        "types": "./dist/database/schema/party/organization.d.ts",
+        "import": "./dist/database/schema/party/organization.js"
+      },
+      "./database/schema/external/person": {
+        "types": "./dist/database/schema/party/person.d.ts",
+        "import": "./dist/database/schema/party/person.js"
+      },
+      "./database/schema/external/screening": {
+        "types": "./dist/database/schema/party/screening.d.ts",
+        "import": "./dist/database/schema/party/screening.js"
+      },
+      "./database/schema/governance/regulation": {
+        "types": "./dist/database/schema/regulation/regulation.d.ts",
+        "import": "./dist/database/schema/regulation/regulation.js"
+      },
+      "./database/schema/marketing/campaign": {
+        "types": "./dist/database/schema/sales/campaign.d.ts",
+        "import": "./dist/database/schema/sales/campaign.js"
+      },
+      "./database/schema/marketing/lead": {
+        "types": "./dist/database/schema/sales/lead.d.ts",
+        "import": "./dist/database/schema/sales/lead.js"
+      },
+      "./database/schema/safety/driving": {
+        "types": "./dist/database/schema/fleet/driving.d.ts",
+        "import": "./dist/database/schema/fleet/driving.js"
+      },
+      "./database/schema/support/feedback": {
+        "types": "./dist/database/schema/feedback/feedback.d.ts",
+        "import": "./dist/database/schema/feedback/feedback.js"
+      },
+      "./database/schema/system/attachment": {
+        "types": "./dist/database/schema/attachment/attachment.d.ts",
+        "import": "./dist/database/schema/attachment/attachment.js"
+      },
+      "./database/schema/system/audit/*": {
+        "types": "./dist/database/schema/audit/audit/*.d.ts",
+        "import": "./dist/database/schema/audit/audit/*.js"
+      },
+      "./database/schema/system/authorization/*": {
+        "types": "./dist/database/schema/access/authorization/*.d.ts",
+        "import": "./dist/database/schema/access/authorization/*.js"
+      },
+      "./database/schema/system/delivery/*": {
+        "types": "./dist/database/schema/messaging/delivery/*.d.ts",
+        "import": "./dist/database/schema/messaging/delivery/*.js"
+      },
+      "./database/schema/system/identity/*": {
+        "types": "./dist/database/schema/access/identity/*.d.ts",
+        "import": "./dist/database/schema/access/identity/*.js"
+      },
+      "./database/schema/system/integration/*": {
+        "types": "./dist/database/schema/access/integration/*.d.ts",
+        "import": "./dist/database/schema/access/integration/*.js"
+      },
+      "./database/schema/system/notification": {
+        "types": "./dist/database/schema/messaging/notification.d.ts",
+        "import": "./dist/database/schema/messaging/notification.js"
+      },
+      "./database/schema/system/notification/*": {
+        "types": "./dist/database/schema/messaging/notification/*.d.ts",
+        "import": "./dist/database/schema/messaging/notification/*.js"
+      },
+      "./database/schema/system/workflow/*": {
+        "types": "./dist/database/schema/approval/workflow/*.d.ts",
+        "import": "./dist/database/schema/approval/workflow/*.js"
+      },
+      "./database/schema/talent/development": {
+        "types": "./dist/database/schema/people/development.d.ts",
+        "import": "./dist/database/schema/people/development.js"
+      },
+      "./database/schema/talent/meeting": {
+        "types": "./dist/database/schema/people/meeting.d.ts",
+        "import": "./dist/database/schema/people/meeting.js"
+      },
+      "./database/schema/talent/recognition": {
+        "types": "./dist/database/schema/people/recognition.d.ts",
+        "import": "./dist/database/schema/people/recognition.js"
+      },
+      "./database/schema/talent/recruitment": {
+        "types": "./dist/database/schema/recruitment/recruitment.d.ts",
+        "import": "./dist/database/schema/recruitment/recruitment.js"
+      },
+      "./database/schema/talent/review": {
+        "types": "./dist/database/schema/review/review.d.ts",
+        "import": "./dist/database/schema/review/review.js"
+      },
+      "./database/schema/talent/survey/*": {
+        "types": "./dist/database/schema/people/survey/*.d.ts",
+        "import": "./dist/database/schema/people/survey/*.js"
+      },
+      "./database/schema/work/plan": {
+        "types": "./dist/database/schema/delivery/plan.d.ts",
+        "import": "./dist/database/schema/delivery/plan.js"
+      },
+      "./database/schema/work/project": {
+        "types": "./dist/database/schema/delivery/project.d.ts",
+        "import": "./dist/database/schema/delivery/project.js"
+      },
+      "./database/statements/system/identity": {
+        "types": "./dist/database/statements/access/identity.d.ts",
+        "import": "./dist/database/statements/access/identity.js"
       },
       "./migrations/*": "./migrations/*",
       "./package.json": "./package.json"

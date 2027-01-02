@@ -1,8 +1,5 @@
 import { expect, test } from "vitest"
-import {
-  cleared,
-  screeningOf,
-} from "@open-base/core/external/screening/test/screening.test-support"
+import { cleared, screeningOf } from "@open-base/core/party/screening/test/screening.test-support"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"

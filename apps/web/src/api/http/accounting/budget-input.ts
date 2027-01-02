@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
+import { BudgetChangeValue } from "@open-base/core/ledger/budget/domain/values/budget-change.value"
 
 const id = z.uuid().lowercase()
 const month = z.string().regex(/^(19|2\d)\d{2}-(0[1-9]|1[0-2])$/)

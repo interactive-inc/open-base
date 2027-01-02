@@ -5,8 +5,8 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ReadFixedAssetSchedule } from "@open-base/core/accounting/fixed-asset/interface/queries/read-fixed-asset-schedule"
-import { FixedAssetYearValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-year.value"
+import { ReadFixedAssetSchedule } from "@open-base/core/ledger/fixed-asset/interface/queries/read-fixed-asset-schedule"
+import { FixedAssetYearValue } from "@open-base/core/ledger/fixed-asset/domain/values/fixed-asset-year.value"
 
 const params = z.strictObject({ asset: z.uuid().lowercase() })
 const querySchema = z

@@ -1,10 +1,10 @@
 /** /system/accounts/:accountId/role-bindings */
 import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
-import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import { RoleBindingAssignmentService } from "@open-base/core/system/authorization/domain/services/role-binding-assignment.service"
-import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import { IamRoleIdValue } from "@open-base/core/access/authorization/domain/values/iam-role-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import { SystemAuditEventValue } from "@open-base/core/audit/audit/domain/values/system-audit-event.value"
+import { RoleBindingAssignmentService } from "@open-base/core/access/authorization/domain/services/role-binding-assignment.service"
+import { SystemAuditActionValue } from "@open-base/core/audit/audit/domain/values/system-audit-action.value"
 import {
   SystemAccountNotFoundError,
   SystemForbiddenError,
@@ -14,13 +14,13 @@ import {
   SystemRoleNotFoundError,
   SystemSelfAssignmentForbiddenError,
 } from "@/api/http/system/errors"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-account-catalog.repository"
-import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-catalog.repository"
-import { ReadAccountRoleBindings } from "@open-base/core/system/authorization/interface/queries/read-account-role-bindings"
-import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-binding.repository"
+import { StableSystemAuditJsonValue } from "@open-base/core/audit/audit/domain/values/stable-system-audit-json.value"
+import { RoleBindingEntity } from "@open-base/core/access/authorization/domain/entities/role-binding.entity"
+import { SystemAuditWriter } from "@open-base/core/audit/audit/interface/operations/system-audit-writer"
+import { SystemAccountCatalogRepository } from "@open-base/core/access/authorization/infrastructure/repositories/system-account-catalog.repository"
+import { SystemRoleCatalogRepository } from "@open-base/core/access/authorization/infrastructure/repositories/system-role-catalog.repository"
+import { ReadAccountRoleBindings } from "@open-base/core/access/authorization/interface/queries/read-account-role-bindings"
+import { SystemRoleBindingRepository } from "@open-base/core/access/authorization/infrastructure/repositories/system-role-binding.repository"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"

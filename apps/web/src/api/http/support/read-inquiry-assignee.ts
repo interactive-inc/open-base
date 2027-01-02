@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { UnavailableError } from "@open-base/core/lib/errors"
-import { ReadSystemPrincipal } from "@open-base/core/system/identity/interface/queries/read-system-principal"
-import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
+import { ReadSystemPrincipal } from "@open-base/core/access/identity/interface/queries/read-system-principal"
+import { SystemAccountDirectory } from "@open-base/core/access/identity/interface/queries/system-account-directory"
 
 /**
  * 問い合わせの担当者に指定された主体の種類と、アカウントが使えるかを読む。居なければ null。断るかは、再送かどうかと、

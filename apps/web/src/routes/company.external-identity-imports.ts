@@ -1,6 +1,6 @@
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import { IamRoleIdValue } from "@open-base/core/access/authorization/domain/values/iam-role-id.value"
 import { externalIdentityFactory } from "@/api/http/company/external-identity-factory"
 import { ApplyExternalIdentities } from "@open-base/core/company/profile/application/apply-external-identities"
 import { ExternalIdentityImportRepository } from "@open-base/core/company/profile/infrastructure/repositories/external-identity-import.repository"

@@ -4,9 +4,9 @@ import type { HonoEnv } from "@/bindings"
 import { requireActiveEmployee } from "@/api/http/auth/require-active-employee"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { InvoiceRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice.repository"
-import { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
-import { AuthorizeSubmissionDecider } from "@open-base/core/system/workflow/interface/queries/authorize-submission-decider"
+import { InvoiceRepository } from "@open-base/core/billing/invoice/infrastructure/repositories/invoice.repository"
+import { JournalEntryRepository } from "@open-base/core/ledger/journal/infrastructure/repositories/journal-entry.repository"
+import { AuthorizeSubmissionDecider } from "@open-base/core/approval/workflow/interface/queries/authorize-submission-decider"
 
 type Props = Readonly<{
   kind: "invoice" | "journal_entry"

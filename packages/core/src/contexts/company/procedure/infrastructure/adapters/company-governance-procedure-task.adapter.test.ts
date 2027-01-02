@@ -4,7 +4,7 @@ import { CompanyGovernanceProcedureTaskAdapter } from "@open-base/core/company/p
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type { CompanyGovernanceAuthorityResolution } from "@open-base/core/company/organization/domain/values/company-governance-authority-resolution.value"
-import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
+import { DecisionTaskEntity } from "@open-base/core/approval/workflow/domain/entities/decision-task.entity"
 import { describe, expect, test } from "vitest"
 
 type Qualification =

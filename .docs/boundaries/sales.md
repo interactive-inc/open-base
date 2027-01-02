@@ -2,7 +2,7 @@
 name: 営業
 slug: sales
 kind: 中核
-contexts: marketing/lead, marketing/campaign, commerce/activity, commerce/opportunity, commerce/target, commerce/quotation, commerce/order
+contexts: sales/lead, sales/campaign, sales/activity, sales/opportunity, sales/target, sales/quotation, sales/order
 status: 目標
 ---
 
@@ -34,9 +34,9 @@ status: 目標
 - [[campaigns|キャンペーン]]（任意）
 - [[leads|リード]]（必須）
 
-## 今のコード
+## コード
 
-集約は `marketing/lead`、`marketing/campaign`、`commerce/activity`、`commerce/opportunity`、`commerce/target`、`commerce/quotation`、`commerce/order` に分かれている。
+集約は `sales/lead`、`sales/campaign`、`sales/activity`、`sales/opportunity`、`sales/target`、`sales/quotation`、`sales/order`。
 
 - 直接使う境界: [[boundaries/catalog|商品]]、[[boundaries/party|社外の相手]]、[[boundaries/approval|承認]]。
 - 直接使われる境界: [[boundaries/profitability|採算]]。

@@ -1,18 +1,18 @@
 /** /system/accounts/:accountId/role-bindings/:bindingId */
 import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import { SystemAuditEventValue } from "@open-base/core/audit/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/audit/audit/domain/values/system-audit-action.value"
 import {
   SystemForbiddenError,
   SystemIAMUnavailableError,
   SystemLastRootBindingError,
   SystemRoleBindingNotFoundError,
 } from "@/api/http/system/errors"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-catalog.repository"
-import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-binding.repository"
+import { StableSystemAuditJsonValue } from "@open-base/core/audit/audit/domain/values/stable-system-audit-json.value"
+import { SystemAuditWriter } from "@open-base/core/audit/audit/interface/operations/system-audit-writer"
+import { SystemRoleCatalogRepository } from "@open-base/core/access/authorization/infrastructure/repositories/system-role-catalog.repository"
+import { SystemRoleBindingRepository } from "@open-base/core/access/authorization/infrastructure/repositories/system-role-binding.repository"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"

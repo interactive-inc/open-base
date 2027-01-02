@@ -1,5 +1,5 @@
-import { AttachmentPurgeError } from "@open-base/core/system/attachment/application/errors"
-import type { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
+import { AttachmentPurgeError } from "@open-base/core/attachment/attachment/application/errors"
+import type { SystemAttachmentError } from "@open-base/core/attachment/attachment/domain/errors"
 import { HTTPException } from "hono/http-exception"
 
 type SystemHTTPExceptionStatus =

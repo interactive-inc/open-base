@@ -7,7 +7,7 @@ import {
   unique,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
+import { systemAccounts } from "@open-base/core/database/schema/access/identity/system-account"
 
 /** 休業日の暦の版。索引は、一つの年の暦を一つだけにし、年から暦を引くために持つ。 */
 export const companyCalendarRevisions = sqliteTable(

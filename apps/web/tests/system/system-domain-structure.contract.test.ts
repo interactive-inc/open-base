@@ -1,4 +1,4 @@
-import { sourceFiles, sourceText } from "@tests/sources"
+import { contextSources, sourceText } from "@tests/sources"
 import { describe, expect, test } from "vitest"
 
 const bucketSuffixes: Readonly<Record<string, RegExp>> = {
@@ -10,7 +10,7 @@ const bucketSuffixes: Readonly<Record<string, RegExp>> = {
 const bucketNames = Object.keys(bucketSuffixes)
 
 describe("System domain structure", () => {
-  const files = sourceFiles("packages/core/src/contexts/system/*/domain/**/*.ts")
+  const files = contextSources("system", "domain/**/*.ts")
   test("domain直下をmodel bucketとerror定義だけに限定する", () => {
     const buckets = new Set<string>()
     for (const file of files) {

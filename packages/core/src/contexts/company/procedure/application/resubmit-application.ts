@@ -8,7 +8,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@open-base/core/lib/errors"
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 
 type Deps = Readonly<{ applications: ApplicationWorkflowAdapter }>
 

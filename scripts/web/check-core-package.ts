@@ -36,7 +36,9 @@ function resolveSelfReference(
   subpath: string,
   condition: "types" | "import",
 ): string | null {
-  for (const [key, target] of Object.entries(pkg.exports)) {
+  // 当てはまる鍵が複数あれば、長い鍵が勝つ。
+  const entries = Object.entries(pkg.exports).sort(([a], [b]) => b.length - a.length)
+  for (const [key, target] of entries) {
     const path = typeof target === "string" ? target : target[condition]
     if (!key.endsWith("*")) {
       if (key === subpath) {
@@ -95,6 +97,11 @@ export function inspectCorePackage(packageDir: string): ReadonlyArray<string> {
     for (const path of typeof target === "string" ? [target] : Object.values(target)) {
       if (path.startsWith("./src/") || path.endsWith(".ts") !== path.endsWith(".d.ts")) {
         violations.push(`package.json: exports ${key} が配布しないsrcを指しています: ${path}`)
+      } else if (
+        path.startsWith("./dist/") &&
+        !existsSync(join(packageDir, path.split("*")[0] ?? path))
+      ) {
+        violations.push(`package.json: exports ${key} の先が配布物にありません: ${path}`)
       }
     }
   }

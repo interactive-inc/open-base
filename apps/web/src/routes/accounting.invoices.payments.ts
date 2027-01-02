@@ -1,5 +1,5 @@
 import { readRequestSubmission } from "@/api/http/read-request-submission"
-import { PaymentChangeValue } from "@open-base/core/accounting/invoice/domain/values/payment-change.value"
+import { PaymentChangeValue } from "@open-base/core/billing/invoice/domain/values/payment-change.value"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -10,12 +10,12 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { readInvoiceJournal } from "@/api/http/accounting/read-invoice-journal"
-import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import { IsCustomerVersionCurrent } from "@open-base/core/party/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { invoicePaymentInputSchema } from "@/api/http/accounting/invoice-payment-input"
-import { RecordInvoicePayment } from "@open-base/core/accounting/invoice/application/record-invoice-payment"
-import { InvoicePaymentRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice-payment.repository"
-import { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-receivable.adapter"
+import { RecordInvoicePayment } from "@open-base/core/billing/invoice/application/record-invoice-payment"
+import { InvoicePaymentRepository } from "@open-base/core/billing/invoice/infrastructure/repositories/invoice-payment.repository"
+import { InvoiceReceivableAdapter } from "@open-base/core/billing/invoice/infrastructure/adapters/invoice-receivable.adapter"
 
 const querySchema = catalogQuerySchema
   .safeExtend({

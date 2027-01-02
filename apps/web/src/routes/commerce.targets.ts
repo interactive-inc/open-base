@@ -11,9 +11,9 @@ import { ReadOrganizationUnits } from "@open-base/core/company/organization/inte
 import { IsObjectiveVisible } from "@open-base/core/goal/objective/interface/queries/is-objective-visible"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { targetInputSchema } from "@/api/http/commerce/target-input"
-import { RecordTarget } from "@open-base/core/commerce/target/application/record-target"
-import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
-import { ReadTargetAllocation } from "@open-base/core/commerce/target/interface/queries/read-target-allocation"
+import { RecordTarget } from "@open-base/core/sales/target/application/record-target"
+import { TargetRepository } from "@open-base/core/sales/target/infrastructure/repositories/target.repository"
+import { ReadTargetAllocation } from "@open-base/core/sales/target/interface/queries/read-target-allocation"
 
 const querySchema = z.union([
   z.strictObject({

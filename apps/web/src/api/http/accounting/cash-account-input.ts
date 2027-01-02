@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { CashAccountChangeValue } from "@open-base/core/accounting/cash/domain/values/cash-account-change.value"
+import { CashAccountChangeValue } from "@open-base/core/cash/cash/domain/values/cash-account-change.value"
 
 const text = z.string().trim().min(1).max(200)
 

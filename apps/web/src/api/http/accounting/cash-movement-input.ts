@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { CashMovementChangeValue } from "@open-base/core/accounting/cash/domain/values/cash-movement-change.value"
+import { CashMovementChangeValue } from "@open-base/core/cash/cash/domain/values/cash-movement-change.value"
 
 /** 入出金の一つの版。 */
 export const cashMovementInputSchema = z

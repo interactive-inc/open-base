@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { BillingPlanChangeValue } from "@open-base/core/accounting/billing/domain/values/billing-plan-change.value"
+import { BillingPlanChangeValue } from "@open-base/core/billing/billing/domain/values/billing-plan-change.value"
 
 const id = z.uuid().lowercase()
 const text = z.string().trim().min(1).max(200)

@@ -6,8 +6,8 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { anonymousReporter } from "@/api/http/compliance/anonymous-reporter"
-import { SubmitWhistleblowingReport } from "@open-base/core/compliance/whistleblowing/application/submit-whistleblowing-report"
-import { WhistleblowingReportRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
+import { SubmitWhistleblowingReport } from "@open-base/core/whistleblowing/whistleblowing/application/submit-whistleblowing-report"
+import { WhistleblowingReportRepository } from "@open-base/core/whistleblowing/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
 
 // @authorization public - 匿名でも記名でも受け付け、送った人のアカウント、主体、セッション、IPアドレスを読まず残さず、確認の番号はハッシュだけを残して応答で返す
 export const POST = factory.createHandlers(

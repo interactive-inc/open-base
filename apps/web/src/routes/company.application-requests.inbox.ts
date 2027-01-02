@@ -1,5 +1,5 @@
 import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
-import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
+import { RequireActiveAccount } from "@open-base/core/access/identity/interface/queries/require-active-account"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { factory } from "@/api/http/factory"
 import { toListPage } from "@/lib/to-list-page"

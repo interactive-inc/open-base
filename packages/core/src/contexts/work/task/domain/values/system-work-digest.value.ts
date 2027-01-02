@@ -1,5 +1,5 @@
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/approval/workflow/domain/values/canonical-system-json.value"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
 type Props = Readonly<{ digest: string }>

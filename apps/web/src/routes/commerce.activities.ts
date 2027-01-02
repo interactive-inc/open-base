@@ -1,7 +1,7 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { RecordActivity } from "@open-base/core/commerce/activity/application/record-activity"
+import { RecordActivity } from "@open-base/core/sales/activity/application/record-activity"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
@@ -10,8 +10,8 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { activityInputSchema } from "@/api/http/commerce/activity-input"
 import { activityQuerySchema } from "@/api/http/commerce/activity-query"
 import { areActivityReferencesKnown } from "@/api/http/commerce/are-activity-references-known"
-import { ReadCancelledOpportunityIds } from "@open-base/core/commerce/opportunity/interface/queries/read-cancelled-opportunity-ids"
-import { ActivityRepository } from "@open-base/core/commerce/activity/infrastructure/repositories/activity.repository"
+import { ReadCancelledOpportunityIds } from "@open-base/core/sales/opportunity/interface/queries/read-cancelled-opportunity-ids"
+import { ActivityRepository } from "@open-base/core/sales/activity/infrastructure/repositories/activity.repository"
 
 // @authorization permission - 在籍と活動の参照権限を検査する。指す記録は種類と識別子だけを返し、名前は返さない
 export const GET = factory.createHandlers(

@@ -2,7 +2,7 @@
 name: 資金
 slug: cash
 kind: 支援
-contexts: accounting/cash
+contexts: cash/cash
 status: 実装済
 ---
 
@@ -21,9 +21,9 @@ status: 実装済
 
 - [[own-accounts|自社の口座と資金の見通し]]（必須）
 
-## 今のコード
+## コード
 
-集約は `accounting/cash` にある。
+集約は `cash/cash` にある。
 
 - 直接使う境界: 無い。請求書と支払依頼の事実は、入口が公開の照会で読んで渡す。
 - 直接使われる境界: 無い。

@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
+import { OpportunityChangeValue } from "@open-base/core/sales/opportunity/domain/values/opportunity-change.value"
 
 /** 会社の従業員と組織の単位のIDの形。 */
 const workforceId = z.string().regex(/^\S{1,128}$/)

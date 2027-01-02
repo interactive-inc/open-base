@@ -3,8 +3,8 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { toHttpException } from "@/lib/to-http-exception"
-import { ReadOpportunityAggregate } from "@open-base/core/commerce/opportunity/interface/queries/read-opportunity-aggregate"
-import { OpportunityReportRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity-report.repository"
+import { ReadOpportunityAggregate } from "@open-base/core/sales/opportunity/interface/queries/read-opportunity-aggregate"
+import { OpportunityReportRepository } from "@open-base/core/sales/opportunity/infrastructure/repositories/opportunity-report.repository"
 import { reportSelection } from "@/api/http/commerce/report-selection"
 
 // @authorization permission - 在籍と商談の閲覧権限を実行時にも検査し、本人の条件に限る

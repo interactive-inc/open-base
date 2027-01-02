@@ -20,9 +20,9 @@ status: 目標
 - [[tasks|作業依頼]]（必須）
 - [[work-execution|AI業務実行台帳]]（任意）
 
-## 今のコード
+## コード
 
-集約は `work/task`、`work/routine` に分かれている。
+集約は `work/task`、`work/routine`。
 
 - 直接使う境界: [[boundaries/access|認証と権限]]、[[boundaries/approval|承認]]、[[boundaries/attachment|添付]]。
 - 直接使われる境界: 無い。

@@ -1,10 +1,10 @@
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { AttachmentContentScanner } from "@open-base/core/system/attachment/domain/services/attachment-content-scanner.service"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import type { AttachmentContentScanner } from "@open-base/core/attachment/attachment/domain/services/attachment-content-scanner.service"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
-import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
-import type { PasswordResetEmailAdapter } from "@open-base/core/system/identity/infrastructure/adapters/password-reset-email.adapter"
-import type { ResolveBearerAccount } from "@open-base/core/system/identity/interface/queries/resolve-bearer-account"
+import type { SystemReadAuthentication } from "@open-base/core/access/identity/domain/values/system-read-authentication.value"
+import type { SystemRequestAudit } from "@open-base/core/access/identity/domain/values/system-request-audit.value"
+import type { PasswordResetEmailAdapter } from "@open-base/core/access/identity/infrastructure/adapters/password-reset-email.adapter"
+import type { ResolveBearerAccount } from "@open-base/core/access/identity/interface/queries/resolve-bearer-account"
 
 /** 認証と認可のmiddlewareが、要求ごとに確かめて載せる値。 */
 type SystemRequestVariables = Readonly<{

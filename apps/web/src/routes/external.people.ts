@@ -10,9 +10,9 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { linkedCatalogQuerySchema } from "@/api/http/linked-catalog-query.schema"
 import { toQueriedLink } from "@/api/http/external/to-queried-link"
 import { readInternalEmails } from "@/api/http/external/read-internal-emails"
-import { RecordPerson } from "@open-base/core/external/person/application/record-person"
-import { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
-import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
+import { RecordPerson } from "@open-base/core/party/person/application/record-person"
+import { PersonRegistrationRepository } from "@open-base/core/party/person/infrastructure/repositories/person-registration.repository"
+import { PersonRepository } from "@open-base/core/party/person/infrastructure/repositories/person.repository"
 
 // @authorization permission - 在籍と社外の人物の参照権限を検査し、読んだ人物の識別子と版だけを監査に残し、氏名、検索語、外部リンクは残さない
 export const GET = factory.createHandlers(

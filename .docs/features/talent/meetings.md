@@ -6,7 +6,7 @@ aliases:
   - 1on1
   - 面談
 layer: business
-context: talent/meeting
+context: people/meeting
 status: 実装済
 decision: 決定
 risk: 低

@@ -3,7 +3,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ReadPropertyTaxAssets } from "@open-base/core/accounting/fixed-asset/interface/queries/read-property-tax-assets"
+import { ReadPropertyTaxAssets } from "@open-base/core/ledger/fixed-asset/interface/queries/read-property-tax-assets"
 
 const querySchema = z.strictObject({ year: z.coerce.number().int().min(1990).max(2999) })
 

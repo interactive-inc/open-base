@@ -25,9 +25,9 @@ status: 目標
 - [[attendance-shifts|出退勤]]（必須）
 - [[leave|休暇の届出と取得]]（必須）
 
-## 今のコード
+## コード
 
-集約は `attendance/leave`、`attendance/schedule`、`attendance/shift` に分かれている。
+集約は `attendance/leave`、`attendance/schedule`、`attendance/shift`。
 
 - 直接使う境界: [[boundaries/approval|承認]]。
 - 直接使われる境界: 無い。

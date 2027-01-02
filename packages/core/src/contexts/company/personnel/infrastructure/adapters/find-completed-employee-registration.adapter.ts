@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { type ApplicationError, ConflictError, UnexpectedError } from "@open-base/core/lib/errors"
 import { FindRegisteredEmployeeByOperationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/find-registered-employee-by-operation.adapter"
-import { SystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/system-account-provisioning"
+import { SystemAccountProvisioning } from "@open-base/core/access/authorization/interface/operations/system-account-provisioning"
 
 type Props = Readonly<{
   idempotencyKey: string

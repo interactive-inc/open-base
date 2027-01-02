@@ -1,6 +1,6 @@
 import type { Context as HonoContext } from "hono"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { AuthorizeAdministratorOperation } from "@open-base/core/system/authorization/interface/queries/authorize-administrator-operation"
+import { AuthorizeAdministratorOperation } from "@open-base/core/access/authorization/interface/queries/authorize-administrator-operation"
 import { SystemAttachmentPreservationHttpError } from "@/api/http/system/errors"
 import type { SystemHonoEnv } from "@/api/http/system/system-hono-env"
 import { toAttachmentPreservationHttpFailure } from "@/api/http/system/to-attachment-preservation-http-failure"

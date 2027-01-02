@@ -25,9 +25,9 @@ status: 目標
 - [[facility-bookings|施設予約]]（任意）
 - [[licenses|ソフトウェアの契約と割当]]（必須）
 
-## 今のコード
+## コード
 
-集約は `asset/equipment`、`asset/booking`、`asset/license` に分かれている。
+集約は `asset/equipment`、`asset/booking`、`asset/license`。
 
 - 直接使う境界: 無い。
 - 直接使われる境界: 無い。

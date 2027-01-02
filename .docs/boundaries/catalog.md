@@ -23,9 +23,9 @@ status: 目標
 
 - [[offerings|商品・サービス]]（必須）
 
-## 今のコード
+## コード
 
-集約は `catalog/offering` に分かれている。
+集約は `catalog/offering` の一つ。
 
 - 直接使う境界: 無い。
 - 直接使われる境界: [[boundaries/profitability|採算]]、[[boundaries/sales|営業]]。

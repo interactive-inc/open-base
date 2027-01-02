@@ -1,8 +1,8 @@
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
-import { bankAccountOf } from "@open-base/core/external/bank-account/test/bank-account.test-support"
-import { organizationOf } from "@open-base/core/external/organization/test/organization.test-support"
-import { vehicleOf } from "@open-base/core/asset/vehicle/test/vehicle.test-support"
+import { bankAccountOf } from "@open-base/core/party/bank-account/test/bank-account.test-support"
+import { organizationOf } from "@open-base/core/party/organization/test/organization.test-support"
+import { vehicleOf } from "@open-base/core/fleet/vehicle/test/vehicle.test-support"
 
 type Json = Record<string, unknown>
 

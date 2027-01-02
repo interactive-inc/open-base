@@ -1,5 +1,5 @@
-import { EvaluateSystemAccessService } from "@open-base/core/system/authorization/domain/services/evaluate-system-access.service"
-import { RoleBindingResourceValue } from "@open-base/core/system/authorization/domain/values/role-binding-resource.value"
+import { EvaluateSystemAccessService } from "@open-base/core/access/authorization/domain/services/evaluate-system-access.service"
+import { RoleBindingResourceValue } from "@open-base/core/access/authorization/domain/values/role-binding-resource.value"
 
 const evaluateSystemAccessService = new EvaluateSystemAccessService()
 

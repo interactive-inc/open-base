@@ -4,7 +4,7 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireWhistleblowingEmployee } from "@/api/http/compliance/require-whistleblowing-employee"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
+import { WhistleblowingDesignationReadAdapter } from "@open-base/core/whistleblowing/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
 
 // @authorization authenticated - 在籍する人の本人なら権限なしに、受諾して解除していない担当者の氏名と受け持つ種類だけを返し、通報の中身にも件数にも触れない
 export const GET = factory.createHandlers(verifyBearer, async (c) => {

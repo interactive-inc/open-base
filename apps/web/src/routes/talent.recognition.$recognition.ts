@@ -5,8 +5,8 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { DeleteRecognition } from "@open-base/core/talent/recognition/application/delete-recognition"
-import { RecognitionRepository } from "@open-base/core/talent/recognition/infrastructure/repositories/recognition.repository"
+import { DeleteRecognition } from "@open-base/core/people/recognition/application/delete-recognition"
+import { RecognitionRepository } from "@open-base/core/people/recognition/infrastructure/repositories/recognition.repository"
 
 const params = z.strictObject({ recognition: z.uuid().lowercase() })
 const query = z.strictObject({

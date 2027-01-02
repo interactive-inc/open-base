@@ -2,7 +2,7 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { UnavailableError } from "@open-base/core/lib/errors"
 import type { Context as ExecutionContext } from "@open-base/core/lib/database/execution-context"
-import { AreKnownProjects } from "@open-base/core/work/project/interface/queries/are-known-projects"
+import { AreKnownProjects } from "@open-base/core/delivery/project/interface/queries/are-known-projects"
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
 import { isFeatureReadable } from "@/api/http/features/is-feature-readable"

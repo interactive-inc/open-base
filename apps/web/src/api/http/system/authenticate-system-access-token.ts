@@ -1,9 +1,9 @@
 import type { SystemHonoEnv } from "@/api/http/system/system-hono-env"
-import { ResolveBearerPrincipal } from "@open-base/core/system/authorization/interface/queries/resolve-bearer-principal"
+import { ResolveBearerPrincipal } from "@open-base/core/access/authorization/interface/queries/resolve-bearer-principal"
 import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
 import { SystemInvalidSessionError, SystemSessionUnavailableError } from "@/api/http/system/errors"
 import { systemFactory } from "@/api/http/system/system-factory"
-import { BearerAuthorizationService } from "@open-base/core/system/authorization/domain/services/bearer-authorization.service"
+import { BearerAuthorizationService } from "@open-base/core/access/authorization/domain/services/bearer-authorization.service"
 import { SystemServiceBindingAccountChannel } from "@/api/http/system/system-service-binding-account-channel"
 import type { Context } from "hono"
 

@@ -10,9 +10,9 @@ import { requireReadableFeature } from "@/api/http/features/require-readable-fea
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { billingPlanInputSchema } from "@/api/http/accounting/billing-plan-input"
 import { isSaleBasisUsable } from "@/api/http/accounting/is-sale-basis-usable"
-import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
-import { RecordBillingPlan } from "@open-base/core/accounting/billing/application/record-billing-plan"
-import { BillingPlanRepository } from "@open-base/core/accounting/billing/infrastructure/repositories/billing-plan.repository"
+import { IsCustomerVersionCurrent } from "@open-base/core/party/counterparty/interface/queries/is-customer-version-current"
+import { RecordBillingPlan } from "@open-base/core/billing/billing/application/record-billing-plan"
+import { BillingPlanRepository } from "@open-base/core/billing/billing/infrastructure/repositories/billing-plan.repository"
 
 const querySchema = catalogQuerySchema
   .safeExtend({

@@ -8,7 +8,7 @@ aliases:
   - ハラスメント相談
   - 相談窓口
 layer: business
-context: compliance/whistleblowing
+context: whistleblowing/whistleblowing
 status: 実装済
 decision: 要相談
 risk: 重大

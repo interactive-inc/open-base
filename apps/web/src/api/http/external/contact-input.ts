@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
+import { ContactChangeValue } from "@open-base/core/party/contact/domain/values/contact-change.value"
 
 const id = z.uuid().lowercase()
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")

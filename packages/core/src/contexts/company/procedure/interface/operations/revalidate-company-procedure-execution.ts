@@ -1,8 +1,8 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
-import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
-import { RevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/queries/revalidate-system-execution-attestations"
+import { FindWorkflowCase } from "@open-base/core/approval/workflow/interface/queries/find-workflow-case"
+import { SystemProposals } from "@open-base/core/approval/workflow/interface/queries/system-proposals"
+import { RevalidateSystemExecutionAttestations } from "@open-base/core/approval/workflow/interface/queries/revalidate-system-execution-attestations"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { StepAuthoritySubjectService } from "@open-base/core/company/procedure/domain/services/step-authority-subject.service"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
@@ -15,7 +15,7 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/procedure/interface/queries/revalidate-company-procedure-authority"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/approval/workflow/domain/values/canonical-system-json.value"
 
 type Props = Readonly<{
   applicationId: number

@@ -32,7 +32,7 @@ P0 ・ [F303 休暇の届出と取得](features/attendance/leave.md) ・ [追加
 
 ### 購買と外注
 
-P0 ・ [F702 購買と外注](features/commerce/purchasing.md) ・ [入力と業務処理の確認箇所](../packages/core/src/contexts/commerce/purchase/domain/values/purchase-rule.value.ts#L116)
+P0 ・ [F702 購買と外注](features/commerce/purchasing.md) ・ [入力と業務処理の確認箇所](../packages/core/src/contexts/procurement/purchase/domain/values/purchase-rule.value.ts#L116)
 
 - 初回受領を起点に期日を検査するが、フリーランス法の対象判定に役員数の入力がない。
 - 役員2人以上で従業員0人の発注法人を区別できず、2027年4月より前の委託で60日の上限が外れる場合がある。
@@ -40,7 +40,7 @@ P0 ・ [F702 購買と外注](features/commerce/purchasing.md) ・ [入力と業
 
 ### 請求と入金
 
-P0 ・ [F802 請求と入金](features/accounting/invoicing.md) ・ [追加試験の対象](../packages/core/src/contexts/accounting/invoice/infrastructure/adapters/invoice-tax.adapter.ts#L19)
+P0 ・ [F802 請求と入金](features/accounting/invoicing.md) ・ [追加試験の対象](../packages/core/src/contexts/billing/invoice/infrastructure/adapters/invoice-tax.adapter.ts#L19)
 
 - 明細ごとの取引日で税率を選ぶ一方、発行者の登録番号は交付日だけで取得する。
 - 登録日をまたぐ同税率の明細を一括集計して交付でき、登録前と適格分の区別が付かない。取引日ごとに照合して分けるか、区別できなければ交付を止める。
@@ -48,7 +48,7 @@ P0 ・ [F802 請求と入金](features/accounting/invoicing.md) ・ [追加試�
 
 ### 経費精算
 
-P0 ・ [F803 経費精算](features/accounting/expenses.md) ・ [追加試験の対象](../packages/core/src/contexts/accounting/expense/infrastructure/repositories/expense.repository.ts#L281)
+P0 ・ [F803 経費精算](features/accounting/expenses.md) ・ [追加試験の対象](../packages/core/src/contexts/expense/expense/infrastructure/repositories/expense.repository.ts#L281)
 
 - 取引先別の累計が下書き保存中に変わると拒否するが、合計対象は経費伝票の総額。
 - 非課税分等まで仕入税額控除の経過措置の上限に算入する。遡及入力や取消後も後続分の過不足を検出し直す必要がある。
@@ -88,7 +88,7 @@ P1 ・ [F311 労働安全衛生の記録](features/safety/occupational-health.md
 
 ### 社外の連絡先
 
-P1 ・ [F402 社外の連絡先](features/external/contacts.md) ・ [追加試験の対象](../packages/core/src/contexts/external/contact/infrastructure/repositories/contact.repository.ts#L164)
+P1 ・ [F402 社外の連絡先](features/external/contacts.md) ・ [追加試験の対象](../packages/core/src/contexts/party/contact/infrastructure/repositories/contact.repository.ts#L164)
 
 - 連絡先の登録で未来日のメール再同意を受理することをCoreで再現。名簿は同意日と拒否日の新旧を比較する。
 - 拒否済みの宛先が翌日付の再同意で当日の名簿に復活する。宛先変更時にも旧同意を流用しない。
@@ -104,7 +104,7 @@ P1 ・ [F401 取引先](features/external/customers.md) ・ [入力と業務処�
 
 ### リード
 
-P1 ・ [F413 リード](features/marketing/leads.md) ・ [追加試験の対象](../packages/core/src/contexts/marketing/lead/infrastructure/repositories/lead.repository.ts#L183)
+P1 ・ [F413 リード](features/marketing/leads.md) ・ [追加試験の対象](../packages/core/src/contexts/sales/lead/infrastructure/repositories/lead.repository.ts#L183)
 
 - リード登録も未来日の再同意を受理することをCoreで再現。名簿は同じアドレスの最新の同意・拒否を比較する。
 - 翌日付の再同意が当日に有効扱いになる。連絡先への転記時も拒否を維持する。
@@ -128,7 +128,7 @@ P1 ・ [F503 AI業務実行台帳](features/work/work-execution.md) ・ [入力�
 
 ### 消費税
 
-P1 ・ [F804 消費税](features/accounting/consumption-tax.md) ・ [入力と業務処理の確認箇所](../packages/core/src/contexts/accounting/tax/domain/values/tax-rate-version.value.ts#L176)
+P1 ・ [F804 消費税](features/accounting/consumption-tax.md) ・ [入力と業務処理の確認箇所](../packages/core/src/contexts/tax/tax/domain/values/tax-rate-version.value.ts#L176)
 
 - 飲食料品の2027年4月の税率切替と通販の提示日・申込日の検査がある。
 - 通販の経過措置で販売条件の提示準備を完了した日を表せない。提示と準備完了を分け、日付の前後も検査する。
@@ -144,7 +144,7 @@ P1 ・ [F603 知識管理](features/knowledge/knowledge.md) ・ [入力と業務
 
 ### スキル・資格・研修
 
-P2 ・ [F202 スキル・資格・研修](features/talent/skills-and-training.md) ・ [入力と業務処理の確認箇所](../packages/core/src/contexts/talent/development/domain/entities/development.entity.ts#L60)
+P2 ・ [F202 スキル・資格・研修](features/talent/skills-and-training.md) ・ [入力と業務処理の確認箇所](../packages/core/src/contexts/people/development/domain/entities/development.entity.ts#L60)
 
 - 初回の研修修了時に登録日との前後関係と根拠を検査する。
 - 修了後の訂正では登録日より前の日付を受理する。訂正でも有効な登録日を照合する。
@@ -194,7 +194,7 @@ P1 ・ [F502 クライアント案件](features/work/client-project.md) ・ [試
 
 ### 固定資産と償却
 
-P1 ・ [F806 固定資産と償却](features/accounting/fixed-assets.md) ・ [実装読解](../packages/core/src/contexts/accounting/fixed-asset/domain/values/small-asset-rule-version.value.ts#L39)
+P1 ・ [F806 固定資産と償却](features/accounting/fixed-assets.md) ・ [実装読解](../packages/core/src/contexts/ledger/fixed-asset/domain/values/small-asset-rule-version.value.ts#L39)
 
 - 少額・一括償却の1998年版は根拠確認フラグが偽のまま。
 - 旧資産の移行時に適用開始の基準を確定する。1月1日に除却した資産の扱いも機能文書で未確認。
@@ -210,7 +210,7 @@ P1 ・ [F902 株主名簿](features/governance/shareholder-register.md) ・ [実
 
 ### ピアボーナス
 
-P2 ・ [F205 ピアボーナス](features/talent/recognition.md) ・ [実装読解](../packages/core/src/contexts/talent/recognition/domain/entities/recognition.entity.ts#L37)
+P2 ・ [F205 ピアボーナス](features/talent/recognition.md) ・ [実装読解](../packages/core/src/contexts/people/recognition/domain/entities/recognition.entity.ts#L37)
 
 - 同月100点の枠を競合時にも守り、取消は元の月に反映する。
 - 協定世界時での月切替が社内規程と一致するかを確認する。
@@ -260,7 +260,7 @@ P1 ・ [F001 認証とアカウント](features/system/identity.md) ・ [試験�
 
 ### ロールと権限
 
-P1 ・ [F002 ロールと権限](features/system/roles-and-permissions.md) ・ [試験コード](../packages/core/src/contexts/system/authorization/interface/queries/authorize-delegated-role-change.d1.test.ts#L110)
+P1 ・ [F002 ロールと権限](features/system/roles-and-permissions.md) ・ [試験コード](../packages/core/src/contexts/access/authorization/interface/queries/authorize-delegated-role-change.d1.test.ts#L110)
 
 - 委任によるロール変更は直接の管理権限、配る権限、再認証と委任を照合する。
 - 実際の委任ルールで、取消と権限の付与が同時に走る場合を確認する。
@@ -324,7 +324,7 @@ P1 ・ [F206 採用](features/talent/recruitment.md) ・ [試験コード](../ap
 
 ### 安全運転管理者の業務
 
-P1 ・ [F312 安全運転管理者の業務](features/safety/safe-driving.md) ・ [実装読解](../packages/core/src/contexts/safety/driving/infrastructure/repositories/driving-log.repository.ts#L65)
+P1 ・ [F312 安全運転管理者の業務](features/safety/safe-driving.md) ・ [実装読解](../packages/core/src/contexts/fleet/driving/infrastructure/repositories/driving-log.repository.ts#L65)
 
 - 酒気帯び確認の不足は運転者、車両、前後の区分と暦日で抽出する。
 - 同日内の時刻順序と検知器の有効性は管理者が確認する。
@@ -340,7 +340,7 @@ P1 ・ [F415 取引先の口座](features/external/bank-accounts.md) ・ [試験
 
 ### 取引前の確認
 
-P1 ・ [F417 取引前の確認](features/external/screenings.md) ・ [実装読解](../packages/core/src/contexts/external/screening/interface/queries/is-party-cleared.ts#L32)
+P1 ・ [F417 取引前の確認](features/external/screenings.md) ・ [実装読解](../packages/core/src/contexts/party/screening/interface/queries/is-party-cleared.ts#L32)
 
 - 最後の確認日に有効な結果が全件問題なしのときだけ、Coreの照会が真を返す。
 - 期限と再確認の担当を決め、確認を取引開始条件にする導入先は受注・契約の入口に照会を組み込む。
@@ -550,7 +550,7 @@ P1 ・ [F302 勤務予定と残業申請](features/attendance/attendance-schedul
 
 ### 受注
 
-P1 ・ [F406 受注](features/commerce/orders.md) ・ [実装読解](../packages/core/src/contexts/commerce/order/application/record-order.ts#L129)
+P1 ・ [F406 受注](features/commerce/orders.md) ・ [実装読解](../packages/core/src/contexts/sales/order/application/record-order.ts#L129)
 
 - 契約の識別子・版、顧客、通貨を確かめる。
 - 受注額を契約枠に累積する制御は対象外。上限契約では請求前に超過を検出できる仕組みが必要。
@@ -558,7 +558,7 @@ P1 ・ [F406 受注](features/commerce/orders.md) ・ [実装読解](../packages
 
 ### 在庫
 
-P1 ・ [F703 在庫](features/commerce/inventory.md) ・ [実装読解](../packages/core/src/contexts/commerce/inventory/application/record-inventory-dispatch.ts#L69)
+P1 ・ [F703 在庫](features/commerce/inventory.md) ・ [実装読解](../packages/core/src/contexts/inventory/inventory/application/record-inventory-dispatch.ts#L69)
 
 - ロットの引当と出庫時に在庫を守り、受注については確定状態を確認する。
 - 受注明細ごとの品目・累計出荷数と残数を照合する入力がない。過剰出荷を防ぐ場合は直接出庫も対象にする。
@@ -566,7 +566,7 @@ P1 ・ [F703 在庫](features/commerce/inventory.md) ・ [実装読解](../packa
 
 ### 支払依頼
 
-P1 ・ [F809 支払依頼](features/accounting/payment-requests.md) ・ [実装読解](../packages/core/src/contexts/accounting/payment-request/domain/services/payment-reconciliation.service.ts#L89)
+P1 ・ [F809 支払依頼](features/accounting/payment-requests.md) ・ [実装読解](../packages/core/src/contexts/procurement/payment-request/domain/services/payment-reconciliation.service.ts#L89)
 
 - 承認後に購買の支払実績と照合し、各期日までの不足・遅れを示す。
 - 購買側の期限と分割予定の不一致を承認前には警告しない。導入先では支払実行前に確認が要る。
@@ -574,7 +574,7 @@ P1 ・ [F809 支払依頼](features/accounting/payment-requests.md) ・ [実装�
 
 ### 規程と労使協定
 
-P1 ・ [F903 規程と労使協定](features/governance/regulations.md) ・ [実装読解](../packages/core/src/contexts/governance/regulation/interface/queries/read-effective-regulations.ts#L15)
+P1 ・ [F903 規程と労使協定](features/governance/regulations.md) ・ [実装読解](../packages/core/src/contexts/regulation/regulation/interface/queries/read-effective-regulations.ts#L15)
 
 - 日付に有効で周知済みの規程を照会でき、未周知版は分ける。
 - 残業申請は36協定の版や上限を参照しない。導入先で事業場・対象者に適用した届出済みの協定と実績を照合する。

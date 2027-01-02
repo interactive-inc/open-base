@@ -6,10 +6,10 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-detector.repository"
+import { AlcoholDetectorRepository } from "@open-base/core/fleet/driving/infrastructure/repositories/alcohol-detector.repository"
 import { detectorMaintenanceInputSchema } from "@/api/http/safety/detector-maintenance-input"
-import { RecordDetectorMaintenance } from "@open-base/core/safety/driving/application/record-detector-maintenance"
-import { DetectorMaintenanceRepository } from "@open-base/core/safety/driving/infrastructure/repositories/detector-maintenance.repository"
+import { RecordDetectorMaintenance } from "@open-base/core/fleet/driving/application/record-detector-maintenance"
+import { DetectorMaintenanceRepository } from "@open-base/core/fleet/driving/infrastructure/repositories/detector-maintenance.repository"
 
 /** 記録の識別子と検知器で絞る。本文では検索しない。 */
 const querySchema = z

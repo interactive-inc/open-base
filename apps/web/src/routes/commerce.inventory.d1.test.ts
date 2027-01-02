@@ -1,8 +1,8 @@
 import { saleRecords } from "@tests/accounting/sale-records"
 import { expect, test, vi } from "vitest"
 import { captureMethod } from "@tests/capture-method"
-import { InventoryAvailabilityAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-availability.adapter"
-import { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
+import { InventoryAvailabilityAdapter } from "@open-base/core/inventory/inventory/infrastructure/adapters/inventory-availability.adapter"
+import { InventoryMovementRepository } from "@open-base/core/inventory/inventory/infrastructure/repositories/inventory-movement.repository"
 import { employedApiFixture } from "@tests/employed-api"
 import { countAuditEvents } from "@tests/count-audit-events"
 

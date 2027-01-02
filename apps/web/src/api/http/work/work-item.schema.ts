@@ -1,4 +1,4 @@
-import { AttachmentOrderValue } from "@open-base/core/system/attachment/domain/values/attachment-order.value"
+import { AttachmentOrderValue } from "@open-base/core/attachment/attachment/domain/values/attachment-order.value"
 import { z } from "zod"
 
 const digest = z.string().regex(/^[0-9a-f]{64}$/)

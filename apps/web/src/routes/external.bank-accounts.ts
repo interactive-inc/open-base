@@ -9,9 +9,9 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { RecordBankAccount } from "@open-base/core/external/bank-account/application/record-bank-account"
-import { BankAccountRepository } from "@open-base/core/external/bank-account/infrastructure/repositories/bank-account.repository"
-import { IsKnownCounterparty } from "@open-base/core/external/counterparty/interface/queries/read-known-counterparty"
+import { RecordBankAccount } from "@open-base/core/party/bank-account/application/record-bank-account"
+import { BankAccountRepository } from "@open-base/core/party/bank-account/infrastructure/repositories/bank-account.repository"
+import { IsKnownCounterparty } from "@open-base/core/party/counterparty/interface/queries/read-known-counterparty"
 
 const querySchema = catalogQuerySchema.safeExtend({
   counterparty_id: z.uuid().lowercase().optional(),

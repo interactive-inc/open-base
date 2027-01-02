@@ -1,9 +1,9 @@
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { UnexpectedError } from "@open-base/core/lib/errors"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
+import { RequireActiveAccount } from "@open-base/core/access/identity/interface/queries/require-active-account"
 
 type Props = Readonly<{
   accountId: AccountIdValue["value"]

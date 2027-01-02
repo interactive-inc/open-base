@@ -5,7 +5,7 @@ slug: quotations
 aliases:
   - 見積書
 layer: business
-context: commerce/quotation
+context: sales/quotation
 status: 実装済
 decision: 決定
 risk: 中

@@ -3,7 +3,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { ReadProjectProfits } from "@open-base/core/accounting/profitability/interface/queries/read-project-profits"
+import { ReadProjectProfits } from "@open-base/core/profitability/profitability/interface/queries/read-project-profits"
 
 const querySchema = z.strictObject({
   id: z.uuid().lowercase().optional(),

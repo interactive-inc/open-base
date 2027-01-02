@@ -1,4 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { AuditExportTooLargeError } from "@open-base/core/company/audit/domain/errors"
 import { AuditCsvValue } from "@open-base/core/company/audit/domain/values/audit-csv.value"
 import type { AuditEventDetailValue } from "@open-base/core/company/audit/domain/values/audit-event-detail.value"

@@ -5,7 +5,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { SystemAttachmentReadError } from "@/api/http/system/errors"
 import { toAttachmentResponse } from "@/api/http/system/to-attachment-response"
-import { ReadJournalEntryEvidence } from "@open-base/core/accounting/journal/interface/queries/read-journal-entry-evidence"
+import { ReadJournalEntryEvidence } from "@open-base/core/ledger/journal/interface/queries/read-journal-entry-evidence"
 
 const params = z.strictObject({
   entry: z.uuid().lowercase(),

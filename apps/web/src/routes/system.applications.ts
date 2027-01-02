@@ -1,11 +1,11 @@
 /** /system/applications */
 import { applicationAccessSchema } from "@/api/http/system/application-access.schema"
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { ApplicationEntity } from "@open-base/core/system/authorization/domain/entities/application.entity"
-import { ApplicationRepository } from "@open-base/core/system/authorization/infrastructure/repositories/application.repository"
+import { SystemAuditEventValue } from "@open-base/core/audit/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/audit/audit/domain/values/system-audit-action.value"
+import { StableSystemAuditJsonValue } from "@open-base/core/audit/audit/domain/values/stable-system-audit-json.value"
+import { SystemAuditWriter } from "@open-base/core/audit/audit/interface/operations/system-audit-writer"
+import { ApplicationEntity } from "@open-base/core/access/authorization/domain/entities/application.entity"
+import { ApplicationRepository } from "@open-base/core/access/authorization/infrastructure/repositories/application.repository"
 import {
   SystemApplicationConflictError,
   SystemApplicationInvalidError,

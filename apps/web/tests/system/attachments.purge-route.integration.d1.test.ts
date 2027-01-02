@@ -1,4 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { describe, expect, vi, test } from "vitest"
@@ -9,12 +9,12 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { POST } from "@/routes/system.attachments.purge-unlinked"
 import { runScheduledAttachmentPurge } from "@/api/scheduled/run-attachment-purge"
 import { loseResponses } from "@tests/system/lose-responses.test-support"
-import { AttachmentPurgeError } from "@open-base/core/system/attachment/application/errors"
+import { AttachmentPurgeError } from "@open-base/core/attachment/attachment/application/errors"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
-import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
-import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
+import { AttachmentRepository } from "@open-base/core/attachment/attachment/infrastructure/repositories/attachment.repository"
+import { SystemAttachmentEvidence } from "@open-base/core/attachment/attachment/interface/operations/system-attachment-evidence"
 
 class PurgeTestBucket extends SystemAttachmentTestBucket {
   beforeDelete: (() => Promise<void>) | undefined

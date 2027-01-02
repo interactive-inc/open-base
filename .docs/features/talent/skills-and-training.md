@@ -7,7 +7,7 @@ aliases:
   - 自己記録
   - 資格管理
 layer: business
-context: talent/development
+context: people/development
 status: 実装済
 decision: 決定
 risk: 低

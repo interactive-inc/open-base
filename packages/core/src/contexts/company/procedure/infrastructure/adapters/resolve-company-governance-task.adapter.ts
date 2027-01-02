@@ -1,4 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { CompanyGovernanceScope } from "@open-base/core/company/organization/domain/values/company-governance-scope.value"
 import type { CompanyProcedureStep } from "@open-base/core/company/procedure/domain/values/company-procedure-step.value"
@@ -8,7 +8,7 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { ReadCompanyGovernanceAuthority } from "@open-base/core/company/organization/interface/queries/read-company-governance-authority"
 import { CompanyGovernanceProcedureTaskAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/company-governance-procedure-task.adapter"
-import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
+import type { ResolvedDecisionTask } from "@open-base/core/approval/workflow/domain/values/resolved-decision-task.value"
 
 type Input = Readonly<{
   step: CompanyProcedureStep

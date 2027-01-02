@@ -1,9 +1,9 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { BootstrapSystemRoot } from "@open-base/core/system/authorization/application/bootstrap-system-root"
+import { BootstrapSystemRoot } from "@open-base/core/access/authorization/application/bootstrap-system-root"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { D1SystemRootBootstrapAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/d1-system-root-bootstrap.adapter"
+import { D1SystemRootBootstrapAdapter } from "@open-base/core/access/authorization/infrastructure/adapters/d1-system-root-bootstrap.adapter"
 import { describe, expect, test } from "vitest"
 
 const now = new Date("2026-08-19T00:00:00.000Z")

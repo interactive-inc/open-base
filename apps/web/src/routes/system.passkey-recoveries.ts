@@ -1,12 +1,12 @@
-import { SystemBootstrapTokenValue } from "@open-base/core/system/identity/domain/values/system-bootstrap-token.value"
+import { SystemBootstrapTokenValue } from "@open-base/core/access/identity/domain/values/system-bootstrap-token.value"
 import {
   SystemBootstrapCredentialInvalidError,
   SystemBootstrapUnavailableError,
   SystemNotFoundError,
 } from "@/api/http/system/errors"
-import { ReadPasskeyAccountByEmail } from "@open-base/core/system/identity/interface/queries/read-passkey-account-by-email"
-import { IssuePasskeyEnrollment } from "@open-base/core/system/identity/application/issue-passkey-enrollment"
-import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
+import { ReadPasskeyAccountByEmail } from "@open-base/core/access/identity/interface/queries/read-passkey-account-by-email"
+import { IssuePasskeyEnrollment } from "@open-base/core/access/identity/application/issue-passkey-enrollment"
+import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/access/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
 import { NotFoundError } from "@open-base/core/lib/errors"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"

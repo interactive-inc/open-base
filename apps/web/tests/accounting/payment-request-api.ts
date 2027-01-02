@@ -1,6 +1,6 @@
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
-import { paymentRequestOf } from "@open-base/core/accounting/payment-request/test/payment-request.test-support"
-import { bankAccountOf } from "@open-base/core/external/bank-account/test/bank-account.test-support"
+import { paymentRequestOf } from "@open-base/core/procurement/payment-request/test/payment-request.test-support"
+import { bankAccountOf } from "@open-base/core/party/bank-account/test/bank-account.test-support"
 import { createAttachmentStorage } from "@tests/attachment-storage"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"

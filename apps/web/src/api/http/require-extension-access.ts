@@ -1,4 +1,4 @@
-import { CurrentCustomerExtensions } from "@open-base/core/external/counterparty/interface/queries/current-customer-extensions"
+import { CurrentCustomerExtensions } from "@open-base/core/party/counterparty/interface/queries/current-customer-extensions"
 import { CurrentOfferingExtensions } from "@open-base/core/catalog/offering/interface/queries/current-offering-extensions"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"

@@ -12,12 +12,12 @@ import { requireReadableFeature } from "@/api/http/features/require-readable-fea
 import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { parseFixedAssetApprovalThreshold } from "@/api/http/accounting/parse-fixed-asset-approval-threshold"
 import { readFixedAssetJournal } from "@/api/http/accounting/read-fixed-asset-journal"
-import { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
+import { ReadJournalDateClosure } from "@open-base/core/ledger/journal/interface/queries/read-journal-date-closure"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { fixedAssetInputSchema } from "@/api/http/accounting/fixed-asset-input"
-import { RecordFixedAsset } from "@open-base/core/accounting/fixed-asset/application/record-fixed-asset"
-import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
+import { RecordFixedAsset } from "@open-base/core/ledger/fixed-asset/application/record-fixed-asset"
+import { FixedAssetRepository } from "@open-base/core/ledger/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 
 const querySchema = catalogQuerySchema.safeExtend({
   status: z.enum(["pending", "in_service", "disposed", "sold", "withdrawn"]).optional(),

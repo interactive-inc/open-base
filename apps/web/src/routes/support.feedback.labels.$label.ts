@@ -5,8 +5,8 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { DeleteFeedbackLabel } from "@open-base/core/support/feedback/application/delete-feedback-label"
-import { FeedbackLabelRepository } from "@open-base/core/support/feedback/infrastructure/repositories/feedback-label.repository"
+import { DeleteFeedbackLabel } from "@open-base/core/feedback/feedback/application/delete-feedback-label"
+import { FeedbackLabelRepository } from "@open-base/core/feedback/feedback/infrastructure/repositories/feedback-label.repository"
 
 const params = z.strictObject({ label: z.uuid().lowercase() })
 const query = z.strictObject({

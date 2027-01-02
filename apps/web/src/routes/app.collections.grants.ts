@@ -6,8 +6,8 @@ import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-sy
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { collectionAuthorization } from "@/api/http/app/collection-authorization"
 import { grantInputSchema } from "@/api/http/app/grant-input"
-import { AgentGrantEntity } from "@open-base/core/app/collection/domain/entities/agent-grant.entity"
-import { AgentGrantRepository } from "@open-base/core/app/collection/infrastructure/repositories/agent-grant.repository"
+import { AgentGrantEntity } from "@open-base/core/collection/collection/domain/entities/agent-grant.entity"
+import { AgentGrantRepository } from "@open-base/core/collection/collection/infrastructure/repositories/agent-grant.repository"
 
 // @authorization permission - 再認証した本人の操作範囲を発行時と実行時に照合し機械による再委任を禁止する
 export const POST = factory.createHandlers(

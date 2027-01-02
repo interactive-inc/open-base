@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ReadPersonRefusals } from "@open-base/core/external/contact/interface/queries/read-person-refusals"
-import { ReadPersonStatuses } from "@open-base/core/external/person/interface/queries/read-person-statuses"
-import { ReadLeadRefusals } from "@open-base/core/marketing/lead/interface/queries/read-lead-refusals"
+import { ReadPersonRefusals } from "@open-base/core/party/contact/interface/queries/read-person-refusals"
+import { ReadPersonStatuses } from "@open-base/core/party/person/interface/queries/read-person-statuses"
+import { ReadLeadRefusals } from "@open-base/core/sales/lead/interface/queries/read-lead-refusals"
 
 type Member = Readonly<{ type: "lead" | "person"; id: string }>
 

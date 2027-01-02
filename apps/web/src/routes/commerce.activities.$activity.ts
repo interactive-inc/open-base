@@ -6,8 +6,8 @@ import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { IsReferencedByFiles } from "@open-base/core/knowledge/file/interface/queries/is-referenced-by-files"
-import { DeleteActivity } from "@open-base/core/commerce/activity/application/delete-activity"
-import { ActivityRepository } from "@open-base/core/commerce/activity/infrastructure/repositories/activity.repository"
+import { DeleteActivity } from "@open-base/core/sales/activity/application/delete-activity"
+import { ActivityRepository } from "@open-base/core/sales/activity/infrastructure/repositories/activity.repository"
 
 const params = z.strictObject({ activity: z.uuid().lowercase() })
 const query = z.strictObject({

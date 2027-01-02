@@ -1,9 +1,9 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { RoleBindingResourceValue } from "@open-base/core/system/authorization/domain/values/role-binding-resource.value"
-import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-authorization.adapter"
+import { RoleBindingResourceValue } from "@open-base/core/access/authorization/domain/values/role-binding-resource.value"
+import { SystemD1AuthorizationAdapter } from "@open-base/core/access/authorization/infrastructure/adapters/system-authorization.adapter"
 import { describe, expect, test } from "vitest"
 
 const schema = `

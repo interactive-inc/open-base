@@ -1,6 +1,6 @@
 import { vi } from "vitest"
 import { ResolveCompanyProcedureTaskAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-procedure-task.adapter"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { captureMethod } from "@tests/capture-method"
 
 /** 開く段階の候補を、一つの段階に置ける人数を超える101人に増やす。戻すには、返した値の `mockRestore` を呼ぶ。 */

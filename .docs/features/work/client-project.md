@@ -8,7 +8,7 @@ aliases:
   - 工数
   - 作業の区切り
 layer: business
-context: work/project
+context: delivery/project
 status: 実装済
 decision: 決定
 risk: 低

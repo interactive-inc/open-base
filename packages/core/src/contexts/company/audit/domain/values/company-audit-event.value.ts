@@ -1,13 +1,13 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import {
   CompanyPayloadTooLargeError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import type { SystemJsonValue } from "@open-base/core/system/audit/domain/values/system-json-value.value"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import { SystemAuditEventValue } from "@open-base/core/audit/audit/domain/values/system-audit-event.value"
+import type { SystemJsonValue } from "@open-base/core/audit/audit/domain/values/system-json-value.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/approval/workflow/domain/values/canonical-system-json.value"
 import { z } from "zod"
 
 const MAX_JSON_BYTES = 65_536

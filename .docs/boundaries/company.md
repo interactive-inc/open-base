@@ -29,9 +29,9 @@ status: 目標
 - [[approvals|申請と承認]]（必須）
 - [[features/system/audit|監査と証跡]]（必須）
 
-## 今のコード
+## コード
 
-集約は `company/kernel`、`company/revision`、`company/audit`、`company/employment`、`company/workforce`、`company/profile`、`company/organization`、`company/procedure`、`company/personnel`、`company/officer`、`company/calendar`、`company/change` に分かれている。
+集約は `company/kernel`、`company/revision`、`company/audit`、`company/employment`、`company/workforce`、`company/profile`、`company/organization`、`company/procedure`、`company/personnel`、`company/officer`、`company/calendar`、`company/change`。
 
 - 直接使う境界: [[boundaries/access|認証と権限]]、[[boundaries/approval|承認]]、[[boundaries/audit|監査]]。
 - 直接使われる境界: [[boundaries/collection|現場の台帳]]、[[boundaries/governance|株主と決議]]、[[boundaries/incident|事故対応]]、[[boundaries/knowledge|文書と告知]]、[[boundaries/regulation|規程]]、[[boundaries/review|評価]]、[[boundaries/whistleblowing|通報]]。

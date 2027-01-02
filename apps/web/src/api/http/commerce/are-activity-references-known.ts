@@ -3,14 +3,14 @@ import type { Context as CoreContext } from "@open-base/core/lib/database/execut
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { AreKnownContracts } from "@open-base/core/commerce/contract/interface/queries/are-known-contracts"
-import { AreKnownOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/are-known-opportunities"
+import { AreKnownContracts } from "@open-base/core/contract/contract/interface/queries/are-known-contracts"
+import { AreKnownOpportunities } from "@open-base/core/sales/opportunity/interface/queries/are-known-opportunities"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { AreKnownOrganizations } from "@open-base/core/external/organization/interface/queries/are-known-organizations"
-import { AreKnownPeople } from "@open-base/core/external/person/interface/queries/are-known-people"
-import { AreKnownCampaigns } from "@open-base/core/marketing/campaign/interface/queries/are-known-campaigns"
-import { AreKnownLeads } from "@open-base/core/marketing/lead/interface/queries/are-known-leads"
+import { AreKnownOrganizations } from "@open-base/core/party/organization/interface/queries/are-known-organizations"
+import { AreKnownPeople } from "@open-base/core/party/person/interface/queries/are-known-people"
+import { AreKnownCampaigns } from "@open-base/core/sales/campaign/interface/queries/are-known-campaigns"
+import { AreKnownLeads } from "@open-base/core/sales/lead/interface/queries/are-known-leads"
 
 type Actor = Readonly<{ permissionKeys: ReadonlySet<string> }>
 

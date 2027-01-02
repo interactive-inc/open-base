@@ -1,6 +1,6 @@
 import { setCompanyExecution } from "@tests/company/company-execution.test-support"
 import { openCompanyAccess } from "@open-base/core/company/revision/test/open-company-access.test-support"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { createDirectPersonnelAction } from "@tests/company/create-direct-personnel-action.test-support"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"

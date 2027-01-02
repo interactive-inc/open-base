@@ -1,5 +1,5 @@
 import { sqliteTable, text, integer, primaryKey, unique } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
+import { systemAccounts } from "@open-base/core/database/schema/access/identity/system-account"
 
 export const documentCatalogRevisions = sqliteTable(
   "document_catalog_revisions",

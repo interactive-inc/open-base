@@ -7,10 +7,10 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
+import { InventoryEntryAdapter } from "@open-base/core/inventory/inventory/infrastructure/adapters/inventory-entry.adapter"
 import { inventoryLocationInputSchema } from "@/api/http/commerce/inventory-location-input"
-import { RecordInventoryLocation } from "@open-base/core/commerce/inventory/application/record-inventory-location"
-import { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
+import { RecordInventoryLocation } from "@open-base/core/inventory/inventory/application/record-inventory-location"
+import { InventoryLocationRepository } from "@open-base/core/inventory/inventory/infrastructure/repositories/inventory-location.repository"
 
 // @authorization permission - 在籍と在庫の参照権限を検査し、置き場の版を返す前に読んだ識別子と版を監査に残す
 export const GET = factory.createHandlers(

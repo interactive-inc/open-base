@@ -3,7 +3,7 @@ import type { ExternalIdentityImportRepository } from "@open-base/core/company/p
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ExternalIdentityImportEntity } from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
-import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/domain/values/system-machine-operation-actor.value"
+import type { SystemMachineOperationActor } from "@open-base/core/access/authorization/domain/values/system-machine-operation-actor.value"
 
 type Failure =
   | Readonly<{

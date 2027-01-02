@@ -11,7 +11,7 @@ import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import type { SystemWorkAuthorization } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization"
 import { abortUnless } from "@open-base/core/lib/database/abort-unless"
-import { ActiveAccountIdsSql } from "@open-base/core/system/identity/interface/queries/active-account-ids-sql"
+import { ActiveAccountIdsSql } from "@open-base/core/access/identity/interface/queries/active-account-ids-sql"
 import { PayloadTooLargeError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"

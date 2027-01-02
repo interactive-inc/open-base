@@ -4,7 +4,7 @@ import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { activityReferenceQuerySchema } from "@/api/http/commerce/activity-reference-query"
-import { ReadActivitySummaries } from "@open-base/core/commerce/activity/interface/queries/read-activity-summaries"
+import { ReadActivitySummaries } from "@open-base/core/sales/activity/interface/queries/read-activity-summaries"
 
 const querySchema = z.strictObject({
   /** 繰り返すと、記録ごとに返す。一覧の一頁と同じ件数まで受け付け、一回の集計の長さを抑える。 */

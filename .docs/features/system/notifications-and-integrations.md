@@ -9,7 +9,7 @@ aliases:
   - 定期処理
   - バッチ
 layer: system
-context: system/notification, system/delivery, system/integration
+context: messaging/notification, messaging/delivery, access/integration
 status: 実装済
 decision: 決定
 risk: 中

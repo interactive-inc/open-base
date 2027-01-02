@@ -1,11 +1,11 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import { ProcedureKeyValue } from "@open-base/core/approval/workflow/domain/values/procedure-key.value"
 import { ConflictError } from "@open-base/core/lib/errors"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { describe, expect, test } from "vitest"
-import { PublishSystemProcedure } from "@open-base/core/system/workflow/application/publish-system-procedure"
+import { PublishSystemProcedure } from "@open-base/core/approval/workflow/application/publish-system-procedure"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
+import { SystemProcedureRepository } from "@open-base/core/approval/workflow/infrastructure/repositories/system-procedure.repository"
 
 async function createFixture(): Promise<{
   database: D1Database

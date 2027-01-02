@@ -1,5 +1,12 @@
-import { productionSources, sourceFiles, sourceText } from "@tests/sources"
+import { contextSources, productionSources, sourceText } from "@tests/sources"
 import { expect, test } from "vitest"
+
+test("Systemの検査は五つの境界の全てを読む", () => {
+  const files = productionSources("system")
+  for (const name of ["access", "approval", "attachment", "audit", "messaging"]) {
+    expect(files.some((file) => file.startsWith(`packages/core/src/contexts/${name}/`))).toBe(true)
+  }
+})
 
 test("Systemのroute以外のproduction fileは公開実行操作を一つだけ持つ", () => {
   const violations = productionSources("system").flatMap((file) => {
@@ -24,7 +31,7 @@ test("Systemのroute以外のproduction fileは公開実行操作を一つだけ
 })
 
 test("System Applicationに共有の永続化契約を置かない", () => {
-  const violations = [...sourceFiles("packages/core/src/contexts/system/*/application/**/*.ts")]
+  const violations = contextSources("system", "application/**/*.ts")
     .filter((file) => !file.endsWith(".test.ts"))
     .flatMap((file) => {
       const source = sourceText(file)

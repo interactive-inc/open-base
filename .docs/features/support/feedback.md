@@ -8,7 +8,7 @@ aliases:
   - 要望
   - 改善の依頼
 layer: business
-context: support/feedback
+context: feedback/feedback
 status: 実装済
 decision: 決定
 risk: 中

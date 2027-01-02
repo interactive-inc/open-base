@@ -1,8 +1,8 @@
 /** /system/accounts/:accountId/identities */
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
-import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import { SystemAuditEventValue } from "@open-base/core/audit/audit/domain/values/system-audit-event.value"
+import { SystemPasskeyEnrollment } from "@open-base/core/access/identity/interface/operations/system-passkey-enrollment"
+import { SystemAuditActionValue } from "@open-base/core/audit/audit/domain/values/system-audit-action.value"
 import {
   SystemAccountNotFoundError,
   SystemForbiddenError,
@@ -11,13 +11,13 @@ import {
   SystemIdentityUnavailableError,
   SystemPasswordInvalidError,
 } from "@/api/http/system/errors"
-import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/system-password.value"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
-import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-account-catalog.repository"
-import { SystemIdentityCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-identity-catalog.repository"
+import { SystemPasswordValue } from "@open-base/core/access/identity/domain/values/system-password.value"
+import { StableSystemAuditJsonValue } from "@open-base/core/audit/audit/domain/values/stable-system-audit-json.value"
+import { IdentityBindingEntity } from "@open-base/core/access/identity/domain/entities/identity-binding.entity"
+import { PasswordHashValue } from "@open-base/core/access/identity/domain/values/password-hash.value"
+import { SystemAuditWriter } from "@open-base/core/audit/audit/interface/operations/system-audit-writer"
+import { SystemAccountCatalogRepository } from "@open-base/core/access/authorization/infrastructure/repositories/system-account-catalog.repository"
+import { SystemIdentityCatalogRepository } from "@open-base/core/access/authorization/infrastructure/repositories/system-identity-catalog.repository"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"

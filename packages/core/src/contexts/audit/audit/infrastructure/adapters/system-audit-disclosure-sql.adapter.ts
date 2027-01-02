@@ -1,0 +1,39 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { sql } from "drizzle-orm"
+import type { SystemAuditDisclosureValue } from "@open-base/core/audit/audit/domain/values/system-audit-disclosure.value"
+
+type OperationOptions = Readonly<{ value: SystemAuditDisclosureValue }>
+
+/** 開示済みの列を射影と絞り込みの両方へ提供する。 */
+export class SystemAuditDisclosureSqlAdapter {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+
+  forDisclosure(options: OperationOptions) {
+    return Object.freeze({
+      field: this.field.bind(this, options),
+      condition: this.condition.bind(this, options),
+      projection: this.projection.bind(this, options),
+    })
+  }
+
+  field(options: OperationOptions, field: SystemAuditDisclosureValue["fields"][number]) {
+    return options.value.fields.includes(field) ? sql.raw(field) : sql`NULL`
+  }
+
+  condition(options: OperationOptions) {
+    return options.value.targetTypes === null
+      ? sql`1 = 1`
+      : sql`target_type IN (SELECT value FROM json_each(${JSON.stringify(options.value.targetTypes)}))`
+  }
+
+  projection(options: OperationOptions) {
+    return sql<string>`json_object('eventId', event_id, 'actorAccountId', ${this.field(options, "actor_account_id")},
+      'action', action, 'targetType', target_type, 'targetId', ${this.field(options, "target_id")}, 'outcome', outcome,
+      'reasonCode', ${this.field(options, "reason_code")}, 'authorizationJson', ${this.field(options, "authorization_json")},
+      'beforeJson', ${this.field(options, "before_json")}, 'afterJson', ${this.field(options, "after_json")}, 'metadataJson', ${this.field(options, "metadata_json")},
+      'occurredAtEpochMilliseconds', occurred_at,
+      'redactedFields', json(${JSON.stringify(options.value.redactedFields)}))`.as("snapshot_json")
+  }
+}

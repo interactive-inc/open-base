@@ -3,7 +3,7 @@ import { basename, relative, resolve } from "node:path"
 import process from "node:process"
 import ts from "typescript"
 import { PERMISSION_CATALOG } from "@/api/http/permissions/permission.catalog"
-import { contextsRoot, coreRoot, webRoot } from "./ownership"
+import { contextsRoot, coreRoot, isCompany, isPlatform, webRoot } from "./ownership"
 
 const packageRoot = resolve(coreRoot, "..")
 const repositoryRoot = resolve(packageRoot, "../..")
@@ -398,11 +398,12 @@ export function inspectInterfaceRoot(files: readonly string[]): StructureViolati
 /** 業務の間に、一つしか実装の無い型を挟ませない。規則は packages/core/src/contexts/README.md に書く。 */
 export function inspectBusinessPorts(files: readonly string[]): StructureViolation[] {
   return files
-    .filter((file) =>
-      /\/contexts\/(?!system\/|company\/)[^/]+\/[^/]+\/interface\/ports\//.test(
-        file.replaceAll("\\", "/"),
-      ),
-    )
+    .filter((file) => {
+      const owner = file
+        .replaceAll("\\", "/")
+        .match(/\/contexts\/([^/]+\/[^/]+)\/interface\/ports\//)?.[1]
+      return owner !== undefined && !isPlatform(owner) && !isCompany(owner)
+    })
     .map((file) => ({
       file,
       reason:

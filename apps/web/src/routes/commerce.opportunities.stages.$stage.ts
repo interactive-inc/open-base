@@ -5,8 +5,8 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { DeleteOpportunityStage } from "@open-base/core/commerce/opportunity/application/delete-opportunity-stage"
-import { OpportunityStageRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity-stage.repository"
+import { DeleteOpportunityStage } from "@open-base/core/sales/opportunity/application/delete-opportunity-stage"
+import { OpportunityStageRepository } from "@open-base/core/sales/opportunity/infrastructure/repositories/opportunity-stage.repository"
 
 const params = z.strictObject({ stage: z.uuid().lowercase() })
 const query = z.strictObject({

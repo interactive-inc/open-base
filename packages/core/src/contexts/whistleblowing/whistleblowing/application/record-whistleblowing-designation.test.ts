@@ -1,0 +1,193 @@
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnavailableError,
+} from "@open-base/core/lib/errors"
+import { WhistleblowingEmployeeAdapter } from "@open-base/core/whistleblowing/whistleblowing/infrastructure/adapters/whistleblowing-employee.adapter"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { WhistleblowingDesignationRepository } from "@open-base/core/whistleblowing/whistleblowing/infrastructure/repositories/whistleblowing-designation.repository"
+import type { WhistleblowingDesignationValue } from "@open-base/core/whistleblowing/whistleblowing/domain/values/whistleblowing-designation.value"
+import { expect, test } from "vitest"
+import { RecordWhistleblowingDesignation } from "@open-base/core/whistleblowing/whistleblowing/application/record-whistleblowing-designation"
+import type { WhistleblowingDesignationEntity } from "@open-base/core/whistleblowing/whistleblowing/domain/entities/whistleblowing-designation.entity"
+import {
+  applicationOf,
+  designationOf,
+  designee,
+  stateOf,
+  today,
+  failureOf,
+  savedDesignationOf,
+} from "@open-base/core/whistleblowing/whistleblowing/test/whistleblowing.test-support"
+
+function fake(
+  state: {
+    current?: Readonly<WhistleblowingDesignationValue> | null
+    replay?: Readonly<WhistleblowingDesignationValue>
+    open?: boolean
+  } = {},
+) {
+  const saved: WhistleblowingDesignationEntity[] = []
+  const designations = {
+    load: async () => ({
+      replay: state.replay ? savedDesignationOf(state.replay) : null,
+      state: state.current ? stateOf(state.current) : null,
+    }),
+    hasOpenFor: async () => state.open ?? false,
+    save: async (designation: WhistleblowingDesignationEntity) => {
+      saved.push(designation)
+      return { id: designation.id, revision: designation.baseRevision + 1 }
+    },
+  }
+  return {
+    context: {
+      designationsRepository: repositoryFake(WhistleblowingDesignationRepository, designations),
+    },
+    saved,
+  }
+}
+
+const human = {
+  today,
+  actorEmployeeId: crypto.randomUUID(),
+  decidedByHuman: true,
+  procedure: "whistleblowing_review@1",
+  submission: null,
+}
+
+const dependencies = {
+  employeeAdapter: repositoryFake(WhistleblowingEmployeeAdapter, {
+    requireEmployee: async (employeeId) =>
+      employeeId === designee ? null : new NotFoundError("employee_not_found"),
+  }),
+}
+
+test("案は在籍を確かめて残し、同じ従業員の終わっていない指定があれば拒否する", async () => {
+  const { context, saved } = fake()
+  expect(
+    await new RecordWhistleblowingDesignation(unitContext, { ...context, ...dependencies }).execute(
+      {
+        ...designationOf(),
+        key: "key",
+        ...human,
+      },
+    ),
+  ).toEqual({
+    id: designationOf().id,
+    revision: 1,
+  })
+  expect(saved.map((designation) => designation.baseRevision)).toEqual([0])
+  expect(
+    failureOf(
+      await new RecordWhistleblowingDesignation(unitContext, {
+        ...fake({ open: true }).context,
+        ...dependencies,
+      }).execute({ ...designationOf(), key: "key", ...human }),
+    ),
+  ).toEqual([ConflictError, "whistleblowing_designation_open"])
+  expect(
+    failureOf(
+      await new RecordWhistleblowingDesignation(unitContext, {
+        ...fake().context,
+        ...dependencies,
+      }).execute({
+        ...designationOf({ employee_id: crypto.randomUUID() }),
+        key: "key",
+        ...human,
+      }),
+    ),
+  ).toEqual([NotFoundError, "employee_not_found"])
+})
+
+test("指定は案を書いた人とその時刻で承認を確かめ、読んだ版を渡して保存する", async () => {
+  const current = designationOf()
+  const { context, saved } = fake({ current })
+  const designated = designationOf({
+    expected_revision: 1,
+    status: "designated",
+    change: { type: "designated", application_number: 7 },
+  })
+  expect(
+    await new RecordWhistleblowingDesignation(unitContext, { ...context, ...dependencies }).execute(
+      {
+        ...designated,
+        key: "key",
+        ...human,
+        submission: applicationOf(savedDesignationOf(designationOf()).approvalPayload!),
+      },
+    ),
+  ).toEqual({
+    id: current.id,
+    revision: 2,
+  })
+  expect(saved.map((designation) => designation.baseRevision)).toEqual([1])
+})
+
+test("人の本人でなければ、読んだ版が古ければ、再送の内容が違えば拒否する", async () => {
+  expect(
+    failureOf(
+      await new RecordWhistleblowingDesignation(unitContext, {
+        ...fake().context,
+        ...dependencies,
+      }).execute({ ...designationOf(), key: "key", ...human, decidedByHuman: false }),
+    ),
+  ).toEqual([ForbiddenError, "whistleblowing_designation_human_required"])
+  expect(
+    failureOf(
+      await new RecordWhistleblowingDesignation(unitContext, {
+        ...fake({ current: designationOf() }).context,
+        ...dependencies,
+      }).execute({ ...designationOf(), key: "key", ...human }),
+    ),
+  ).toEqual([ConflictError, "catalog_write_conflict"])
+  const replayed = fake({ replay: designationOf() })
+  expect(
+    await new RecordWhistleblowingDesignation(unitContext, {
+      ...replayed.context,
+      ...dependencies,
+    }).execute({
+      ...designationOf(),
+      key: "key",
+      ...human,
+    }),
+  ).toEqual({ id: designationOf().id, revision: 1 })
+  expect(
+    failureOf(
+      await new RecordWhistleblowingDesignation(unitContext, {
+        ...replayed.context,
+        ...dependencies,
+      }).execute({
+        ...designationOf({ reason: "Other" }),
+        key: "key",
+        ...human,
+      }),
+    ),
+  ).toEqual([ConflictError, "idempotency_key_reused"])
+})
+
+test("承認が無いか確かめられなければ、理由ごとの符号で断って書かない", async () => {
+  const designated = designationOf({
+    expected_revision: 1,
+    status: "designated",
+    change: { type: "designated", application_number: 7 },
+  })
+  for (const [cause, expected] of [
+    [new ConflictError("approval_invalid"), [ConflictError, "whistleblowing_approval_invalid"]],
+    [
+      new UnavailableError("approval_unavailable"),
+      [UnavailableError, "whistleblowing_approval_unavailable"],
+    ],
+  ] as const) {
+    const { context, saved } = fake({ current: designationOf() })
+    expect(
+      failureOf(
+        await new RecordWhistleblowingDesignation(unitContext, {
+          ...context,
+          ...dependencies,
+        }).execute({ ...designated, key: "key", ...human, submission: cause }),
+      ),
+    ).toEqual(expected)
+    expect(saved).toEqual([])
+  }
+})

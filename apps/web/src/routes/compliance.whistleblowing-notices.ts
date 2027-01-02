@@ -9,8 +9,8 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireWhistleblowingEmployee } from "@/api/http/compliance/require-whistleblowing-employee"
 import { requireWhistleblowingManager } from "@/api/http/compliance/require-whistleblowing-manager"
-import { RecordWhistleblowingNotice } from "@open-base/core/compliance/whistleblowing/application/record-whistleblowing-notice"
-import { WhistleblowingNoticeRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-notice.repository"
+import { RecordWhistleblowingNotice } from "@open-base/core/whistleblowing/whistleblowing/application/record-whistleblowing-notice"
+import { WhistleblowingNoticeRepository } from "@open-base/core/whistleblowing/whistleblowing/infrastructure/repositories/whistleblowing-notice.repository"
 
 const querySchema = z
   .strictObject({

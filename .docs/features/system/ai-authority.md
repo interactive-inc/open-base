@@ -8,7 +8,7 @@ aliases:
   - 委任
   - 例外権限
 layer: system
-context: system/authorization, system/audit
+context: access/authorization, audit/audit
 status: 実装済
 decision: 決定
 risk: 重大

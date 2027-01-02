@@ -1,4 +1,4 @@
-import { RecordInvoice } from "@open-base/core/accounting/invoice/application/record-invoice"
+import { RecordInvoice } from "@open-base/core/billing/invoice/application/record-invoice"
 import { concurrentRetry } from "@tests/accounting/concurrent-retry.test-support"
 import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
 import { expect, test } from "vitest"

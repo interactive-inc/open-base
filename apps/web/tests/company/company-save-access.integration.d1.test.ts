@@ -4,7 +4,7 @@ import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domai
 import { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-profile-change.repository"
 import { OrganizationUnitChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-unit-change.repository"
 import { CompanyRevisionRepository } from "@open-base/core/company/revision/infrastructure/repositories/company-revision.repository"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/audit/audit/interface/operations/system-audit-writer"
 import { captureMethod } from "@tests/capture-method"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { employedApiFixture } from "@tests/employed-api"

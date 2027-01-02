@@ -8,7 +8,7 @@ aliases:
   - 権限
   - 機械用資格情報
 layer: system
-context: system/authorization
+context: access/authorization
 status: 実装済
 decision: 決定
 risk: 重大
@@ -116,7 +116,7 @@ Core の公開照会 `AuthorizeDelegatedRoleChange` は変更を認可し、保�
 呼出元は直前に人の再認証を行う。認証結果、管理資格、委任、ロールの区分、解除元はサーバーで確かめた値だけを使う。`authorityAssertions` には、これら導入先が持つ記録の版や取消を検査し、変更があればバッチを止める文を必ず渡す。
 
 ```ts
-import { AuthorizeDelegatedRoleChange } from "@open-base/core/system/authorization/interface/queries/authorize-delegated-role-change"
+import { AuthorizeDelegatedRoleChange } from "@open-base/core/access/authorization/interface/queries/authorize-delegated-role-change"
 
 const proof = await new AuthorizeDelegatedRoleChange(context).execute({
   authentication,
@@ -150,7 +150,7 @@ await context.env.DB.batch([...proof.assertions, saveAssignment, saveAudit])
 
 委任で付けたロールには、元の委任と所属の参照を残す。実際に使うたびに、異動、資格の終了、取消、期限、ロールの変更を確認する。無期限の本人割り当てに写すと、この制限が失われる。管理できる人の範囲と、配ったロールが閲覧できる業務記録の範囲は別々に検査する。
 
-別の台帳から現在の資格を解決する導入先は、`@open-base/core/system/authorization/domain/services/delegated-role-management.service` の `new DelegatedRoleManagementService().allows(...)` を呼び、同じ委任範囲を判定できる。この場合、呼出元が本人確認、管理者の資格と対象の所属、権限の保有、保存時の再照合も受け持つ。
+別の台帳から現在の資格を解決する導入先は、`@open-base/core/access/authorization/domain/services/delegated-role-management.service` の `new DelegatedRoleManagementService().allows(...)` を呼び、同じ委任範囲を判定できる。この場合、呼出元が本人確認、管理者の資格と対象の所属、権限の保有、保存時の再照合も受け持つ。
 
 ## 法令と保守
 

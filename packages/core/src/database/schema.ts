@@ -15,7 +15,7 @@ import {
   collectionValues,
   collectionRecordLinks,
   collectionEmployeeLinks,
-} from "@open-base/core/database/schema/app/collection"
+} from "@open-base/core/database/schema/collection/collection"
 import {
   companyAuditAppendGuard,
   companyAuditEventAppends,
@@ -24,33 +24,30 @@ import {
   offeringCatalogRevisions,
   priceListRevisions,
 } from "@open-base/core/database/schema/catalog/offering"
-import { counterpartyCatalogRevisions } from "@open-base/core/database/schema/external/counterparty"
-import { bankAccountRevisions } from "@open-base/core/database/schema/external/bank-account"
-import { creditLimitRevisions } from "@open-base/core/database/schema/external/credit-limit"
-import { screeningRevisions } from "@open-base/core/database/schema/external/screening"
+import { counterpartyCatalogRevisions } from "@open-base/core/database/schema/party/counterparty"
+import { bankAccountRevisions } from "@open-base/core/database/schema/party/bank-account"
+import { creditLimitRevisions } from "@open-base/core/database/schema/party/credit-limit"
+import { screeningRevisions } from "@open-base/core/database/schema/party/screening"
 import {
   contactCatalogRevisions,
   contactRevisions,
-} from "@open-base/core/database/schema/external/contact"
+} from "@open-base/core/database/schema/party/contact"
 import {
   affiliationNoteRevisions,
   affiliationRevisions,
   affiliationRoleRevisions,
-} from "@open-base/core/database/schema/external/affiliation"
+} from "@open-base/core/database/schema/party/affiliation"
 import {
   organizationDepartmentRevisions,
   organizationNoteRevisions,
   organizationRelationRevisions,
   organizationRevisions,
-} from "@open-base/core/database/schema/external/organization"
-import {
-  personNoteRevisions,
-  personRevisions,
-} from "@open-base/core/database/schema/external/person"
-import { surveyResponseCatalogRevisions } from "@open-base/core/database/schema/talent/survey/responses"
-import { surveyCatalogRevisions } from "@open-base/core/database/schema/talent/survey/surveys"
-import { meetingCatalogRevisions } from "@open-base/core/database/schema/talent/meeting"
-import { developmentCatalogRevisions } from "@open-base/core/database/schema/talent/development"
+} from "@open-base/core/database/schema/party/organization"
+import { personNoteRevisions, personRevisions } from "@open-base/core/database/schema/party/person"
+import { surveyResponseCatalogRevisions } from "@open-base/core/database/schema/people/survey/responses"
+import { surveyCatalogRevisions } from "@open-base/core/database/schema/people/survey/surveys"
+import { meetingCatalogRevisions } from "@open-base/core/database/schema/people/meeting"
+import { developmentCatalogRevisions } from "@open-base/core/database/schema/people/development"
 import { documentCatalogRevisions } from "@open-base/core/database/schema/knowledge/document"
 import {
   announcementAcknowledgments,
@@ -73,24 +70,24 @@ import {
   licenseAssignmentRevisions,
   licenseRevisions,
 } from "@open-base/core/database/schema/asset/license"
-import { vehicleRevisions } from "@open-base/core/database/schema/asset/vehicle"
+import { vehicleRevisions } from "@open-base/core/database/schema/fleet/vehicle"
 import {
   objectiveIndicatorRevisions,
   objectiveMeasurementRevisions,
   objectiveRevisions,
 } from "@open-base/core/database/schema/goal/objective"
-import { recognitionCatalogRevisions } from "@open-base/core/database/schema/talent/recognition"
-import { orderCatalogRevisions, orderLines } from "@open-base/core/database/schema/commerce/order"
+import { recognitionCatalogRevisions } from "@open-base/core/database/schema/people/recognition"
+import { orderCatalogRevisions, orderLines } from "@open-base/core/database/schema/sales/order"
 import {
   targetRevisions,
   targetSnapshotRevisions,
-} from "@open-base/core/database/schema/commerce/target"
-import { contractCatalogRevisions } from "@open-base/core/database/schema/commerce/contract"
+} from "@open-base/core/database/schema/sales/target"
+import { contractCatalogRevisions } from "@open-base/core/database/schema/contract/contract"
 import {
   purchaseCatalogRevisions,
   purchaseLines,
-} from "@open-base/core/database/schema/commerce/purchase"
-import { signatureRevisions } from "@open-base/core/database/schema/commerce/signature"
+} from "@open-base/core/database/schema/procurement/purchase"
+import { signatureRevisions } from "@open-base/core/database/schema/contract/signature"
 import {
   inventoryDispatchRevisions,
   inventoryTracedEntries,
@@ -101,31 +98,31 @@ import {
   inventoryLocationRevisions,
   inventoryMovements,
   inventoryStocktakeRevisions,
-} from "@open-base/core/database/schema/commerce/inventory"
+} from "@open-base/core/database/schema/inventory/inventory"
 import {
   recruitmentApplicationRevisions,
   recruitmentErasures,
   recruitmentPostingRevisions,
-} from "@open-base/core/database/schema/talent/recruitment"
-import { taxProfileRevisions } from "@open-base/core/database/schema/accounting/tax"
+} from "@open-base/core/database/schema/recruitment/recruitment"
+import { taxProfileRevisions } from "@open-base/core/database/schema/tax/tax"
 import {
   journalAccountRevisions,
   journalEntryRevisions,
   journalLines,
   journalPeriodRevisions,
   journalPostings,
-} from "@open-base/core/database/schema/accounting/journal"
-import { budgetRevisions } from "@open-base/core/database/schema/accounting/budget"
+} from "@open-base/core/database/schema/ledger/journal"
+import { budgetRevisions } from "@open-base/core/database/schema/ledger/budget"
 import {
   fixedAssetDepreciations,
   fixedAssetRevisions,
   fixedAssetRunRevisions,
-} from "@open-base/core/database/schema/accounting/fixed-asset"
+} from "@open-base/core/database/schema/ledger/fixed-asset"
 import {
   regulationAcknowledgments,
   regulationEvents,
   regulationRevisions,
-} from "@open-base/core/database/schema/governance/regulation"
+} from "@open-base/core/database/schema/regulation/regulation"
 import {
   shareholderClassRevisions,
   shareholderInspectionRevisions,
@@ -148,7 +145,7 @@ import {
   feedbackLabelRevisions,
   feedbackReplies,
   feedbackRevisions,
-} from "@open-base/core/database/schema/support/feedback"
+} from "@open-base/core/database/schema/feedback/feedback"
 import {
   inquiryEntries,
   inquiryErasures,
@@ -162,13 +159,13 @@ import {
   privacyRequestActions,
   privacyRequestRevisions,
   privacyRequestVerifications,
-} from "@open-base/core/database/schema/compliance/privacy"
+} from "@open-base/core/database/schema/privacy/privacy"
 import {
   incidentEntries,
   incidentJudgmentRevisions,
   incidentReports,
   incidentRevisions,
-} from "@open-base/core/database/schema/compliance/incident"
+} from "@open-base/core/database/schema/incident/incident"
 import {
   whistleblowingAccessEvents,
   whistleblowingDesignationRevisions,
@@ -180,7 +177,7 @@ import {
   whistleblowingReporterMessages,
   whistleblowingReports,
   whistleblowingRequestKeys,
-} from "@open-base/core/database/schema/compliance/whistleblowing"
+} from "@open-base/core/database/schema/whistleblowing/whistleblowing"
 import {
   healthAccessEvents,
   healthDesignationRevisions,
@@ -201,45 +198,42 @@ import {
   drivingDetectorRevisions,
   drivingLogRevisions,
   drivingManagerRevisions,
-} from "@open-base/core/database/schema/safety/driving"
+} from "@open-base/core/database/schema/fleet/driving"
 import {
   invoiceAllocations,
   invoiceIssues,
   invoicePaymentRevisions,
   invoiceRevisions,
-} from "@open-base/core/database/schema/accounting/invoice"
-import { billingPlanRevisions } from "@open-base/core/database/schema/accounting/billing"
-import { revenueScheduleRevisions } from "@open-base/core/database/schema/accounting/revenue"
-import { laborRateRevisions } from "@open-base/core/database/schema/accounting/profitability"
+} from "@open-base/core/database/schema/billing/invoice"
+import { billingPlanRevisions } from "@open-base/core/database/schema/billing/billing"
+import { revenueScheduleRevisions } from "@open-base/core/database/schema/billing/revenue"
+import { laborRateRevisions } from "@open-base/core/database/schema/profitability/profitability"
 import {
   cashAccountRevisions,
   cashBalanceRevisions,
   cashMovementRevisions,
-} from "@open-base/core/database/schema/accounting/cash"
-import { payrollResultRevisions } from "@open-base/core/database/schema/accounting/payroll"
-import { paymentRequestRevisions } from "@open-base/core/database/schema/accounting/payment-request"
+} from "@open-base/core/database/schema/cash/cash"
+import { payrollResultRevisions } from "@open-base/core/database/schema/payroll/payroll"
+import { paymentRequestRevisions } from "@open-base/core/database/schema/procurement/payment-request"
 import {
   expenseReceipts,
   expenseLines,
   expenseRevisions,
-} from "@open-base/core/database/schema/accounting/expense"
-import { quotationCatalogRevisions } from "@open-base/core/database/schema/commerce/quotation"
-import {
-  activityRecords,
-  activityReferences,
-} from "@open-base/core/database/schema/commerce/activity"
+} from "@open-base/core/database/schema/expense/expense"
+import { quotationCatalogRevisions } from "@open-base/core/database/schema/sales/quotation"
+import { activityRecords, activityReferences } from "@open-base/core/database/schema/sales/activity"
 import {
   opportunityCatalogRevisions,
   opportunityStageRevisions,
   opportunityReportRevisions,
-} from "@open-base/core/database/schema/commerce/opportunity"
+} from "@open-base/core/database/schema/sales/opportunity"
+import { campaignMembers, campaignRevisions } from "@open-base/core/database/schema/sales/campaign"
+import { leadRevisions } from "@open-base/core/database/schema/sales/lead"
+import { projectRecords, projectRevisions } from "@open-base/core/database/schema/delivery/project"
 import {
-  campaignMembers,
-  campaignRevisions,
-} from "@open-base/core/database/schema/marketing/campaign"
-import { leadRevisions } from "@open-base/core/database/schema/marketing/lead"
-import { projectRecords, projectRevisions } from "@open-base/core/database/schema/work/project"
-import { planPhaseRevisions, planReportRevisions } from "@open-base/core/database/schema/work/plan"
+  planPhaseRevisions,
+  planReportRevisions,
+} from "@open-base/core/database/schema/delivery/plan"
 import { routineDefinitions, routineRuns } from "@open-base/core/database/schema/work/routine"
 import { companyCalendarRevisions } from "@open-base/core/database/schema/company/calendar"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
@@ -261,7 +255,7 @@ import {
   reviewCycles,
   reviewSheets,
   reviewSheetRevisions,
-} from "@open-base/core/database/schema/talent/review"
+} from "@open-base/core/database/schema/review/review"
 import {
   auditLogs,
   auditBatchDecisions,
@@ -295,20 +289,20 @@ import {
 import {
   systemAttachments,
   systemAttachmentPreservations,
-} from "@open-base/core/database/schema/system/attachment"
+} from "@open-base/core/database/schema/attachment/attachment"
 import {
   systemAuditEvents,
   systemAuditDisclosurePolicyRevisions,
-} from "@open-base/core/database/schema/system/audit/audit"
-import { systemOperationControls } from "@open-base/core/database/schema/system/audit/operation-controls"
+} from "@open-base/core/database/schema/audit/audit/audit"
+import { systemOperationControls } from "@open-base/core/database/schema/audit/audit/operation-controls"
 import {
   systemIamRoles,
   systemIamRolePermissions,
   systemRoleBindings,
   systemGroupRoleBindings,
-} from "@open-base/core/database/schema/system/authorization/roles"
-import { systemBatchJobs } from "@open-base/core/database/schema/system/delivery/batch-jobs"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
+} from "@open-base/core/database/schema/access/authorization/roles"
+import { systemBatchJobs } from "@open-base/core/database/schema/messaging/delivery/batch-jobs"
+import { systemAccounts } from "@open-base/core/database/schema/access/identity/system-account"
 import {
   systemIdentityBindings,
   systemIdentityProfiles,
@@ -325,29 +319,29 @@ import {
   systemOidcAuthorizationCodes,
   systemOidcAccessTokens,
   systemPasskeyEnrollments,
-} from "@open-base/core/database/schema/system/identity/system-core"
+} from "@open-base/core/database/schema/access/identity/system-core"
 import {
   systemAccountInvitations,
   systemBootstrapState,
-} from "@open-base/core/database/schema/system/authorization/access-setup"
-import { systemApplications } from "@open-base/core/database/schema/system/authorization/application"
+} from "@open-base/core/database/schema/access/authorization/access-setup"
+import { systemApplications } from "@open-base/core/database/schema/access/authorization/application"
 import {
   systemPrincipals,
   systemMachineCredentials,
   systemStepUpGrants,
-} from "@open-base/core/database/schema/system/identity/system-principal"
-import { systemConnectors } from "@open-base/core/database/schema/system/integration/system-integration"
+} from "@open-base/core/database/schema/access/identity/system-principal"
+import { systemConnectors } from "@open-base/core/database/schema/access/integration/system-integration"
 import {
   systemNotificationMessages,
   systemNotificationResourceScopes,
   systemNotificationDeliveries,
-} from "@open-base/core/database/schema/system/notification"
-import { systemMcpEventSubscriptions } from "@open-base/core/database/schema/system/notification/mcp-events"
-import { systemNotificationEmails } from "@open-base/core/database/schema/system/notification/email"
+} from "@open-base/core/database/schema/messaging/notification"
+import { systemMcpEventSubscriptions } from "@open-base/core/database/schema/messaging/notification/mcp-events"
+import { systemNotificationEmails } from "@open-base/core/database/schema/messaging/notification/email"
 import {
   systemDelegationProcedureScopes,
   systemDelegationNumbers,
-} from "@open-base/core/database/schema/system/workflow/system-procedure-delegation"
+} from "@open-base/core/database/schema/approval/workflow/system-procedure-delegation"
 import {
   systemProcedureDefinitions,
   systemProcedureNumbers,
@@ -356,7 +350,7 @@ import {
   systemProposals,
   systemProposalNumbers,
   systemProposalCases,
-} from "@open-base/core/database/schema/system/workflow/system-procedure"
+} from "@open-base/core/database/schema/approval/workflow/system-procedure"
 import {
   systemCases,
   systemDecisionTasks,
@@ -365,7 +359,7 @@ import {
   systemDelegations,
   systemHumanAttestations,
   systemExecutionAuthorizations,
-} from "@open-base/core/database/schema/system/workflow/system-workflow"
+} from "@open-base/core/database/schema/approval/workflow/system-workflow"
 import * as systemRelations from "@open-base/core/database/relations/system"
 import * as companyRelations from "@open-base/core/database/relations/company"
 

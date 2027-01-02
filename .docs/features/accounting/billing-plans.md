@@ -7,7 +7,7 @@ aliases:
   - 請求スケジュール
   - 請求の回
 layer: business
-context: accounting/billing
+context: billing/billing
 status: 実装済
 decision: 決定
 risk: 中

@@ -15,7 +15,7 @@ aliases:
   - 親会社
   - 団体の会員
 layer: business
-context: external/organization
+context: party/organization
 status: 実装済
 decision: 決定
 risk: 低

@@ -3,7 +3,7 @@ import { WithdrawApplication } from "@open-base/core/company/procedure/applicati
 import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
 import { openApplicationWrite } from "@/api/http/application-requests/open-application-write"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
-import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
+import { RequireActiveAccount } from "@open-base/core/access/identity/interface/queries/require-active-account"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"

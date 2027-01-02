@@ -1,7 +1,7 @@
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
-import { SuppressWhistleblowingSummaryService } from "@open-base/core/compliance/whistleblowing/domain/services/suppress-whistleblowing-summary.service"
+import { SuppressWhistleblowingSummaryService } from "@open-base/core/whistleblowing/whistleblowing/domain/services/suppress-whistleblowing-summary.service"
 import { ReadOrganizationProfile } from "@open-base/core/company/organization/interface/queries/read-organization-profile"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"

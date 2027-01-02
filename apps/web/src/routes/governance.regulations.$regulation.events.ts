@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { RegulationRenewalAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-renewal.adapter"
+import { RegulationRenewalAdapter } from "@open-base/core/regulation/regulation/infrastructure/adapters/regulation-renewal.adapter"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -8,9 +8,9 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { regulationEventCommandSchema } from "@/api/http/governance/regulation-event.schema"
-import { RecordRegulationEvent } from "@open-base/core/governance/regulation/application/record-regulation-event"
-import { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
-import { RegulationEventRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-event.repository"
+import { RecordRegulationEvent } from "@open-base/core/regulation/regulation/application/record-regulation-event"
+import { RegulationRepository } from "@open-base/core/regulation/regulation/infrastructure/repositories/regulation.repository"
+import { RegulationEventRepository } from "@open-base/core/regulation/regulation/infrastructure/repositories/regulation-event.repository"
 
 const params = z.strictObject({ regulation: z.uuid().lowercase() })
 

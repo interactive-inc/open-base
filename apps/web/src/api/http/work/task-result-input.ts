@@ -1,4 +1,4 @@
-import { AttachmentOrderValue } from "@open-base/core/system/attachment/domain/values/attachment-order.value"
+import { AttachmentOrderValue } from "@open-base/core/attachment/attachment/domain/values/attachment-order.value"
 import { z } from "zod"
 
 /** 改行の表し方をそろえてから残す本文。同じ内容のハッシュを端末の違いで変えない。二度そろえても同じになるよう、重なった CR も一つの改行にする。 */

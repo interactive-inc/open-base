@@ -2,7 +2,7 @@
 name: 事故対応
 slug: incident
 kind: 支援
-contexts: compliance/incident
+contexts: incident/incident
 status: 目標
 ---
 
@@ -19,9 +19,9 @@ status: 目標
 
 - [[incidents|事故と漏えいの記録]]（必須）
 
-## 今のコード
+## コード
 
-集約は `compliance/incident` に分かれている。
+集約は `incident/incident` の一つ。
 
 - 直接使う境界: [[boundaries/company|人と組織]]、[[boundaries/access|認証と権限]]、[[boundaries/attachment|添付]]、[[boundaries/messaging|通知]]。
 - 直接使われる境界: 無い。

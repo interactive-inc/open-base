@@ -1,5 +1,5 @@
 import { SystemHTTPException } from "@/api/http/system/errors"
-import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
+import { AuthorizationRecheckFailureValue } from "@open-base/core/access/authorization/domain/values/authorization-recheck-failure.value"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
 /** 作業の失敗をHTTPの応答にする。読み書きと同じバッチの確かめが、主体の資格か再認証を断った失敗は403にする。 */

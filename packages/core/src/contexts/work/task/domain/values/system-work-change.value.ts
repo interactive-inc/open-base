@@ -1,5 +1,5 @@
-import { AttachmentOrderValue } from "@open-base/core/system/attachment/domain/values/attachment-order.value"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AttachmentOrderValue } from "@open-base/core/attachment/attachment/domain/values/attachment-order.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 

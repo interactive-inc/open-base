@@ -3,7 +3,7 @@ import type { ResourceRevisionValue } from "@open-base/core/company/revision/dom
 import { CompanyLedgerDaySql } from "@open-base/core/company/revision/interface/queries/company-ledger-day-sql"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { EndAccountDelegations } from "@open-base/core/system/workflow/interface/operations/end-account-delegations"
+import { EndAccountDelegations } from "@open-base/core/approval/workflow/interface/operations/end-account-delegations"
 import { sql, type SQL } from "drizzle-orm"
 
 type Props = Readonly<{

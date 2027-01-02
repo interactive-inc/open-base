@@ -1,7 +1,7 @@
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
-import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
+import { SystemAccessTokenAdapter } from "@open-base/core/access/identity/infrastructure/adapters/system-access-token.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 
 type Props = Readonly<{

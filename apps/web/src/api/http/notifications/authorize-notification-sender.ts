@@ -1,8 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
-import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
+import { AuthorizeSystemRead } from "@open-base/core/access/authorization/interface/queries/authorize-system-read"
+import type { SystemReadAuthentication } from "@open-base/core/access/identity/domain/values/system-read-authentication.value"
 
 type Props = Readonly<{
   authentication: SystemReadAuthentication | undefined

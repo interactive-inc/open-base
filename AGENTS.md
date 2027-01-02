@@ -27,15 +27,15 @@
 
 このリポジトリにはSystem、Company、汎用業務と公開された接続点を置く。専門業務は別リポジトリで開発する。業種固有のパッケージ、スキーマ、MCPツール、製品構成をここに追加しない。接続方式と導入先の組み立ては [.docs/features/system/connection-profiles.md](.docs/features/system/connection-profiles.md) を参照する。
 
-分類の下に業務ごとの境界を置く。分類自体に共通の業務モデルを作らない。依存方向は 業務context → Company → System の一方向。Systemは会社の語彙を知らず、Companyは業務アプリを知らない。
+`packages/core/src/contexts` の下は、境界づけられたコンテキスト（境界）、その中の集約の二段にする。境界に共通の業務モデルは作らない。System は `access`、`approval`、`attachment`、`audit`、`messaging` の五つの境界、Company は `company` の境界を指す。依存方向は 業務の境界 → Company → System の一方向。Systemは会社の語彙を知らず、Companyは業務アプリを知らない。
 
-- `packages/core/src/contexts/system` はPrincipal、Account、Identity、認証、認可、汎用手続き、案件、判断、委任、承認、実行許可、監査、証跡、通知、定期処理の実行記録、添付、外部接続、運用診断を所有する。
+- Systemの五つの境界はPrincipal、Account、Identity、認証、認可、汎用手続き、案件、判断、委任、承認、実行許可、監査、証跡、通知、定期処理の実行記録、添付、外部接続、運用診断を所有する。
 - `packages/core/src/contexts/company` は法人、会社文脈、人、従業員、雇用、組織、所属、役職、等級、責任、会社上の判断資格とAccount対応、休業日の暦を所有する。
 - `apps/web/src/api` は認証middleware、context登録、複数contextのread modelとHTTP合成だけを持つ。業務事実の正本を持たない。
 - `apps/web/src/auth.ts` はBetter Authの設定だけを持つ。人のサインインは配備ごとに `SIGN_IN_METHOD` で選ぶパスワード・パスキー・OIDCの一つで、SystemはcompositionがBetter Authで検証したセッションを受け取ってAccountの現在状態と照合する。
 - `packages/core/src/lib` と `apps/web/src/lib` はcontext、API、DB所有schemaに依存しない技術部品だけを置く。
-- `packages/core/src/contexts/talent/review` は `talent.reviews` の所有者。評価期間、目標、実績、自己評価・上長評価とその版を所有する。承認の正本はSystem、評価者の会社上の資格はCompanyに委ねる。
-- 給与計算、源泉徴収、決済（送金・引き落とし）、共通費の自動配賦、信用調査、法的・医学的判断を実装しない。給与は外で計算した結果を受け取るだけにする。自社の口座は、人が確かめた残高と見通しまでを持つと決めたが未実装で、銀行とはつながない。理由と見直す条件は `.docs/scope` に書く。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務context同士は、依存の許可表で先に登録した相手の公開操作だけをimportする。ユースケースは照会を呼ばず、入口が読んだ答えを受け取る。逆向きと循環、SystemとCompanyから業務contextへの依存は禁止する。規則は `packages/core/src/contexts/README.md` に従う。
+- `packages/core/src/contexts/review/review` は `talent.reviews` の所有者。評価期間、目標、実績、自己評価・上長評価とその版を所有する。承認の正本はSystem、評価者の会社上の資格はCompanyに委ねる。
+- 給与計算、源泉徴収、決済（送金・引き落とし）、共通費の自動配賦、信用調査、法的・医学的判断を実装しない。給与は外で計算した結果を受け取るだけにする。自社の口座は、人が確かめた残高と入出金、見通しの計算までを持ち、銀行とはつながない。理由と見直す条件は `.docs/scope` に書く。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務の集約同士は、依存の許可表で先に登録した相手の公開操作だけをimportする。ユースケースは照会を呼ばず、入口が読んだ答えを受け取る。逆向きと循環、SystemとCompanyから業務への依存は禁止する。規則は `packages/core/src/contexts/README.md` に従う。
 - Account roleとtechnical permissionを会社上の判断資格の代用にしない。未定義、候補ゼロ、評価不能はfail closedにする。
 
 ## 構成と実装規約
@@ -54,7 +54,7 @@
 - Applicationの各ユースケースは一クラスにし、実行入力を `async execute(props: Props)` で受け取る。同じファイルに `type Props` を定義し、ドメインのスキーマから推論しない。入力の項目は `Props` 直下に明記し、`input` で包まない。`props` や `props.scope` を別の変数に移し替えず、そのまま使う。`const latest = loaded.latest` のように同じ名前の変数へ移すだけの行も書かない。確かめた型を内側の関数で使うときだけ許す。
 - 照会、公開操作、Adapterの `execute` も同じく `props: Props` 一つを受け取る。引数が一つの値だけでも項目名を付ける。
 - `Deps` には自分の業務の Repository と Adapter だけを並べる。関数の型や値をその場に書かない。ユースケースは `interface` をimportせず、ほかの業務に確かめることは入口が照会した答えを `Props` で受け取る。Systemの承認も、入口が読んだ申請と判断を受け取り `ApprovedSubmission` で確かめる。ほかの業務の文を同じバッチで保存するときは、自分の `infrastructure` が組み合わせる。所有者による例外は無い。日時、主体、設定などの値は `Props` で渡す。
-- HTTPとMCPの入力のスキーマは `apps/web/src/api/http/<分類>` に置く。Coreの `interface` の直下にファイルを置かない。
+- HTTPとMCPの入力のスキーマは `apps/web/src/api/http/<分類>` に置く。分類はHTTPの経路の先頭で、境界の名前とは別に保つ。Coreの `interface` の直下にファイルを置かない。
 - 型の `export` は、ほかのファイルが使うときだけ付ける。
 - `if` などの本体は一行でも `{}` で囲む。クラスのメソッドの中は、処理のまとまりの間を一行空ける。どちらも lint が検査し、`vp lint --fix` で直る。
 - `packages/core/src/contexts` 配下の本番コードは全層で分割代入を使わない。
@@ -63,7 +63,7 @@
 - `packages/core/src/lib` の直下に置けるフォルダとファイルは `scripts/web/check-context-boundaries.ts` に登録したものに限る。どの業務にも属さない小さな関数は `lib/utils.ts` に足し、関数一つのためにフォルダを作らない。利用箇所が一つなら利用元に置く。
 - ユースケースの失敗は文字列で返さず、`@open-base/core/lib/errors` の派生（`new ConflictError("invalid_order_transition")`）か所有者の `errors.ts` のErrorで返す。ドメイン、Repository、公開操作の失敗も同じ型にし、文字列からの対応表を作らない。原因は `cause` に残す。HTTPでは `if (result instanceof ApplicationError) throw toHttpException(result)` に揃える。
 - HTTPルートは `apps/web/src/routes` に置く。`work.tasks.$task.ts` は `/api/work/tasks/:task` に対応する。動的部分は対象名を単数形で表す。HTTP methodをexportする。
-- 入口の部品と複数contextの合成は `apps/web/src/api/http/<話題>` に一段で置く。話題は業務の分類か、`scripts/web/ownership.ts` に登録した入口の仕組み（`auth`、`audit` など）。直下には業務に属さない共通の部品だけを置く。一つの業務で完結する照会と操作は、その業務のcoreに置く。
+- 入口の部品と複数contextの合成は `apps/web/src/api/http/<話題>` に一段で置く。話題はHTTPの分類か、`scripts/web/ownership.ts` に登録した入口の仕組み（`auth`、`audit` など）。直下には業務に属さない共通の部品だけを置く。一つの業務で完結する照会と操作は、その業務のcoreに置く。
 - 生成、検査、運用のスクリプトは `scripts/web` に置く。
 - API route変更後は `pnpm --dir apps/web run gen:app`。生成されたapp、runtime-app を手で編集しない。
 - routeにはmethodごとに `@authorization` の方針を明記する。宣言の検査は実際の認可の代わりにならない。
@@ -96,7 +96,7 @@
 ## 開発と検証
 
 - 業務の追加は [.docs/company-operations.md](.docs/company-operations.md) で入口と引き渡し先を確認し、目的を一つ選ぶ。機能の状態、権限と設定は各機能の Front Matter だけで管理する。集計、通知、承認から業務の状態を復元しない。根拠の識別子と版、本人・代理の範囲、取消・競合時に守る事実を試験する。
-- 実装と同じ変更で機能文書と一覧を更新し、古い記載を削る。所有者と受け渡す事実は [.docs/boundaries/index.md](.docs/boundaries/index.md) の各境界、contextの一覧は [.docs/contexts.md](.docs/contexts.md)、判断の理由は `.docs/decisions/` に残す。
+- 実装と同じ変更で機能文書と一覧を更新し、古い記載を削る。所有者と受け渡す事実は [.docs/boundaries/index.md](.docs/boundaries/index.md) の各境界、集約の一覧は [.docs/contexts.md](.docs/contexts.md)、判断の理由は `.docs/decisions/` に残す。
 - 依存は import、機能の有効化、保存に必要な表・ビュー・トリガーを別々に検査する。SQL の参照を増やすときは [保存先の依存](.docs/decisions/045-sql-dependencies.md) を確認する。
 
 `README.md` の手順でローカル設定と新規DBを用意する。秘密値は `pnpm --dir apps/web run setup:dev-vars` で生成する。

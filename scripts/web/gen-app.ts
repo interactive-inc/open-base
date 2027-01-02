@@ -30,7 +30,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
-import { domains } from "./ownership"
+import { httpAreas } from "./ownership"
 import { routeUrls, routeFiles as listRoutes } from "./flat-routes"
 import { parseMethodDeclarations } from "./check-route-authorization"
 
@@ -85,7 +85,7 @@ export function contextUrls(file: string, contexts: ReadonlySet<string>) {
 export async function collectRegistrations(): Promise<RouteRegistration[]> {
   const registrations: RouteRegistration[] = []
   const root = resolve(SOURCE_ROOT, "routes")
-  const contexts = new Set<string>(domains)
+  const contexts = new Set<string>(httpAreas)
   const files = listRoutes(root)
   for (const [index, file] of files.entries()) {
     const source = readFileSync(resolve(root, file), "utf8")

@@ -9,7 +9,7 @@ aliases:
   - OIDC
   - デバイス認証
 layer: system
-context: system/identity
+context: access/identity
 status: 実装済
 decision: 決定
 risk: 重大

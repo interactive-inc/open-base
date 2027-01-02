@@ -4,7 +4,7 @@ import {
   completedAfter,
   sentAfter,
   signatureOf,
-} from "@open-base/core/commerce/signature/test/signature.test-support"
+} from "@open-base/core/contract/signature/test/signature.test-support"
 import { createAttachmentStorage } from "@tests/attachment-storage"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"

@@ -1,6 +1,6 @@
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import type { AuditEventFiltersValue } from "@open-base/core/company/audit/domain/values/audit-event-filters.value"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/approval/workflow/domain/values/canonical-system-json.value"
 import { auditUnavailable } from "@/api/http/audit/audit-unavailable"
 
 const FILTER_HASH_PREFIX = "open-base:audit:filters:v1\0"

@@ -1,4 +1,4 @@
-import type { ApplicationEntity } from "@open-base/core/system/authorization/domain/entities/application.entity"
+import type { ApplicationEntity } from "@open-base/core/access/authorization/domain/entities/application.entity"
 
 /** アプリの登録の応答。監査にも同じ形で残す。 */
 export function systemApplicationResponse(application: ApplicationEntity, includeAccess = true) {

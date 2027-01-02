@@ -9,8 +9,8 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
-import { RecordPlanPhase } from "@open-base/core/work/plan/application/record-plan-phase"
-import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
+import { RecordPlanPhase } from "@open-base/core/delivery/plan/application/record-plan-phase"
+import { PlanPhaseRepository } from "@open-base/core/delivery/plan/infrastructure/repositories/plan-phase.repository"
 
 const phases = "work/plans/phases"
 const reports = "work/plans/reports"

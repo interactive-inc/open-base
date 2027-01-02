@@ -2,7 +2,7 @@
 name: 契約
 slug: contract
 kind: 中核
-contexts: commerce/contract, commerce/signature
+contexts: contract/contract, contract/signature
 status: 目標
 ---
 
@@ -25,9 +25,9 @@ status: 目標
 - [[contracts|契約]]（必須）
 - [[signatures|署名の記録]]（必須）
 
-## 今のコード
+## コード
 
-集約は `commerce/contract`、`commerce/signature` に分かれている。
+集約は `contract/contract`、`contract/signature`。
 
 - 直接使う境界: [[boundaries/approval|承認]]、[[boundaries/attachment|添付]]。
 - 直接使われる境界: [[boundaries/procurement|購買と支払の依頼]]。

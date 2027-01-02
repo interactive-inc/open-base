@@ -12,7 +12,7 @@ aliases:
   - 製造番号
   - 倉庫
 layer: business
-context: commerce/inventory
+context: inventory/inventory
 status: 実装済
 decision: 決定
 risk: 中

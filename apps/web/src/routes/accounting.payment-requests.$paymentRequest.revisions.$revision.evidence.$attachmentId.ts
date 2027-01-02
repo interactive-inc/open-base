@@ -7,7 +7,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { SystemAttachmentReadError } from "@/api/http/system/errors"
 import { toAttachmentResponse } from "@/api/http/system/to-attachment-response"
-import { ReadPaymentRequestEvidence } from "@open-base/core/accounting/payment-request/interface/queries/read-payment-request-evidence"
+import { ReadPaymentRequestEvidence } from "@open-base/core/procurement/payment-request/interface/queries/read-payment-request-evidence"
 
 const params = z.strictObject({
   paymentRequest: z.uuid().lowercase(),

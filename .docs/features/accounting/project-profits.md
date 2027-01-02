@@ -8,7 +8,7 @@ aliases:
   - 原価の集計
   - 時間単価
 layer: business
-context: accounting/profitability
+context: profitability/profitability
 status: 実装済
 decision: 決定
 risk: 中

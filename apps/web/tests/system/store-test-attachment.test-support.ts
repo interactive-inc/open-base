@@ -1,8 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
-import { AttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-content.adapter"
-import { AttachmentInspectionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-inspection.adapter"
-import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
+import { StoreAttachment } from "@open-base/core/attachment/attachment/application/store-attachment"
+import { AttachmentContentAdapter } from "@open-base/core/attachment/attachment/infrastructure/adapters/attachment-content.adapter"
+import { AttachmentInspectionAdapter } from "@open-base/core/attachment/attachment/infrastructure/adapters/attachment-inspection.adapter"
+import { AttachmentRepository } from "@open-base/core/attachment/attachment/infrastructure/repositories/attachment.repository"
 import { openSystemAccess } from "@tests/system/open-system-access.test-support"
 
 type Props = Omit<Parameters<StoreAttachment["execute"]>[0], "content" | "byteSize"> &

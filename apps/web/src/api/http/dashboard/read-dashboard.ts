@@ -1,8 +1,8 @@
-import { SystemCaseTrendPeriodValue } from "@open-base/core/system/workflow/domain/values/system-case-trend-period.value"
+import { SystemCaseTrendPeriodValue } from "@open-base/core/approval/workflow/domain/values/system-case-trend-period.value"
 import { ReadCanonicalOrganizationState } from "@open-base/core/company/organization/interface/queries/read-canonical-organization-state"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { CountPendingSystemCasesAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/count-pending-system-cases.adapter"
-import { ListSystemCaseMonthlyCountsAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/list-system-case-monthly-counts.adapter"
+import { CountPendingSystemCasesAdapter } from "@open-base/core/approval/workflow/infrastructure/adapters/count-pending-system-cases.adapter"
+import { ListSystemCaseMonthlyCountsAdapter } from "@open-base/core/approval/workflow/infrastructure/adapters/list-system-case-monthly-counts.adapter"
 
 /**
  * System・Companyの集計を製品dashboard responseへ合成する。

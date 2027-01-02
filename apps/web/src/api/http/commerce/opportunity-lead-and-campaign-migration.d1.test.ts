@@ -6,9 +6,9 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { RecordOpportunity } from "@open-base/core/commerce/opportunity/application/record-opportunity"
-import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
-import { OpportunityStageRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity-stage.repository"
+import { RecordOpportunity } from "@open-base/core/sales/opportunity/application/record-opportunity"
+import { OpportunityRepository } from "@open-base/core/sales/opportunity/infrastructure/repositories/opportunity.repository"
+import { OpportunityStageRepository } from "@open-base/core/sales/opportunity/infrastructure/repositories/opportunity-stage.repository"
 
 const names = readdirSync(CORE_MIGRATIONS_DIRECTORY)
   .filter((name) => name.endsWith(".sql"))

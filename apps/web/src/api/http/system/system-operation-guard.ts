@@ -1,11 +1,11 @@
-import type { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
+import type { IamRoleEntity } from "@open-base/core/access/authorization/domain/entities/iam-role.entity"
 import type { Context } from "hono"
 import type { SystemHonoEnv } from "@/api/http/system/system-hono-env"
 import { requestControls } from "@/lib/request-controls"
 import { SystemForbiddenError, SystemIAMUnavailableError } from "@/api/http/system/errors"
-import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
-import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
+import { AuthorizeSystemRead } from "@open-base/core/access/authorization/interface/queries/authorize-system-read"
+import { AuthorizationRecheckFailureValue } from "@open-base/core/access/authorization/domain/values/authorization-recheck-failure.value"
+import { SystemSecretValue } from "@open-base/core/access/identity/domain/values/system-secret.value"
 
 type Permission = "iam:write" | "iam:read" | "integration:write" | "integration:read"
 

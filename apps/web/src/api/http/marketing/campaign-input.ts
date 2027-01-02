@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { CampaignChangeValue } from "@open-base/core/marketing/campaign/domain/values/campaign-change.value"
+import { CampaignChangeValue } from "@open-base/core/sales/campaign/domain/values/campaign-change.value"
 
 const id = z.uuid().lowercase()
 const text = z.string().trim().min(1)

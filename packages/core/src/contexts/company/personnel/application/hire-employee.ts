@@ -19,8 +19,8 @@ import {
   UnexpectedError,
   ValidationError,
 } from "@open-base/core/lib/errors"
-import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
-import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/system-password.value"
+import { PasswordHashValue } from "@open-base/core/access/identity/domain/values/password-hash.value"
+import { SystemPasswordValue } from "@open-base/core/access/identity/domain/values/system-password.value"
 
 type Deps = Readonly<{
   completedRegistration: FindCompletedEmployeeRegistrationAdapter

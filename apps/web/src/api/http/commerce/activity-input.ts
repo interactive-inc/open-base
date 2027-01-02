@@ -1,4 +1,4 @@
-import { ActivityChangeValue } from "@open-base/core/commerce/activity/domain/values/activity-change.value"
+import { ActivityChangeValue } from "@open-base/core/sales/activity/domain/values/activity-change.value"
 import { activityReferenceSchema } from "@/api/http/commerce/activity-reference.schema"
 import { z } from "zod"
 
