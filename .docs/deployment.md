@@ -35,7 +35,7 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,project
 ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,order,project
 ```
 
-[[features/commerce/orders|受注の確定]]に使う承認手続きを `SALES_QUOTATION_PROCEDURE` に指定します。値引きも単価の引き下げもない見積を承認なしで受注する会社だけ、`ORDER_APPROVAL_WAIVED_AT_LIST_PRICE=true` を設定します。活動履歴には `activity`、営業目標と予測には `target` を追加します。
+[[features/commerce/orders|受注の確定]]に使う承認手続きを `SALES_QUOTATION_PROCEDURE` に指定します。この設定だけは、手続きが扱う通貨まで `key@revision:JPY` の形で書きます。通貨が無いか見積と違えば、受注を `order_approval_invalid` で断ります。値引きも単価の引き下げもない見積を承認なしで受注する会社だけ、`ORDER_APPROVAL_WAIVED_AT_LIST_PRICE=true` を設定します。活動履歴には `activity`、営業目標と予測には `target` を追加します。
 
 ### 会計業務を組み合わせる
 
