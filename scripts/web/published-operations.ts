@@ -4,6 +4,30 @@
  */
 export const publishedOperations: ReadonlyMap<string, string> = new Map([
   [
+    "packages/core/src/contexts/work/task/domain/values/work-lease.value.ts",
+    "複数端末が同じ作業を取り合う導入先が、担当と期限、実行と世代を照合する",
+  ],
+  [
+    "packages/core/src/contexts/company/procedure/domain/values/permission-check-summary.value.ts",
+    "権限を点検する導入先が、期待値、検査結果と鮮度から保存を止める条件と要確認の内訳を得る",
+  ],
+  [
+    "packages/core/src/contexts/messaging/notification/interface/operations/broadcast-system-message.ts",
+    "導入先の認可済みの一斉送信で、対象の人とAIの宛先を初回に固定する",
+  ],
+  [
+    "packages/core/src/contexts/delivery/project/domain/values/project-role-budget.value.ts",
+    "案件ごとに役割を設定する導入先が役割別の予定と実績、残り時間を計算する",
+  ],
+  [
+    "packages/core/src/contexts/collection/collection/domain/values/report-access.value.ts",
+    "複数の台帳で集計定義を共有する導入先が実行時の権限と対象者の範囲を照合する",
+  ],
+  [
+    "packages/core/src/contexts/collection/collection/domain/values/report-definition.value.ts",
+    "集計条件を本人用と共有用に分けて保存する導入先が公開範囲、版と変更の権限を照合する",
+  ],
+  [
     "packages/core/src/contexts/messaging/notification/interface/operations/mcp-event-service.ts",
     "導入先の認証済みMCP入口が購読と配信を運用する",
   ],

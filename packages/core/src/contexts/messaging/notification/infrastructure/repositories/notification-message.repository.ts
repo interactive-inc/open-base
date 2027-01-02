@@ -31,6 +31,35 @@ export class NotificationMessageRepository {
     Object.freeze(this)
   }
 
+  /** 一斉通知の初回の宛先数を、現在の所属・既読・非表示の状態にかかわらず返す。 */
+  async findBroadcast(key: string) {
+    const connection = this.c.env.DB
+
+    const found = await connection.batch<{
+      id: string
+      kind: string
+      title: string
+      body: string | null
+      source: string | null
+      audience: string | null
+      sender: string | null
+      count: number
+    }>([
+      ...this.c.var.revisions.access.guards,
+      toD1Statement(
+        connection,
+        sql`SELECT ${messages.id} AS id, ${messages.kind} AS kind,
+        ${messages.title} AS title, ${messages.body} AS body,
+        ${messages.sourceType} AS source, ${messages.sourceId} AS audience,
+        ${messages.senderAccountId} AS sender,
+        (SELECT count(*) FROM ${deliveries} WHERE ${deliveries.messageId} = ${messages.id}) AS count
+        FROM ${messages} WHERE ${messages.dedupeKey} = ${key}`,
+      ),
+    ])
+
+    return found.at(-1)?.results[0] ?? null
+  }
+
   /**
    * 通知を保存する文。業務の書き込みと同じバッチに並べると、両方が確定するか、両方が取り消される。
    *

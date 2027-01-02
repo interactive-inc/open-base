@@ -3,7 +3,7 @@ name: 従業員に払う口座
 slug: employee-bank-accounts
 kind: データ
 status: 持たない
-basis: 保守者の委任によりClaudeが決定
+basis: 保守者の委任によりAIが決定
 decided: 2027-01-02
 keep: 事実
 common: はい

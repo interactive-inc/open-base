@@ -3,7 +3,7 @@ name: 共通費の自動配賦
 slug: overhead-allocation
 kind: データ
 status: 持たない
-basis: 保守者の委任によりClaudeが決定
+basis: 保守者の委任によりAIが決定
 decided: 2027-01-02
 keep: 合わない
 common: はい

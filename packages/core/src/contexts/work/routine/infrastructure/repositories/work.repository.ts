@@ -222,12 +222,15 @@ export class WorkExecutionRepository {
     try {
       const results = await db.batch([
         ...head,
-        toD1Statement(db, sql`DELETE FROM ${routineDefinitions} WHERE slug = ${slug}`),
+        toD1Statement(
+          db,
+          sql`DELETE FROM ${routineDefinitions} WHERE slug = ${slug} RETURNING revision`,
+        ),
       ])
 
       return {
         slug,
-        deleted_revisions: results[head.length]?.meta.changes ?? 0,
+        deleted_revisions: results[head.length]?.results.length ?? 0,
         deleted_runs: results[head.length - 1]?.meta.changes ?? 0,
       }
     } catch (error) {
@@ -329,7 +332,10 @@ export class WorkExecutionRepository {
     try {
       const results = await db.batch([
         ...head,
-        toD1Statement(db, sql`DELETE FROM ${routineDefinitions} WHERE slug = ${props.slug}`),
+        toD1Statement(
+          db,
+          sql`DELETE FROM ${routineDefinitions} WHERE slug = ${props.slug} RETURNING revision`,
+        ),
       ])
 
       return {
@@ -337,7 +343,7 @@ export class WorkExecutionRepository {
         replaced_by: props.target_slug,
         replaced_by_revision: props.target_expected_revision,
         moved_runs: results[head.length - 1]?.meta.changes ?? 0,
-        deleted_revisions: results[head.length]?.meta.changes ?? 0,
+        deleted_revisions: results[head.length]?.results.length ?? 0,
       }
     } catch (error) {
       if (error instanceof Error && /malformed JSON|retained|immutable/i.test(error.message)) {
@@ -497,6 +503,7 @@ export class WorkExecutionRepository {
       description: definition.description,
       tags: definition.tags,
       agent_id: definition.agent_id,
+      monitor: definition.monitor,
       owner_employee_id: definition.owner_employee_id,
       external_app_id: definition.external_app_id,
       document_reference: definition.document_reference,

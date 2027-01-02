@@ -165,3 +165,7 @@ await context.env.DB.batch([...proof.assertions, saveAssignment, saveAudit])
 ## 対象外
 
 - 会社上の判断資格の判定。[[organization|組織と判断資格]]が持つ。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+
+## 導入先から使う計算と操作
+
+Core の `PermissionCheckSummaryValue` は、変更で不一致が増える規則と、検査時刻や版が古く再確認が必要な規則を区別する。[[decisions/056-shared-work-rules|責務の分け方]]。

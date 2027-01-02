@@ -129,3 +129,7 @@ reviewed: 2027-01-01
 ## 対象外
 
 - 勤怠、給与、請求の正本。工数は案件への時間の配分であり、[[attendance-shifts|出退勤]]の代わりにならない。案件ごとに分けて請求するときは[[billing-plans|請求の予定]]が、案件ごとに月の売上を見るときは[[revenue-schedules|売上の計上]]が、案件を指す。費用は購買、経費、仕訳の明細が案件を指し、利益は[[project-profits|案件と商品の採算]]が計算する。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+
+## 導入先から使う計算と操作
+
+役割別の予定を持つ導入先は、Core の `ProjectRoleBudgetValue` で、役割の重複を防ぎ、予定と実績の差を分で確認できる。[[decisions/056-shared-work-rules|責務の分け方]]。

@@ -3,7 +3,7 @@ name: 署名の実施と外の事実の証明
 slug: outside-verification
 kind: 方針
 status: 持たない
-basis: 保守者の委任によりClaudeが決定
+basis: 保守者の委任によりAIが決定
 decided: 2027-01-02
 keep: 合わない
 common: はい
