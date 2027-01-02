@@ -51,6 +51,7 @@ export const featureRouteRegistry: Readonly<Record<string, ReadonlyArray<string>
   journal: ["/accounting/journals"],
   budget: ["/accounting/budgets"],
   profitability: ["/accounting/profitability"],
+  cash: ["/accounting/cash"],
   payroll: ["/accounting/payroll"],
   "fixed-asset": ["/accounting/fixed-assets"],
   regulation: ["/governance/regulations"],

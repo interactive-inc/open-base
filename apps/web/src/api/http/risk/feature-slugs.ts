@@ -50,6 +50,7 @@ export const featureSlugs = [
   "orders",
   "organization",
   "payment-requests",
+  "own-accounts",
   "payroll-results",
   "performance-review",
   "personnel",

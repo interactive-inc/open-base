@@ -102,4 +102,4 @@ APIは `/api/accounting/budgets`（予算の一覧と版の保存）、`DELETE /
 - 複数部門への自動配賦、外貨や負額、補助科目や取引先ごとの計画、業績指標への自動転記とその更新時期の決定。理由は[[scope/overhead-allocation|配賦]]、[[scope/unproven-need|外貨と細かい計画]]、[[scope/automatic-decision|自動転記]]。
 - 金額に応じた承認者の選択や、予実の写しを別の台帳として管理すること。確定した額の変更は履歴を残した補正と再承認で行う。補正の下書きの間は前の確定版を使う。理由は[[scope/adopter-choice|承認者の選択]]、[[scope/other-feature|写しの台帳]]。
 - 予算と予実の[[decisions/044-product-independent-interfaces|製品ごとの書き出し]]。導入先が参照権限で API の JSON を取得して変換する。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
-- 資金の見通しと資金の移動。見通しは予算と別の機能として[[plan|計画]]にある。理由は[[scope/own-accounts|見通し]]、[[scope/money-transfer|資金の移動]]。
+- 資金の移動。理由は[[scope/money-transfer|送金と引き落とし]]。資金の見通しは予算と分け、[[own-accounts|自社の口座と資金の見通し]]が持つ。

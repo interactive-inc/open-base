@@ -211,6 +211,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
   "accounting/revenue": ["revenue-schedules"],
   "accounting/profitability": ["profitability"],
   "accounting/payroll": ["payroll"],
+  "accounting/cash": ["cash"],
   "accounting/payment-request": ["payment-requests"],
   "accounting/expense": ["expenses"],
 }

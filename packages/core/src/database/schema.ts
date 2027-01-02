@@ -211,6 +211,11 @@ import {
 import { billingPlanRevisions } from "@open-base/core/database/schema/accounting/billing"
 import { revenueScheduleRevisions } from "@open-base/core/database/schema/accounting/revenue"
 import { laborRateRevisions } from "@open-base/core/database/schema/accounting/profitability"
+import {
+  cashAccountRevisions,
+  cashBalanceRevisions,
+  cashMovementRevisions,
+} from "@open-base/core/database/schema/accounting/cash"
 import { payrollResultRevisions } from "@open-base/core/database/schema/accounting/payroll"
 import { paymentRequestRevisions } from "@open-base/core/database/schema/accounting/payment-request"
 import {
@@ -520,6 +525,9 @@ export const schema = {
   paymentRequestRevisions,
   laborRateRevisions,
   payrollResultRevisions,
+  cashAccountRevisions,
+  cashBalanceRevisions,
+  cashMovementRevisions,
   expenseRevisions,
   expenseReceipts,
   expenseLines,
