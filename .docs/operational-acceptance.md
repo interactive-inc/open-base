@@ -82,9 +82,9 @@
 
 ### 月次と年度の確定
 
-決算振替の前後で当月の収益を二重に数えない。全月を締め、年度末の資産・負債・純資産、翌期首の売掛と翌期の消込を照らす。
+決算振替の前後で当月の収益を二重に数えない。全月を締め、年度末の資産・負債・純資産、翌期首の売掛と翌期の消込を照らす。業種の違う三社の一年は、[[lifecycles|段階の表]]に沿って通す。
 
-[accounting.revenue-schedules](../apps/web/src/routes/accounting.revenue-schedules.d1.test.ts) · [accounting.journals](../apps/web/src/routes/accounting.journals.d1.test.ts) · [long-quotation](../apps/web/tests/accounting/long-quotation.d1.test.ts)
+[production-studio](../apps/web/tests/simulation/production-studio.d1.test.ts) · [wholesaler](../apps/web/tests/simulation/wholesaler.d1.test.ts) · [subscription-office](../apps/web/tests/simulation/subscription-office.d1.test.ts) · [accounting.revenue-schedules](../apps/web/src/routes/accounting.revenue-schedules.d1.test.ts) · [accounting.journals](../apps/web/src/routes/accounting.journals.d1.test.ts) · [long-quotation](../apps/web/tests/accounting/long-quotation.d1.test.ts)
 
 ### 採算と人件費の確認
 
