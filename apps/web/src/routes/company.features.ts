@@ -25,7 +25,6 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
   const responseBody = zAppFeatureAvailability.parse({
     disabled_features: resolveDisabledFeatureKeys({
       enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
-      disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
     }),
   })
 

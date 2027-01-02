@@ -169,11 +169,9 @@ export type Bindings = {
   EXPENSE_TAX_PERIOD_MONTHS?: string
   // 支払依頼の承認と、承認した依頼の取り消しを判断する申請の手続き（`<key>@<revision>`）。未設定なら承認も取り消しもしない。
   PAYMENT_REQUEST_APPROVAL_PROCEDURE?: string
-  // 有効化する opt-in App 機能。"all" か機能キーのカンマ区切り（例: "thanks,one-on-ones"）。
-  // 未設定・空・"none" は全 opt-in App 機能を無効にする。
+  // 有効にする業務の機能キーのカンマ区切り（例: "organization,project"）。挙げない業務は無効。"all" は、漏れたら取り消せない
+  // 記録を持つ業務を除く全て。それも使うときは "all,health" のように並べる。
   ENABLED_OPT_IN_APPS?: string
-  // 停止する default App 機能のカンマ区切り（例: "rooms,rentals"）。"all" で全停止。未設定は全て有効。
-  DISABLED_DEFAULT_APPS?: string
   // ログイン以外の全エンドポイントの IP 単位グローバルレート制限（Workers Rate Limiting binding）。
   // wrangler.jsonc の ratelimits で設定する。未設定（ローカル開発・テスト）ではスキップする。
   API_RATE_LIMITER?: RateLimit

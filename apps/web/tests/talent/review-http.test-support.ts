@@ -10,6 +10,7 @@ export async function reviewHttpFixture() {
   const fixture = await reviewFixture()
   const env = {
     ...fixture.context.env,
+    ENABLED_OPT_IN_APPS: "review",
     JWT_SECRET: "review-test-signing-secret-value",
     AUDIT_HMAC_SECRET: "review-test-audit-secret-value",
     SIGN_IN_METHOD: "oidc",

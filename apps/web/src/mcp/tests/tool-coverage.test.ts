@@ -183,26 +183,19 @@ test("every MCP tool has a request case and states intent and step-up", async ()
     configDirectory: directory,
   })
   try {
-    const { tools: all } = await client.listTools()
-    const byName = new Map(all.map((tool) => [tool.name, tool]))
-    expect(byName.size).toBe(all.length)
+    const { tools } = await client.listTools()
+    const byName = new Map(tools.map((tool) => [tool.name, tool]))
+    expect(byName.size).toBe(tools.length)
     expect(successors.size).toBe(deprecatedToolNames.length)
     for (const [name, successor] of successors) {
-      const previous = byName.get(name)
-      const current = byName.get(successor)
       expect({
         name,
-        successor,
-        registered: !!current,
+        listed: byName.has(name),
+        registered: byName.has(successor),
         chained: successors.has(successor),
-      }).toEqual({ name, successor, registered: true, chained: false })
-      expect(previous?.description).toContain(`[非推奨] Deprecated. Use ${successor}.`)
-      expect(previous?.annotations).toEqual(current?.annotations)
-      // 旧名に大きな引数の定義を重複して載せない。
-      expect(Object.keys(previous?.inputSchema.properties ?? {})).toEqual([])
+      }).toEqual({ name, listed: false, registered: true, chained: false })
     }
 
-    const tools = all.filter((tool) => !successors.has(tool.name))
     for (const tool of tools) {
       expect(tool.name).toMatch(/^[a-z]+(_[a-z0-9]+)+$/)
       expect(tool.name.length).toBeLessThanOrEqual(64)
@@ -261,10 +254,7 @@ test("a feature turned off takes exactly its own tools off the list", async () =
     ...cases.map((item) => [item.tool, item.path] as const),
   ])
   const all = await offered([])
-  for (const [feature, prefixes] of Object.entries({
-    ...featureRouteRegistry.optIn,
-    ...featureRouteRegistry.default,
-  })) {
+  for (const [feature, prefixes] of Object.entries(featureRouteRegistry)) {
     const left = new Set(await offered([feature]))
     expect({ feature, removed: all.filter((name) => !left.has(name)) }).toEqual({
       feature,

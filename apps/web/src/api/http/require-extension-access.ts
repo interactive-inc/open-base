@@ -28,7 +28,6 @@ export function requireExtensionAccess(
   }
   const disabled = resolveDisabledFeatureKeys({
     enabledOptInApps: env.ENABLED_OPT_IN_APPS,
-    disabledDefaultApps: env.DISABLED_DEFAULT_APPS,
   })
   if (
     machine ||

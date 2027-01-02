@@ -91,7 +91,6 @@ export const POST = factory.createHandlers(
       if (
         resolveDisabledFeatureKeys({
           enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
-          disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
         }).includes("shift")
       ) {
         throw new HTTPException(403, { message: "working_time_reference_forbidden" })

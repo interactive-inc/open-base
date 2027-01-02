@@ -95,9 +95,7 @@ test("全ての申請を読む権限でも、無関係な評価と無効化し�
   expect((await fixture.call(3, `/talent/reviews/sheets/${fixture.sheet.id}`)).status).toBe(403)
   const path = `/company/application-requests/${submitted.approval!.number}?version=1`
   expect((await fixture.call(3, path)).status).toBe(404)
-  expect((await fixture.call(3, path, undefined, { DISABLED_DEFAULT_APPS: "review" })).status).toBe(
-    404,
-  )
+  expect((await fixture.call(3, path, undefined, { ENABLED_OPT_IN_APPS: "none" })).status).toBe(404)
 })
 
 /** 全社閲覧を与えず、実際の委任と固定した承認規程で提出する。 */

@@ -3,7 +3,6 @@ import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled
 
 type Props = {
   enabledOptInApps: string | undefined
-  disabledDefaultApps: string | undefined
 }
 
 /**
@@ -14,8 +13,7 @@ export function resolveDisabledRoutePrefixes(props: Props): ReadonlyArray<string
   const disabledPrefixes: Array<string> = []
 
   for (const featureKey of resolveDisabledFeatureKeys(props)) {
-    const routePrefixes =
-      featureRouteRegistry.optIn[featureKey] ?? featureRouteRegistry.default[featureKey]
+    const routePrefixes = featureRouteRegistry[featureKey]
 
     if (routePrefixes !== undefined) {
       disabledPrefixes.push(...routePrefixes)

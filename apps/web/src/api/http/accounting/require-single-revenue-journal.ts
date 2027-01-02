@@ -9,7 +9,6 @@ export function requireSingleRevenueJournal(env: Bindings) {
   }
   const disabled = resolveDisabledFeatureKeys({
     enabledOptInApps: env.ENABLED_OPT_IN_APPS,
-    disabledDefaultApps: env.DISABLED_DEFAULT_APPS,
   })
   if (
     !disabled.includes("revenue") &&

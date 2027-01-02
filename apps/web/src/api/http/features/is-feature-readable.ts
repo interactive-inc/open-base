@@ -36,7 +36,6 @@ type FeatureKey =
 export function isFeatureReadable(c: Context<HonoEnv>, actor: Actor, key: FeatureKey): boolean {
   const disabled = resolveDisabledFeatureKeys({
     enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
-    disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
   })
 
   return !disabled.includes(key) && actor.permissionKeys.has(`${key.replaceAll("-", "_")}:read`)

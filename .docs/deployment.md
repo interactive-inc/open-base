@@ -6,9 +6,10 @@ Open Base はライブラリとして公開する。Web と CLI は組み合わ�
 
 ローカルでは `apps/web/.env`、配備先では Worker の環境変数に設定します。設定を変更したら、ローカルではサーバーを再起動します。
 
-- タスク管理は常に使えます。目標管理と評価は既定で有効で、`DISABLED_DEFAULT_APPS=review` で無効にできます。
-- 任意の業務は `ENABLED_OPT_IN_APPS` に機能キーをカンマ区切りで指定します。前提となる機能のキーも含めます。たとえば、受注には見積が、見積には商談が必要です。
+- タスク管理は常に使えます。ほかの業務は、挙げるまで無効です。
+- 業務は `ENABLED_OPT_IN_APPS` に機能キーをカンマ区切りで指定します。前提となる機能のキーも含めます。たとえば、受注には見積が、見積には商談が必要です。
 - 機能を有効にしても操作権限は付きません。利用者には操作する業務と参照先の両方で必要な権限を付けます。
+- `all` は、漏れたら取り消せない記録を持つ業務を除く全てを有効にします。除かれるのは、安全衛生（`health`、`committee`、`accident`）、給与の結果（`payroll`）、取引先の口座（`bank-account`）、取引前の確認（`screening`）、通報（`whistleblowing`）です。使うときは `all,health` のように名前を並べます。
 
 [[features/index|各機能の仕様]]の冒頭に、機能キー（`feature_key`）、権限（`permissions`）、設定項目（`settings`）があります。キーの登録先は `apps/web/src/api/http/features/feature-route-registry.ts`、前提の組み合わせは同じディレクトリの `feature-prerequisites.ts` です。
 
@@ -98,7 +99,7 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,ord
 - `both` は通常の入口に加え、`/connector` に完全一致する要求だけを専用の認証で受け付けます。
 - `connector` は専用の MCP だけを公開します。CLI、初期設定、承認画面も使えなくなるため、初期設定を先に済ませてください。人が承認する運用には通常の入口も必要です。
 
-ツールの一覧は、どのアカウントにも同じものを返します。権限が無いツールは、呼び出したときに拒否します。一覧から消えるのは、`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` で無効にした機能のツールだけです。
+ツールの一覧は、どのアカウントにも同じものを返します。権限が無いツールは、呼び出したときに拒否します。一覧から消えるのは、`ENABLED_OPT_IN_APPS` に挙げていない機能のツールだけです。
 
 ### マイグレーションと配備
 

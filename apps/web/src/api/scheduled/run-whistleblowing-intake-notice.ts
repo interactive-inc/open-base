@@ -36,16 +36,12 @@ function addDays(date: string, days: number) {
  */
 export async function runScheduledWhistleblowingIntakeNotice(
   input: Readonly<{
-    env: Pick<
-      Bindings,
-      "DB" | "COMPANY_TIME_ZONE" | "ENABLED_OPT_IN_APPS" | "DISABLED_DEFAULT_APPS"
-    >
+    env: Pick<Bindings, "DB" | "COMPANY_TIME_ZONE" | "ENABLED_OPT_IN_APPS">
     clock: () => Date
   }>,
 ): Promise<ReadonlyArray<string> | Error> {
   const disabled = resolveDisabledFeatureKeys({
     enabledOptInApps: input.env.ENABLED_OPT_IN_APPS,
-    disabledDefaultApps: input.env.DISABLED_DEFAULT_APPS,
   })
   if (disabled.includes("whistleblowing")) {
     return []

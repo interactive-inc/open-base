@@ -22,7 +22,6 @@ export const domains = [
   "compliance",
   "goal",
   "asset",
-  "chat",
   "knowledge",
   "app",
 ] as const

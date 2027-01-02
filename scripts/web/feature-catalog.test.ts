@@ -115,9 +115,8 @@ test("機能ごとの既定値と権限がAPIの登録と一致する", () => {
     })
   })
   expect(featureKeys.sort()).toEqual(
-    [
-      ...Object.keys(featureRouteRegistry.default).map((key) => "default/" + key),
-      ...Object.keys(featureRouteRegistry.optIn).map((key) => "opt-in/" + key),
-    ].sort(),
+    Object.keys(featureRouteRegistry)
+      .map((key) => "opt-in/" + key)
+      .sort(),
   )
 })

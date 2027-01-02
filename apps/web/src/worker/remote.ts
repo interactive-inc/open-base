@@ -99,7 +99,6 @@ export async function remote(
         disabledFeatures: new Set(
           resolveDisabledFeatureKeys({
             enabledOptInApps: env.ENABLED_OPT_IN_APPS,
-            disabledDefaultApps: env.DISABLED_DEFAULT_APPS,
           }),
         ),
         instrument:

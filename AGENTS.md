@@ -86,7 +86,7 @@
 - 重要な変更に監査、actor chain、理由、証拠、再構成可能な履歴を持つ。
 - 業務の操作はAPIが全て備える。どの入口でも同じapplication ruleを適用する。
 - 書き込み（作成、変更、取消など）はAPIとMCPで行う。CLIの範囲は `.docs/decisions/017-cli-manages-accounts-and-employees.md` に従う。業務用の一覧・編集画面は持たない。
-- MCP の公開名は `list_invoices` のように動詞と業務上の対象で決める。context の移動では改名しない。機能の有効化は登録時に指定し、名前から判定しない。旧名は `apps/web/src/mcp/deprecated-tool-names.ts` で現行名に直接対応させ、説明に非推奨と移行先を示す。新旧を通した名前の重複と、無効な機能を旧名でも呼べないことを試験する（[公開名の決め方](.docs/decisions/047-mcp-public-names.md)）。
+- MCP の公開名は `list_invoices` のように動詞と業務上の対象で決める。context の移動では改名しない。機能の有効化は登録時に指定し、名前から判定しない。旧名は `apps/web/src/mcp/deprecated-tool-names.ts` で現行名に直接対応させ、一覧には出さず呼び出しだけを受ける。新旧を通した名前の重複と、無効な機能を旧名でも呼べないことを試験する（[公開名の決め方](.docs/decisions/047-mcp-public-names.md)）。
 - MCPの道具の一覧は、どのAccountにも同じものを返し、ロールや権限で変えない。使う権限が無ければ、呼ばれたときに断る。一覧から消すのは機能の設定で止めた機能の道具だけで、機能のキーと並べて `apps/web/src/mcp/server.ts` に登録する（`.docs/decisions/040-same-tools-for-everyone.md`）。
 - 人の判断（承認、却下、差し戻し）だけは例外で、Webのサイドバーの無い専用の画面（`/decisions/...`）で行う。MCPは判断をせず、その画面のURLを示す。判断のAPIは、パスワード・パスキー・OIDCでサインインした画面からの要求だけを受け付け、それ以外の主体には判断を記録せずに画面のURLを返す。
 - 危険度が低い業務の記録は `CatalogStorage` の `target` を `null` にし、監査を残さない。見られる人で書き込みの権限があれば誰でも消せる。例外は `.docs/decisions/015-work-records-leave-no-log.md` に従う。

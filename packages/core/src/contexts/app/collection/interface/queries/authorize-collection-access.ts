@@ -14,7 +14,7 @@ import type { AppChangeEntity } from "@open-base/core/app/collection/domain/enti
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
-import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
 
 type Props = Readonly<{
@@ -24,7 +24,8 @@ type Props = Readonly<{
   archived: boolean
   channel: string
   requestId: string
-  companyBusinessDate: ResolveCompanyBusinessDateService
+  /** 会社の暦での今日。会社の時刻帯から決められなければ null。 */
+  businessDate: CalendarDate | null
   flushArchive: () => Promise<void>
   extensionAccess: (
     keys: ReadonlySet<string>,
@@ -156,12 +157,7 @@ export class AuthorizeCollectionAccess {
       canManage: grant?.mode !== "delegated" && keys.has("collection:manage"),
     })
 
-    const businessDate = props.companyBusinessDate.resolve({
-      now: now.toISOString(),
-      timeZone: this.c.env.COMPANY_TIME_ZONE,
-    })
-
-    if (businessDate instanceof Error) {
+    if (props.businessDate === null) {
       throw new UnavailableError("", "collection_unavailable")
     }
 
@@ -184,7 +180,7 @@ export class AuthorizeCollectionAccess {
     return {
       extensionSource: extension?.source,
       actor,
-      employeeDate: !machine && keys.has("employee:read") ? businessDate : null,
+      employeeDate: !machine && keys.has("employee:read") ? props.businessDate : null,
       now: now.getTime(),
       guards,
       requireIntent: async (details: Record<string, unknown>) => {

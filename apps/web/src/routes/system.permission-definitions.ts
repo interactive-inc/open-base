@@ -44,7 +44,6 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
 
   const enabledEntries = toEnabledPermissionEntries({
     enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
-    disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
   })
 
   const listApplicationPermissions = new ListUsableApplicationPermissions(c)
