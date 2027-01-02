@@ -1,3 +1,5 @@
+import type { ApplicationError } from "@open-base/core/lib/errors"
+
 type Notice = Readonly<{
   reporter: string
   feedbackId: string
@@ -11,4 +13,4 @@ type Notice = Readonly<{
  */
 export type PrepareFeedbackNotice = (
   notice: Notice,
-) => Promise<ReadonlyArray<D1PreparedStatement> | Error>
+) => Promise<ReadonlyArray<D1PreparedStatement> | ApplicationError>

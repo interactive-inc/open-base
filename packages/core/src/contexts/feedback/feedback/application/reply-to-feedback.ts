@@ -71,7 +71,7 @@ export class ReplyToFeedback {
       version: reply.id,
     })
 
-    if (notice instanceof Error) {
+    if (notice instanceof ApplicationError) {
       return notice
     }
 

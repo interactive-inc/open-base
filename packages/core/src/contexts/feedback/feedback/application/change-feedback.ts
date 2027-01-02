@@ -67,7 +67,7 @@ export class ChangeFeedback {
         })
       : []
 
-    if (notice instanceof Error) {
+    if (notice instanceof ApplicationError) {
       return notice
     }
 
