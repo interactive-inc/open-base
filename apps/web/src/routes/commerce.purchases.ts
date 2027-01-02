@@ -13,7 +13,7 @@ import { isFeatureReadable } from "@/api/http/features/is-feature-readable"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { IsContractActive } from "@open-base/core/contract/contract/interface/queries/is-contract-active"
 import { IsWithinSupplierContract } from "@open-base/core/contract/contract/interface/queries/is-within-supplier-contract"
-import { FindInventoryItemFault } from "@open-base/core/inventory/inventory/interface/queries/find-inventory-item-fault"
+import { ReadInventoryItemFault } from "@open-base/core/inventory/inventory/interface/queries/read-inventory-item-fault"
 import { IsPartyActive } from "@open-base/core/party/counterparty/interface/queries/is-party-active"
 import { IsKnownPerson } from "@open-base/core/party/person/interface/queries/read-known-person"
 import { IsCustomerVersionCurrent } from "@open-base/core/party/counterparty/interface/queries/is-customer-version-current"
@@ -159,7 +159,7 @@ export const POST = factory.createHandlers(
         items.length === 0
           ? null
           : isFeatureReadable(c, actor, "inventory")
-            ? await new FindInventoryItemFault(context).execute({ items, on: today })
+            ? await new ReadInventoryItemFault(context).execute({ items, on: today })
             : "unavailable",
       areTaxCategoriesKnown:
         categorized.length === 0 ||

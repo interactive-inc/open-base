@@ -7,7 +7,7 @@ type Props = Readonly<{
 }>
 
 /** その日に取扱中でない品目があれば `unavailable`、渡した単位が品目の最小の単位と違えば `unit_mismatch`、使えれば null。 */
-export class FindInventoryItemFault {
+export class ReadInventoryItemFault {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }

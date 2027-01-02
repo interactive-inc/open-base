@@ -12,7 +12,7 @@
 - 売上の計上を作っていない案件は、交付した請求書の額で実績の利益を答える。`revenue` に `invoiced_minor` と `actual_source` を足し、実績を答えられない理由に `actual_revenue_missing` と `invoice_return_unallocated` を足した。
 - 請求書、入金、経費を取り消すと、まだ計上していない仕訳の下書きも一緒に取り消す。計上済みの仕訳の逆仕訳は、元の日の期間を締めていれば、会社の今日の日付で作る。
 - 仕訳の計上の承認を下書きを記録した人以外が申請していたときは、`journal_approval_invalid` ではなく `journal_applicant_not_preparer` で断る。下書きの訂正は、前の版から指していた案件を見られない人でもできる。範囲を絞った案件に経理を入れ忘れても、起きた仕訳を計上できる。
-- 購買の明細の単位が在庫の品目と違うときは、`purchase_item_unavailable` ではなく `purchase_item_unit_mismatch` で断る。Coreを直接呼ぶ導入先は、`AreInventoryItemsUsable` の代わりに `FindInventoryItemFault` を使い、`RecordPurchase` へ `areItemsUsable` の代わりに `itemFault` を渡す。
+- 購買の明細の単位が在庫の品目と違うときは、`purchase_item_unavailable` ではなく `purchase_item_unit_mismatch` で断る。Coreを直接呼ぶ導入先は、`AreInventoryItemsUsable` の代わりに `ReadInventoryItemFault` を使い、`RecordPurchase` へ `areItemsUsable` の代わりに `itemFault` を渡す。
 
 ## v2027.01.03 - 2027-01-03
 
