@@ -1,4 +1,3 @@
-import { FeedbackNotificationAdapter } from "@open-base/core/feedback/feedback/infrastructure/adapters/feedback-notification.adapter"
 import { z } from "zod"
 import { sql } from "drizzle-orm"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -160,24 +159,11 @@ export class FeedbackRepository {
     return row ? this.restore(row) : null
   }
 
-  /** 報告の版を足す。最初の版は、同じ内容の開いた報告が同時に入っていないことを、同じバッチで確かめる。 */
-  async save(feedback: FeedbackEntity, key: string) {
-    const notification = feedback.statusChanged
-      ? await new FeedbackNotificationAdapter(this.c).prepare({
-          reporter: feedback.reporterAccountId,
-          feedbackId: feedback.id,
-          change: feedback.status === "closed" ? "closed" : "reopened",
-          version: feedback.revision,
-        })
-      : []
-
-    if (notification instanceof Error) {
-      return notification
-    }
-
+  /** 報告の版を、通知の文と同じバッチで足す。最初の版は、同じ内容の開いた報告が同時に入っていないことを、同じバッチで確かめる。 */
+  save(feedback: FeedbackEntity, key: string, notice: ReadonlyArray<D1PreparedStatement>) {
     return this.c.var.revisions.save(storage, {
       command: this.toRow(feedback),
-      after: notification,
+      after: notice,
       key,
       references:
         feedback.revision === 1

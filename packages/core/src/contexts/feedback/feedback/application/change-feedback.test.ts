@@ -28,7 +28,13 @@ function setup(state: { latest?: Saved; replay?: Saved; areLabelsKnown?: boolean
 }
 
 const latest = savedOf(reportOf())
-const change = { id: latest.id, expected_revision: 1, status: "closed", key: "key" } as const
+const change = {
+  id: latest.id,
+  expected_revision: 1,
+  status: "closed",
+  key: "key",
+  prepareNotice: async () => [],
+} as const
 
 test("無い報告、古い版、無いラベルでは保存しない", async () => {
   for (const [state, extra, constructor, code] of [

@@ -3,6 +3,7 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { FeedbackChangeValue } from "@open-base/core/feedback/feedback/domain/values/feedback-change.value"
 import type { FeedbackLabelRepository } from "@open-base/core/feedback/feedback/infrastructure/repositories/feedback-label.repository"
 import type { FeedbackRepository } from "@open-base/core/feedback/feedback/infrastructure/repositories/feedback.repository"
+import type { PrepareFeedbackNotice } from "@open-base/core/feedback/feedback/domain/values/prepare-feedback-notice.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 
 type Deps = Readonly<{
@@ -17,6 +18,8 @@ type Props = Readonly<{
   status?: "open" | "closed"
   label_ids?: ReadonlyArray<string>
   key: string
+  /** 報告した人への通知。入口が渡す。 */
+  prepareNotice: PrepareFeedbackNotice
 }>
 
 /**
@@ -32,7 +35,7 @@ export class ChangeFeedback {
   }
 
   async execute(props: Props) {
-    const command = new FeedbackChangeValue(omitKeys(props, ["key"]))
+    const command = new FeedbackChangeValue(omitKeys(props, ["key", "prepareNotice"]))
     const loaded = await this.deps.feedbackRepository.load(props.id, props.key)
 
     if (loaded.replay) {
@@ -55,6 +58,19 @@ export class ChangeFeedback {
       return new NotFoundError("feedback_label_not_found")
     }
 
-    return this.deps.feedbackRepository.save(feedback, props.key)
+    const notice = feedback.statusChanged
+      ? await props.prepareNotice({
+          reporter: feedback.reporterAccountId,
+          feedbackId: feedback.id,
+          change: feedback.status === "closed" ? "closed" : "reopened",
+          version: feedback.revision,
+        })
+      : []
+
+    if (notice instanceof ApplicationError) {
+      return notice
+    }
+
+    return this.deps.feedbackRepository.save(feedback, props.key, notice)
   }
 }
