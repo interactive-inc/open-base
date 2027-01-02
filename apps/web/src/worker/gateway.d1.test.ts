@@ -182,7 +182,7 @@ test("道具の一覧はどのAccountにも同じで、設定で止めた機能�
   const names = async (settings: Partial<Environment>) =>
     (await call(settings, "tools/list")).tools.map((tool) => tool.name)
 
-  const leads = { ENABLED_OPT_IN_APPS: "lead" }
+  const leads = { ENABLED_OPT_IN_APPS: "lead,review" }
   const all = { ENABLED_OPT_IN_APPS: "all" }
   const offered = await names(leads)
   expect(offered).toContain("list_leads")
@@ -190,12 +190,12 @@ test("道具の一覧はどのAccountにも同じで、設定で止めた機能�
   expect(offered).toContain("list_accounts")
   expect(offered).not.toContain("list_campaigns")
   expect(await names(all)).toContain("list_campaigns")
-  const withoutReviews = await names({ ...leads, DISABLED_DEFAULT_APPS: "review" })
+  const withoutReviews = await names({ ENABLED_OPT_IN_APPS: "lead" })
   expect(withoutReviews).not.toContain("list_review_cycles")
-  expect(withoutReviews).not.toContain("review_cycles_list")
   expect(withoutReviews).toContain("list_leads")
-  expect(offered).toContain("review_cycles_list")
-  expect(offered).not.toContain("campaign_records")
+  // 旧名は一覧に出さず、呼び出しだけを受ける。
+  expect(offered).not.toContain("review_cycles_list")
+  expect(await names(all)).not.toContain("list_health_records")
 
   // 一覧は共通。どちらの名前でも呼び出し時の権限と機能設定に従う。
   for (const name of ["list_accounts", "accounts_list"]) {

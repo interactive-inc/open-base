@@ -88,6 +88,7 @@ beforeAll(async () => {
     DB: await createLocalD1Database(),
     BOOTSTRAP_TOKEN: "service-binding-request-bootstrap-token",
     JWT_SECRET: "service-binding-request-jwt-secret",
+    ENABLED_OPT_IN_APPS: "review",
     AUDIT_HMAC_SECRET: "service-binding-request-audit-secret",
     COMPANY_TIME_ZONE: "Asia/Tokyo",
     IDENTITY_ACCESS_TOKEN_ISSUER: issuer,

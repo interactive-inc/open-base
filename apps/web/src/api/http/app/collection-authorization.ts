@@ -23,6 +23,11 @@ export function collectionAuthorization(
     throw new HTTPException(503)
   }
 
+  const businessDate = c.var.companyBusinessDate.resolve({
+    now: c.var.now().toISOString(),
+    timeZone: c.env.COMPANY_TIME_ZONE,
+  })
+
   const authorization = new AuthorizeCollectionAccess(c)
   return authorization.execute({
     permission: props.permission,
@@ -31,7 +36,7 @@ export function collectionAuthorization(
     archived,
     channel: requestChannel.getStore() ?? "api",
     requestId: c.var.auditContext.requestId,
-    companyBusinessDate: c.var.companyBusinessDate,
+    businessDate: businessDate instanceof Error ? null : businessDate,
     flushArchive: () => flushArchive(c.env),
     extensionAccess: (keys, machine, permission, target) =>
       requireExtensionAccess(c.env, keys, machine, permission, target),

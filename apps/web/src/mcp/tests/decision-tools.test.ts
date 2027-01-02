@@ -44,10 +44,13 @@ test("MCP does not record decisions and returns the decision page URL", async ()
     }
     for (const name of ["approve_work_item", "return_work_item", "tasks_approve", "tasks_return"]) {
       const tool = tools.find((entry) => entry.name === name)
-      expect(tool?.annotations?.readOnlyHint).toBe(true)
-      expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual(
-        name.startsWith("tasks_") ? [] : ["id"],
-      )
+      if (name.startsWith("tasks_")) {
+        // 旧名は一覧に出さず、呼び出しだけを受ける。
+        expect(tool).toBeUndefined()
+      } else {
+        expect(tool?.annotations?.readOnlyHint).toBe(true)
+        expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual(["id"])
+      }
       const result = await client.callTool({ name, arguments: { id: sheetId } })
       expect(result.isError).not.toBe(true)
       const content = result.content as Array<{ type: string; text: string }>

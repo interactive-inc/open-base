@@ -21,7 +21,7 @@ test("HTTP入口は認証とfeature gateを強制し、固定した規程と判�
   expect(
     (
       await f.call(0, "/talent/reviews/cycles", undefined, {
-        DISABLED_DEFAULT_APPS: "review",
+        ENABLED_OPT_IN_APPS: "none",
       })
     ).status,
   ).toBe(404)

@@ -35,7 +35,6 @@ export const GET = factory.createHandlers(
   async (c) => {
     const disabled = resolveDisabledFeatureKeys({
       enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
-      disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
     })
     const equipment = !disabled.includes("equipment")
     const licenses = !disabled.includes("license")
@@ -123,7 +122,6 @@ export const POST = factory.createHandlers(
     }
     const disabled = resolveDisabledFeatureKeys({
       enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
-      disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
     })
     const actor = await c.var.requireEmployedActor(
       "employee:read",

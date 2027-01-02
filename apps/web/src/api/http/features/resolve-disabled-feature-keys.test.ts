@@ -1,15 +1,13 @@
 import { expect, test } from "vitest"
 import { featureRouteRegistry } from "@/api/http/features/feature-route-registry"
+import { namedOnlyFeatures } from "@/api/http/features/named-only-features"
 import { featurePrerequisites } from "@/api/http/features/feature-prerequisites"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { PERMISSION_CATALOG } from "@/api/http/permissions/permission.catalog"
 import { readdirSync } from "node:fs"
 import { resolve } from "node:path"
 
-const featureKeys = [
-  ...Object.keys(featureRouteRegistry.optIn),
-  ...Object.keys(featureRouteRegistry.default),
-]
+const featureKeys = Object.keys(featureRouteRegistry)
 
 test("機能キーは業務contextの名前と一致する", () => {
   const root = resolve(import.meta.dirname, "../../../../../../packages/core/src/contexts")
@@ -34,30 +32,27 @@ test("権限の機能キーと前提の機能は登録済みの機能キーだ�
 test("opt-inの機能は指定したものだけ有効になり、未知のキーは無視する", () => {
   const disabled = resolveDisabledFeatureKeys({
     enabledOptInApps: "counterparty, offering,unknown",
-    disabledDefaultApps: undefined,
   })
   expect(disabled).not.toContain("counterparty")
   expect(disabled).not.toContain("offering")
   expect(disabled).toContain("project")
-  expect(disabled).not.toContain("review")
+  expect(disabled).toContain("review")
 })
 
-test("allとnoneとdefaultの無効化を解決する", () => {
-  expect(resolveDisabledFeatureKeys({ enabledOptInApps: "all", disabledDefaultApps: "" })).toEqual(
-    [],
+test("何も挙げなければ全て無効で、allは漏れたら取り消せない機能だけを残す", () => {
+  for (const enabledOptInApps of [undefined, "", "none"]) {
+    expect(resolveDisabledFeatureKeys({ enabledOptInApps })).toEqual(featureKeys)
+  }
+  expect(resolveDisabledFeatureKeys({ enabledOptInApps: "all" }).toSorted()).toEqual(
+    [...namedOnlyFeatures].toSorted(),
   )
-  expect(
-    resolveDisabledFeatureKeys({ enabledOptInApps: "none", disabledDefaultApps: "all" }).toSorted(),
-  ).toEqual(featureKeys.toSorted())
-  expect(
-    resolveDisabledFeatureKeys({ enabledOptInApps: "all", disabledDefaultApps: "review" }),
-  ).toEqual(["review"])
+  expect(resolveDisabledFeatureKeys({ enabledOptInApps: "all, health" })).not.toContain("health")
+  expect(featureKeys).toEqual(expect.arrayContaining([...namedOnlyFeatures]))
 })
 
 test("前提の機能が無効なら、指定しても無効にする", () => {
   const disabled = resolveDisabledFeatureKeys({
     enabledOptInApps: "contact,order,booking,equipment",
-    disabledDefaultApps: undefined,
   })
   expect(disabled).toEqual(expect.arrayContaining(["contact", "order", "quotation"]))
   expect(disabled).not.toContain("booking")
@@ -67,7 +62,6 @@ test("前提の機能が無効なら、指定しても無効にする", () => {
 test("前提の機能を全て有効にすれば依存する機能も有効になる", () => {
   const disabled = resolveDisabledFeatureKeys({
     enabledOptInApps: "opportunity,activity,quotation,order",
-    disabledDefaultApps: undefined,
   })
   expect(
     disabled.filter((key) => ["opportunity", "activity", "quotation", "order"].includes(key)),

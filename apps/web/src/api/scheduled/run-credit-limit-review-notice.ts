@@ -11,16 +11,12 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 /** 会社の暦で見直しの前日から、現決定を扱える担当者にだけ通知する。決定の中身と識別子を本文に含めない。 */
 export async function runCreditLimitReviewNotice(
   input: Readonly<{
-    env: Pick<
-      Bindings,
-      "DB" | "COMPANY_TIME_ZONE" | "ENABLED_OPT_IN_APPS" | "DISABLED_DEFAULT_APPS"
-    >
+    env: Pick<Bindings, "DB" | "COMPANY_TIME_ZONE" | "ENABLED_OPT_IN_APPS">
     clock: () => Date
   }>,
 ) {
   const disabled = resolveDisabledFeatureKeys({
     enabledOptInApps: input.env.ENABLED_OPT_IN_APPS,
-    disabledDefaultApps: input.env.DISABLED_DEFAULT_APPS,
   })
   if (disabled.includes("credit-limit")) {
     return

@@ -33,7 +33,6 @@ export async function readApplicationEvidence(
   }
   const disabled = resolveDisabledFeatureKeys({
     enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
-    disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
   })
   const submission = { procedure, version: proposal.version, applicationNumber: proposal.number }
   try {

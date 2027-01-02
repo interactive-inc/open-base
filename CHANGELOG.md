@@ -14,7 +14,13 @@
 - 外の仕組みが計算した給与の結果を受け取れる（機能キー `payroll`、権限 `payroll:read`・`payroll:read_own`・`payroll:write`）。計算と支払はしない。
 - 文書を、責務、会社の地図、境界、範囲の判断を軸に組み直した。何を実装し、何を実装しないかは[範囲の判断](.docs/scope/index.md)に一件ずつ理由と見直す条件を書き、各機能には必須と任意の区分、点数、持つ理由と使わない方がよい場合を書いた。
 - 責務の線を[四つの問い](.docs/decisions/055-four-questions-for-scope.md)で決め、全ての機能と範囲の判断に当てた。通報と相談の窓口の区分を任意から必須に直した。初めの有効・無効は変わらない。
-- [37の境界](.docs/boundaries/index.md)を目標の構成として決めた。コードはまだ変えておらず、順番は[計画](.docs/plan.md)にある。自社の口座と資金の見通しも、持つと決めたが未実装。
+- [37の境界](.docs/boundaries/index.md)を目標の構成として決めた。残りの順番は[計画](.docs/plan.md)にある。自社の口座と資金の見通しも、持つと決めたが未実装。
+- 目標管理と評価を初めは無効にした。使い続ける導入先は `ENABLED_OPT_IN_APPS` に `review` を足す。`DISABLED_DEFAULT_APPS` は効かなくなった。
+- `ENABLED_OPT_IN_APPS=all` は、漏れたら取り消せない記録を持つ業務（`health`、`committee`、`accident`、`payroll`、`bank-account`、`screening`、`whistleblowing`）を有効にしなくなった。使い続ける導入先は `all,health` のように名前を並べる。
+- MCPの `tools/list` は今の名前だけを返す。非推奨の旧名は一覧に出ないが、呼び出しは今までどおり受ける。一覧に無い名前を呼べないクライアントは、[今の名前](apps/web/src/mcp/deprecated-tool-names.ts)へ移す。
+- Coreから `chat/conversations` を外した。メッセージの入力の検査は導入先が持つ。
+- `AuthorizeCollectionAccess` は `companyBusinessDate` の代わりに、入口が求めた会社の日付 `businessDate` を受け取る。
+- 範囲の判断を確かめる `lint:scope` と、37の境界の間の依存を確かめる検査を `check` に加えた。
 - 在庫の評価に、期間に出庫した数量と原価 `issued` を加えた。
 - DBの大きさを毎時測って運用監視に残し、`DATABASE_SIZE_WARNING_BYTES`（既定は80億）に達したら警告する。
 - 案件、採算、給与の結果には、次の項目の `0174` に続けて `0175` から `0177` の移行が必要。`0175` は計上済みの仕訳の明細を一度書き直し、購買、受注、経費の最新の版から集計用の表を作る。明細が多いDBでは、利用の少ない時間に流す。案件は前の記録に推測で付けない。

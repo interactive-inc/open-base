@@ -12,7 +12,6 @@ export function permittedFileLinkTypes(
 ) {
   const disabled = resolveDisabledFeatureKeys({
     enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
-    disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
   })
 
   return fileLinkSchema.shape.type.options.filter(

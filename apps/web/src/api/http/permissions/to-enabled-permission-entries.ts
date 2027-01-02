@@ -3,7 +3,6 @@ import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled
 
 type Props = {
   enabledOptInApps: string | undefined
-  disabledDefaultApps: string | undefined
 }
 
 type PermissionEntry = (typeof PERMISSION_CATALOG)[number]
@@ -16,7 +15,6 @@ export function toEnabledPermissionEntries(props: Props): ReadonlyArray<Permissi
   const disabledFeatureKeys = new Set(
     resolveDisabledFeatureKeys({
       enabledOptInApps: props.enabledOptInApps,
-      disabledDefaultApps: props.disabledDefaultApps,
     }),
   )
 

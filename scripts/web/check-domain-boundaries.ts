@@ -177,7 +177,6 @@ const dependencies: Record<string, readonly string[]> = {
   "talent/survey": [],
   "talent/meeting": [],
   "talent/development": [],
-  "chat/conversations": [],
   "knowledge/document": [],
   "knowledge/file": ["system/attachment", "work/project"],
   "knowledge/announcement": [

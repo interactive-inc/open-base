@@ -29,7 +29,6 @@ function parseInvoiceJournalAccounts(value: string | undefined) {
 export function readInvoiceJournal(c: Context<HonoEnv>) {
   const disabled = resolveDisabledFeatureKeys({
     enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
-    disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
   })
   const accounts = disabled.includes("journal")
     ? null

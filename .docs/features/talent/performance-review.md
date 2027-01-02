@@ -26,7 +26,7 @@ upkeep: 1
 source: 1
 tables: 3
 operations: 8
-enablement: default
+enablement: opt-in
 feature_key: review
 permissions:
   - review:manage

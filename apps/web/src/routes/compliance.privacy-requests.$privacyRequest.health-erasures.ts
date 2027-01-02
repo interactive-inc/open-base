@@ -50,7 +50,6 @@ export const POST = factory.createHandlers(
     if (
       resolveDisabledFeatureKeys({
         enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
-        disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
       }).includes("health")
     ) {
       throw new HTTPException(403, { message: "health_handler_required" })

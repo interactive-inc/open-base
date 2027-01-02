@@ -15,7 +15,6 @@
     "./system/*": "./src/contexts/system/*.ts",
     "./talent/*": "./src/contexts/talent/*.ts",
     "./external/*": "./src/contexts/external/*.ts",
-    "./chat/*": "./src/contexts/chat/*.ts",
     "./knowledge/*": "./src/contexts/knowledge/*.ts",
     "./attendance/*": "./src/contexts/attendance/*.ts",
     "./asset/*": "./src/contexts/asset/*.ts",
@@ -52,10 +51,6 @@
       "./external/*": {
         "types": "./dist/contexts/external/*.d.ts",
         "import": "./dist/contexts/external/*.js"
-      },
-      "./chat/*": {
-        "types": "./dist/contexts/chat/*.d.ts",
-        "import": "./dist/contexts/chat/*.js"
       },
       "./knowledge/*": {
         "types": "./dist/contexts/knowledge/*.d.ts",

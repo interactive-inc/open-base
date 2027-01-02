@@ -216,19 +216,14 @@ function readFeatures() {
     if (enablement === "required" && featureKey === "null") {
       continue
     }
-    const registry =
-      enablement === "default" ? featureRouteRegistry.default : featureRouteRegistry.optIn
     for (const key of featureKey.split(/, */)) {
-      if (!["default", "opt-in"].includes(enablement) || !Object.hasOwn(registry, key)) {
+      if (enablement !== "opt-in" || !Object.hasOwn(featureRouteRegistry, key)) {
         throw new Error(`${file} の有効化方法か機能キー ${key} が登録と一致しません`)
       }
       keys.push(key)
     }
   }
-  const registered = [
-    ...Object.keys(featureRouteRegistry.default),
-    ...Object.keys(featureRouteRegistry.optIn),
-  ]
+  const registered = Object.keys(featureRouteRegistry)
   if (keys.toSorted().join() !== registered.toSorted().join()) {
     throw new Error("機能のキーに記載漏れか重複があります")
   }
