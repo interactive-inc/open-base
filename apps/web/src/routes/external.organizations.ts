@@ -85,7 +85,7 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("organization:write", "organization:read")
-    c.var.businessDateOf(actor.now.toISOString())
+    const today = c.var.businessDateOf(actor.now.toISOString())
     const context = withRevisionAccess(c, actor)
     const organizationsRepository = new OrganizationRepository(context)
     const registrationsRepository = new OrganizationRegistrationRepository(context)
@@ -93,7 +93,7 @@ export const POST = factory.createHandlers(
       organizationsRepository,
       registrationsRepository,
     })
-    const result = await recordOrganization.execute({ ...command, key: key.data })
+    const result = await recordOrganization.execute({ ...command, key: key.data, today })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

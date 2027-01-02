@@ -1,3 +1,4 @@
+import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import { z } from "zod"
 import { sameJson } from "@open-base/core/lib/utils"
 
@@ -12,6 +13,7 @@ type Props = Readonly<{
   contract: { id: string; revision: number; counterparty_id: string } | null
   action: "register" | "amend" | "end"
   reason?: string | undefined
+  verification?: z.infer<typeof sourceVerificationSchema> | undefined
 }>
 
 /** 利用者が送るソフトウェアの契約の一つの版。登録、変更、終了を `action` で区別する。 */
@@ -44,6 +46,8 @@ export class LicenseChangeValue {
     action: z.enum(["register", "amend", "end"]),
     /** 理由。省ける。書いたときは版に残す。 */
     reason: z.string().trim().min(1).max(1000).optional(),
+    /** この版の内容を、何で、いつ確かめたか。 */
+    verification: sourceVerificationSchema.optional(),
   })
 
   readonly id
@@ -56,6 +60,7 @@ export class LicenseChangeValue {
   readonly contract
   readonly action
   readonly reason?
+  readonly verification
 
   constructor(props: Props) {
     const change = LicenseChangeValue.schema.parse(props)
@@ -70,6 +75,7 @@ export class LicenseChangeValue {
     this.contract = change.contract
     this.action = change.action
     this.reason = change.reason
+    this.verification = change.verification
     Object.freeze(this.contract)
     Object.freeze(this)
   }

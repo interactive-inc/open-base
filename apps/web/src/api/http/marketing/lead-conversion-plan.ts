@@ -163,7 +163,7 @@ export class LeadConversionPlan {
         new RecordOrganization(context, {
           organizationsRepository: new OrganizationRepository(context),
           registrationsRepository: new OrganizationRegistrationRepository(context),
-        }).execute({ ...command, key: this.c.var.uuid() }),
+        }).execute({ ...command, key: this.c.var.uuid(), today: this.props.today }),
       isRecorded: () => new IsKnownOrganization(this.props.context).execute({ id: command.id }),
     }
   }
@@ -188,7 +188,12 @@ export class LeadConversionPlan {
         new RecordPerson(context, {
           peopleRepository: new PersonRepository(context),
           registrationsRepository: new PersonRegistrationRepository(context),
-        }).execute({ ...command, key: this.c.var.uuid(), internalEmails: [] }),
+        }).execute({
+          ...command,
+          key: this.c.var.uuid(),
+          today: this.props.today,
+          internalEmails: [],
+        }),
       isRecorded: () => new IsKnownPerson(this.props.context).execute({ id: command.id }),
     }
   }

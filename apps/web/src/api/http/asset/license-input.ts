@@ -1,3 +1,4 @@
+import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import { z } from "zod"
 
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
@@ -33,4 +34,6 @@ export const licenseInputSchema = z.strictObject({
   action: z.enum(["register", "amend", "end"]),
   /** 理由。省ける。書いたときは版に残す。 */
   reason: z.string().trim().min(1).max(1000).optional(),
+  /** この版の内容を、何で、いつ確かめたか。省くと確かめていない版になる。前の版からは引き継がない。 */
+  verification: sourceVerificationSchema.optional(),
 })

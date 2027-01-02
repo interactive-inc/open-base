@@ -58,6 +58,7 @@ export const POST = factory.createHandlers(
     const result = await recordBankAccount.execute({
       ...command,
       key: key.data,
+      today: c.var.businessDateOf(actor.now.toISOString()),
       isCounterpartyKnown:
         command.expected_revision === 0 &&
         (await new IsKnownCounterparty(context).execute({ id: command.counterparty_id })),

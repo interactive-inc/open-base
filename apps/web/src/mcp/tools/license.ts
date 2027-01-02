@@ -26,7 +26,7 @@ export function registerLicenseTools(server: McpServer) {
   )
   server.tool(
     "save_software_license",
-    "Register, amend or end a software subscription only with explicit user intent. Expected revision 0 registers it. The owner must be an active employee. A referenced contract must be active today with the given counterparty. Seats cannot go below the seats currently assigned, and a subscription can only be ended after every assignment is revoked. Ending is final; to remove a subscription entirely use delete_software_license. The reason is optional. This tool never creates or disables accounts in the external service. Retry with the same body and key.",
+    "Register, amend or end a software subscription only with explicit user intent. Expected revision 0 registers it. The owner must be an active employee. A referenced contract must be active today with the given counterparty. Seats cannot go below the seats currently assigned, and a subscription can only be ended after every assignment is revoked. Ending is final; to remove a subscription entirely use delete_software_license. The reason is optional. This tool never creates or disables accounts in the external service. verification says how this version was checked against its source: evidence (registry, document, self_reported, website, business_card or other) and checked_on, never after today. Send it only when a person actually checked this content; omit it otherwise. It is never carried over from the previous version, and null in a list means not checked. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: licenseInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

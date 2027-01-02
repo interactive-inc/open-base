@@ -29,7 +29,15 @@ type Props = Readonly<{
   annual_revenue_yen?: number | null | undefined
   fiscal_year_end_month?: number | null | undefined
   reason?: string | undefined
+  verification?:
+    | {
+        evidence: "registry" | "document" | "self_reported" | "website" | "business_card" | "other"
+        checked_on: string
+      }
+    | undefined
   key: string
+  /** 会社の今日。確かめた日が今日より後の版を断る。 */
+  today: string
 }>
 
 /**
@@ -66,6 +74,7 @@ export class RecordOrganization {
       annual_revenue_yen: props.annual_revenue_yen,
       fiscal_year_end_month: props.fiscal_year_end_month,
       reason: props.reason,
+      verification: props.verification,
     })
 
     const loaded = await this.deps.organizationsRepository.load(props.id, props.key)
@@ -86,6 +95,10 @@ export class RecordOrganization {
 
     if (organization instanceof ApplicationError) {
       return organization
+    }
+
+    if (command.verification && command.verification.checked_on > props.today) {
+      return new ConflictError("organization_checked_in_future")
     }
 
     const claimed = organization.claimedCorporateNumber(loaded.latest)

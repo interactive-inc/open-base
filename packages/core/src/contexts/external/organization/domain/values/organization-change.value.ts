@@ -1,3 +1,4 @@
+import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import { ExternalLinkValue } from "@open-base/core/lib/validation/external-link.value"
 import { sameJson } from "@open-base/core/lib/utils"
 import type { OrganizationRegistrationValue } from "@open-base/core/external/organization/domain/values/organization-registration.value"
@@ -23,6 +24,7 @@ type Props = Readonly<{
   annual_revenue_yen?: number | null | undefined
   fiscal_year_end_month?: number | null | undefined
   reason?: string | undefined
+  verification?: z.infer<typeof sourceVerificationSchema> | undefined
 }>
 
 const id = z.uuid().lowercase()
@@ -99,6 +101,8 @@ const schema = z.strictObject({
   status: z.enum(["active", "inactive"]),
   ...profile,
   reason,
+  /** この版の内容を、何で、いつ確かめたか。 */
+  verification: sourceVerificationSchema.optional(),
 })
 
 /**
@@ -128,6 +132,7 @@ export class OrganizationChangeValue {
   readonly annual_revenue_yen
   readonly fiscal_year_end_month
   readonly reason
+  readonly verification
 
   constructor(props: Props) {
     const value = schema.parse(props)
@@ -150,6 +155,7 @@ export class OrganizationChangeValue {
     this.annual_revenue_yen = value.annual_revenue_yen
     this.fiscal_year_end_month = value.fiscal_year_end_month
     this.reason = value.reason
+    this.verification = value.verification
 
     Object.freeze(this)
   }
@@ -201,6 +207,7 @@ export class OrganizationChangeValue {
           ? previous?.fiscal_year_end_month
           : this.fiscal_year_end_month,
       reason: this.reason,
+      verification: this.verification,
     })
   }
 

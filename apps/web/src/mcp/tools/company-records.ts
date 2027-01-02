@@ -221,7 +221,7 @@ export function registerCompanyRecordTools(server: McpServer) {
         .optional(),
     },
     attributes:
-      "kind, holderType (person|corporation), personId (Company person, nullable for a corporation), employeeId (nullable), corporateName (nullable), corporateNumber (13 digits, nullable), outside (declared, director and auditor only), appointedOn, appointmentResolutionId (nullable), scheduledEndOn (nullable), endedOn (nullable), endReason (term-expired|resigned|dismissed|deceased|other, nullable), endResolutionId (nullable). effectiveFrom is the start, effectiveTo is the day after endedOn",
+      "kind, holderType (person|corporation), personId (Company person, nullable for a corporation), employeeId (nullable), corporateName (nullable), corporateNumber (13 digits, nullable), outside (declared, director and auditor only), appointedOn, appointmentResolutionId (nullable), scheduledEndOn (nullable), endedOn (nullable), endReason (term-expired|resigned|dismissed|deceased|other, nullable), endResolutionId (nullable), registryCheckedOn (optional, the day a person checked this term against the official registry; omit it when nobody checked). effectiveFrom is the start, effectiveTo is the day after endedOn",
     body: {
       evidenceReferences: evidenceReferences.optional(),
       corrections: z

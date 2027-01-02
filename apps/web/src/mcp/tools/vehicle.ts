@@ -26,7 +26,7 @@ export function registerVehicleTools(server: McpServer) {
   )
   server.tool(
     "save_vehicle",
-    "Register or amend a company vehicle only with explicit user intent. Expected revision 0 registers it. The kind cannot change after registration, two vehicles not disposed of cannot share a registration number, and a disposed vehicle accepts no more versions. A leased or other vehicle needs a holding reference. The reason is optional. Retry with the same body and key.",
+    "Register or amend a company vehicle only with explicit user intent. Expected revision 0 registers it. The kind cannot change after registration, two vehicles not disposed of cannot share a registration number, and a disposed vehicle accepts no more versions. A leased or other vehicle needs a holding reference. The reason is optional. verification says how this version was checked against its source: evidence (registry, document, self_reported, website, business_card or other) and checked_on, never after today. Send it only when a person actually checked this content; omit it otherwise. It is never carried over from the previous version, and null in a list means not checked. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: vehicleInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

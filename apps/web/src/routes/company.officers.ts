@@ -216,6 +216,7 @@ export const POST = companyFactory.createHandlers(
                     .enum(["term-expired", "resigned", "dismissed", "deceased", "other"])
                     .nullable(),
                   endResolutionId: identifier.nullable(),
+                  registryCheckedOn: date.optional(),
                 })
                 .strict(),
             }),

@@ -48,6 +48,7 @@ test("登録は担当者の在籍と、契約が今日有効なことを確か�
       ...command,
       ...facts,
       key: "key",
+      today: "2026-07-18",
     }),
   ).toEqual({
     id: command.id,
@@ -63,6 +64,7 @@ test("在籍していない担当者、有効でない契約、割当より少�
       ...command,
       ...absentFacts,
       key: "key",
+      today: "2026-07-18",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "license_owner_unavailable" })
   expect(absent.saved).toEqual([])
@@ -73,6 +75,7 @@ test("在籍していない担当者、有効でない契約、割当より少�
       ...facts,
       isContractActive: false,
       key: "key",
+      today: "2026-07-18",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "license_contract_unavailable" })
   expect(expired.saved).toEqual([])
@@ -83,6 +86,7 @@ test("在籍していない担当者、有効でない契約、割当より少�
       ...amend,
       ...facts,
       key: "key",
+      today: "2026-07-18",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "license_seats_below_assigned" })
   expect(crowded.saved).toEqual([])
@@ -100,6 +104,7 @@ test("同じ契約と担当者のままの変更は、照合をし直さない",
       ...absentFacts,
       isContractActive: false,
       key: "key",
+      today: "2026-07-18",
     }),
   ).toEqual({
     id: command.id,
@@ -118,6 +123,7 @@ test("同じ冪等キーの再送は、契約と担当者が使えなくなっ�
       ...absentFacts,
       isContractActive: false,
       key: "key",
+      today: "2026-07-18",
     }),
   ).toEqual({
     id: command.id,
@@ -130,6 +136,7 @@ test("同じ冪等キーの再送は、契約と担当者が使えなくなっ�
       isContractActive: false,
       seats: 9,
       key: "key",
+      today: "2026-07-18",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(replayed.saved).toEqual([])

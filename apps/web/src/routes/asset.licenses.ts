@@ -86,6 +86,7 @@ export const POST = factory.createHandlers(
     const result = await recordLicense.execute({
       ...command,
       key: key.data,
+      today,
       isOwnerActive: await c.var.employees.allActiveOn([command.owner_id], today),
       isContractActive,
     })

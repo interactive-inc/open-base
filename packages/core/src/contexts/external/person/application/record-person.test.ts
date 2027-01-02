@@ -66,6 +66,7 @@ test("人物の版を足し、再送は保存済みの版を返し、内容が�
     await new RecordPerson(unitContext, context).execute({
       ...person,
       key: "key",
+      today: "2026-07-18",
       internalEmails: [],
     }),
   ).toEqual({
@@ -78,6 +79,7 @@ test("人物の版を足し、再送は保存済みの版を返し、内容が�
     await new RecordPerson(unitContext, replayed.context).execute({
       ...person,
       key: "key",
+      today: "2026-07-18",
       internalEmails: [],
     }),
   ).toEqual({
@@ -88,6 +90,7 @@ test("人物の版を足し、再送は保存済みの版を返し、内容が�
     ...person,
     name: "Other",
     key: "key",
+    today: "2026-07-18",
     internalEmails: [],
   })
   expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
@@ -98,6 +101,7 @@ test("人物の版を足し、再送は保存済みの版を返し、内容が�
   ).execute({
     ...person,
     key: "key",
+    today: "2026-07-18",
     internalEmails: [],
   })
   expect(personRevisionConflict).toBeInstanceOf(ConflictError)
@@ -120,6 +124,7 @@ test("版を足さなかった登録に使った冪等キーでは、版を足�
     expected_revision: 1,
     name: "Renamed",
     key: "key",
+    today: "2026-07-18",
     internalEmails: [],
   })
   expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
@@ -185,6 +190,7 @@ test("別の人物の最新の版が持つ外部リンクは持てず、省い�
     ...person,
     links: [mail],
     key: "key",
+    today: "2026-07-18",
     internalEmails: [],
   })
   expect(personLinkTaken).toBeInstanceOf(ConflictError)
@@ -196,6 +202,7 @@ test("別の人物の最新の版が持つ外部リンクは持てず、省い�
     expected_revision: 1,
     kana: "Arekkusu",
     key: "key",
+    today: "2026-07-18",
     internalEmails: [],
   })
   expect(own.saved[0]?.version).toMatchObject({ aliases: ["A. Example"], links: [mail] })
@@ -210,6 +217,7 @@ test("新しく持たせるメールアドレスが社内の人のものなら�
     ...person,
     links: [outside, staff],
     key: "key",
+    today: "2026-07-18",
     internalEmails: [staff.id],
   })
   expect(personInternalEmail).toBeInstanceOf(ConflictError)
@@ -221,6 +229,7 @@ test("新しく持たせるメールアドレスが社内の人のものなら�
       ...person,
       links: [outside, crm],
       key: "key",
+      today: "2026-07-18",
       internalEmails: [],
     }),
   ).toEqual({
@@ -235,6 +244,7 @@ test("新しく持たせるメールアドレスが社内の人のものなら�
       links: [staff],
       status: "inactive",
       key: "key",
+      today: "2026-07-18",
       internalEmails: [staff.id],
     }),
   ).toEqual({ id: person.id, revision: 2 })
@@ -248,6 +258,7 @@ test("保存した後に社内の人のメールアドレスになっても、�
     await new RecordPerson(unitContext, replayed.context).execute({
       ...command,
       key: "key",
+      today: "2026-07-18",
       internalEmails: [staff.id],
     }),
   ).toEqual({ id: person.id, revision: 1 })

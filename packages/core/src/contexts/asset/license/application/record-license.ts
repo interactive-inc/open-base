@@ -22,7 +22,15 @@ type Props = Readonly<{
   contract: { id: string; revision: number; counterparty_id: string } | null
   action: "register" | "amend" | "end"
   reason?: string | undefined
+  verification?:
+    | {
+        evidence: "registry" | "document" | "self_reported" | "website" | "business_card" | "other"
+        checked_on: string
+      }
+    | undefined
   key: string
+  /** 会社の今日。確かめた日が今日より後の版を断る。 */
+  today: string
   /** 担当者が今日在籍しているか。 */
   isOwnerActive: boolean
   /** 参照する契約の版が、今日有効な契約か。契約を新しく指すときだけ使う。 */
@@ -53,6 +61,7 @@ export class RecordLicense {
       contract: props.contract,
       action: props.action,
       reason: props.reason,
+      verification: props.verification,
     })
 
     const loaded = await this.deps.licenseRepository.load(props.id, props.key)
@@ -73,6 +82,10 @@ export class RecordLicense {
 
     if (license instanceof ApplicationError) {
       return license
+    }
+
+    if (command.verification && command.verification.checked_on > props.today) {
+      return new ConflictError("license_checked_in_future")
     }
 
     const previous = loaded.latest?.version ?? null

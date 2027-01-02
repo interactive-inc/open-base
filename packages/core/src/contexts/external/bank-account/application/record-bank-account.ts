@@ -22,7 +22,15 @@ type Props = Readonly<{
   holder_name_kana?: string | null | undefined
   status: "active" | "closed"
   reason: string
+  verification?:
+    | {
+        evidence: "registry" | "document" | "self_reported" | "website" | "business_card" | "other"
+        checked_on: string
+      }
+    | undefined
   key: string
+  /** 会社の今日。確かめた日が今日より後の版を断る。 */
+  today: string
   /** 最初の版で、持ち主の取引先が記録されているか。 */
   isCounterpartyKnown: boolean
 }>
@@ -55,6 +63,7 @@ export class RecordBankAccount {
       holder_name_kana: props.holder_name_kana,
       status: props.status,
       reason: props.reason,
+      verification: props.verification,
     })
 
     const loaded = await this.deps.bankAccountRepository.load(props.id, props.key)
@@ -69,6 +78,10 @@ export class RecordBankAccount {
 
     if (account instanceof ApplicationError) {
       return account
+    }
+
+    if (command.verification && command.verification.checked_on > props.today) {
+      return new ConflictError("bank_account_checked_in_future")
     }
 
     if (loaded.latest === null && !props.isCounterpartyKnown) {
