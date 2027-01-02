@@ -8,6 +8,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { feedbackReplyInputSchema } from "@/api/http/support/feedback-reply-input"
 import { ReplyToFeedback } from "@open-base/core/feedback/feedback/application/reply-to-feedback"
+import { FeedbackNotificationAdapter } from "@open-base/core/feedback/feedback/infrastructure/adapters/feedback-notification.adapter"
 import { FeedbackRepository } from "@open-base/core/feedback/feedback/infrastructure/repositories/feedback.repository"
 import { FeedbackReplyRepository } from "@open-base/core/feedback/feedback/infrastructure/repositories/feedback-reply.repository"
 
@@ -70,6 +71,7 @@ export const POST = factory.createHandlers(
         accountId: actor.accountId,
         canReadAll: actor.permissionKeys.has("feedback:manage"),
       },
+      prepareNotice: (notice) => new FeedbackNotificationAdapter(context).prepare(notice),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

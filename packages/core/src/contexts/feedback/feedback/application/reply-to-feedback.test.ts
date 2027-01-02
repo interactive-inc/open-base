@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { UnavailableError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ReplyToFeedback } from "@open-base/core/feedback/feedback/application/reply-to-feedback"
 import { FeedbackReplyEntity } from "@open-base/core/feedback/feedback/domain/entities/feedback-reply.entity"
@@ -31,6 +32,7 @@ const props = {
   ...reply,
   key: "key",
   writer: { accountId: crypto.randomUUID(), canReadAll: false },
+  prepareNotice: async () => [],
 }
 
 test("見えない報告、使われた識別子、形で見分けられる情報を含む返信は保存しない", async () => {
@@ -56,5 +58,19 @@ test("同じ冪等キーの再送は保存済みの返信を返し、内容か�
       code: "idempotency_key_reused",
     })
   }
+  expect(saved).toEqual([])
+})
+
+test("通知は入口が渡した組み立て方で作り、作れなければ返信も保存しない", async () => {
+  const { saved, replyToFeedback } = setup()
+  const error = new UnavailableError("通知を作れません", "notice_unavailable")
+  const notices: unknown[] = []
+  const prepareNotice = async (notice: unknown) => {
+    notices.push(notice)
+    return error
+  }
+
+  expect(await replyToFeedback.execute({ ...props, prepareNotice })).toBe(error)
+  expect(notices).toMatchObject([{ feedbackId: reply.feedback_id, change: "replied" }])
   expect(saved).toEqual([])
 })

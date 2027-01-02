@@ -1,4 +1,3 @@
-import { FeedbackNotificationAdapter } from "@open-base/core/feedback/feedback/infrastructure/adapters/feedback-notification.adapter"
 import { z } from "zod"
 import { sql } from "drizzle-orm"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -49,25 +48,14 @@ export class FeedbackReplyRepository {
   }
 
   /** 返信を一件足す。同時に消された報告には足さないように、報告があることを同じバッチで確かめる。 */
-  async save(reply: FeedbackReplyEntity, key: string) {
+  async save(reply: FeedbackReplyEntity, key: string, notice: ReadonlyArray<D1PreparedStatement>) {
     if (!reply.reporterAccountId) {
       throw new Error("feedback_reporter_required")
     }
 
-    const notification = await new FeedbackNotificationAdapter(this.c).prepare({
-      reporter: reply.reporterAccountId,
-      feedbackId: reply.feedbackId,
-      change: "replied",
-      version: reply.id,
-    })
-
-    if (notification instanceof Error) {
-      return notification
-    }
-
     return this.c.var.revisions.save(storage, {
       command: this.toRow(reply),
-      after: notification,
+      after: notice,
       key,
       references: [
         batchGuard(

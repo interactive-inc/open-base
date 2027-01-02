@@ -2,6 +2,7 @@ import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/
 import { FeedbackReplyEntity } from "@open-base/core/feedback/feedback/domain/entities/feedback-reply.entity"
 import type { FeedbackReplyRepository } from "@open-base/core/feedback/feedback/infrastructure/repositories/feedback-reply.repository"
 import type { FeedbackRepository } from "@open-base/core/feedback/feedback/infrastructure/repositories/feedback.repository"
+import type { PrepareFeedbackNotice } from "@open-base/core/feedback/feedback/domain/values/prepare-feedback-notice.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 
 type Deps = Readonly<{
@@ -15,6 +16,8 @@ type Props = Readonly<{
   body: string
   key: string
   writer: Readonly<{ accountId: string; canReadAll: boolean }>
+  /** 報告した人への通知。入口が渡す。 */
+  prepareNotice: PrepareFeedbackNotice
 }>
 
 /**
@@ -61,6 +64,17 @@ export class ReplyToFeedback {
       return new ConflictError("feedback_reply_exists")
     }
 
+    const notice = await props.prepareNotice({
+      reporter: reporterAccountId,
+      feedbackId: reply.feedbackId,
+      change: "replied",
+      version: reply.id,
+    })
+
+    if (notice instanceof Error) {
+      return notice
+    }
+
     return this.deps.replyRepository.save(
       new FeedbackReplyEntity({
         id: reply.id,
@@ -69,6 +83,7 @@ export class ReplyToFeedback {
         reporterAccountId,
       }),
       props.key,
+      notice,
     )
   }
 }
