@@ -649,3 +649,12 @@ test("明細、受領、検査、協議の件数と、申請の本文の長さ�
   expect(purchase.version.negotiations).toHaveLength(30)
   expect(purchase.version.nonconformities).toHaveLength(30)
 })
+
+test("導入の前に済んだ発注は、契約の残額を確かめない", () => {
+  const { version, requestedBy, rule, noticeDigest } = orderedEntity()
+  const approval = { application_number: null, request_revision: 1, total_minor: 1 }
+  const props = { version, requestedBy, rule, noticeDigest, approval }
+
+  expect(new PurchaseEntity(props).needsContractLimit).toBe(true)
+  expect(new PurchaseEntity({ ...props, isPriorOrder: true }).needsContractLimit).toBe(false)
+})
