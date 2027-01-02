@@ -5,6 +5,7 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
+import { hiddenProjectIds } from "@/api/http/knowledge/hidden-project-ids"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { areFileLinksKnown } from "@/api/http/knowledge/are-file-links-known"
 import { fileLinkSchema } from "@/api/http/knowledge/file-link.schema"
@@ -32,6 +33,7 @@ export const PUT = factory.createHandlers(verifyBearer, zValidator("param", para
       new FileAccessAdapter(withRevisionAccess(c, actor)).writeGuard(
         c.req.valid("param").file,
         types.writable,
+        hiddenProjectIds,
         types.visible,
       ),
     ],
@@ -41,6 +43,7 @@ export const PUT = factory.createHandlers(verifyBearer, zValidator("param", para
   const result = await linkFile.execute({
     ...link,
     file_id: c.req.valid("param").file,
+    hiddenProjectIds,
     isRecordKnown: await areFileLinksKnown(context, [link]),
   })
   if (result instanceof ApplicationError) {
@@ -63,6 +66,7 @@ export const DELETE = factory.createHandlers(
         new FileAccessAdapter(withRevisionAccess(c, actor)).writeGuard(
           c.req.valid("param").file,
           types.writable,
+          hiddenProjectIds,
           types.visible,
         ),
       ],

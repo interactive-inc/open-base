@@ -14,12 +14,7 @@ const dependencies: Record<string, readonly string[]> = {
   "system/notification": ["system/identity"],
   "system/workflow": ["system/audit", "system/identity", "system/authorization"],
   "system/delivery": [],
-  "system/attachment": [
-    "system/audit",
-    "system/identity",
-    "system/authorization",
-    "system/workflow",
-  ],
+  "system/attachment": ["system/audit", "system/authorization", "system/workflow"],
   "company/kernel": [],
   "company/revision": ["system/workflow", "company/kernel"],
   "company/audit": ["system/audit", "system/identity", "system/workflow", "company/kernel"],
@@ -35,7 +30,6 @@ const dependencies: Record<string, readonly string[]> = {
     "system/identity",
     "system/authorization",
     "system/workflow",
-    "system/attachment",
     "company/kernel",
     "company/revision",
     "company/employment",
@@ -122,12 +116,7 @@ const dependencies: Record<string, readonly string[]> = {
     "accounting/journal",
   ],
   "accounting/billing": ["work/project"],
-  "accounting/invoice": [
-    "accounting/billing",
-    "system/workflow",
-    "accounting/tax",
-    "accounting/journal",
-  ],
+  "accounting/invoice": ["system/workflow", "accounting/tax", "accounting/journal"],
   "accounting/revenue": ["work/project", "accounting/journal"],
   "accounting/profitability": [
     "catalog/offering",
@@ -178,7 +167,7 @@ const dependencies: Record<string, readonly string[]> = {
   "talent/meeting": [],
   "talent/development": [],
   "knowledge/document": [],
-  "knowledge/file": ["system/attachment", "work/project"],
+  "knowledge/file": ["system/attachment"],
   "knowledge/announcement": [
     "company/kernel",
     "company/workforce",
@@ -231,7 +220,6 @@ const statements: Record<string, readonly string[]> = {
     "database/statements/company/organization",
   ],
   "company/profile": ["database/statements/company/revision"],
-  "system/attachment": ["database/statements/system/identity"],
   "system/authorization": ["database/statements/system/identity"],
 }
 const owners = Object.keys(dependencies)

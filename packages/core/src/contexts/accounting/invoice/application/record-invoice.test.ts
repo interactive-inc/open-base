@@ -49,6 +49,7 @@ const inputs = {
   isContactUsable: true,
   isCustomerActive: true,
   isCustomerCurrent: true,
+  billing: [],
 
   journal,
 }

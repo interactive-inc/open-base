@@ -30,4 +30,4 @@ status: 目標
 集約は `work/project`、`work/plan` に分かれている。
 
 - 直接使う境界: 無い。
-- 直接使われる境界: [[boundaries/billing|請求と売上]]、[[boundaries/knowledge|文書と告知]]、[[boundaries/profitability|採算]]。
+- 直接使われる境界: [[boundaries/billing|請求と売上]]、[[boundaries/profitability|採算]]。

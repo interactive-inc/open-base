@@ -4,6 +4,7 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
+import { hiddenProjectIds } from "@/api/http/knowledge/hidden-project-ids"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { readVisibleFileLinkTypes } from "@/api/http/knowledge/read-visible-file-link-types"
 import { requireFileLinkAccess } from "@/api/http/knowledge/require-file-link-access"
@@ -31,6 +32,7 @@ export const DELETE = factory.createHandlers(
       id,
       ...c.req.valid("query"),
       writableTypes: types.all,
+      hiddenProjectIds,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

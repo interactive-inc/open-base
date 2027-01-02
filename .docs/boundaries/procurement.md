@@ -31,7 +31,3 @@ status: 目標
 
 - 直接使う境界: [[boundaries/contract|契約]]、[[boundaries/ledger|帳簿]]、[[boundaries/party|社外の相手]]、[[boundaries/approval|承認]]、[[boundaries/attachment|添付]]。
 - 直接使われる境界: [[boundaries/profitability|採算]]。
-
-## 直すこと
-
-- 購買の明細が在庫の品目を指し、在庫の入庫が購買を指すので、参照が輪になっている。品目を商品へ移せば外せる。

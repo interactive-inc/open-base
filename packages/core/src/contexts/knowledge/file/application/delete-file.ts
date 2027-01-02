@@ -1,5 +1,6 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { FileRepository } from "@open-base/core/knowledge/file/infrastructure/repositories/file.repository"
+import type { HiddenProjectIds } from "@open-base/core/knowledge/file/domain/values/hidden-project-ids.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
@@ -12,6 +13,8 @@ type Props = Readonly<{
   expected_revision: number
   /** 操作する人が記録を直せると入口が確かめた、付け先の種類。 */
   writableTypes: ReadonlyArray<string>
+  /** 本人に見せない案件を選ぶ。案件の決まりは案件の側が持つので、入口が渡す。 */
+  hiddenProjectIds: HiddenProjectIds
 }>
 
 /**
@@ -32,7 +35,11 @@ export class DeleteFile {
       expected_revision: props.expected_revision,
     })
 
-    const result = await this.deps.fileRepository.delete(target, props.writableTypes)
+    const result = await this.deps.fileRepository.delete(
+      target,
+      props.writableTypes,
+      props.hiddenProjectIds,
+    )
 
     if (result instanceof NotFoundError) {
       return new NotFoundError("file_not_found", undefined, { cause: result })

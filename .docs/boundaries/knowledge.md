@@ -29,9 +29,5 @@ status: 目標
 
 集約は `knowledge/document`、`knowledge/file`、`knowledge/announcement` に分かれている。
 
-- 直接使う境界: [[boundaries/company|人と組織]]、[[boundaries/delivery|案件]]、[[boundaries/attachment|添付]]、[[boundaries/messaging|通知]]。
+- 直接使う境界: [[boundaries/company|人と組織]]、[[boundaries/attachment|添付]]、[[boundaries/messaging|通知]]。
 - 直接使われる境界: 無い。
-
-## 直すこと
-
-- 必須のファイルが、任意の案件をimportしている。付け先を読めるかは、入口が答えを渡す形に替える。

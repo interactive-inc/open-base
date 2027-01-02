@@ -93,6 +93,8 @@ type Props = Readonly<{
   isCustomerCurrent: boolean
   /** 契約から作る下書き、訂正、交付の版で、請求する期間の最初と最後の日に契約が有効か。 */
   contractProof?: Parameters<InvoiceRepository["save"]>[3]
+  /** 請求の予定を進める文か、予定と食い違ったときの失敗。予定を結ばない請求書では空。 */
+  billing: Parameters<InvoiceRepository["save"]>[4]
   /** 交付の版で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
   journal: {
     entryId: string
@@ -212,8 +214,9 @@ export class RecordInvoice {
       props.key,
       entry,
       invoice.checksReferences && invoice.version.basis?.type === "contract"
-        ? props.contractProof
+        ? (props.contractProof ?? null)
         : null,
+      props.billing,
     )
   }
 

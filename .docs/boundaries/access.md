@@ -28,4 +28,4 @@ status: 目標
 集約は `system/identity`、`system/authorization`、`system/integration` に分かれている。
 
 - 直接使う境界: [[boundaries/audit|監査]]。
-- 直接使われる境界: 全ての境界から使ってよい。今は8の境界が使う。
+- 直接使われる境界: 全ての境界から使ってよい。今は9の境界が使う。

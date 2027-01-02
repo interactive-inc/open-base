@@ -111,11 +111,11 @@ flowchart LR
 | [[boundaries/incident\|事故対応]]            | 人と組織                                                         |
 | [[boundaries/privacy\|個人情報の請求]]       | 株主と決議                                                       |
 | [[boundaries/whistleblowing\|通報]]          | 人と組織                                                         |
-| [[boundaries/knowledge\|文書と告知]]         | 人と組織、案件                                                   |
+| [[boundaries/knowledge\|文書と告知]]         | 人と組織                                                         |
 | [[boundaries/feedback\|使う人の声]]          | 人と組織                                                         |
 
-- 境界をまたぐimportの向きは78。輪は無い。
-- 識別子の参照には、輪が一つある。[[boundaries/inventory|在庫]]と[[boundaries/procurement|購買]]が互いを指す。
+- 境界をまたぐimportの向きは76。輪は無い。
+- 識別子の参照は、[[boundaries/inventory|在庫]]と[[boundaries/procurement|購買]]の間だけが双方向になる。記録で見れば、品目、購買、入庫の順の一方向で、輪は無い。
 - 表、ビュー、トリガーの依存は[[decisions/045-sql-dependencies|保存先の依存]]で別に検査する。
 
 ## 同じ言葉で意味が違うもの
@@ -133,7 +133,7 @@ flowchart LR
 | 点検         | 備品では現物の確認。車両と運転では検知器の確認                       |
 | plan         | 商品では料金のプラン。案件では工程                                   |
 
-営業の中だけは、見込み客の `organization_id` が社外の法人、営業目標の `organization_id` が社内の部署で、意味が割れている。[[plan|計画]]で直す。
+営業の中だけは、見込み客の `organization_id` が社外の法人、営業目標の `organization_id` が社内の部署で、意味が割れている。コードの型の名前で分け、保存した項目の名前は変えない。
 
 ## ほかの分け方との関係
 

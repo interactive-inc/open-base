@@ -33,7 +33,3 @@ status: 目標
 
 - 直接使う境界: [[boundaries/delivery|案件]]、[[boundaries/ledger|帳簿]]、[[boundaries/tax|消費税]]、[[boundaries/approval|承認]]。
 - 直接使われる境界: [[boundaries/profitability|採算]]。
-
-## 直すこと
-
-- 必須の請求が、任意の請求の予定をimportしている。入口が同じバッチに載せる文を渡す形に替える。

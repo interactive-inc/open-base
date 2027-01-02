@@ -1,5 +1,6 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { FileRepository } from "@open-base/core/knowledge/file/infrastructure/repositories/file.repository"
+import type { HiddenProjectIds } from "@open-base/core/knowledge/file/domain/values/hidden-project-ids.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { FileEntity } from "@open-base/core/knowledge/file/domain/entities/file.entity"
 import { FileChangeValue } from "@open-base/core/knowledge/file/domain/values/file-change.value"
@@ -23,6 +24,8 @@ type Props = Readonly<{
   /** 最初の版で付ける記録。次の版からは空にする。 */
   links: ReadonlyArray<Readonly<{ type: string; id: string }>>
   key: string
+  /** 本人に見せない案件を選ぶ。案件の決まりは案件の側が持つので、入口が渡す。 */
+  hiddenProjectIds: HiddenProjectIds
   writableTypes?: ReadonlyArray<string>
   /** 付ける記録が全てあるか。持ち主は別の業務なので、入口が読んで渡す。 */
   areLinkedRecordsKnown: boolean
@@ -42,10 +45,10 @@ export class RecordFile {
 
   async execute(props: Props) {
     const command = new FileChangeValue(
-      omitKeys(props, ["key", "areLinkedRecordsKnown", "writableTypes"]),
+      omitKeys(props, ["key", "areLinkedRecordsKnown", "writableTypes", "hiddenProjectIds"]),
     )
 
-    const loaded = await this.deps.fileRepository.load(props.id, props.key)
+    const loaded = await this.deps.fileRepository.load(props.id, props.key, props.hiddenProjectIds)
 
     if (loaded.replay) {
       return loaded.replay.version.equals(command)
@@ -63,6 +66,11 @@ export class RecordFile {
       return new NotFoundError("file_linked_record_not_found")
     }
 
-    return this.deps.fileRepository.save(file, props.key, props.writableTypes)
+    return this.deps.fileRepository.save(
+      file,
+      props.key,
+      props.hiddenProjectIds,
+      props.writableTypes,
+    )
   }
 }

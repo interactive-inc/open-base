@@ -1,4 +1,4 @@
-import { HiddenProjectIdsSql } from "@open-base/core/work/project/interface/queries/hidden-project-ids-sql"
+import type { HiddenProjectIds } from "@open-base/core/knowledge/file/domain/values/hidden-project-ids.value"
 import { sql, type SQL } from "drizzle-orm"
 import {
   fileHeads as heads,
@@ -13,10 +13,10 @@ export class FileAccessAdapter {
   constructor(private readonly c: Context) {}
 
   /** 担当者に限定した案件の添付は、公開の記録にも付いていても、案件を読める人だけに見せる。 */
-  projectScope(id: SQL, projectAllowed: boolean) {
-    const hidden = new HiddenProjectIdsSql().execute({
-      employeeId: projectAllowed ? (this.c.var.revisions.access.employeeId ?? null) : null,
-    })
+  projectScope(id: SQL, projectAllowed: boolean, hiddenProjectIds: HiddenProjectIds) {
+    const hidden = hiddenProjectIds(
+      projectAllowed ? (this.c.var.revisions.access.employeeId ?? null) : null,
+    )
 
     return sql`(NOT EXISTS (SELECT 1 FROM ${links} WHERE type = 'project')
       OR ${id} NOT IN (SELECT linked.file_id FROM ${links} AS linked
@@ -24,8 +24,8 @@ export class FileAccessAdapter {
   }
 
   /** 先に索引で対象の制限付きの版を探す。制限のない記録では他の付け先を調べない。 */
-  allows(id: SQL, types: ReadonlyArray<string>) {
-    return sql`${this.projectScope(id, types.includes("project"))} AND NOT EXISTS (
+  allows(id: SQL, types: ReadonlyArray<string>, hiddenProjectIds: HiddenProjectIds) {
+    return sql`${this.projectScope(id, types.includes("project"), hiddenProjectIds)} AND NOT EXISTS (
       SELECT 1 FROM ${files} AS restricted INDEXED BY file_revisions_restricted
       CROSS JOIN ${heads} AS latest
       WHERE restricted.record_id = ${id}
@@ -35,12 +35,17 @@ export class FileAccessAdapter {
   }
 
   /** 差し替え時は全て、付け外し時は制限のあるファイルで全ての付け先を直せることを確かめる。 */
-  writeGuard(id: string, writable: ReadonlyArray<string>, visible?: ReadonlyArray<string>) {
+  writeGuard(
+    id: string,
+    writable: ReadonlyArray<string>,
+    hiddenProjectIds: HiddenProjectIds,
+    visible?: ReadonlyArray<string>,
+  ) {
     return batchGuard(
       this.c.env.DB,
       visible
-        ? sql`${this.hasVisibleLink(id, visible)} AND ${this.allows(sql`${id}`, writable)}`
-        : sql`${this.projectScope(sql`${id}`, writable.includes("project"))} AND NOT ${this.hasOtherType(sql`${id}`, writable)}`,
+        ? sql`${this.hasVisibleLink(id, visible)} AND ${this.allows(sql`${id}`, writable, hiddenProjectIds)}`
+        : sql`${this.projectScope(sql`${id}`, writable.includes("project"), hiddenProjectIds)} AND NOT ${this.hasOtherType(sql`${id}`, writable)}`,
     )
   }
 
@@ -50,6 +55,7 @@ export class FileAccessAdapter {
     visible: ReadonlyArray<string>,
     revision: number,
     attachmentId: string,
+    hiddenProjectIds: HiddenProjectIds,
     latestOnly?: boolean,
   ) {
     const unchanged = !latestOnly
@@ -58,7 +64,7 @@ export class FileAccessAdapter {
 
     return batchGuard(
       this.c.env.DB,
-      sql`${this.hasVisibleLink(id, visible)} AND ${this.allows(sql`${id}`, visible)} ${unchanged}
+      sql`${this.hasVisibleLink(id, visible)} AND ${this.allows(sql`${id}`, visible, hiddenProjectIds)} ${unchanged}
         AND EXISTS (SELECT 1 FROM ${files}
           WHERE record_id=${id} AND revision=${revision}
           AND json_extract(snapshot_json, '$.attachment_id')=${attachmentId})`,

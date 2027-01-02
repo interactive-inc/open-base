@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -14,7 +15,16 @@ import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-del
 type Fields = ReturnType<typeof fileOf>
 type Link = Fields["links"][number]
 
-const page = { history: false, offset: 0, limit: 50, visibleTypes: ["opportunity", "lead"] }
+/** 案件を付けない試験なので、隠す案件は無い。限定した案件は入口の試験で確かめる。 */
+
+const hiddenProjectIds = () => sql`SELECT NULL AS id WHERE 0`
+const page = {
+  history: false,
+  offset: 0,
+  limit: 50,
+  visibleTypes: ["opportunity", "lead"],
+  hiddenProjectIds,
+}
 const recordOf = (type: string): Link => ({ type, id: crypto.randomUUID() })
 
 /** 全migrationを適用したローカルD1に、付ける人のアカウントを一つ置く。`issued` には、出した文と値が順に並ぶ。 */
@@ -59,7 +69,7 @@ async function setup() {
   /** 添付の紐付けを省いて、版をそのまま保存する。添付は入口の試験で確かめる。 */
   const save = async (fields: Fields, minute = 0) => {
     const file = new FileEntity({ version: new FileChangeValue(fields), isAttachmentAdded: false })
-    expect(await at(minute).files.save(file, crypto.randomUUID())).toEqual({
+    expect(await at(minute).files.save(file, crypto.randomUUID(), hiddenProjectIds)).toEqual({
       id: fields.id,
       revision: fields.expected_revision + 1,
     })
@@ -114,7 +124,7 @@ test("一つのファイルは全ての版を新しい順に返し、付け先�
   const lead = recordOf("lead")
   const file = await save(fileOf({ links: [deal, hidden] }))
   await save(nextOf(file, { name: "Second" }), 1)
-  await at(2).files.link(file.id, new FileLinkValue(lead))
+  await at(2).files.link(file.id, new FileLinkValue(lead), hiddenProjectIds)
   const links = [
     { ...deal, linked_by_account_id: accountId, linked_at: "2027-04-01T00:00:00.000Z" },
     { ...lead, linked_by_account_id: accountId, linked_at: "2027-04-01T00:02:00.000Z" },
@@ -168,10 +178,12 @@ test("付いていない付け先は外さず、二度は付けず、消えた�
   const file = await save(fileOf({ links: [recordOf("opportunity"), recordOf("lead")] }))
   const conflict = { code: "file_link_conflict" }
   expect(await files.unlink(file.id, new FileLinkValue(recordOf("lead")))).toMatchObject(conflict)
-  expect(await files.link(file.id, new FileLinkValue(file.links[0]!))).toMatchObject(conflict)
-  expect(await files.link(crypto.randomUUID(), new FileLinkValue(recordOf("lead")))).toMatchObject(
-    conflict,
-  )
+  expect(
+    await files.link(file.id, new FileLinkValue(file.links[0]!), hiddenProjectIds),
+  ).toMatchObject(conflict)
+  expect(
+    await files.link(crypto.randomUUID(), new FileLinkValue(recordOf("lead")), hiddenProjectIds),
+  ).toMatchObject(conflict)
   expect(await files.links(file.id)).toHaveLength(2)
 })
 
@@ -181,17 +193,18 @@ test("消すと版も付け先も残らない。確かめていない種類の�
   const other = await save(fileOf({ links: [...file.links] }))
   await save(nextOf(file))
   const target = new RevisionToDelete({ id: file.id, expected_revision: 2 })
-  expect(await files.delete(target, ["opportunity"])).toMatchObject({
+  expect(await files.delete(target, ["opportunity"], hiddenProjectIds)).toMatchObject({
     code: "reference_unavailable",
   })
   expect(await files.links(file.id)).toHaveLength(2)
   expect(
-    await files.delete(new RevisionToDelete({ id: file.id, expected_revision: 1 }), [
-      "opportunity",
-      "lead",
-    ]),
+    await files.delete(
+      new RevisionToDelete({ id: file.id, expected_revision: 1 }),
+      ["opportunity", "lead"],
+      hiddenProjectIds,
+    ),
   ).toMatchObject({ code: "catalog_revision_conflict" })
-  expect(await files.delete(target, ["opportunity", "lead"])).toEqual({
+  expect(await files.delete(target, ["opportunity", "lead"], hiddenProjectIds)).toEqual({
     id: file.id,
     deleted_revisions: 2,
   })
@@ -204,11 +217,14 @@ test("消すと版も付け先も残らない。確かめていない種類の�
   const referenced = new IsReferencedByFiles(context)
   expect(await referenced.execute(file.links[0]!)).toBe(true)
   expect(await referenced.execute({ ...file.links[0]!, type: "lead" })).toBe(false)
-  expect(await new ReadFileLinkTypes(context).execute({ fileId: file.id })).toEqual([])
-  expect([...(await new ReadFileLinkTypes(context).execute({ fileId: other.id }))].sort()).toEqual([
-    "lead",
-    "opportunity",
-  ])
+  expect(
+    await new ReadFileLinkTypes(context).execute({ hiddenProjectIds, fileId: file.id }),
+  ).toEqual([])
+  expect(
+    [
+      ...(await new ReadFileLinkTypes(context).execute({ hiddenProjectIds, fileId: other.id })),
+    ].sort(),
+  ).toEqual(["lead", "opportunity"])
 })
 
 test("ファイルの多い記録でも、並べ直さずに索引で一頁だけを読む", async () => {
@@ -282,7 +298,7 @@ test("ファイルの多い記録でも、並べ直さずに索引で一頁だ�
   expect(missing.read).toBeLessThan(8100)
 
   const types = await measure(() =>
-    new ReadFileLinkTypes(context).execute({ fileId: crypto.randomUUID() }),
+    new ReadFileLinkTypes(context).execute({ hiddenProjectIds, fileId: crypto.randomUUID() }),
   )
   expect(types.plan).toContain("file_links_file")
 

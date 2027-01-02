@@ -2,6 +2,7 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
+import { hiddenProjectIds } from "@/api/http/knowledge/hidden-project-ids"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { readVisibleFileLinkTypes } from "@/api/http/knowledge/read-visible-file-link-types"
 import { requireFileLinkAccess } from "@/api/http/knowledge/require-file-link-access"
@@ -26,6 +27,7 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
     revision: c.req.valid("param").revision,
     attachmentId: c.req.valid("param").attachmentId,
     storage: c,
+    hiddenProjectIds,
     visibleTypes: types.visible,
     range: c.req.header("range"),
   })
