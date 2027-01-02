@@ -29,6 +29,7 @@
 - 送る相手の連絡先（`contact`）は識別子と版で指す。取引先の主体を `party/counterparty` の `read-counterparty-subject` で読み、`party/contact` の `is-subject-contact` で主体の使える連絡先の最新の版かを確かめる。受け手の名称は取引先の名称の写しのまま持ち、宛先は写さない。交付した版の連絡先は、ドメインの内容の比較と `invoice_content_fixed` のtriggerの両方で変えさせない。
 - 予定の版と回（`billing_plan`）を指定した請求書だけ、`billing/billing` の `prepare-billing-plan-invoice` がその回を照合する。入口は `billing` と `billing:read` を、交付と取消では `billing:write` も確認し、会社の今日を `RevisionAccess.today` に渡す。予定の版と監査は請求書と同じバッチに並べる。
 - 仕訳の下書きは各repositoryが `ledger/journal` の `journal-drafts` で作り、版の追記と同じバッチで保存する。勘定科目はrouteが設定から読んで渡す。返還や返金では貸借を入れ替え、取消では元の計上済み仕訳の明細を使って逆仕訳の下書きを作る。
+- `interface/queries/read-basis-invoices` は、受注の明細を指す請求書と、`billing/billing` の `read-project-billed-invoices` が答えた請求書の額を、採算のために返す。
 
 ## 検証
 

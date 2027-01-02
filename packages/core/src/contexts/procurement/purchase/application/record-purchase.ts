@@ -171,14 +171,20 @@ type Props = Readonly<{
   areProjectsKnown: boolean
   /** 新しく指した部門が、どれも今日有効か。 */
   areOrganizationsActive: boolean
-  /** 新しく指した在庫の品目が、どれも今日取扱中で、明細の単位と同じか。 */
-  areItemsUsable: boolean
+  /** 新しく指した在庫の品目を使えない理由。取扱中でないか、明細の単位が品目と違う。使えれば null。 */
+  itemFault: "unavailable" | "unit_mismatch" | null
   /** 明細の消費税の区分が、消費税の規則にあるものか。区分を付けた依頼、変更、訂正の版で使う。 */
   areTaxCategoriesKnown: boolean
   /** 検収と支払の版で作る仕訳の下書きの識別子と勘定科目。設定していなければ null。 */
   journal: {
     entryId: string
-    accounts: { expense: string; inventory: string; payable: string; cash: string }
+    accounts: {
+      expense: string
+      inventory: string
+      payable: string
+      cash: string
+      tax?: string | undefined
+    }
   } | null
 }>
 
@@ -289,8 +295,12 @@ export class RecordPurchase {
       return new ConflictError("purchase_organization_unavailable")
     }
 
-    if (added.items.length > 0 && !props.areItemsUsable) {
-      return new ConflictError("purchase_item_unavailable")
+    if (added.items.length > 0 && props.itemFault !== null) {
+      return new ConflictError(
+        props.itemFault === "unit_mismatch"
+          ? "purchase_item_unit_mismatch"
+          : "purchase_item_unavailable",
+      )
     }
 
     if (!props.areTaxCategoriesKnown) {
@@ -310,7 +320,14 @@ export class RecordPurchase {
           )
         : null
 
-      return this.deps.purchaseRepository.save(purchase, props.key, journal)
+      const account = props.journal?.accounts.tax
+
+      return this.deps.purchaseRepository.save(
+        purchase,
+        props.key,
+        journal,
+        account === undefined ? null : { account, deductions: null },
+      )
     }
 
     if (!props.isSupplierActive) {

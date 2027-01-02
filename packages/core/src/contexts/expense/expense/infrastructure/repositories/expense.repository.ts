@@ -387,6 +387,7 @@ export class ExpenseRepository {
     entity: ExpenseEntity,
     key: string,
     journal: ReturnType<ExpenseJournal["expense" | "reimbursement" | "reversal"]> | null,
+    inputTax: Parameters<JournalDrafts["prepare"]>[2] = null,
   ) {
     const evidence = await new ExpenseEvidenceAdapter(this.c).prepare(entity, journal !== null)
 
@@ -410,7 +411,7 @@ export class ExpenseRepository {
       journal && "reverses" in journal
         ? await new JournalDrafts(this.c).prepareReversal({ ...journal, guardUnposted: true }, key)
         : journal
-          ? await new JournalDrafts(this.c).prepare(journal, key)
+          ? await new JournalDrafts(this.c).prepare(journal, key, inputTax)
           : null
 
     if (prepared instanceof ApplicationError) {

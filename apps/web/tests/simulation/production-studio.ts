@@ -1,4 +1,5 @@
 import { expect } from "vitest"
+import { separatedTaxAccounts } from "@tests/simulation/books-desk"
 import { after, endOf, startCompany } from "@tests/simulation/running-company"
 import type { Json, Member } from "@tests/simulation/simulated-company"
 import type { Invoice } from "@tests/simulation/trade-desk"
@@ -8,7 +9,12 @@ import type { Invoice } from "@tests/simulation/trade-desk"
  * 誤りを途中に挟む。
  */
 export async function runProductionStudio(start: string, months = 12) {
-  const c = await startCompany({ name: "Example 制作", month: start, capital: 5_000_000 })
+  const c = await startCompany({
+    name: "Example 制作",
+    month: start,
+    capital: 5_000_000,
+    settings: separatedTaxAccounts,
+  })
   const { boss, company, desk, office, reached, stages, trade } = { company: c, ...c }
   const unit = (code: string, name: string) =>
     c.ask(boss, "company/organization-units", { code, name })
@@ -82,6 +88,7 @@ export async function runProductionStudio(start: string, months = 12) {
       reached("person.return")
     }
     if (index === 7) {
+      await c.registerSupplier(freelancer)
       await desk.personnel(people.seller, {
         kind: "transferred",
         eventOn: company.today(),
@@ -235,8 +242,8 @@ export async function runProductionStudio(start: string, months = 12) {
     const closing = projects.at(-1)!.project
     await c.ask(maker, "work/projects", {
       ...closing,
-      // 経理を外すと、この案件の経費と外注の仕訳を誰も計上できなくなる。
-      member_employee_ids: [office.employeeId],
+      // 経理が入っていなくても、もう起きた下書きは計上できる。
+      member_employee_ids: [],
       reason: "担当だけに限る",
     })
     await desk.personnel(maker, { kind: "retired", retirementOn: company.today() })
@@ -409,6 +416,16 @@ export async function runProductionStudio(start: string, months = 12) {
         order_line: position + 1,
       })),
     })
+    // 売上の計上を作らなくても、交付した請求書から案件の利益が分かる。
+    const profits = await c.ask(
+      office,
+      "accounting/profitability/projects?id=" + String(project.id),
+    )
+    expect(profits.data[0]).toMatchObject({
+      revenue: { invoiced_minor: entry.price, actual_source: "invoice" },
+      actual_profit_minor: entry.price - entry.outside - entry.spent - (entry.minutes / 60) * 4_000,
+      unavailable: [],
+    })
     await c.reimburse(trip)
     await c.day(25)
     await c.payroll(staff)
@@ -419,7 +436,7 @@ export async function runProductionStudio(start: string, months = 12) {
     if (index === 1) {
       await c.day(26)
       await trade.voidInvoice(office, boss, invoice)
-      await c.books.discard(office, invoice.record.id)
+      await c.books.noDraftOf(office, invoice.record.id)
       const net = sold.total
       c.expected.add(invoice.record.issued_on, {
         "130": -invoice.gross,

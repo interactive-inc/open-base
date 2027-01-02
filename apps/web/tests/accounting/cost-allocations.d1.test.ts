@@ -221,7 +221,7 @@ test("購買の明細が指す案件、部門、品目、税の区分を確か�
     [replaced(0, { project_id: crypto.randomUUID() }), "purchase_project_unavailable"],
     [replaced(0, { organization_id: crypto.randomUUID() }), "purchase_organization_unavailable"],
     [replaced(1, { item_id: crypto.randomUUID() }), "purchase_item_unavailable"],
-    [replaced(1, { unit: "box" }), "purchase_item_unavailable"],
+    [replaced(1, { unit: "box" }), "purchase_item_unit_mismatch"],
     [replaced(0, { tax_category: "unknown" }), "purchase_tax_category_invalid"],
   ] as const) {
     const refused = await save(purchases, invalid)

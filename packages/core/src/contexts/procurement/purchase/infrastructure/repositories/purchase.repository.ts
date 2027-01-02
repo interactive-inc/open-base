@@ -262,6 +262,7 @@ export class PurchaseRepository {
     purchase: PurchaseEntity,
     key: string,
     journal: ReturnType<PurchaseJournalService["draft"]>,
+    inputTax: Parameters<JournalDrafts["prepare"]>[2] = null,
   ) {
     const references: D1PreparedStatement[] = []
 
@@ -305,7 +306,7 @@ export class PurchaseRepository {
       references.push(limit.guard, batchGuard(this.c.env.DB, within))
     }
 
-    const draft = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
+    const draft = journal ? await new JournalDrafts(this.c).prepare(journal, key, inputTax) : null
 
     if (draft instanceof ApplicationError) {
       const replayed = await this.load(purchase.id, key)

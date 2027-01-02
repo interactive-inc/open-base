@@ -8,6 +8,11 @@
 - 固定資産の `rule_review` は `historical_rule_unconfirmed` を返さなくなった。1998年の少額の資産と一括償却資産の基準を、閣議決定の要綱、附則、判決で確かめたため。額と適用の日は変わらない。
 - 契約の更新、先の日からの変更、先の日付の解約を記録すると、その日までの今の期間を請求できず、新しい額を効力の日の前に請求できた不具合を直した。請求、受注、購買、ソフトウェアの契約は、最新の版ではなく、対象の日に効いている条件を確かめる。表の変更は要らない。
 - [会社の記録の始まりから終わり](.docs/lifecycles.md)を段階の表にまとめ、架空の三社の一年を空のDBから動かして、帳簿と判断の根拠を照らす試験を足した。
+- 購買と経費の仕訳の下書きで、控除できる消費税を仮払消費税へ分けられる。`PURCHASE_JOURNAL_ACCOUNTS` と `EXPENSE_JOURNAL_ACCOUNTS` に `tax=180` のように科目を足した配備だけで動き、足さなければ今までどおり税込。登録の無い相手からの仕入は、経過措置の割合だけを分ける。
+- 売上の計上を作っていない案件は、交付した請求書の額で実績の利益を答える。`revenue` に `invoiced_minor` と `actual_source` を足し、実績を答えられない理由に `actual_revenue_missing` と `invoice_return_unallocated` を足した。
+- 請求書、入金、経費を取り消すと、まだ計上していない仕訳の下書きも一緒に取り消す。計上済みの仕訳の逆仕訳は、元の日の期間を締めていれば、会社の今日の日付で作る。
+- 仕訳の計上の承認を下書きを記録した人以外が申請していたときは、`journal_approval_invalid` ではなく `journal_applicant_not_preparer` で断る。下書きの訂正は、前の版から指していた案件を見られない人でもできる。範囲を絞った案件に経理を入れ忘れても、起きた仕訳を計上できる。
+- 購買の明細の単位が在庫の品目と違うときは、`purchase_item_unavailable` ではなく `purchase_item_unit_mismatch` で断る。Coreを直接呼ぶ導入先は、`AreInventoryItemsUsable` の代わりに `FindInventoryItemFault` を使い、`RecordPurchase` へ `areItemsUsable` の代わりに `itemFault` を渡す。
 
 ## v2027.01.03 - 2027-01-03
 

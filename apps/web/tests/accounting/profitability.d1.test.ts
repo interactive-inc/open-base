@@ -276,6 +276,80 @@ test("案件の採算は売上の計上、購買、経費、工数を足し引�
   expect(JSON.stringify(audited.results)).not.toContain("120000")
 })
 
+test("請求だけをした案件は、予定から交付した請求書と受注の明細の請求書から、返還を引いて実績を答える", async () => {
+  const { save, read, append, party, projectOf } = await setup()
+  const at = "2020-04-01T00:00:00.000Z"
+  const project = projectOf()
+  await save("work/projects", project)
+  const item = (amount_minor: number, order_line: number | null = null) => ({
+    description: "Example work",
+    quantity: 1,
+    unit_minor: amount_minor,
+    discount_minor: 0,
+    amount_minor,
+    order_line,
+  })
+  const taxOf = (amount: number) => ({
+    consideration_minor: amount,
+    tax_minor: 0,
+    total_minor: amount,
+    groups: [{ tax_minor: 0 }],
+  })
+  const invoice = (lines: ReturnType<typeof item>[], extra: Json = {}) => ({
+    tax_result: taxOf(lines.reduce((sum, line) => sum + line.amount_minor, 0)),
+    total_minor: lines.reduce((sum, line) => sum + line.amount_minor, 0),
+    issued_on: "2020-04-01",
+    due_on: "2020-04-30",
+    kind: "invoice",
+    original: null,
+    basis: null,
+    counterparty: { id: party.id, revision: 1, name: party.name },
+    price_basis: "exclusive",
+    lines,
+    status: "issued",
+    ...extra,
+  })
+  const ids = { billed: crypto.randomUUID(), voided: crypto.randomUUID() }
+  await append(
+    "billing_plan_revisions",
+    crypto.randomUUID(),
+    {
+      name: "Example plan",
+      basis: { type: "project", id: project.id },
+      lines: [
+        { number: 1, status: "billed", invoice_id: ids.billed },
+        { number: 2, status: "billed", invoice_id: ids.voided },
+        { number: 3, status: "planned" },
+      ],
+    },
+    at,
+  )
+  const put = async (id: string, value: Json, statuses = ["draft", "issued"]) => {
+    for (const [index, status] of statuses.entries()) {
+      await append(
+        "invoice_revisions",
+        id,
+        { ...value, status, approval: { application_number: 1 } },
+        at,
+        index + 1,
+      )
+    }
+  }
+  const one = async () => (await read(`${projects}?id=${project.id}`))[0]!
+  expect(await one()).toMatchObject({ revenue: { invoiced_minor: null, actual_source: null } })
+  await put(ids.billed, invoice([item(700), item(300)]))
+  await put(ids.voided, invoice([item(5000)]), ["draft", "issued", "voided"])
+  expect(await one()).toMatchObject({
+    revenue: { invoiced_minor: 1000, actual_source: "invoice" },
+    actual_profit_minor: 1000,
+  })
+  await put(
+    crypto.randomUUID(),
+    invoice([item(200)], { kind: "return", due_on: null, original: { invoice_id: ids.billed } }),
+  )
+  expect(await one()).toMatchObject({ actual_profit_minor: 800 })
+})
+
 test("責任者と担当者に限定した案件の採算と単価は、ほかの人に返さず、権限の無い人は断る", async () => {
   const { save, projectOf, rateOf, fixture, db, call } = await setup()
   const project = projectOf({ member_employee_ids: [] })

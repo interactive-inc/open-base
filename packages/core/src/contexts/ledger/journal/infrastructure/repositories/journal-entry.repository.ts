@@ -294,6 +294,31 @@ export class JournalEntryRepository {
     return row ? this.parse(row) : null
   }
 
+  /** 元の記録から起こして、まだ計上も取り消しもしていない下書き。 */
+  async findDraftSource(
+    source: Readonly<{ context: string; record_id: string; revision: number | null }>,
+  ) {
+    const statement = toD1Statement(
+      this.c.env.DB,
+      sql`SELECT current.snapshot_json AS snapshot_json FROM ${entries} current
+        WHERE json_extract(current.snapshot_json, '$.source.record_id') = ${source.record_id}
+          AND json_extract(current.snapshot_json, '$.source.context') = ${source.context}
+          AND (${source.revision} IS NULL OR json_extract(current.snapshot_json, '$.source.revision') = ${source.revision})
+          AND json_extract(current.snapshot_json, '$.status') = 'draft'
+          AND current.revision = (SELECT max(other.revision) FROM ${entries} other WHERE other.record_id = current.record_id)
+        LIMIT 1`,
+    )
+
+    const response = await this.c.env.DB.batch<{ snapshot_json: string }>([
+      statement,
+      ...this.c.var.revisions.access.guards,
+    ])
+
+    const row = response[0]?.results[0]
+
+    return row ? this.parse(row) : null
+  }
+
   guardUnposted(source: Readonly<{ context: string; record_id: string; revision: number | null }>) {
     return batchGuard(this.c.env.DB, notExists(this.postedSourceQuery(source)))
   }

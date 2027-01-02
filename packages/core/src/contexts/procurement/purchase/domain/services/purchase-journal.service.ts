@@ -1,7 +1,13 @@
 import type { PurchaseEntity } from "@open-base/core/procurement/purchase/domain/entities/purchase.entity"
 import { groupBy } from "@open-base/core/lib/utils"
 
-type Accounts = Readonly<{ expense: string; inventory: string; payable: string; cash: string }>
+type Accounts = Readonly<{
+  expense: string
+  inventory: string
+  payable: string
+  cash: string
+  tax?: string | undefined
+}>
 
 type Allocation = Readonly<{
   project_id?: string | undefined
@@ -10,7 +16,7 @@ type Allocation = Readonly<{
 
 /**
  * 検収した分と支払の仕訳の下書き。検収は、在庫の品目を指す明細を棚卸資産、ほかの明細を費用の借方に、買掛金か未払金を
- * 貸方に置く。金額は発注した単価と数量から求め、消費税の区分のある明細は税込の金額として渡す。支払は負債を借方に、払った
+ * 貸方に置く。金額は発注した単価と数量から求め、消費税の区分のある明細は税込の金額として渡し、仮払消費税の科目があれば仕訳の側が控除できる税額を分ける。支払は負債を借方に、払った
  * 科目を貸方に置く。案件と部門を行に写し、部門ごとにも貸借を一致させる。円でない購買と、ほかの版では作らない。
  */
 export class PurchaseJournalService {

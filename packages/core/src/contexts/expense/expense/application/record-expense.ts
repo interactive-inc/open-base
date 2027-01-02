@@ -83,7 +83,7 @@ type Props = Readonly<{
   /** 承認、取消、払い戻しの版で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
   journal: {
     entryId: string
-    accounts: { expense: string; payable: string; cash: string }
+    accounts: { expense: string; payable: string; cash: string; tax?: string | undefined }
   } | null
 }>
 
@@ -203,7 +203,14 @@ export class RecordExpense {
 
     const entry = props.journal ? this.journalOf(expense, props.journal) : null
 
-    return this.deps.expenseRepository.save(expense, props.key, entry)
+    const account = expense.version.status === "approved" ? props.journal?.accounts.tax : undefined
+
+    return this.deps.expenseRepository.save(
+      expense,
+      props.key,
+      entry,
+      account === undefined ? null : { account, deductions: expense.taxing.deductions },
+    )
   }
 
   /** 承認の版は経費の計上、払い戻しの版は未払金の支払の下書きを起こす。取消は元が計上済みの場合に限り逆仕訳の下書きを作る。 */

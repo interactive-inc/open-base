@@ -3,8 +3,12 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { EntryChangeValue } from "@open-base/core/ledger/journal/domain/values/entry-change.value"
 import { JournalEntryReferenceAdapter } from "@open-base/core/ledger/journal/infrastructure/adapters/journal-entry-reference.adapter"
 import { JournalEntryEntity } from "@open-base/core/ledger/journal/domain/entities/journal-entry.entity"
+import { JournalInputTaxAdapter } from "@open-base/core/ledger/journal/infrastructure/adapters/journal-input-tax.adapter"
 import { sameJson } from "@open-base/core/lib/utils"
+import { JournalPeriodRepository } from "@open-base/core/ledger/journal/infrastructure/repositories/journal-period.repository"
 import { JournalEntryRepository } from "@open-base/core/ledger/journal/infrastructure/repositories/journal-entry.repository"
+
+type InputTax = Omit<Parameters<JournalInputTaxAdapter["execute"]>[0], "entry"> | null
 
 /**
  * 請求、月別売上、経費、固定資産から仕訳の下書きを受ける公開操作。下書きは計上しない。計上は、仕訳の権限を
@@ -64,15 +68,28 @@ export class JournalDrafts {
 
   /**
    * 呼び出し側のバッチに並べる文を返す。元の記録の版の追記と同じバッチで実行すれば、どちらか
-   * 一方だけが残ることはない。同じ冪等キーの再送は保存済みの版と空の文を返す。
+   * 一方だけが残ることはない。同じ冪等キーの再送は保存済みの版と空の文を返す。`inputTax` を渡すと、
+   * 税込の仕入の下書きから控除できる消費税を仮払消費税の科目へ分ける。
    */
-  async prepare(input: unknown, key: string) {
+  async prepare(input: unknown, key: string, inputTax: InputTax = null) {
     const command = EntryChangeValue.draftFrom(input)
 
-    return command instanceof ApplicationError ? command : this.statements(command, key)
+    if (command instanceof ApplicationError || inputTax === null) {
+      return command instanceof ApplicationError ? command : this.statements(command, key)
+    }
+
+    const separated = await new JournalInputTaxAdapter(this.c).execute({
+      entry: command,
+      ...inputTax,
+    })
+
+    return separated instanceof ApplicationError ? separated : this.statements(separated, key)
   }
 
-  /** 計上済みの元の仕訳があるときだけ、同じ明細を反転する下書きを作る。未計上の下書きは変更しない。 */
+  /**
+   * 元の記録の取消に合わせる。計上済みの仕訳があれば、同じ明細を反転する下書きを作る。まだ計上していない下書きは、もう
+   * 計上できないので取り消す。
+   */
   async prepareReversal(
     input: Readonly<{
       id: string
@@ -84,11 +101,56 @@ export class JournalDrafts {
   ) {
     const original = await this.entries.findPostedSource(input.reverses)
 
-    return original
-      ? this.statements(original.version.reversalDraft(input.id, input.source), key)
-      : input.guardUnposted
-        ? { statements: [this.entries.guardUnposted(input.reverses)] }
-        : null
+    if (original) {
+      const date = await this.reversalDate(original.version.entry_date)
+
+      return this.statements(original.version.reversalDraft(input.id, input.source, date), key)
+    }
+
+    const draft = await this.entries.findDraftSource(input.reverses)
+    const discarded = draft ? this.discard(draft, key) : null
+
+    if (discarded instanceof ApplicationError) {
+      return discarded
+    }
+
+    return {
+      statements: [
+        ...(input.guardUnposted ? [this.entries.guardUnposted(input.reverses)] : []),
+        ...(discarded?.statements ?? []),
+      ],
+    }
+  }
+
+  /** 逆仕訳の日付。元の日付の期間を締めていれば、開いている会社の今日にする。 */
+  private async reversalDate(original: string) {
+    const periods = new JournalPeriodRepository(this.c)
+    const today = this.c.var.revisions.access.today
+
+    const isClosed = async (date: string) =>
+      (await periods.findOverlapping(date, date)).some((period) => period.isClosed)
+
+    return today !== undefined &&
+      today > original &&
+      (await isClosed(original)) &&
+      !(await isClosed(today))
+      ? today
+      : original
+  }
+
+  private discard(draft: JournalEntryEntity, key: string) {
+    const discarded = draft.change(draft.version.discardedDraft(draft.revision), {
+      accountId: this.c.var.revisions.access.accountId,
+      tax: null,
+      original: null,
+      accounts: [],
+      closed: false,
+      approval: null,
+    })
+
+    return discarded instanceof ApplicationError
+      ? discarded
+      : { statements: this.entries.statements(discarded, key, []) }
   }
 
   /** 元の月を開き直す。計上前なら下書きを破棄し、計上後なら承認用の逆仕訳を作る。 */
@@ -114,21 +176,7 @@ export class JournalDrafts {
       return null
     }
 
-    const discarded = loaded.latest.change(
-      loaded.latest.version.discardedDraft(loaded.latest.revision),
-      {
-        accountId: this.c.var.revisions.access.accountId,
-        tax: null,
-        original: null,
-        accounts: [],
-        closed: false,
-        approval: null,
-      },
-    )
-
-    return discarded instanceof ApplicationError
-      ? discarded
-      : { statements: this.entries.statements(discarded, key, []) }
+    return this.discard(loaded.latest, key)
   }
 
   /** 既に計上した仕訳の取消がまだ計上されていないか。 */

@@ -49,7 +49,7 @@ const facts = {
   isRecipientKnown: true,
   areProjectsKnown: true,
   areOrganizationsActive: true,
-  areItemsUsable: true,
+  itemFault: null,
   areTaxCategoriesKnown: true,
   journal: null,
 }

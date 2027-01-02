@@ -5,6 +5,8 @@ import { ReadProjectEfforts } from "@open-base/core/delivery/project/interface/q
 import { ReadVisibleProjects } from "@open-base/core/delivery/project/interface/queries/read-visible-projects"
 import { ReadProjectExpenseTotals } from "@open-base/core/expense/expense/interface/queries/read-project-expense-totals"
 import { ReadProjectPostedTotals } from "@open-base/core/ledger/journal/interface/queries/read-project-posted-totals"
+import { ReadProjectBilledInvoices } from "@open-base/core/billing/billing/interface/queries/read-project-billed-invoices"
+import { ReadBasisInvoices } from "@open-base/core/billing/invoice/interface/queries/read-basis-invoices"
 import { ReadBasisRevenues } from "@open-base/core/billing/revenue/interface/queries/read-basis-revenues"
 import { ProjectProfitService } from "@open-base/core/profitability/profitability/domain/services/project-profit.service"
 import { LaborRateRepository } from "@open-base/core/profitability/profitability/infrastructure/repositories/labor-rate.repository"
@@ -17,7 +19,7 @@ type Props = Readonly<{
 }>
 
 /**
- * 本人が見られる案件の採算を、識別子の順に返す。受注、購買、経費、工数、売上の計上の合計だけを読み、どの記録かは返さない。
+ * 本人が見られる案件の採算を、識別子の順に返す。受注、購買、経費、工数、売上の計上、交付した請求書の合計だけを読み、どの記録かは返さない。
  * 計上した仕訳の収益と費用は、同じ取引を二度数えないように別に返す。読んだ案件と単価の識別子と版を監査に残す。
  */
 export class ReadProjectProfits {
@@ -38,6 +40,7 @@ export class ReadProjectProfits {
       new ReadProjectEfforts(this.c).execute({ projectIds }),
       new ReadProjectPostedTotals(this.c).execute({ projectIds }),
       new LaborRateRepository(this.c).findActive(projectIds),
+      new ReadProjectBilledInvoices(this.c).execute({ projectIds }),
     ])
 
     const orderLines = facts[0]
@@ -47,6 +50,7 @@ export class ReadProjectProfits {
     const efforts = facts[4]
     const posted = facts[5]
     const rates = facts[6]
+    const invoices = await new ReadBasisInvoices(this.c).execute({ planned: facts[7], orderIds })
 
     await this.c.var.revisions.access.disclose(
       "project_profit",
@@ -76,6 +80,11 @@ export class ReadProjectProfits {
                 line.status === "confirmed",
             ) ?? null,
           revenues: revenues.filter((item) =>
+            item.basis_type === "project"
+              ? item.basis_id === project.id
+              : item.basis_id === project.order_id && item.line_number === project.line_number,
+          ),
+          invoices: invoices.filter((item) =>
             item.basis_type === "project"
               ? item.basis_id === project.id
               : item.basis_id === project.order_id && item.line_number === project.line_number,

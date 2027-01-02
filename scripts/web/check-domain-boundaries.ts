@@ -121,6 +121,8 @@ const dependencies: Record<string, readonly string[]> = {
     "inventory/inventory",
     "delivery/project",
     "expense/expense",
+    "billing/billing",
+    "billing/invoice",
     "billing/revenue",
   ],
   "payroll/payroll": [],

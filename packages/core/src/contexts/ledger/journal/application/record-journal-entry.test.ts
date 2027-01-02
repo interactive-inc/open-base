@@ -212,6 +212,25 @@ test("計上は下書きを記録した人と時刻で承認を確かめる", as
   })
 })
 
+test("下書きを記録した人以外が申請した承認は、自分の版にするように別の理由で断る", async () => {
+  const draft = savedDraft()
+  const { store, saved } = fake({ latest: draft })
+  const { prepare } = preparation()
+  const submission = submissionFor(draft.approvalPayload!)
+  expect(
+    await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
+      ...postingOf(draft),
+      ...inputs,
+      submission: {
+        ...submission,
+        proposal: { ...submission.proposal, createdByAccountId: crypto.randomUUID() },
+      },
+      key: crypto.randomUUID(),
+    }),
+  ).toMatchObject({ constructor: ConflictError, code: "journal_applicant_not_preparer" })
+  expect(saved).toEqual([])
+})
+
 test("締めた期間の日付の仕訳は計上しない", async () => {
   const draft = savedDraft()
   const { store, saved } = fake({ latest: draft })

@@ -130,12 +130,10 @@ export const POST = factory.createHandlers(
         })
       }
     }
-    const context = withRevisionAccess(
-      c,
-      command.billing_plan
-        ? { ...actor, today: c.var.businessDateOf(actor.now.toISOString()) }
-        : actor,
-    )
+    const context = withRevisionAccess(c, {
+      ...actor,
+      today: c.var.businessDateOf(actor.now.toISOString()),
+    })
     const customer = command.counterparty
     const order =
       basis?.type === "order"
