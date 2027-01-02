@@ -114,7 +114,9 @@ export class ClientProjectRepository {
   constructor(private readonly c: Context) {}
 
   private get hidden() {
-    return new HiddenProjectIdsSql().execute({ employeeId: this.c.var.revisions.employeeId })
+    return new HiddenProjectIdsSql().execute({
+      employeeId: this.c.var.revisions.access.employeeId ?? null,
+    })
   }
 
   /**

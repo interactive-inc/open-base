@@ -24,6 +24,8 @@ type Props = Readonly<{
   noticeDigest: string | null
   /** 変更前の発注額。減額と同額の変更は契約の残額を使わない。 */
   previousTotal?: number
+  /** 導入の前に済んだ発注の記録か。承認はこの仕組みの外で済んでいるので、契約の残額を確かめない。 */
+  isPriorOrder?: boolean
 }>
 
 /** 版を足す人と、その版で確かめた承認と発注の内容のハッシュ。 */
@@ -55,6 +57,7 @@ export class PurchaseEntity {
     this.noticeDigest = props.noticeDigest
 
     this.needsContractLimit =
+      props.isPriorOrder !== true &&
       props.approval?.application_number === null &&
       (props.version.change.type === "ordered" ||
         (props.version.change.type === "amended" &&

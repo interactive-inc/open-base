@@ -63,6 +63,6 @@ export class ReportFeedback {
       return new NotFoundError("feedback_label_not_found")
     }
 
-    return this.deps.feedbackRepository.save(feedback, props.key)
+    return this.deps.feedbackRepository.save(feedback, props.key, [])
   }
 }

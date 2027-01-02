@@ -355,3 +355,18 @@ test("後ろのページを読んでも、飛ばした案件の工数は読ま�
   }
   expect((await read(9)) - (await read(0))).toBeLessThan(50)
 })
+
+test("従業員の付いていない利用者の処理は、公開の案件を読み、担当を限った案件を無いものとして扱う", async () => {
+  const { db, context, insert } = await setup()
+  const open = projectOf()
+  const limited = { ...projectOf(), member_employee_ids: [colleague] }
+  await db.batch([...insert(open), ...insert(limited)])
+  const system = withRevisionAccess(context, {
+    ...context.var.revisions.access,
+    employeeId: undefined,
+  })
+  const repository = new ClientProjectRepository(system)
+
+  expect(await repository.latest(open.id)).toMatchObject({ id: open.id })
+  expect(await repository.latest(limited.id)).toBeNull()
+})

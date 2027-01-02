@@ -8,6 +8,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { feedbackChangeInputSchema } from "@/api/http/support/feedback-change-input"
 import { ChangeFeedback } from "@open-base/core/feedback/feedback/application/change-feedback"
+import { FeedbackNotificationAdapter } from "@open-base/core/feedback/feedback/infrastructure/adapters/feedback-notification.adapter"
 import { FeedbackRepository } from "@open-base/core/feedback/feedback/infrastructure/repositories/feedback.repository"
 import { FeedbackLabelRepository } from "@open-base/core/feedback/feedback/infrastructure/repositories/feedback-label.repository"
 
@@ -39,6 +40,7 @@ export const POST = factory.createHandlers(
       ...c.req.valid("json"),
       id: c.req.valid("param").feedback,
       key: key.data,
+      prepareNotice: (notice) => new FeedbackNotificationAdapter(context).prepare(notice),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
