@@ -40,7 +40,7 @@ const records = {
   ],
 } as const
 
-async function setup(permissions: string[], features = "all") {
+async function setup(permissions: string[], features = "all,screening") {
   const storage = createAttachmentStorage()
   const api = await employedApiFixture("/", features, permissions, 1, storage.env)
   const { db, person, fixture } = api
