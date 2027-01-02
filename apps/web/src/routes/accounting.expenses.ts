@@ -7,6 +7,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { readCostAllocations } from "@/api/http/accounting/read-cost-allocations"
 import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { parseExpenseTaxPeriodStart } from "@/api/http/accounting/parse-expense-tax-period-start"
 import { readExpenseJournal } from "@/api/http/accounting/read-expense-journal"
@@ -94,6 +95,10 @@ export const POST = factory.createHandlers(
       expenseRepository,
       expenseTaxAdapter: new ExpenseTaxAdapter(context),
     })
+    const allocations = await readCostAllocations(c, context, actor, {
+      lines: drafting ? command.lines : [],
+      on: command.spent_on,
+    })
     const result = await recordExpense.execute({
       ...command,
       key: key.data,
@@ -121,6 +126,8 @@ export const POST = factory.createHandlers(
           revision: supplier.revision,
           name: supplier.name,
         })),
+      areProjectsKnown: allocations.areProjectsKnown,
+      areOrganizationsActive: allocations.areOrganizationsActive,
       journal,
     })
     if (result instanceof ApplicationError) {

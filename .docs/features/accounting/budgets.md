@@ -37,7 +37,7 @@ reviewed: 2026-12-20
 - 一度も確定していない予算は全ての版ごと消せる。読んだ最新の版を `expected_revision` に渡し、消したことは同じバッチで監査イベント（`budget.record.deleted`）に残す。確定の版が一つでもある予算は、補正の下書きが最新の版でも消さず、`budget_confirmed_retained` で断る。
 - 締めた月の実績を仕訳から集計し、予算との差を示す。確定した予算の科目と年度の月について、計上した仕訳の明細を科目と月ごとに合計し、科目が残高を持つ側のその月の増減を実績にする。差は実績から予算を引いた額。
 
-組織の単位で比べるときは、対象の勘定科目と月の仕訳から `organization_id` が予算の組織と一致するものだけを集計する。下位組織は `descendants_on` を省略すると含めず、所属の未指定分は常に除く。期間内に一致する明細が一つも無いときは `budget_actuals_unattributed` で断る。全社では未指定も含める。どちらも `fiscal_transfer` を付けた決算振替とその逆仕訳を除く。
+組織の単位で比べるときは、対象の勘定科目と月の仕訳から 行の部門（無ければ仕訳の部門）が予算の組織と一致する行だけを集計する。下位組織は `descendants_on` を省略すると含めず、所属の未指定分は常に除く。期間内に一致する明細が一つも無いときは `budget_actuals_unattributed` で断る。全社では未指定も含める。どちらも `fiscal_transfer` を付けた決算振替とその逆仕訳を除く。
 
 APIは `/api/accounting/budgets`（予算の一覧と版の保存）、`DELETE /api/accounting/budgets/:budget`（下書きの削除）と `/api/accounting/budgets/:budget/variance`（予実）、MCPは `list_budgets`、`save_budget`、`delete_budget`、`get_budget_variance` を使う。予実は既定で最後に確定した版を使い、`revision` で前に確定した版も指定できる。一覧は年度に含む月、状態、組織の単位、題名で絞れる。
 
@@ -78,4 +78,4 @@ APIは `/api/accounting/budgets`（予算の一覧と版の保存）、`DELETE /
 - 複数部門への自動配賦、外貨や負額、補助科目や取引先ごとの計画、業績指標への自動転記とその更新時期の決定。
 - 金額に応じた承認者の選択や、予実の写しを別の台帳として管理すること。確定した額の変更は履歴を残した補正と再承認で行う。補正の下書きの間は前の確定版を使う。
 - 予算と予実の[[decisions/044-product-independent-interfaces|製品ごとの書き出し]]。導入先が参照権限で API の JSON を取得して変換する。
-- 資金繰りの予測と資金の移動。
+- 資金繰りの予測と資金の移動。[[decisions/048-leave-own-accounts-and-cash-to-the-adopter|持たないと決めた理由]]がある。

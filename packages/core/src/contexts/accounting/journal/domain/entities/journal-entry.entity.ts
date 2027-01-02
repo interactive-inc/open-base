@@ -106,6 +106,10 @@ export class JournalEntryEntity {
 
     const corrects = this.version.corrects
 
+    const projects = new Set(
+      this.version.lines.flatMap((line) => (line.project_id ? [line.project_id] : [])),
+    )
+
     return {
       journal_action: "post",
       journal_record_id: this.id,
@@ -117,6 +121,10 @@ export class JournalEntryEntity {
         description: this.version.description,
         total_minor: this.version.totalMinor,
         line_count: this.version.lines.length,
+        ...(projects.size ? { project_ids: [...projects] } : {}),
+        ...(this.version.lines.some((line) => line.organization_id)
+          ? { organization_ids: this.version.organizationIds }
+          : {}),
         counterparty: this.version.counterparty?.name ?? null,
         corrects: corrects ? `${corrects.kind}:${corrects.entry_id}` : null,
       }),

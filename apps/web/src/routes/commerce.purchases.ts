@@ -1,5 +1,7 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
+import { readCostAllocations } from "@/api/http/accounting/read-cost-allocations"
+import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/tax-calculator"
 import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
@@ -11,11 +13,13 @@ import { isFeatureReadable } from "@/api/http/features/is-feature-readable"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
 import { IsWithinSupplierContract } from "@open-base/core/commerce/contract/interface/queries/is-within-supplier-contract"
+import { AreInventoryItemsUsable } from "@open-base/core/commerce/inventory/interface/queries/are-inventory-items-usable"
 import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { parsePurchaseApprovalWaiver } from "@/api/http/commerce/parse-purchase-approval-waiver"
+import { readPurchaseJournal } from "@/api/http/commerce/read-purchase-journal"
 import { purchaseInputSchema } from "@/api/http/commerce/purchase-input"
 import { RecordPurchase } from "@open-base/core/commerce/purchase/application/record-purchase"
 import { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
@@ -52,7 +56,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と購買台帳の変更権限を検査し、発注はSystemの承認か、承認を省くという導入先の決まりに合う契約、依頼と発注は取引先と契約の参照権限と今の状態を確かめ、宛先のある依頼、発注、訂正は社外の人物の参照権限も求める
+// @authorization permission - 在籍と購買台帳の変更権限を検査し、発注はSystemの承認か、承認を省くという導入先の決まりに合う契約、依頼と発注は取引先と契約の参照権限と今の状態を確かめ、宛先のある依頼、発注、訂正は社外の人物の参照権限も求める。明細が新しく指す案件と在庫の品目は、本人が読めるものに限る
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", purchaseInputSchema),
@@ -89,6 +93,22 @@ export const POST = factory.createHandlers(
     const recordPurchase = new RecordPurchase(context, {
       purchaseRepository: repository,
     })
+    const allocates = ["requested", "revised", "amended", "corrected"].includes(command.change.type)
+    const allocations = await readCostAllocations(c, context, actor, {
+      lines: allocates ? command.lines : [],
+      on: today,
+    })
+    const items = allocates
+      ? command.lines.flatMap((line) =>
+          line.item_id === undefined ? [] : [{ id: line.item_id, unit: line.unit }],
+        )
+      : []
+    const categorized = allocates ? command.lines.flatMap((line) => line.tax_category ?? []) : []
+    const posts = command.change.type === "inspected" || command.change.type === "paid"
+    const journal = posts ? readPurchaseJournal(c) : null
+    if (journal && command.lines.some((line) => line.tax_category !== undefined)) {
+      requireReadableFeature(c, actor, { key: "tax", message: "tax_reference_forbidden" })
+    }
     const result = await recordPurchase.execute({
       ...command,
       key: key.data,
@@ -133,6 +153,29 @@ export const POST = factory.createHandlers(
       isRecipientKnown:
         command.recipient_person_id !== undefined &&
         (await new IsKnownPerson(context).execute({ id: command.recipient_person_id })),
+      areProjectsKnown: allocations.areProjectsKnown,
+      areOrganizationsActive: allocations.areOrganizationsActive,
+      areItemsUsable:
+        items.length === 0 ||
+        (isFeatureReadable(c, actor, "inventory") &&
+          (await new AreInventoryItemsUsable(context).execute({ items, on: today }))),
+      areTaxCategoriesKnown:
+        categorized.length === 0 ||
+        !(
+          new TaxCalculator().invoice({
+            currency: "JPY",
+            price_basis: "inclusive",
+            rounding: "floor",
+            lines: categorized.map((category) => ({
+              amount_minor: 1,
+              category,
+              taxed_on: today,
+              date_basis: "delivery",
+              transitional: null,
+            })),
+          }) instanceof ApplicationError
+        ),
+      journal,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

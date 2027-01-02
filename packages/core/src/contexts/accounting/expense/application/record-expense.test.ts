@@ -35,6 +35,8 @@ const inputs = {
   taxPeriodStart: "04-01",
   isSupplierActive: true,
   isSupplierCurrent: true,
+  areProjectsKnown: true,
+  areOrganizationsActive: true,
   journal: { entryId: crypto.randomUUID(), accounts },
 }
 

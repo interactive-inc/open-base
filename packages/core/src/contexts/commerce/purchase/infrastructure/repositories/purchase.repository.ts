@@ -1,4 +1,4 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import { ReadSupplierContractLimit } from "@open-base/core/commerce/contract/interface/queries/read-supplier-contract-limit"
@@ -6,6 +6,8 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, sql } from "drizzle-orm"
 import { purchaseCatalogRevisions } from "@open-base/core/database/schema/commerce/purchase"
+import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
+import type { PurchaseJournalService } from "@open-base/core/commerce/purchase/domain/services/purchase-journal.service"
 import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 import { PurchaseChangeValue } from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
 import { PurchaseRuleValue } from "@open-base/core/commerce/purchase/domain/values/purchase-rule.value"
@@ -57,6 +59,10 @@ const rowSchema = z.strictObject({
       unit: z.string().nullable(),
       unit_minor: z.number(),
       amount_minor: z.number(),
+      project_id: z.string().optional(),
+      organization_id: z.string().optional(),
+      item_id: z.string().optional(),
+      tax_category: z.string().optional(),
     }),
   ),
   total_minor: z.number(),
@@ -171,6 +177,9 @@ const rowSchema = z.strictObject({
 
 const storage = { table: purchaseCatalogRevisions, target: "purchase" }
 
+/** 仕訳の下書きの保存をデータベースのtriggerが拒否した理由。 */
+const JOURNAL_FAILURES = ["journal_source_taken", "journal_account_invalid"] as const
+
 export class PurchaseRepository {
   constructor(private readonly c: Context) {}
 
@@ -238,7 +247,12 @@ export class PurchaseRepository {
     }
   }
 
-  async save(purchase: PurchaseEntity, key: string) {
+  /** 版を一つ足す。`journal` は同じバッチで作る仕訳の下書きで、作らない版では null。 */
+  async save(
+    purchase: PurchaseEntity,
+    key: string,
+    journal: ReturnType<PurchaseJournalService["draft"]>,
+  ) {
     const references: D1PreparedStatement[] = []
 
     if (purchase.needsContractLimit) {
@@ -281,11 +295,31 @@ export class PurchaseRepository {
       references.push(limit.guard, batchGuard(this.c.env.DB, within))
     }
 
-    return this.c.var.revisions.save(storage, {
+    const draft = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
+
+    if (draft instanceof ApplicationError) {
+      const replayed = await this.load(purchase.id, key)
+
+      return replayed.replay?.version.equals(purchase.version)
+        ? { id: purchase.id, revision: purchase.revision }
+        : draft
+    }
+
+    const saved = await this.c.var.revisions.save(storage, {
       command: this.toRow(purchase),
       key,
       references,
+      after: draft?.statements ?? [],
     })
+
+    if (saved instanceof ConflictError && saved.cause instanceof Error) {
+      const message = saved.cause.message
+      const failure = JOURNAL_FAILURES.find((code) => message.includes(code))
+
+      return failure ? new ConflictError(failure, undefined, { cause: saved }) : saved
+    }
+
+    return saved
   }
 
   private toRow(purchase: PurchaseEntity): z.infer<typeof rowSchema> {

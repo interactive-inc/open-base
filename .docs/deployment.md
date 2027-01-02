@@ -42,10 +42,13 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,ord
 - 請求と入金には `invoice,counterparty,tax`、経費精算には `expense,tax` を指定します。
 - 請求の予定の `billing` と売上の計上の `revenue` には、どちらも `counterparty` が必要です。請求書から予定を更新する場合は `invoice` と `billing` を併用し、予定の参照・変更権限も付けます。
 - 支払依頼の `payment-request` は単独で有効にできます。取引先、口座、購買を指す依頼には、それぞれ `counterparty`、`bank-account`、`purchase` も必要です。
+- 案件と商品の採算の `profitability` には `project` が必要です。受注、購買、経費、在庫、売上の計上、仕訳のうち使っている業務の記録だけを足すので、残りの機能は後から有効にできます。商品の粗利を読むには `offering` も必要です。
+- 給与の結果の `payroll` は単独で有効にできます。給与を計算する仕組みは別に用意します。
 - 予算管理の `budget` と固定資産の `fixed-asset` には、どちらも `journal` が必要です。
 
 ## 承認と運用の設定
 
+- DB の大きさが `DATABASE_SIZE_WARNING_BYTES`（既定は80億バイト）に達すると、毎時の定期起動が[[features/system/observability|運用監視]]に警告を残します。D1 の無料プランでは上限の500MBに合わせて小さくします。
 - 閲覧の統制を記録する下限は `OPERATION_READ_AUDIT_FROM` で指定できます。未指定では業務ごとの監査に従います。当時の技術権限の点検が必要な場合だけ `RECORD_OPERATION_AUTHORITY=true` を指定します。
 - 自律実行の書き込みを限定するには[[features/system/ai-authority|機械資格ごとの設定]]に従い `AUTONOMOUS_WRITE_SCOPES` を指定します。本人の代理には `DELEGATED_WRITE_SCOPES` を使います。未設定と空配列で動作が異なります。
 - [[features/system/risk-levels|重大な変更の独立保管]]には添付用と分けた R2 の `OPERATION_INTENT_ARCHIVE` を使います。必須の場合は `REQUIRE_OPERATION_INTENT=true` も指定します。
@@ -60,6 +63,7 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,ord
 ### 取引と会計
 
 - 与信限度額の承認には `CREDIT_LIMIT_APPROVAL_PROCEDURE`、購買と外注の発注には `PURCHASE_REQUEST_PROCEDURE` を使います。仕入先との契約の総額または周期の額まで累計で承認を省く会社だけ、`PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT=true` を設定します。
+- 購買の検収と支払から仕訳案を作る会社は `PURCHASE_JOURNAL_ACCOUNTS` に科目を `expense=600,inventory=150,payable=200,cash=100` の形で指定します。指定しなければ仕訳案は作りません。
 - 仕訳の計上と締めには `JOURNAL_APPROVAL_PROCEDURE`、予算の確定には `BUDGET_APPROVAL_PROCEDURE` を使います。
 - 固定資産の登録・訂正・除却・売却には `FIXED_ASSET_APPROVAL_PROCEDURE` を使います。承認が必要な取得価額の基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN`、償却・除却の仕訳案に使う科目は `FIXED_ASSET_JOURNAL_ACCOUNTS` で指定します。
 - 請求書の交付と取消には `INVOICE_APPROVAL_PROCEDURE`、仕訳案の科目には `INVOICE_JOURNAL_ACCOUNTS` を使います。

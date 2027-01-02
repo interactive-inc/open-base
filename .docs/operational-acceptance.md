@@ -86,6 +86,12 @@
 
 [accounting.revenue-schedules](../apps/web/src/routes/accounting.revenue-schedules.d1.test.ts) · [accounting.journals](../apps/web/src/routes/accounting.journals.d1.test.ts) · [long-quotation](../apps/web/tests/accounting/long-quotation.d1.test.ts)
 
+### 採算と人件費の確認
+
+発注、検収、支払、経費、工数が案件の利益に一度ずつ入る。単価の無い工数や外貨があれば利益を出さず、理由を示す。限定した案件の採算と、ほかの人の給与の結果は読めない。
+
+[cost-allocations](../apps/web/tests/accounting/cost-allocations.d1.test.ts) · [profitability](../apps/web/tests/accounting/profitability.d1.test.ts) · [accounting.payroll](../apps/web/src/routes/accounting.payroll.d1.test.ts)
+
 ### 利用者の支援
 
 問い合わせと社内の改善報告を分ける。担当者、相手、返信、開示可能な記録の範囲を確認する。

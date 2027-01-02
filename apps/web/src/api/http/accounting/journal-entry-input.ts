@@ -26,6 +26,10 @@ const line = z
       })
       .nullable(),
     memo: text.nullable(),
+    /** この行の費用や収益が属する案件。 */
+    project_id: z.uuid().lowercase().optional(),
+    /** 行ごとの部門。使うときは部門ごとに貸借を一致させる。 */
+    organization_id: z.uuid().lowercase().optional(),
   })
   .refine((value) => value.role === "amount" || value.tax === null, "tax line cannot be taxed")
 

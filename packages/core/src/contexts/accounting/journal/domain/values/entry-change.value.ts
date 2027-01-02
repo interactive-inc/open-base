@@ -25,6 +25,10 @@ type Props = Readonly<{
       transitional: Record<string, string> | null
     } | null
     memo: string | null
+    /** この行の費用や収益が属する案件。 */
+    project_id?: string | undefined
+    /** 仕訳の部門と違う部門に付ける行の部門。 */
+    organization_id?: string | undefined
   }[]
   tax: {
     price_basis: "inclusive" | "exclusive"
@@ -87,6 +91,8 @@ export class EntryChangeValue {
       role: z.enum(["amount", "tax"]),
       tax: EntryChangeValue.lineTax.nullable(),
       memo: EntryChangeValue.text.nullable(),
+      project_id: z.uuid().lowercase().optional(),
+      organization_id: z.uuid().lowercase().optional(),
     })
     .refine((line) => line.role === "amount" || line.tax === null, "tax line cannot be taxed")
 
@@ -260,6 +266,42 @@ export class EntryChangeValue {
     )
   }
 
+  /**
+   * 行に部門を付けた仕訳は、部門ごとにも貸借が一致する。部門の試算表で貸借が食い違わない。行に部門が無ければ仕訳の
+   * 部門を使う。
+   */
+  private static isBalancedByOrganization(entry: Pick<Props, "lines" | "organization_id">) {
+    const net = new Map<string | undefined, bigint>()
+
+    for (const line of entry.lines) {
+      const organization = line.organization_id ?? entry.organization_id
+      const amount = BigInt(line.amount_minor)
+
+      net.set(
+        organization,
+        (net.get(organization) ?? 0n) + (line.side === "debit" ? amount : -amount),
+      )
+    }
+
+    return [...net.values()].every((amount) => amount === 0n)
+  }
+
+  /** 仕訳と行が指す部門。重なりを除く。 */
+  get organizationIds() {
+    return [
+      ...new Set(
+        [this.organization_id, ...this.lines.map((line) => line.organization_id)].filter(
+          (id) => id !== undefined,
+        ),
+      ),
+    ]
+  }
+
+  /** 行が案件を指しているか。 */
+  get hasProjects() {
+    return this.lines.some((line) => line.project_id !== undefined)
+  }
+
   /** 一つの版の中で成り立つ、貸借の一致の他の規則。税の設定と明細が食い違わない。 */
   static isConsistent(this: void, entry: Props) {
     const ids = entry.evidence.map((item) => item.attachment_id)
@@ -272,7 +314,9 @@ export class EntryChangeValue {
           !entry.counterparty &&
           !entry.source &&
           entry.corrects?.kind !== "replacement" &&
+          entry.lines.every((line) => !line.project_id && !line.organization_id) &&
           entry.fiscal_transfer.to === entry.entry_date)) &&
+      EntryChangeValue.isBalancedByOrganization(entry) &&
       (entry.tax !== null || !taxed) &&
       (entry.tax?.price_basis !== "inclusive" ||
         entry.lines.every((line) => line.role !== "tax")) &&

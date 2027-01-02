@@ -39,6 +39,13 @@ export const routeOperations = {
   "POST /accounting/payment-requests": "permission",
   "GET /accounting/payment-requests/:paymentRequest/revisions/:revision/evidence/:attachmentId":
     "permission",
+  "GET /accounting/payroll/results": "permission",
+  "POST /accounting/payroll/results": "permission",
+  "GET /accounting/payroll/results/totals": "permission",
+  "GET /accounting/profitability/labor-rates": "permission",
+  "POST /accounting/profitability/labor-rates": "permission",
+  "GET /accounting/profitability/offerings": "permission",
+  "GET /accounting/profitability/projects": "permission",
   "GET /accounting/revenue-schedules": "permission",
   "POST /accounting/revenue-schedules": "permission",
   "GET /accounting/revenue-schedules/totals": "permission",

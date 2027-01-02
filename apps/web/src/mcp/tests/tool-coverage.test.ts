@@ -11,6 +11,8 @@ import { journalCases } from "@/mcp/tests/cases/journal"
 import { invoiceCases } from "@/mcp/tests/cases/invoice"
 import { billingPlanCases } from "@/mcp/tests/cases/billing-plan"
 import { revenueScheduleCases } from "@/mcp/tests/cases/revenue-schedule"
+import { profitabilityCases } from "@/mcp/tests/cases/profitability"
+import { payrollCases } from "@/mcp/tests/cases/payroll"
 import { paymentRequestCases } from "@/mcp/tests/cases/payment-request"
 import { expenseCases } from "@/mcp/tests/cases/expense"
 import { announcementCases } from "@/mcp/tests/cases/announcement"
@@ -123,6 +125,8 @@ const cases = [
   invoiceCases,
   billingPlanCases,
   revenueScheduleCases,
+  profitabilityCases,
+  payrollCases,
   paymentRequestCases,
   expenseCases,
   announcementCases,

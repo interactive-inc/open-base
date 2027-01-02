@@ -54,6 +54,8 @@ import { INCIDENT_PERMISSION_KEYS } from "@open-base/core/compliance/incident/pe
 import { WHISTLEBLOWING_PERMISSION_KEYS } from "@open-base/core/compliance/whistleblowing/permissions"
 import { INVOICE_PERMISSION_KEYS } from "@open-base/core/accounting/invoice/permissions"
 import { BILLING_PERMISSION_KEYS } from "@open-base/core/accounting/billing/permissions"
+import { PROFITABILITY_PERMISSION_KEYS } from "@open-base/core/accounting/profitability/permissions"
+import { PAYROLL_PERMISSION_KEYS } from "@open-base/core/accounting/payroll/permissions"
 import { REVENUE_PERMISSION_KEYS } from "@open-base/core/accounting/revenue/permissions"
 import { PAYMENT_REQUEST_PERMISSION_KEYS } from "@open-base/core/accounting/payment-request/permissions"
 import { EXPENSE_PERMISSION_KEYS } from "@open-base/core/accounting/expense/permissions"
@@ -126,6 +128,8 @@ const PERMISSION_KEYS = [
   ...INVOICE_PERMISSION_KEYS,
   ...BILLING_PERMISSION_KEYS,
   ...REVENUE_PERMISSION_KEYS,
+  ...PROFITABILITY_PERMISSION_KEYS,
+  ...PAYROLL_PERMISSION_KEYS,
   ...PAYMENT_REQUEST_PERMISSION_KEYS,
   ...EXPENSE_PERMISSION_KEYS,
   ...QUOTATION_PERMISSION_KEYS,

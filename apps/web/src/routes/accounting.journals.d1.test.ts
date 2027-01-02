@@ -1,3 +1,4 @@
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -1263,4 +1264,76 @@ test("期中に使えた費用科目が期末に失効しているときは、�
   expect(await read("trial-balances", year + "&transfer_to=300")).toMatchObject({
     statements: { transfer: null },
   })
+})
+
+test("行の案件と部門を確かめ、部門ごとにも貸借を一致させ、部門の試算表は行の部門で数える", async () => {
+  const { send, post, register, read, call, db, fixture } = await setup(
+    "counterparty,organization,tax,journal,project",
+    [...everything, "project:read"],
+  )
+  await register()
+  const { organizationUnitId: unit } = await publishCompanyRoot(db, {
+    actorAccountId: fixture.creator.accountId,
+    recordedAt: fixture.at.getTime(),
+  })
+  const refused = async (lines: Json[], code: string) => {
+    const response = await send("entries", entry(lines))
+    expect(response.status).toBe(409)
+    expect(await response.text()).toContain(code)
+  }
+  await refused(
+    [line("debit", "500", 300, { project_id: crypto.randomUUID() }), line("credit", "100", 300)],
+    "journal_project_unavailable",
+  )
+  await refused(
+    [
+      line("debit", "500", 300, { organization_id: crypto.randomUUID() }),
+      line("credit", "100", 300),
+    ].map((row) => ({ ...row, organization_id: "0b9e3c51-2f4a-4c8e-9d1b-6a7f8e9d0c12" })),
+    "journal_organization",
+  )
+  const unbalanced = [
+    line("debit", "500", 300, { organization_id: unit }),
+    line("credit", "100", 300),
+  ]
+  expect((await send("entries", entry(unbalanced))).status).toBe(400)
+  const split = entry([
+    line("debit", "500", 300, { organization_id: unit }),
+    line("debit", "500", 700),
+    line("credit", "100", 300, { organization_id: unit }),
+    line("credit", "100", 700),
+  ])
+  expect((await send("entries", split)).status).toBe(200)
+  expect((await post(split)).status).toBe(200)
+  const period = `?from=2027-04-01&to=2027-04-30&organization_id=${unit}`
+  expect(await read("trial-balances", period)).toMatchObject({
+    accounts: expect.arrayContaining([
+      expect.objectContaining({ code: "500", debit_minor: 300 }),
+      expect.objectContaining({ code: "100", credit_minor: 300 }),
+    ]),
+  })
+  // 税額は仕訳と税率ごとに一度だけ端数処理するので、部門の混ざる仕訳があれば部門の税率別の集計を断る。
+  const tax = {
+    category: "standard",
+    taxed_on: "2027-04-10",
+    date_basis: "delivery",
+    transitional: null,
+  }
+  const taxed = entry(
+    [
+      line("debit", "500", 1100, { organization_id: unit, tax }),
+      line("debit", "500", 2200, { tax }),
+      line("credit", "100", 1100, { organization_id: unit }),
+      line("credit", "100", 2200),
+    ],
+    { tax: { price_basis: "inclusive", rounding: "floor" } },
+  )
+  expect((await send("entries", taxed)).status).toBe(200)
+  expect((await post(taxed)).status).toBe(200)
+  const shared = await call(`${root}/trial-balances${period}&tax_groups=1`)
+  expect(shared.status).toBe(409)
+  expect(await shared.text()).toContain("journal_tax_groups_shared")
+  expect(await read("trial-balances", "?from=2027-04-01&to=2027-04-30&tax_groups=1")).toMatchObject(
+    { tax_groups: [{ side: "debit", tax_minor: 300, total_minor: 3300 }] },
+  )
 })

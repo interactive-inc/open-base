@@ -39,7 +39,7 @@ type InventoryEntryFilter = Readonly<{
 }>
 
 /** 入口が読んだ会社の今日と、購買と受注の状態。 */
-const facts = { today, isPurchaseReceived: true, isOrderConfirmed: true }
+const facts = { today, isPurchaseReceived: true, receivedItems: [], isOrderConfirmed: true }
 
 function fake(
   ledger: ReturnType<typeof ledgerOf>,

@@ -15,6 +15,8 @@ features:
   - customers
   - bank-accounts
   - credit-limits
+  - project-profits
+  - payroll-results
   - screenings
   - contacts
   - leads

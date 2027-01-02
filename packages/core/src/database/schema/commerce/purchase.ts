@@ -28,3 +28,37 @@ export const purchaseCatalogRevisions = sqliteTable(
     ),
   ],
 )
+
+/**
+ * 購買の最新の版の明細。版を足すたびにtriggerが入れ替え、業務のコードは書かない。`receivedQuantity` は不合格を除いて
+ * 受け取った数量、`acceptedQuantity` は検査に合格した数量。
+ */
+export const purchaseLines = sqliteTable(
+  "purchase_lines",
+  {
+    purchaseId: text("purchase_id").notNull(),
+    lineNo: integer("line_no").notNull(),
+    revision: integer("revision").notNull(),
+    counterpartyId: text("counterparty_id").notNull(),
+    status: text("status").notNull(),
+    currency: text("currency").notNull(),
+    orderedOn: text("ordered_on"),
+    projectId: text("project_id"),
+    organizationId: text("organization_id"),
+    itemId: text("item_id"),
+    quantity: integer("quantity").notNull(),
+    unitMinor: integer("unit_minor").notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    receivedQuantity: integer("received_quantity").notNull(),
+    acceptedQuantity: integer("accepted_quantity").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.purchaseId, t.lineNo] }),
+    index("purchase_line_project")
+      .on(t.projectId)
+      .where(sql`${t.projectId} IS NOT NULL`),
+    index("purchase_line_item")
+      .on(t.itemId)
+      .where(sql`${t.itemId} IS NOT NULL`),
+  ],
+)

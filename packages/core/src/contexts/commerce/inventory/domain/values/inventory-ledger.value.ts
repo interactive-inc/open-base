@@ -15,6 +15,8 @@ type InventoryValuation = Readonly<{
   quantity: number
   amount_yen: number
   unit_cost: Readonly<{ amount_yen: number; quantity: number }> | null
+  /** 期間に出庫した数量と、同じ方法で求めた原価。調整で減らした分は数えない。 */
+  issued: Readonly<{ quantity: number; amount_yen: number }>
 }>
 
 /** 増減の台帳。読んだ範囲の増減から、ある日の在庫の数、負の在庫、品目の評価を求める。 */
@@ -165,9 +167,13 @@ export class InventoryLedgerValue {
   /**
    * 移動平均法。ある日の終わりまでの増減を有効日と記録した順に当てる。入庫のたびに、そのときの在庫と入庫の数量と金額
    * から単価を改定する。出庫と減らす調整は、その時の単価で金額を減らし、増やす調整はその時の単価で金額を足す。単価の
-   * 分からない入庫と、在庫が無いときの増やす調整は評価できない。在庫の合計が負になる時点があれば評価できない。
+   * 分からない入庫と、在庫が無いときの増やす調整は評価できない。在庫の合計が負になる時点があれば評価できない。出庫の原価は
+   * `from` から後の出庫だけを数え、渡さなければ最初から数える。
    */
-  valueByMovingAverage(asOf: string): InventoryValuation | ConflictError {
+  valueByMovingAverage(
+    asOf: string,
+    from: string | null = null,
+  ): InventoryValuation | ConflictError {
     const rule = InventoryValuationRuleValue.on(asOf)
 
     if (!rule?.methods.includes("moving_average")) {
@@ -176,6 +182,8 @@ export class InventoryLedgerValue {
 
     let quantity = 0
     let amount = 0n
+    let issuedQuantity = 0
+    let issuedAmount = 0n
 
     for (const entry of this.ordered) {
       if (entry.effective_on > asOf || entry.kind === "transfer") {
@@ -207,9 +215,15 @@ export class InventoryLedgerValue {
           return new ConflictError("inventory_valuation_negative")
         }
 
-        amount = out === quantity ? 0n : amount - InventoryLedgerValue.share(amount, out, quantity)
+        const cost = out === quantity ? amount : InventoryLedgerValue.share(amount, out, quantity)
 
+        amount -= cost
         quantity -= out
+
+        if (entry.kind === "issue" && (from === null || entry.effective_on >= from)) {
+          issuedQuantity += out
+          issuedAmount += cost
+        }
       }
     }
 
@@ -220,6 +234,7 @@ export class InventoryLedgerValue {
       quantity,
       amount_yen: Number(amount),
       unit_cost: quantity === 0 ? null : { amount_yen: Number(amount), quantity },
+      issued: { quantity: issuedQuantity, amount_yen: Number(issuedAmount) },
     }
   }
 
@@ -241,6 +256,7 @@ export class InventoryLedgerValue {
     let closing = 0
     let acquired = 0
     let cost = 0n
+    let issued = 0
 
     for (const entry of this.entries) {
       if (entry.kind === "transfer" || entry.effective_on > period.ends_on) {
@@ -253,6 +269,10 @@ export class InventoryLedgerValue {
         opening += entry.quantity
 
         continue
+      }
+
+      if (entry.kind === "issue") {
+        issued -= entry.quantity
       }
 
       if (entry.kind !== "receipt") {
@@ -290,6 +310,7 @@ export class InventoryLedgerValue {
         quantity: 0,
         amount_yen: 0,
         unit_cost: null,
+        issued: { quantity: 0, amount_yen: 0 },
       }
     }
 
@@ -300,6 +321,10 @@ export class InventoryLedgerValue {
       quantity: closing,
       amount_yen: Number(InventoryLedgerValue.share(amount, closing, total)),
       unit_cost: { amount_yen: Number(amount), quantity: total },
+      issued: {
+        quantity: issued,
+        amount_yen: Number(InventoryLedgerValue.share(amount, issued, total)),
+      },
     }
   }
 }

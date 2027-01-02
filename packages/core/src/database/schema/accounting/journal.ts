@@ -94,9 +94,19 @@ export const journalLines = sqliteTable(
     subAccountCode: text("sub_account_code"),
     amountMinor: integer("amount_minor").notNull(),
     counterpartyId: text("counterparty_id"),
+    /** 行の案件。案件を指さない行では null。 */
+    projectId: text("project_id"),
+    /** 行の部門。行に無ければ仕訳の部門。 */
+    organizationId: text("organization_id"),
   },
   (t) => [
     primaryKey({ columns: [t.entryId, t.lineNo] }),
+    index("journal_line_project")
+      .on(t.projectId)
+      .where(sql`${t.projectId} IS NOT NULL`),
+    index("journal_line_organization")
+      .on(t.organizationId, t.entryDate)
+      .where(sql`${t.organizationId} IS NOT NULL`),
     index("journal_line_account").on(t.accountCode, t.entryDate),
     index("journal_line_date").on(t.entryDate),
   ],

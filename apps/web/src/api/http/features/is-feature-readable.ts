@@ -11,6 +11,7 @@ type FeatureKey =
   | "campaign"
   | "contact"
   | "contract"
+  | "inventory"
   | "journal"
   | "lead"
   | "tax"

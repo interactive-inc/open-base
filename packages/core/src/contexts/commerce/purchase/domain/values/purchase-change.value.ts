@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { sameJson } from "@open-base/core/lib/utils"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 
 type Props = Readonly<{
   id: string
@@ -28,6 +28,13 @@ type Props = Readonly<{
     unit: string | null
     unit_minor: number
     amount_minor: number
+    /** 費用を負担する案件と部門。社内の区分なので、取引先へ示す発注の内容には入れない。 */
+    project_id?: string | undefined
+    organization_id?: string | undefined
+    /** 入庫する在庫の品目。数量と単位は品目の最小の単位で書く。 */
+    item_id?: string | undefined
+    /** 仕訳の下書きに使う消費税の区分。付けるときは金額を税込で書く。 */
+    tax_category?: string | undefined
   }[]
   total_minor: number
   scale: {
@@ -172,6 +179,13 @@ const line = z
     unit: z.string().trim().min(1).max(50).nullable(),
     unit_minor: money,
     amount_minor: money,
+    project_id: z.uuid().lowercase().optional(),
+    organization_id: z.uuid().lowercase().optional(),
+    item_id: z.uuid().lowercase().optional(),
+    tax_category: z
+      .string()
+      .regex(/^[a-z][a-z_]{0,39}$/)
+      .optional(),
   })
   .refine(
     (item) =>
@@ -388,6 +402,30 @@ export class PurchaseChangeValue {
     return this.expected_revision + 1
   }
 
+  /** 取引先と合意した明細。費用を負担する案件や部門など、社内の区分を除く。 */
+  get agreedLines() {
+    return this.lines.map((item) =>
+      omitKeys(item, ["project_id", "organization_id", "item_id", "tax_category"]),
+    )
+  }
+
+  /** 前の版の明細が指していなかった、案件、部門、在庫の品目。最初の版では全て。 */
+  referencesAddedTo(previous: PurchaseChangeValue | null) {
+    const added = (key: "project_id" | "organization_id" | "item_id") => {
+      const known = new Set(previous?.lines.map((item) => item[key]))
+
+      return [...new Set(this.lines.flatMap((item) => item[key] ?? []))].filter(
+        (id) => !known.has(id),
+      )
+    }
+
+    return {
+      projects: added("project_id"),
+      organizations: added("organization_id"),
+      items: added("item_id"),
+    }
+  }
+
   /** 取引先へ示す発注の内容。ハッシュを版に固定し、示した書面やデータと照合できるようにする。発注していなければ null。 */
   get noticeDocument() {
     if (this.notice === null) {
@@ -401,7 +439,7 @@ export class PurchaseChangeValue {
       counterparty_name: this.counterparty_name,
       kind: this.kind,
       currency: this.currency,
-      lines: this.lines,
+      lines: this.agreedLines,
       total_minor: this.total_minor,
       notice: this.notice,
     })

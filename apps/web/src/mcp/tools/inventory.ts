@@ -95,7 +95,7 @@ export function registerInventoryTools(server: McpServer) {
   )
   server.tool(
     "list_inventory_movements",
-    "List receipts, issues, transfers and adjustments. Filter by item_id, location_id, kind, lot_number or serial_number. Movements are append only and have no version history.",
+    "List receipts, issues, transfers and adjustments. Filter by item_id, location_id, kind, purchase_id, lot_number or serial_number. Movements are append only and have no version history.",
     {
       id: z.uuid().lowercase().optional(),
       item_id: z.uuid().lowercase().optional(),
@@ -111,7 +111,7 @@ export function registerInventoryTools(server: McpServer) {
   )
   server.tool(
     "record_inventory_movement",
-    "Record one receipt, issue, transfer or adjustment only with explicit user intent. Movements cannot be amended or deleted; correct a mistake by recording the opposite movement. A receipt may refer to a received purchase and an issue to a confirmed order. Stock below zero is refused unless the item allows it, and dates covered by a fixed stocktake are closed. Adjustments from a stocktake are created only by fixing it with save_inventory_stocktake. Retry with the same body and key.",
+    "Record one receipt, issue, transfer or adjustment only with explicit user intent. Movements cannot be amended or deleted; correct a mistake by recording the opposite movement. A receipt may refer to a received purchase and an issue to a confirmed order. When purchase lines name the item, one receipt cannot exceed the accepted quantity (inventory_purchase_quantity_exceeded). Stock below zero is refused unless the item allows it, and dates covered by a fixed stocktake are closed. Adjustments from a stocktake are created only by fixing it with save_inventory_stocktake. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: inventoryMovementInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -207,7 +207,7 @@ export function registerInventoryTools(server: McpServer) {
   )
   server.tool(
     "get_inventory_valuation",
-    "Read the valuation of one item at the end of a date by the method recorded on the item. period_starts_on and opening_amount_yen are used only by the total average method. The amount is a calculation from recorded unit costs, not a journal entry.",
+    "Read the valuation of one item at the end of a date by the method recorded on the item. opening_amount_yen is used only by the total average method. issued is the quantity and cost issued from period_starts_on (or from the beginning) to that date, which you can use for a cost of sales journal entry. The amount is a calculation from recorded unit costs, not a journal entry.",
     {
       item_id: z.uuid().lowercase(),
       as_of: z.iso.date(),

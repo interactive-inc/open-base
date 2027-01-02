@@ -58,3 +58,24 @@ export const expenseReceipts = sqliteTable(
     index("expense_receipt_expense").on(t.expenseId),
   ],
 )
+
+/** 経費の最新の版の明細。版を足すたびにtriggerが入れ替え、業務のコードは書かない。金額は税込の円。 */
+export const expenseLines = sqliteTable(
+  "expense_lines",
+  {
+    expenseId: text("expense_id").notNull(),
+    lineNo: integer("line_no").notNull(),
+    revision: integer("revision").notNull(),
+    status: text("status").notNull(),
+    spentOn: text("spent_on").notNull(),
+    projectId: text("project_id"),
+    organizationId: text("organization_id"),
+    amountMinor: integer("amount_minor").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.expenseId, t.lineNo] }),
+    index("expense_line_project")
+      .on(t.projectId)
+      .where(sql`${t.projectId} IS NOT NULL`),
+  ],
+)

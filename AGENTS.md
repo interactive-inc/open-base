@@ -35,7 +35,7 @@
 - `apps/web/src/auth.ts` はBetter Authの設定だけを持つ。人のサインインは配備ごとに `SIGN_IN_METHOD` で選ぶパスワード・パスキー・OIDCの一つで、SystemはcompositionがBetter Authで検証したセッションを受け取ってAccountの現在状態と照合する。
 - `packages/core/src/lib` と `apps/web/src/lib` はcontext、API、DB所有schemaに依存しない技術部品だけを置く。
 - `packages/core/src/contexts/talent/review` は `talent.reviews` の所有者。評価期間、目標、実績、自己評価・上長評価とその版を所有する。承認の正本はSystem、評価者の会社上の資格はCompanyに委ねる。
-- 給与計算、源泉徴収、決済（送金・引き落とし）、信用調査、法的・医学的判断を実装しない。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務context同士は、依存の許可表で先に登録した相手の公開操作だけをimportする。ユースケースは照会を呼ばず、入口が読んだ答えを受け取る。逆向きと循環、SystemとCompanyから業務contextへの依存は禁止する。規則は `packages/core/src/contexts/README.md` に従う。
+- 給与計算、源泉徴収、自社の口座と資金繰り、決済（送金・引き落とし）、共通費の自動配賦、信用調査、法的・医学的判断を実装しない。給与は外で計算した結果を受け取るだけにする。理由は `.docs/decisions/048` から `051` に書く。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務context同士は、依存の許可表で先に登録した相手の公開操作だけをimportする。ユースケースは照会を呼ばず、入口が読んだ答えを受け取る。逆向きと循環、SystemとCompanyから業務contextへの依存は禁止する。規則は `packages/core/src/contexts/README.md` に従う。
 - Account roleとtechnical permissionを会社上の判断資格の代用にしない。未定義、候補ゼロ、評価不能はfail closedにする。
 
 ## 構成と実装規約

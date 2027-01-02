@@ -48,6 +48,16 @@ const line = z
     unit: z.string().trim().min(1).max(50).nullable(),
     unit_minor: money,
     amount_minor: money,
+    /** 費用を負担する案件と部門。 */
+    project_id: z.uuid().lowercase().optional(),
+    organization_id: z.uuid().lowercase().optional(),
+    /** 入庫する在庫の品目。 */
+    item_id: z.uuid().lowercase().optional(),
+    /** 仕訳の下書きに使う消費税の区分。 */
+    tax_category: z
+      .string()
+      .regex(/^[a-z][a-z_]{0,39}$/)
+      .optional(),
   })
   .refine(
     (item) =>

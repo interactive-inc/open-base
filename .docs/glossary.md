@@ -482,6 +482,18 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 一つの取引の売上を、月ごとの行に分けて持つ記録。月は予定か計上済みのどちらかで、計上済みの月は、計上した日を持つ。元の受注の明細、案件、契約を一つだけ指すか、どれも指さない。仕訳の計上とは別で、帳簿の額は変わらない。`accounting/revenue`。[[features/accounting/revenue-schedules|売上の計上]]
 
+## 採算 - ProjectProfitService、OfferingProfitService
+
+案件か商品の、売上から費用を引いた額。受注、売上の計上、購買、経費、工数、在庫の記録から読むたびに計算し、保存しない。仕訳の損益とは別の、管理のための数。`accounting/profitability`。[[features/accounting/project-profits|案件と商品の採算]]
+
+## 時間単価 - LaborRateEntity
+
+工数を原価に直す一時間の額。会社に共通か一つの案件の標準で、効く日を持つ。従業員の給与の額ではない。`accounting/profitability`。[[features/accounting/project-profits|案件と商品の採算]]
+
+## 給与の結果 - PayrollResultEntity
+
+外の仕組みが計算した、一人の一回の支払の支給、控除、差引の額と、労働日数と時間。基盤は計算しない。`accounting/payroll`。[[features/accounting/payroll-results|給与の結果]]
+
 ## 請求書 - Invoice
 
 受け手、交付の日、支払期日、明細と、発行者の登録番号、税率ごとの対価の合計と税額を持つ適格請求書の版。下書きを訂正し、本人以外の承認を受けた版を交付する。交付した請求書は変えず、承認を受けた取消と修正した請求書で直す。[[features/accounting/invoicing|請求と入金]]

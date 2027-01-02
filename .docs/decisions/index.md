@@ -48,3 +48,7 @@
 - [[decisions/045-sql-dependencies|保存先の依存を検査する]]
 - [[decisions/046-operational-handoffs|業務の引き渡しと集計の正本を区別する]]
 - [[decisions/047-mcp-public-names|MCP ツールの公開名を業務上の操作と対象で決める]]
+- [[decisions/048-leave-own-accounts-and-cash-to-the-adopter|自社の口座と資金繰りは持たない]]
+- [[decisions/049-put-projects-and-departments-on-lines|購買、経費、仕訳の明細に案件と部門を持たせる]]
+- [[decisions/050-profit-is-computed-not-guessed|採算は記録した事実だけで計算し、足りなければ答えない]]
+- [[decisions/051-receive-payroll-results|給与は計算せず、計算した結果を受け取る]]

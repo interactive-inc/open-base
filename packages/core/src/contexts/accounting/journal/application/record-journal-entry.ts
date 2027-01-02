@@ -36,6 +36,10 @@ type Props = Readonly<{
       transitional: Record<string, string> | null
     } | null
     memo: string | null
+    /** この行の費用や収益が属する案件。 */
+    project_id?: string | undefined
+    /** 仕訳の部門と違う部門に付ける行の部門。 */
+    organization_id?: string | undefined
   }[]
   tax: {
     price_basis: "inclusive" | "exclusive"
@@ -64,7 +68,10 @@ type Props = Readonly<{
   submission: SubmissionEvidence | ApplicationError | null
   /** 下書きと訂正の版で取引先を指すとき、取引先の名称と版が最新か。 */
   isCounterpartyCurrent: boolean
-  organizationActive?: boolean | undefined
+  /** 仕訳と行が指す部門が、どれも仕訳の日付で有効か。部門を指す下書きと訂正の版で使う。 */
+  areOrganizationsActive: boolean
+  /** 行が指す案件が、全て記録されていて見られるか。案件を指す下書きと訂正の版で使う。 */
+  areProjectsKnown: boolean
   sourceGuard?: Parameters<JournalEntryRepository["save"]>[2]
 }>
 
@@ -128,8 +135,12 @@ export class RecordJournalEntry {
       return new ConflictError("journal_approval_invalid", undefined, { cause: approval })
     }
 
-    if (command.isDraft && command.organization_id && !props.organizationActive) {
+    if (command.isDraft && command.organizationIds.length > 0 && !props.areOrganizationsActive) {
       return new ConflictError("journal_organization_unavailable")
+    }
+
+    if (command.isDraft && command.hasProjects && !props.areProjectsKnown) {
+      return new ConflictError("journal_project_unavailable")
     }
 
     const reference = await this.deps.journalEntryReferenceAdapter.execute({ entry: command })

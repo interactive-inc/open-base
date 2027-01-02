@@ -5,6 +5,7 @@ import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/value
 import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import { PurchaseChangeValue } from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
+import { PurchaseJournalService } from "@open-base/core/commerce/purchase/domain/services/purchase-journal.service"
 import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 
 type Deps = Readonly<{
@@ -38,6 +39,13 @@ type Props = Readonly<{
     unit: string | null
     unit_minor: number
     amount_minor: number
+    /** 費用を負担する案件と部門。社内の区分なので、取引先へ示す発注の内容には入れない。 */
+    project_id?: string | undefined
+    organization_id?: string | undefined
+    /** 入庫する在庫の品目。数量と単位は品目の最小の単位で書く。 */
+    item_id?: string | undefined
+    /** 仕訳の下書きに使う消費税の区分。付けるときは金額を税込で書く。 */
+    tax_category?: string | undefined
   }[]
   total_minor: number
   scale: {
@@ -145,6 +153,19 @@ type Props = Readonly<{
   isContractActive: boolean
   /** 宛先の人物が記録されているか。宛先が無ければ使わない。 */
   isRecipientKnown: boolean
+  /** 新しく指した案件が、全て記録されていて見られるか。 */
+  areProjectsKnown: boolean
+  /** 新しく指した部門が、どれも今日有効か。 */
+  areOrganizationsActive: boolean
+  /** 新しく指した在庫の品目が、どれも今日取扱中で、明細の単位と同じか。 */
+  areItemsUsable: boolean
+  /** 明細の消費税の区分が、消費税の規則にあるものか。区分を付けた依頼、変更、訂正の版で使う。 */
+  areTaxCategoriesKnown: boolean
+  /** 検収と支払の版で作る仕訳の下書きの識別子と勘定科目。設定していなければ null。 */
+  journal: {
+    entryId: string
+    accounts: { expense: string; inventory: string; payable: string; cash: string }
+  } | null
 }>
 
 /**
@@ -244,12 +265,38 @@ export class RecordPurchase {
       return new ConflictError("purchase_recipient_unavailable")
     }
 
+    const added = command.referencesAddedTo(loaded.latest?.version ?? null)
+
+    if (added.projects.length > 0 && !props.areProjectsKnown) {
+      return new ConflictError("purchase_project_unavailable")
+    }
+
+    if (added.organizations.length > 0 && !props.areOrganizationsActive) {
+      return new ConflictError("purchase_organization_unavailable")
+    }
+
+    if (added.items.length > 0 && !props.areItemsUsable) {
+      return new ConflictError("purchase_item_unavailable")
+    }
+
+    if (!props.areTaxCategoriesKnown) {
+      return new ConflictError("purchase_tax_category_invalid")
+    }
+
     if (purchase.needsContractLimit && !props.isApprovalWaivedUnderContract) {
       return new ConflictError("purchase_approval_required")
     }
 
     if (!purchase.checksReferences) {
-      return this.deps.purchaseRepository.save(purchase, props.key)
+      const journal = props.journal
+        ? new PurchaseJournalService().draft(
+            purchase,
+            props.journal.accounts,
+            props.journal.entryId,
+          )
+        : null
+
+      return this.deps.purchaseRepository.save(purchase, props.key, journal)
     }
 
     if (!props.isSupplierActive) {
@@ -264,6 +311,6 @@ export class RecordPurchase {
       return new ConflictError("purchase_contract_unavailable")
     }
 
-    return this.deps.purchaseRepository.save(purchase, props.key)
+    return this.deps.purchaseRepository.save(purchase, props.key, null)
   }
 }

@@ -1,3 +1,4 @@
+import { groupBy } from "@open-base/core/lib/utils"
 import type { ExpenseEntity } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
 
 type ExpenseJournalAccounts = Readonly<{ expense: string; payable: string; cash: string }>
@@ -5,6 +6,7 @@ const line = (
   side: "debit" | "credit",
   account: string,
   amount: number,
+  allocation: Readonly<{ project_id?: string | undefined; organization_id?: string | undefined }>,
   tax: Readonly<{
     category: string
     taxed_on: string
@@ -19,6 +21,10 @@ const line = (
   role: "amount" as const,
   tax,
   memo: null,
+  ...(allocation.project_id === undefined ? {} : { project_id: allocation.project_id }),
+  ...(allocation.organization_id === undefined
+    ? {}
+    : { organization_id: allocation.organization_id }),
 })
 
 /**
@@ -31,18 +37,30 @@ export class ExpenseJournal {
     const result = entity.taxing.tax
     const account = entity.version.account_code ?? accounts.expense
 
-    const groups = result.groups.flatMap((group) => {
-      const first = entity.version.lines[group.lines[0] ?? -1]
+    // 税率の組の中で、費用を負担する案件と部門ごとに行を分ける。明細は税込なので、分けても組の税額は変わらない。
+    const groups = result.groups.flatMap((group) =>
+      [
+        ...groupBy(
+          group.lines.flatMap((index) => entity.version.lines[index] ?? []),
+          (item) => JSON.stringify([item.project_id, item.organization_id]),
+        ).values(),
+      ].map((items) => {
+        const first = items[0]!
 
-      const tax = first && {
-        category: first.category,
-        taxed_on: entity.version.spent_on,
-        date_basis: "delivery",
-        transitional: first.transitional,
-      }
-
-      return group.total_minor > 0 && tax ? [line("debit", account, group.total_minor, tax)] : []
-    })
+        return line(
+          "debit",
+          account,
+          items.reduce((sum, item) => sum + item.amount_minor, 0),
+          first,
+          {
+            category: first.category,
+            taxed_on: entity.version.spent_on,
+            date_basis: "delivery",
+            transitional: first.transitional,
+          },
+        )
+      }),
+    )
 
     return {
       id,
@@ -50,7 +68,7 @@ export class ExpenseJournal {
       entry_date: entity.version.spent_on,
       description: entity.version.purpose,
       counterparty: entity.version.payee.counterparty,
-      lines: [...groups, line("credit", accounts.payable, entity.version.totalMinor, null)],
+      lines: [...groups, ...this.byOrganization(entity, "credit", accounts.payable)],
       tax: { price_basis: "inclusive", rounding: result.rounding },
       source: {
         context: "expense",
@@ -69,6 +87,19 @@ export class ExpenseJournal {
       change: { type: "drafted" },
       reason: "承認された経費から起こした下書き",
     }
+  }
+
+  /** 経費の額を、明細の部門ごとの行に分ける。部門ごとにも貸借を一致させるため。 */
+  private byOrganization(entity: ExpenseEntity, side: "debit" | "credit", account: string) {
+    return [...groupBy(entity.version.lines, (item) => item.organization_id)].map((group) =>
+      line(
+        side,
+        account,
+        group[1].reduce((sum, item) => sum + item.amount_minor, 0),
+        { organization_id: group[0] },
+        null,
+      ),
+    )
   }
 
   /** 取り消した承認の版を指す計上済みの仕訳があれば、その明細を戻す。 */
@@ -96,8 +127,8 @@ export class ExpenseJournal {
       description: "立て替えた経費の払い戻し",
       counterparty: null,
       lines: [
-        line("debit", accounts.payable, entity.version.totalMinor, null),
-        line("credit", accounts.cash, entity.version.totalMinor, null),
+        ...this.byOrganization(entity, "debit", accounts.payable),
+        ...this.byOrganization(entity, "credit", accounts.cash),
       ],
       tax: null,
       source: {
