@@ -21,6 +21,7 @@
 - Coreから `chat/conversations` を外した。メッセージの入力の検査は導入先が持つ。
 - `AuthorizeCollectionAccess` は `companyBusinessDate` の代わりに、入口が求めた会社の日付 `businessDate` を受け取る。
 - 範囲の判断を確かめる `lint:scope` と、37の境界の間の依存を確かめる検査を `check` に加えた。
+- 請求書は請求の予定を、ファイルは案件を、Coreの中で直接使わなくなった。Coreを直接呼ぶ導入先は、`RecordInvoice` に `billing`（予定を使わなければ空の配列）、ファイルを記録、付ける、消す、読む操作に `hiddenProjectIds`（本人に見せない案件を選ぶ問い合わせ）を渡す。`BuildIdentityAttachment` と `AuthorizeIdentityAttachment` の経路は `system/attachment` から `system/identity` に変わった。HTTP、MCP、表は変わらない。
 - 在庫の評価に、期間に出庫した数量と原価 `issued` を加えた。
 - DBの大きさを毎時測って運用監視に残し、`DATABASE_SIZE_WARNING_BYTES`（既定は80億）に達したら警告する。
 - 案件、採算、給与の結果には、次の項目の `0174` に続けて `0175` から `0177` の移行が必要。`0175` は計上済みの仕訳の明細を一度書き直し、購買、受注、経費の最新の版から集計用の表を作る。明細が多いDBでは、利用の少ない時間に流す。案件は前の記録に推測で付けない。

@@ -10,7 +10,7 @@ import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { ApplyExternalIdentities } from "@open-base/core/company/profile/application/apply-external-identities"
 import { ExternalIdentityImportRepository } from "@open-base/core/company/profile/infrastructure/repositories/external-identity-import.repository"
-import { AuthorizeIdentityAttachment } from "@open-base/core/system/attachment/interface/queries/authorize-identity-attachment"
+import { AuthorizeIdentityAttachment } from "@open-base/core/system/identity/interface/queries/authorize-identity-attachment"
 
 type ExternalIdentityImportInput = Omit<
   Parameters<ApplyExternalIdentities["execute"]>[0],

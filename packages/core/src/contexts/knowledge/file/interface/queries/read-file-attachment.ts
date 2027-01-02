@@ -1,5 +1,6 @@
 import { FileAccessAdapter } from "@open-base/core/knowledge/file/infrastructure/adapters/file-access.adapter"
 import { fileRevisions as files } from "@open-base/core/database/schema/knowledge/file"
+import type { HiddenProjectIds } from "@open-base/core/knowledge/file/domain/values/hidden-project-ids.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadLinkedAttachment } from "@open-base/core/system/attachment/interface/queries/read-linked-attachment"
 import { z } from "zod"
@@ -8,6 +9,8 @@ import { z } from "zod"
 const revisionSchema = z.object({ attachment_id: z.string(), sha256: z.string() })
 
 type Props = Readonly<{
+  /** 本人に見せない案件を選ぶ。案件の決まりは案件の側が持つので、入口が渡す。 */
+  hiddenProjectIds: HiddenProjectIds
   fileId: string
   revision: number
   attachmentId: string
@@ -46,6 +49,7 @@ export class ReadFileAttachment {
           props.visibleTypes,
           props.revision,
           props.attachmentId,
+          props.hiddenProjectIds,
           props.latestOnly,
         ),
       ],

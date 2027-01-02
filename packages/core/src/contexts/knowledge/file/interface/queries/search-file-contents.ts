@@ -1,8 +1,11 @@
+import type { HiddenProjectIds } from "@open-base/core/knowledge/file/domain/values/hidden-project-ids.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadFileAttachment } from "@open-base/core/knowledge/file/interface/queries/read-file-attachment"
 import { UnavailableError, ValidationError } from "@open-base/core/lib/errors"
 
 type Props = Readonly<{
+  /** 本人に見せない案件を選ぶ。案件の決まりは案件の側が持つので、入口が渡す。 */
+  hiddenProjectIds: HiddenProjectIds
   term: string
   visibleTypes: ReadonlyArray<string>
   candidates: ReadonlyArray<
@@ -48,6 +51,7 @@ export class SearchFileContents {
           storage: props.storage,
           range: undefined,
           visibleTypes: props.visibleTypes,
+          hiddenProjectIds: props.hiddenProjectIds,
           latestOnly: true,
         })
 

@@ -15,7 +15,6 @@ import { InvoiceEntity } from "@open-base/core/accounting/invoice/domain/entitie
 import { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
 import { InvoiceTaxingValue } from "@open-base/core/accounting/invoice/domain/values/invoice-taxing.value"
 import { prepareRevision } from "@open-base/core/lib/d1/prepare-revision"
-import { PrepareBillingPlanInvoice } from "@open-base/core/accounting/billing/interface/operations/prepare-billing-plan-invoice"
 import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
 import type { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/services/invoice-journal.service"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
@@ -189,6 +188,9 @@ type InvoiceQuery = CatalogQuery &
 const latestRevision = (record: SQL) =>
   sql`(SELECT max(${invoices.revision}) FROM ${invoices} WHERE ${invoices.recordId} = ${record})`
 
+/** 請求の予定を進める文。予定を結ばない請求書では空。予定と食い違えば、その失敗。 */
+type BillingStatements = ReadonlyArray<D1PreparedStatement> | ApplicationError
+
 export class InvoiceRepository {
   constructor(private readonly c: Context) {}
 
@@ -348,49 +350,17 @@ export class InvoiceRepository {
     )
   }
 
-  /** 予定があるときだけ、同じ主体でその回を照合する。 */
-  private async prepareBilling(entity: InvoiceEntity, key: string) {
-    const plan = entity.version.billing_plan
-
-    if (!plan || entity.version.status === "discarded") {
-      return []
-    }
-
-    const basis = entity.version.basis
-
-    return new PrepareBillingPlanInvoice(this.c).execute({
-      key,
-      planId: plan.id,
-      invoice: {
-        id: entity.id,
-        status: entity.version.status,
-        number: entity.version.number ?? null,
-        revisionOfPlan: plan.revision,
-        line: plan.line,
-        basis: basis
-          ? {
-              type: basis.type,
-              id: basis.type === "order" ? basis.order_id : basis.contract_id,
-            }
-          : null,
-        counterpartyId: entity.version.counterparty.id,
-        issuedOn: entity.version.issued_on,
-        dueOn: entity.version.due_on,
-        priceBasis: entity.version.price_basis,
-        amountMinor: entity.version.linesTotal,
-      },
-    })
-  }
-
   /**
    * 版を一つ足す。`journal` は同じバッチで作る仕訳の下書き。作らない版では null。
+   * `billing` は、請求の予定を進める文。入口が予定の公開操作で用意し、同じバッチに並べる。
    * 同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。
    */
   async save(
     entity: InvoiceEntity,
     key: string,
     journal: ReturnType<InvoiceJournal["invoice"]> | null,
-    contract?: ContractProof | null,
+    contract: ContractProof | null,
+    billing: BillingStatements,
   ) {
     const db = this.c.env.DB
     const access = this.c.var.revisions.access
@@ -432,8 +402,6 @@ export class InvoiceRepository {
         contractGuards.push(batchGuard(db, within))
       }
     }
-
-    const billing = await this.prepareBilling(entity, key)
 
     if (billing instanceof ApplicationError) {
       return (

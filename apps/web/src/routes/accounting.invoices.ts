@@ -4,6 +4,7 @@ import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
+import { buildInvoiceBilling } from "@/api/http/accounting/build-invoice-billing"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
@@ -188,6 +189,7 @@ export const POST = factory.createHandlers(
               to: basis.period.ends_on,
             })
           : null,
+      billing: await buildInvoiceBilling(context, command, key.data),
       journal,
     })
     if (result instanceof ApplicationError) {

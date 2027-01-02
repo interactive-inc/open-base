@@ -30,10 +30,7 @@ const ANSWERS: Record<string, string[]> = {
 const STOPS = ["残すか", "共通か", "正本はどこか", "無いと困るか", "無い"]
 
 /** 必須から任意への今の依存。入口が答えか文を渡す形に直したら消す。増やさない。 */
-const remainingDependencies = [
-  "accounting/invoice → accounting/billing",
-  "knowledge/file → work/project",
-]
+const remainingDependencies: string[] = []
 
 export type ScopeDocument = Readonly<{ path: string; text: string }>
 

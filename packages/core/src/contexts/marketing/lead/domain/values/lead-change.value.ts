@@ -9,12 +9,15 @@ type MarketingEvent = Readonly<{
   }
 }>
 
+/** 社外の法人の識別子。同じ営業の営業目標が持つ `organization_id` は社内の部署で、別のもの。 */
+type ExternalOrganizationId = string
+
 type Props = Readonly<{
   id: string
   expected_revision: number
   company_name: string | null
   company_name_kana?: string | null | undefined
-  organization_id: string | null
+  organization_id: ExternalOrganizationId | null
   person_name: string | null
   person_id: string | null
   department: string | null
@@ -79,13 +82,16 @@ const marketingEvent = z.strictObject({
   }),
 })
 
+/** 社外の法人の識別子。 */
+const externalOrganizationId = id
+
 const schema = z
   .strictObject({
     id,
     expected_revision: z.number().int().min(0).max(2147483646),
     company_name: text.nullable(),
     company_name_kana: kana.nullable().optional(),
-    organization_id: id.nullable(),
+    organization_id: externalOrganizationId.nullable(),
     person_name: text.nullable(),
     person_id: id.nullable(),
     department: text.nullable(),
@@ -310,7 +316,7 @@ export class LeadChangeValue {
   /** この版の次に足す、取引を始めた版。指す組織と人物のほかは、この版のまま残す。 */
   converted(
     props: Readonly<{
-      organization_id: string | null
+      organization_id: ExternalOrganizationId | null
       person_id: string | null
       converted_on: string
     }>,

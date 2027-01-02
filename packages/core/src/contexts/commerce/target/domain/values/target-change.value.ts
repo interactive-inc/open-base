@@ -1,13 +1,16 @@
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
+/** 社内の部署の識別子。同じ営業の見込み客が持つ `organization_id` は社外の法人で、別のもの。 */
+type OrganizationUnitId = string
+
 type Props = Readonly<{
   id: string
   expected_revision: number
   title: string
   scope:
     | { kind: "company" }
-    | { kind: "organization"; organization_id: string }
+    | { kind: "organization"; organization_id: OrganizationUnitId }
     | { kind: "employee"; employee_id: string }
   starts_on: string
   ends_on: string
@@ -22,6 +25,9 @@ type Props = Readonly<{
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 
 const id = z.uuid().lowercase()
+
+/** 社内の部署の識別子。 */
+const organizationUnitId = id
 
 const revision = z.number().int().min(1).max(2147483647)
 
@@ -42,7 +48,7 @@ const MAX_TARGET_VIEWERS = 50
  */
 const scope = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("company") }),
-  z.strictObject({ kind: z.literal("organization"), organization_id: id }),
+  z.strictObject({ kind: z.literal("organization"), organization_id: organizationUnitId }),
   z.strictObject({ kind: z.literal("employee"), employee_id: z.string().regex(/^\S{1,128}$/) }),
 ])
 

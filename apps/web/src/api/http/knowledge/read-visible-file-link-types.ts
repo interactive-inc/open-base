@@ -3,6 +3,7 @@ import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
+import { hiddenProjectIds } from "@/api/http/knowledge/hidden-project-ids"
 import { permittedFileLinkTypes } from "@/api/http/knowledge/permitted-file-link-types"
 import { ReadFileLinkTypes } from "@open-base/core/knowledge/file/interface/queries/read-file-link-types"
 
@@ -23,6 +24,7 @@ export async function readVisibleFileLinkTypes(
     (permitted.includes("project") ? await c.var.requireEmployedActor("project:read") : null)
   const context = actor ? withRevisionAccess(c, actor) : c
   const all = await new ReadFileLinkTypes(context).execute({
+    hiddenProjectIds,
     fileId,
     visibleTypes: writer ? writable : permitted,
   })

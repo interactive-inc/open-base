@@ -5,6 +5,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
+import { hiddenProjectIds } from "@/api/http/knowledge/hidden-project-ids"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { areFileLinksKnown } from "@/api/http/knowledge/are-file-links-known"
 import { fileInputSchema } from "@/api/http/knowledge/file-input"
@@ -40,6 +41,7 @@ export const GET = factory.createHandlers(
       history: false,
       ...query,
       visibleTypes,
+      hiddenProjectIds,
       limit,
       textBytes: term ? SearchFileContents.bytes : undefined,
     })
@@ -49,6 +51,7 @@ export const GET = factory.createHandlers(
           term,
           candidates,
           visibleTypes,
+          hiddenProjectIds,
           storage: c,
         })
       : null
@@ -85,6 +88,7 @@ export const POST = factory.createHandlers(
     const result = await recordFile.execute({
       ...command,
       key: key.data,
+      hiddenProjectIds,
       writableTypes: permittedFileLinkTypes(c, actor.permissionKeys, "write"),
       areLinkedRecordsKnown: await areFileLinksKnown(context, command.links),
     })

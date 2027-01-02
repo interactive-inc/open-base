@@ -1,4 +1,5 @@
 import { FileAccessAdapter } from "@open-base/core/knowledge/file/infrastructure/adapters/file-access.adapter"
+import type { HiddenProjectIds } from "@open-base/core/knowledge/file/domain/values/hidden-project-ids.value"
 import { z } from "zod"
 import { and, sql, type SQL } from "drizzle-orm"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -57,12 +58,18 @@ type FileQuery = Readonly<{
   history: boolean
   /** 読む人が見てよい、付け先の種類。ほかの種類の付け先は返さない。 */
   visibleTypes: ReadonlyArray<string>
+  /** 本人に見せない案件。 */
+  hiddenProjectIds: HiddenProjectIds
   offset: number
   limit: number
 }>
 
 export class FileRepository {
-  constructor(private readonly c: Context) {}
+  private readonly access
+
+  constructor(private readonly c: Context) {
+    this.access = new FileAccessAdapter(this.c)
+  }
 
   /**
    * 付け先を指定したときは新しく付けた順、検索だけなら識別子順、履歴は新しい版から返す。
@@ -112,7 +119,7 @@ export class FileRepository {
     const linksByFile = groupBy(
       await this.currentLinks(
         rows.map((row) => row.record_id),
-        sql`AND ${visible} AND ${new FileAccessAdapter(this.c).projectScope(sql`${links.fileId}`, query.visibleTypes.includes("project"))}`,
+        sql`AND ${visible} AND ${this.access.projectScope(sql`${links.fileId}`, query.visibleTypes.includes("project"), query.hiddenProjectIds)}`,
       ),
       (link) => link.file_id,
     )
@@ -127,7 +134,7 @@ export class FileRepository {
   private searchPage(query: FileQuery, visible: SQL, matching: SQL | undefined) {
     const filter = and(
       matching,
-      new FileAccessAdapter(this.c).allows(sql`current.record_id`, query.visibleTypes),
+      this.access.allows(sql`current.record_id`, query.visibleTypes, query.hiddenProjectIds),
       sql`EXISTS (SELECT 1 FROM ${links} INDEXED BY file_links_file
         WHERE ${links.fileId} = current.record_id AND ${visible})`,
     )
@@ -161,17 +168,17 @@ export class FileRepository {
       WHERE ${heads.recordId} = ${links.fileId} AND ${filter})`
 
     return sql`current.record_id IN (SELECT ${links.fileId} FROM ${links}
-      WHERE ${and(ofRecord, latest, new FileAccessAdapter(this.c).allows(sql`${links.fileId}`, query.visibleTypes))} ORDER BY ${links.linkedAt} DESC, ${links.fileId} DESC
+      WHERE ${and(ofRecord, latest, this.access.allows(sql`${links.fileId}`, query.visibleTypes, query.hiddenProjectIds))} ORDER BY ${links.linkedAt} DESC, ${links.fileId} DESC
       LIMIT ${query.limit} OFFSET ${query.offset})`
   }
 
   /** 同じ冪等キーで記録した版と、最新の版を読む。 */
-  async load(id: string, key: string) {
+  async load(id: string, key: string, hiddenProjectIds: HiddenProjectIds) {
     const loaded = await this.c.var.revisions.load(files, {
       id,
       key,
       compare: "latest",
-      owner: new FileAccessAdapter(this.c).projectScope(sql`${files.recordId}`, true),
+      owner: this.access.projectScope(sql`${files.recordId}`, true, hiddenProjectIds),
       head: heads,
     })
 
@@ -189,7 +196,12 @@ export class FileRepository {
   }
 
   /** ファイルの版を足し、新しい添付の紐付けと、最初の版の付け先を、同じバッチで残す。 */
-  async save(file: FileEntity, key: string, writableTypes?: ReadonlyArray<string>) {
+  async save(
+    file: FileEntity,
+    key: string,
+    hiddenProjectIds: HiddenProjectIds,
+    writableTypes?: ReadonlyArray<string>,
+  ) {
     const attachment = file.isAttachmentAdded
       ? await new FileAttachmentAdapter(this.c).prepareLink(file.version)
       : []
@@ -203,20 +215,20 @@ export class FileRepository {
       key,
       references:
         writableTypes && file.revision > 1
-          ? [new FileAccessAdapter(this.c).writeGuard(file.id, writableTypes), ...attachment]
+          ? [this.access.writeGuard(file.id, writableTypes, hiddenProjectIds), ...attachment]
           : attachment,
       after: [
         this.insertLinks(file.id, file.version.links),
-        ...this.projectGuard(file.id, file.version.links),
+        ...this.projectGuard(file.id, file.version.links, hiddenProjectIds),
       ],
     })
   }
 
   /** ファイルを記録に付け、付けたことを同じバッチで監査に残す。先に消されるか付けられていれば断る。 */
-  link(id: string, link: FileLinkValue) {
+  link(id: string, link: FileLinkValue, hiddenProjectIds: HiddenProjectIds) {
     return this.changeLink(id, link, "file.link.added", [
       this.insertLinks(id, [link]),
-      ...this.projectGuard(id, [link]),
+      ...this.projectGuard(id, [link], hiddenProjectIds),
     ])
   }
 
@@ -237,11 +249,15 @@ export class FileRepository {
   }
 
   /** ファイルを全ての版と付け先ごと消す。付け先に、渡した種類のほかの記録があれば断る。 */
-  delete(command: RevisionToDelete, writableTypes: ReadonlyArray<string>) {
+  delete(
+    command: RevisionToDelete,
+    writableTypes: ReadonlyArray<string>,
+    hiddenProjectIds: HiddenProjectIds,
+  ) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      references: [new FileAccessAdapter(this.c).writeGuard(command.id, writableTypes)],
+      references: [this.access.writeGuard(command.id, writableTypes, hiddenProjectIds)],
       dependents: [
         toD1Statement(this.c.env.DB, sql`DELETE FROM ${links} WHERE file_id = ${command.id}`),
       ],
@@ -280,9 +296,13 @@ export class FileRepository {
   }
 
   /** 案件を付ける前の確認後に担当者が変わっても、同じバッチで付け直しを止める。 */
-  private projectGuard(id: string, added: ReadonlyArray<FileLinkValue>) {
+  private projectGuard(
+    id: string,
+    added: ReadonlyArray<FileLinkValue>,
+    hiddenProjectIds: HiddenProjectIds,
+  ) {
     return added.some((link) => link.type === "project")
-      ? [batchGuard(this.c.env.DB, new FileAccessAdapter(this.c).projectScope(sql`${id}`, true))]
+      ? [batchGuard(this.c.env.DB, this.access.projectScope(sql`${id}`, true, hiddenProjectIds))]
       : []
   }
 
