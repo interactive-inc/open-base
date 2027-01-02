@@ -208,6 +208,29 @@ test("変更、訂正、取消を版として足し、取り消した取引先�
   }
 })
 
+test("通信販売の経過措置は準備完了と実際の提示の根拠を別に返す", async () => {
+  const { call } = await setup()
+  const claim = {
+    type: "mail_order",
+    prepared_on: "2026-12-25",
+    preparation_evidence: "print-v1",
+    presented_on: "2027-01-05",
+    presentation_evidence: "catalog-v3",
+    applied_on: "2027-03-01",
+  }
+  const sale = { ...invoice.lines[1], amount_minor: 10000, transitional: claim }
+  const response = await call("accounting/taxes/calculations", {
+    ...invoice,
+    rounding: "floor",
+    lines: [sale],
+  })
+  expect(response.status).toBe(200)
+  expect(await response.json()).toMatchObject({
+    tax_minor: 800,
+    lines: [{ rule_version: "2027-04-01", transitional: claim }],
+  })
+})
+
 test("税額は自社の端数処理を使い、端数処理が無ければ計算せず、規則の無い日付は断る", async () => {
   const { call } = await setup()
   const path = "accounting/taxes/calculations"

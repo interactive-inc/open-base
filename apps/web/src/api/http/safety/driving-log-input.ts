@@ -18,8 +18,9 @@ export const drivingLogInputSchema = z
   .strictObject({
     id,
     expected_revision: revision,
-    driver_employee_id: id,
+    driver_employee_id: z.string().regex(/^\S{1,128}$/),
     vehicle_id: id,
+    duty: z.strictObject({ from: instant, to: instant }).optional(),
     started_at: instant,
     ended_at: instant,
     distance_km: z.number().min(0).max(100000).nullable(),
@@ -29,7 +30,14 @@ export const drivingLogInputSchema = z
     status: recorded,
     reason,
   })
-  .refine((value) => Date.parse(value.started_at) < Date.parse(value.ended_at), {
-    message: "ends before start",
-    path: ["ended_at"],
-  })
+  .refine(
+    (value) =>
+      Date.parse(value.started_at) < Date.parse(value.ended_at) &&
+      (!value.duty ||
+        (Date.parse(value.duty.from) <= Date.parse(value.started_at) &&
+          Date.parse(value.ended_at) <= Date.parse(value.duty.to))),
+    {
+      message: "ends before start",
+      path: ["ended_at"],
+    },
+  )

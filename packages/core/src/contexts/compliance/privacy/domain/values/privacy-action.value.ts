@@ -27,7 +27,7 @@ const privacyCorrectionTargetSchema = z.discriminatedUnion("type", [
   }),
   z.strictObject({
     type: z.literal("employee"),
-    employee_id: id,
+    employee_id: z.string().regex(/^\S{1,128}$/),
     revision: z.number().int().positive(),
   }),
   z.strictObject({
@@ -87,13 +87,20 @@ const disclosureReferenceSchema = z.strictObject({
 const erasureTargetSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("employee"),
-    employee_id: id,
+    employee_id: z.string().regex(/^\S{1,128}$/),
     template_code: text(100),
   }),
   z.strictObject({
     type: z.literal("inquiry"),
     inquiry_id: id,
     basis: z.enum(["retention_expired", "individual_number", "requester_request"]),
+  }),
+  z.strictObject({
+    type: z.literal("health"),
+    employee_id: z.string().regex(/^\S{1,128}$/),
+    preservation: z.enum(["clear", "held"]),
+    preservation_reference: z.uuid(),
+    application_number: z.number().int().positive().nullable(),
   }),
   z.strictObject({ type: z.literal("shareholder"), shareholder_id: id }),
   z.strictObject({
@@ -136,6 +143,13 @@ const schema = z.strictObject({
     }),
     z.strictObject({
       kind: z.literal("erasure"),
+      counts: z
+        .strictObject({
+          erased: z.number().int().nonnegative(),
+          retained: z.number().int().nonnegative(),
+          retained_until: z.iso.date().nullable(),
+        })
+        .optional(),
       target: erasureTargetSchema,
       outcome: erasureOutcomeSchema,
     }),

@@ -116,9 +116,9 @@ export const incidentCases: ToolCase[] = [
   },
   {
     tool: "list_data_incident_deadlines",
-    args: { within_days: 5 },
+    args: { within_days: 5, needs_assignment: true },
     method: "GET",
     path: "/compliance/incident-deadlines",
-    query: { within_days: "5" },
+    query: { within_days: "5", needs_assignment: "true" },
   },
 ]

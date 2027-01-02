@@ -17,7 +17,10 @@ export function registerDrivingTools(server: McpServer) {
     "List appointments of safe driving managers and deputies with guideline due dates for notifying the authority. Filter by employee_id. The due dates are guidance; this tool does not judge whether a notice was filed. Set history with an ID to read every version.",
     {
       id: z.uuid().lowercase().optional(),
-      employee_id: z.uuid().lowercase().optional(),
+      employee_id: z
+        .string()
+        .regex(/^\S{1,128}$/)
+        .optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
@@ -98,7 +101,10 @@ export function registerDrivingTools(server: McpServer) {
     "List alcohol checks before and after driving, with the last date each record must be kept. Only an appointed manager in term or a holder of driving:read:all sees every driver; anyone else sees only their own checks. Filter by driver_employee_id. Set retention_ended_before to a date through today to review latest revisions whose last retention day has passed. Do not combine with history. This does not permit deletion. Treat the results as sensitive. Set history with an ID to read every version.",
     {
       id: z.uuid().lowercase().optional(),
-      driver_employee_id: z.uuid().lowercase().optional(),
+      driver_employee_id: z
+        .string()
+        .regex(/^\S{1,128}$/)
+        .optional(),
       retention_ended_before: z.iso.date().optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
@@ -151,7 +157,7 @@ export function registerDrivingTools(server: McpServer) {
   )
   server.tool(
     "list_driving_logs",
-    "List driving logs. Use missing_check to find logs with no matching check for the same driver, vehicle and local start or end date. Filter by vehicle_id. Set history with an ID to read every version.",
+    "List driving logs. Use list_vehicles with history and the vehicle ID to read vehicle_revision as of the driving start day. A null or absent revision is unknown. Use missing_check to find logs with no matching check for the same driver and vehicle, in time order within the optional duty window or local start or end date. Checks without a usable detector and a recorded working inspection are flagged for review. Filter by vehicle_id. Set history with an ID to read every version.",
     {
       id: z.uuid().lowercase().optional(),
       missing_check: z.enum(["before", "after"]).optional(),

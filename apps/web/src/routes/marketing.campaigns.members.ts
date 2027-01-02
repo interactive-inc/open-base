@@ -1,3 +1,5 @@
+import { checkCampaignEmail } from "@/api/http/marketing/check-campaign-email"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { campaignMemberInputSchema } from "@/api/http/marketing/campaign-member-input"
 import { readMemberRefusals } from "@/api/http/marketing/read-member-refusals"
 import { ApplicationError } from "@open-base/core/lib/errors"
@@ -14,6 +16,8 @@ import { CampaignMemberRepository } from "@open-base/core/marketing/campaign/inf
 
 const querySchema = z
   .strictObject({
+    email_record_id: z.uuid().lowercase().optional(),
+    email_revision: z.coerce.number().int().positive().optional(),
     campaign_id: z.uuid().lowercase().optional(),
     /** `種類:ID`。この相手が入っているキャンペーンを読む。 */
     member: z
@@ -34,32 +38,75 @@ const querySchema = z
     limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .refine(
+    (query) =>
+      (query.email_record_id === undefined && query.email_revision === undefined) ||
+      Boolean(query.email_record_id && query.email_revision && query.campaign_id && query.member),
+  )
+  .refine(
     (query) => query.campaign_id !== undefined || query.member !== undefined,
     "campaign_id or member required",
   )
 
-// @authorization permission - 在籍とキャンペーンの参照権限を検査する。相手は種類と識別子、この手段で声を掛けてよいかだけを返し、名前、連絡先、断った理由は返さない
+// @authorization permission - 在籍とキャンペーンの参照権限を検査する。宛先照合は両台帳と持ち主の参照権限も必要。名前、アドレス、断った理由は返さない
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await c.var.requireEmployedActor("campaign:read")
+    const query = c.req.valid("query")
+    const checks = ["lead", "contact", "person", "organization", "affiliation"] as const
+    const actor = await c.var.requireEmployedActor(
+      "campaign:read",
+      ...(query.email_record_id ? checks.map((key) => key + ":read") : []),
+    )
+    if (query.email_record_id) {
+      for (const key of checks) {
+        requireReadableFeature(c, actor, { key, message: "campaign_email_forbidden" })
+      }
+    }
     const context = withRevisionAccess(c, actor)
     const campaignMemberRepository = new CampaignMemberRepository(context)
-    const query = c.req.valid("query")
     const members = await campaignMemberRepository.list(query)
+    const today = c.var.businessDateOf(actor.now.toISOString())
+    if (query.email_record_id && query.email_revision) {
+      const member = members[0]
+      const email = member
+        ? await checkCampaignEmail(
+            context,
+            member,
+            query.email_record_id,
+            query.email_revision,
+            today,
+          )
+        : null
+      const basis = email?.email_basis
+      await actor.disclose(
+        "campaign_email",
+        basis ? [{ id: basis.id, revision: basis.revision }] : [],
+      )
+      return c.json({
+        data: members.map(({ channel: _channel, ...entry }) => ({
+          ...entry,
+          is_reachable: Boolean(basis),
+          ...email,
+          checked_on: today,
+        })),
+        next_offset: null,
+      })
+    }
     const refusals = new Map(
-      (
-        await readMemberRefusals(context, members, c.var.businessDateOf(actor.now.toISOString()))
-      ).map((refusal) => [`${refusal.type}:${refusal.id}`, refusal]),
+      (await readMemberRefusals(context, members, today)).map((refusal) => [
+        `${refusal.type}:${refusal.id}`,
+        refusal,
+      ]),
     )
     return c.json({
       data: members.map(({ channel, ...member }) => {
         const refusal = refusals.get(`${member.type}:${member.id}`)
+        const reachable =
+          refusal !== undefined && new CampaignChannelValue({ name: channel }).accepts(refusal)
         return {
           ...member,
-          is_reachable:
-            refusal !== undefined && new CampaignChannelValue({ name: channel }).accepts(refusal),
+          is_reachable: reachable,
         }
       }),
       next_offset: members.length === query.limit ? query.offset + query.limit : null,

@@ -17,7 +17,6 @@ enablement: required
 feature_key: null
 permissions:
   - account:manage
-  - account_link:write
 settings:
   - SIGN_IN_METHOD
 laws:

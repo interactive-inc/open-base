@@ -1,8 +1,9 @@
+import { FeedbackNotificationAdapter } from "@open-base/core/support/feedback/infrastructure/adapters/feedback-notification.adapter"
 import { z } from "zod"
 import { sql } from "drizzle-orm"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
-  feedbackHeads as reports,
+  feedbackRevisions as reports,
   feedbackReplies as replies,
 } from "@open-base/core/database/schema/support/feedback"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
@@ -24,13 +25,14 @@ export class FeedbackReplyRepository {
   constructor(private readonly c: Context) {}
 
   /** 報告への返信を、書いた順に返す。読んだ返信の識別子だけを監査に残す。 */
-  list(feedbackId: string, query: FeedbackReplyQuery) {
+  list(feedbackId: string, query: FeedbackReplyQuery, reporter: string) {
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         order: sql`current.recorded_at`,
         predicate: () => sql`0`,
-        scope: sql`json_extract(current.snapshot_json, '$.feedback_id') = ${feedbackId}`,
+        scope: sql`json_extract(current.snapshot_json, '$.feedback_id') = ${feedbackId}
+         AND EXISTS(SELECT 1 FROM ${reports} s WHERE s.record_id=${feedbackId} AND s.revision=1 AND json_extract(s.snapshot_json,'$.reporter_account_id')=${reporter})`,
       },
       { ...query, history: false },
     )
@@ -47,14 +49,30 @@ export class FeedbackReplyRepository {
   }
 
   /** 返信を一件足す。同時に消された報告には足さないように、報告があることを同じバッチで確かめる。 */
-  save(reply: FeedbackReplyEntity, key: string) {
+  async save(reply: FeedbackReplyEntity, key: string) {
+    if (!reply.reporterAccountId) {
+      throw new Error("feedback_reporter_required")
+    }
+
+    const notification = await new FeedbackNotificationAdapter(this.c).prepare({
+      reporter: reply.reporterAccountId,
+      feedbackId: reply.feedbackId,
+      change: "replied",
+      version: reply.id,
+    })
+
+    if (notification instanceof Error) {
+      return notification
+    }
+
     return this.c.var.revisions.save(storage, {
       command: this.toRow(reply),
+      after: notification,
       key,
       references: [
         batchGuard(
           this.c.env.DB,
-          sql`EXISTS (SELECT 1 FROM ${reports} WHERE record_id = ${reply.feedbackId})`,
+          sql`EXISTS (SELECT 1 FROM ${reports} WHERE record_id = ${reply.feedbackId} AND revision=1 AND json_extract(snapshot_json,'$.reporter_account_id')=${reply.reporterAccountId})`,
         ),
       ],
     })

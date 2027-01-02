@@ -1,3 +1,4 @@
+import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -15,7 +16,10 @@ import { HealthRecordRepository } from "@open-base/core/safety/health/infrastruc
 /** 種類は必ず決め、従業員で絞る。結果、意見、措置の中身では絞らない。 */
 const querySchema = z.strictObject({
   type: z.enum(["checkup", "interview", "stress_check_round", "stress_check_result"]),
-  employee_id: z.uuid().lowercase().optional(),
+  employee_id: z
+    .string()
+    .regex(/^\S{1,128}$/)
+    .optional(),
   offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })
@@ -62,7 +66,44 @@ export const POST = factory.createHandlers(
       contents: actor.contents,
       recordsRepository: healthRecordRepository,
     })
-    const workingTime = command.type === "interview" ? command.working_time : null
+    if (
+      command.type === "stress_check_result" &&
+      command.status === "recorded" &&
+      command.stress_timeline
+    ) {
+      if (
+        Object.values(command.stress_timeline).some(
+          (time) =>
+            Date.parse(time) > actor.now.getTime() ||
+            c.var.businessDateOf(new Date(time).toISOString()) !== time.slice(0, 10),
+        )
+      ) {
+        throw new HTTPException(409, { message: "stress_check_sequence_invalid" })
+      }
+    }
+    let workingTimeGuard
+    if (
+      command.type === "interview" &&
+      command.working_time &&
+      command.status === "recorded" &&
+      actor.scopes.has("interview")
+    ) {
+      if (
+        resolveDisabledFeatureKeys({
+          enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
+          disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
+        }).includes("shift")
+      ) {
+        throw new HTTPException(403, { message: "working_time_reference_forbidden" })
+      }
+      workingTimeGuard = await new AreShiftsOfEmployee(context).execute({
+        employeeId: command.employee_id,
+        ids: command.working_time.record_ids,
+        revisions: command.working_time.record_revisions ?? [],
+        from: command.working_time.period_from,
+        to: command.working_time.period_to,
+      })
+    }
     const result = await recordHealthRecord.execute({
       ...command,
       key: key.data,
@@ -73,13 +114,8 @@ export const POST = factory.createHandlers(
       isEmployeeRegistered:
         command.type === "stress_check_round" ||
         (await c.var.employees.exists(command.employee_id)),
-      areWorkingTimeRecordsOwned:
-        command.type !== "interview" ||
-        workingTime === null ||
-        (await new AreShiftsOfEmployee(context).execute({
-          ids: workingTime.record_ids,
-          employeeId: command.employee_id,
-        })),
+      areWorkingTimeRecordsOwned: !!workingTimeGuard,
+      workingTimeGuard: workingTimeGuard ?? undefined,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

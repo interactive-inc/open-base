@@ -23,8 +23,12 @@ const rowSchema = z.strictObject({
   employee_id: z.string(),
   assigned_on: z.string(),
   revoked_on: z.string().nullable(),
-  assigned_by: z.uuid(),
-  revoked_by: z.uuid().nullable(),
+  revocation_reference: z.string().optional(),
+  assigned_by: z.string().regex(/^\S{1,128}$/),
+  revoked_by: z
+    .string()
+    .regex(/^\S{1,128}$/)
+    .nullable(),
   reason: z.string().optional(),
 })
 
@@ -194,6 +198,7 @@ export class LicenseAssignmentRepository {
       employee_id: assignment.version.employee_id,
       assigned_on: assignment.version.assigned_on,
       revoked_on: assignment.version.revoked_on,
+      revocation_reference: assignment.version.revocation_reference,
       assigned_by: assignment.assignedBy,
       revoked_by: assignment.revokedBy,
       reason: assignment.version.reason,

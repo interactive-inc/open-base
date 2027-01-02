@@ -38,12 +38,20 @@ type PrivacyRemedy =
     }
   | {
       kind: "erasure"
+      counts?: { erased: number; retained: number; retained_until: string | null } | undefined
       target:
         | { type: "employee"; employee_id: string; template_code: string }
         | {
             type: "inquiry"
             inquiry_id: string
             basis: "retention_expired" | "individual_number" | "requester_request"
+          }
+        | {
+            type: "health"
+            employee_id: string
+            preservation: "clear" | "held"
+            preservation_reference: string
+            application_number: number | null
           }
         | { type: "shareholder"; shareholder_id: string }
         | { type: "other"; owner: string; description: string }

@@ -16,11 +16,13 @@ enablement: required
 feature_key: null
 permissions:
   - employee:read
-  - employee:write
-  - employee:write:basic
-  - employee:write:attributes
+  - employee:create
+  - employee:update
   - employee:attributes:read
-  - account_link:write
+  - employee_event:manage
+  - employee:lifecycle:apply
+  - employee:assign_role
+  - account:manage
   - personal_data:erase
 settings: []
 laws:

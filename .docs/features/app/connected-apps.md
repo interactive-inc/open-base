@@ -18,6 +18,8 @@ permissions:
   - collection:read
   - collection:write
   - collection:manage
+  - collection:design
+  - collection:publish
 settings:
   - APP_OPERATION_LOGS
 laws:

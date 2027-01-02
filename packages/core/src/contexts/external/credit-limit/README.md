@@ -32,3 +32,5 @@
 ## 検証
 
 版の形と状態の移り変わりは `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物、その日の額の選び方と索引の使い方は `infrastructure/repositories` の隣のローカルD1の試験で確かめる。権限、取引先からの漏れ、本人の承認、監査、再送、同時の訂正は `apps/web/src/routes/external.credit-limits.d1.test.ts`、行のあるDBへの移行は `apps/web/src/api/http/external/credit-limit-migration.d1.test.ts` で確かめる。
+
+毎時の定期処理は現決定の見直しが翌日までに来るものを調べる。選ぶ順は有効日、記録日時、識別子の降順。新しい決定が発効していれば前の見直し日を使わない。通知の宛先は現に参照と決定の権限を持つ在籍者で、公開の鍵は決定の識別子ごとに一つ。

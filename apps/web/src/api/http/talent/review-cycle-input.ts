@@ -41,6 +41,12 @@ export const createReviewCycleSchema = z.strictObject({
   name: z.string().trim().min(1).max(200),
   starts_on: z.iso.date(),
   ends_on: z.iso.date(),
+  target_employee_ids: z
+    .array(z.string().regex(/^\S{1,128}$/))
+    .min(1)
+    .max(500)
+    .refine((ids) => new Set(ids).size === ids.length)
+    .optional(),
   evaluation_policy: evaluationPolicySchema.optional(),
   reason: z.string().trim().min(1).max(3000),
   goal_workflow: zApplicationWorkflow.prefault(defaultWorkflow),

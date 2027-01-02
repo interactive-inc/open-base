@@ -59,6 +59,10 @@ export class RecordRoutineDefinition {
       return recorded
     }
 
+    if (!RoutineDefinitionValue.acceptsText(definition)) {
+      return new UnprocessableError("individual_number_detected")
+    }
+
     if (props.status === "active" && !props.isOwnerActive) {
       return new UnprocessableError("active_owner_required")
     }

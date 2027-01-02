@@ -32,6 +32,13 @@ export class ReadPersonAffiliations {
       AND coalesce(json_extract(${snapshot}, '$.ends_on') > ${on}, json_type(${snapshot}, '$.ending') = 'null'))`
   }
 
+  static activeOf(personId: string, on: string) {
+    return sql`SELECT a.record_id FROM ${affiliations} a
+        WHERE json_extract(a.snapshot_json, '$.person_id')=${personId}
+          AND a.revision=(SELECT max(revision) FROM ${affiliations} WHERE record_id=a.record_id)
+          AND ${ReadPersonAffiliations.currentOn(sql`a.snapshot_json`, on)}`
+  }
+
   async execute(props: Props) {
     const result = (
       await this.c.env.DB.batch([

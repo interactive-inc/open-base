@@ -75,3 +75,16 @@ test("5xxは直接投げたものも記録し、4xxは識別子を返して記�
   const thrown = await respond(new ConflictError("invalid_order_transition"))
   expect(thrown.response.status).toBe(409)
 })
+
+test("識別子、例外名、呼び出し行に混じる番号も要求番号と一緒に残さない", async () => {
+  const sample = "1234" + "5678" + "9018"
+  const error = new Error("failure_" + sample, {
+    cause: new Error("UNIQUE constraint failed: data.col_" + sample),
+  })
+  error.name = "Error_" + sample
+  error.stack = "Error\n    at " + sample + " (worker.js:1:2)"
+  const result = await respond(error)
+  expect(result.response.status).toBe(500)
+  expect(JSON.parse(result.lines[0]!)).toMatchObject({ request_id: "request-1" })
+  expect(JSON.stringify([result.body, result.lines])).not.toContain(sample)
+})

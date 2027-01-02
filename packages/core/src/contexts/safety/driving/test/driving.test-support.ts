@@ -94,6 +94,7 @@ export function logOf(patch: Partial<DrivingLogChangeValue> = {}): Readonly<Driv
     expected_revision: 0,
     driver_employee_id: driver,
     vehicle_id: vehicleId,
+    duty: undefined,
     started_at: "2027-04-10T06:00:00+09:00",
     ended_at: "2027-04-10T08:00:00+09:00",
     distance_km: 42.5,

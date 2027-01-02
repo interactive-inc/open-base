@@ -1,3 +1,4 @@
+import { addMigratedEmployee } from "@tests/company/add-migrated-employee.test-support"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 
@@ -40,8 +41,10 @@ async function setup(permissions: string[] = ["committee:read", "committee:write
 }
 
 test("委員会の構成と開催を記録し、委員でない人の出席と在籍していない委員を拒む", async () => {
-  const { save, list, call, today, fixture } = await setup()
-  const [chair, member, outsider] = fixture.people.map((item) => item.employeeId)
+  const api = await setup()
+  const { save, list, call, today, fixture } = api
+  const chair = (await addMigratedEmployee(api)).employeeId
+  const [, member, outsider] = fixture.people.map((item) => item.employeeId)
   const committee = {
     id: crypto.randomUUID(),
     expected_revision: 0,

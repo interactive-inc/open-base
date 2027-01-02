@@ -312,6 +312,36 @@ test("保存の直前に別の人が同じ段階を承認しても、入口が�
   expect(await f.status()).toEqual([["approved"]])
 })
 
+test("同じ段階の別の承認との競合中に判断者が停止されたら、再試行でも残りの一票を受け付けない", async () => {
+  const f = await setupReassigned()
+  const detail = z
+    .object({ decision_target: z.unknown() })
+    .parse(await (await f.as(1, f.path)).json())
+  const db = f.env.DB
+  const count = () =>
+    db.prepare("SELECT count(*) AS n FROM system_human_attestations").first<number>("n")
+  let afterOther: number | null = null
+  Object.assign(f.env, {
+    DB: interruptLocalD1(db, /insert into "system_human_attestations"/i, async () => {
+      expect(await f.decide(2, "approve")).toMatchObject({ status: "pending" })
+      afterOther = await count()
+      await db
+        .prepare(
+          "UPDATE system_accounts SET status='suspended', token_version=token_version+1, updated_at=updated_at+1 WHERE id=?",
+        )
+        .bind(f.people[1]!.accountId)
+        .run()
+    }),
+  })
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await f.as(1, f.path + "/approve", { ...detail, comment: "Reviewed" })
+    expect([401, 403, 409]).toContain(response.status)
+    expect(afterOther).not.toBeNull()
+    expect(await count()).toBe(afterOther)
+    expect(await f.status()).toEqual([["pending"]])
+  }
+})
+
 test("同じ判断の送り直しは、判断も監査も足さずに今の状態を返し、ほかの人の判断は断る", async () => {
   const f = await setupReassigned()
   const { decision_target } = z

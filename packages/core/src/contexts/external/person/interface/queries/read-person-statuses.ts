@@ -17,6 +17,15 @@ export class ReadPersonStatuses {
     Object.freeze(this)
   }
 
+  prepareActive(id: string) {
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT p.revision FROM ${people} p
+      JOIN ${heads} h ON h.record_id=p.record_id AND h.revision=p.revision
+      WHERE p.record_id=${id} AND json_extract(p.snapshot_json,'$.status')='active'`,
+    )
+  }
+
   async execute(props: Props) {
     const result = (
       await this.c.env.DB.batch([

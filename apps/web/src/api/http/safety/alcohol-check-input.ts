@@ -18,8 +18,8 @@ export const alcoholCheckInputSchema = z.strictObject({
   id,
   expected_revision: revision,
   phase: z.enum(["before", "after"]),
-  driver_employee_id: id,
-  checker_employee_id: id,
+  driver_employee_id: z.string().regex(/^\S{1,128}$/),
+  checker_employee_id: z.string().regex(/^\S{1,128}$/),
   vehicle_id: id,
   checked_at: instant,
   observation: z.strictObject({

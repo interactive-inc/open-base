@@ -48,9 +48,9 @@ export const resolutionMinutesRevisions = sqliteTable(
 /** 議事録の署名と、外で検証した結果。追記だけ。 */
 export const resolutionMinutesSignatures = sqliteTable(
   "resolution_minutes_signatures",
-  revisionColumns(),
+  { sequence: integer("sequence").primaryKey(), ...revisionColumns() },
   (t) => [
-    primaryKey({ columns: [t.recordId, t.revision] }),
+    unique().on(t.recordId, t.revision),
     unique().on(t.actorAccountId, t.idempotencyKey),
     index("resolution_signature_meeting").on(sql`json_extract(${t.snapshotJson}, '$.meeting_id')`),
   ],

@@ -23,10 +23,32 @@ export class ReadPropertyTaxAssets {
     const asOf = `${String(props.year).padStart(4, "0")}-01-01`
     const held = await this.fixedAssetRepository.heldOn(asOf, MAX_PROPERTY_TAX_ASSETS + 1)
     const listed = held.assets.slice(0, MAX_PROPERTY_TAX_ASSETS)
+    const review = []
     const groups = new Map<string, { assets: unknown[]; total: number }>()
 
     for (const record of listed) {
       const municipality = record.version.location.municipality
+
+      if (
+        (record.status !== "in_service" && record.version.disposal?.on === asOf) ||
+        record.ruleReview === "acquisition_fiscal_year_required"
+      ) {
+        review.push({
+          id: record.id,
+          revision: record.revision,
+          municipality,
+          acquired_on: record.version.acquired_on,
+          disposed_on: record.status === "in_service" ? null : record.version.disposal?.on,
+          rule_review: record.ruleReview,
+          reason:
+            record.status !== "in_service" && record.version.disposal?.on === asOf
+              ? "disposed_on_assessment_date"
+              : "acquisition_fiscal_year_required",
+        })
+
+        continue
+      }
+
       const group = groups.get(municipality) ?? { assets: [], total: 0 }
 
       group.assets.push({
@@ -50,6 +72,7 @@ export class ReadPropertyTaxAssets {
 
     return {
       as_of: asOf,
+      review_required: review,
       deadline: `${String(props.year).padStart(4, "0")}-01-31`,
       municipalities: [...groups].map((entry) => ({
         municipality: entry[0],

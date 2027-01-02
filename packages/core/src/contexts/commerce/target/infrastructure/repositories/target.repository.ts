@@ -32,7 +32,7 @@ const rowSchema = z.strictObject({
   action: z.enum(["register", "amend", "cancel"]),
   reason: z.string().optional(),
   /** 登録した人の従業員。版を足しても変えない。 */
-  created_by: z.uuid(),
+  created_by: z.string().regex(/^\S{1,128}$/),
   status: z.enum(["active", "cancelled"]),
 })
 

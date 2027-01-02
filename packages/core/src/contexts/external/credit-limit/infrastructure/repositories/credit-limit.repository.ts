@@ -6,6 +6,7 @@ import { creditLimitRevisions as limits } from "@open-base/core/database/schema/
 import { CreditLimitChangeValue } from "@open-base/core/external/credit-limit/domain/values/credit-limit-change.value"
 import { CreditLimitEntity } from "@open-base/core/external/credit-limit/domain/entities/credit-limit.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
 import { omitKeys } from "@open-base/core/lib/utils"
@@ -39,6 +40,7 @@ type CreditLimitQuery = CatalogQuery &
     status?: z.infer<typeof rowSchema>["status"]
     /** 申請した人。全ての申請を読めない人には、入口がその人自身を渡す。 */
     requested_by?: string
+    review?: { on: string; by: string }
   }>
 
 export class CreditLimitRepository {
@@ -54,7 +56,9 @@ export class CreditLimitRepository {
         ...storage,
         predicate: (search) =>
           sql`instr(lower(${this.at("$.counterparty_name")}), lower(${search})) > 0`,
+        order: query.review ? this.at("$.review_on") : undefined,
         scope: and(
+          query.review ? sql`current.record_id IN (${this.due(query.review)})` : undefined,
           query.counterparty_id === undefined
             ? undefined
             : sql`${this.at("$.counterparty_id")} = ${query.counterparty_id}`,
@@ -80,6 +84,24 @@ export class CreditLimitRepository {
         expected_revision: row.revision - 1,
       }).approvalPayload,
     }))
+  }
+
+  /** 通知の重複防止に用いる決定の識別子だけを返す。相手や金額は扱わない。 */
+  async dueIds(period: Readonly<{ on: string; by: string }>) {
+    const result = await toD1Statement(this.c.env.DB, this.due(period)).all<{ record_id: string }>()
+
+    return result.results.map((row) => row.record_id)
+  }
+
+  /** 見直し期日で絞る前に取引先・通貨ごとに現決定を選ぶ。次の決定の発効前は元の額が続く。 */
+  private due(period: Readonly<{ on: string; by: string }>) {
+    return sql`SELECT record_id FROM (
+      SELECT record_id,json_extract(snapshot_json,'$.review_on') AS review_on,
+        row_number() OVER (PARTITION BY json_extract(snapshot_json,'$.counterparty_id'),json_extract(snapshot_json,'$.currency')
+          ORDER BY json_extract(snapshot_json,'$.effective_on') DESC, recorded_at DESC, record_id DESC) AS place
+      FROM ${limits}
+      WHERE json_extract(snapshot_json,'$.status')='approved' AND json_extract(snapshot_json,'$.effective_on')<=${period.on}
+    ) WHERE place=1 AND review_on<=${period.by}`
   }
 
   /** 同じ冪等キーで記録した版と、最新の版と、最新の版を記録した時刻を読む。 */

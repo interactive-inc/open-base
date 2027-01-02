@@ -45,3 +45,5 @@
 ## 検証
 
 版の形と状態の移り変わりは `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物、絞り込み、本文に載せる口座、同じ購買の重なり、索引の使い方は `infrastructure/repositories` の隣のローカルD1の試験で確かめる。権限、番号の漏れ、本人の承認、取り消し、同時の二つの依頼、購買と口座の変化、会社の日付の境目、監査、再送、取引先と口座の削除は `apps/web/src/routes/accounting.payment-requests.d1.test.ts`、証憑を開ける人は隣の証憑のrouteの試験、行のあるDBへの移行は `apps/web/src/api/http/accounting/payment-requests-migration.d1.test.ts` で確かめる。
+
+購買も読める人が最新の下書きを読むと、一覧は発注の期日ごとの支払予定と不足を `schedule_review` に返す。発注ごとの期日に予定額を重ねて使わず、早い順に累計で判定する。口座を読める人には下書きと承認済みの依頼に `bank_account_review` も返す。口座版と番号は承認本文に固定し、現況は本文に混ぜない。使用中の最新版かを保存時のバッチでも調べ、取消と取り下げにはこの条件を課さない。

@@ -23,6 +23,7 @@ export const GET = factory.createHandlers(
     const data = await repository.list(query)
     return c.json({
       data,
+      allowance: await repository.allowance(),
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
     })
   },

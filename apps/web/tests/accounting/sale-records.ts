@@ -45,8 +45,12 @@ export async function saleRecords(api: Api) {
     return id
   }
 
-  /** 同じ商品の明細を二つ持つ、確定した受注。 */
-  const order = async (customerId = party.id, offeringId: string = crypto.randomUUID()) => {
+  /** 標準では同じ商品の明細を二つ持つ、確定した受注。 */
+  const order = async (
+    customerId = party.id,
+    offeringId: string = crypto.randomUUID(),
+    quantities = [2, 2],
+  ) => {
     const line = {
       offering_id: offeringId,
       offering_name: "Website",
@@ -62,8 +66,8 @@ export async function saleRecords(api: Api) {
         customer_revision: 1,
         customer_name: party.name,
         currency: "JPY",
-        total_minor: 1000000,
-        lines: [line, line],
+        total_minor: quantities.reduce((sum, value) => sum + value * line.unit_minor, 0),
+        lines: quantities.map((quantity) => ({ ...line, quantity })),
       },
     }
     const id = await insert("order_catalog_revisions", 1, agreed)

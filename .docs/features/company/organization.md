@@ -18,11 +18,10 @@ risk: 高
 enablement: required
 feature_key: null
 permissions:
-  - org:read
-  - org:write
-  - master:org:write
-  - master:position:write
-  - master:grade:write
+  - employee:read
+  - org:manage
+  - position:manage
+  - grade:manage
 settings: []
 laws:
   - 女性活躍推進法

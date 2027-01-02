@@ -1,3 +1,4 @@
+import { addMigratedEmployee } from "@tests/company/add-migrated-employee.test-support"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 
@@ -40,8 +41,9 @@ async function setup(permissions: string[] = ["accident:read", "accident:write"]
 }
 
 test("災害に報告の出し方の目安を添え、同じ四半期の災害だけを四半期の報告に載せる", async () => {
-  const { save, list, today, fixture } = await setup()
-  const [employee] = fixture.people.map((item) => item.employeeId)
+  const api = await setup()
+  const { save, list, today } = api
+  const employee = (await addMigratedEmployee(api)).employeeId
   const accidentOf = (patch: Json = {}): Json => ({
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -71,7 +73,9 @@ test("災害に報告の出し方の目安を添え、同じ四半期の災害�
   expect((await list(`${accidents}?id=${String(accident.id)}`)).data).toMatchObject([
     { report_due: { kind: "quarterly", year: 2024, quarter: 2, due_on: "2024-07-31" } },
   ])
-  expect((await list(`${accidents}?employee_id=${employee}&limit=1`)).next_offset).toBe(1)
+  expect(
+    (await list(`${accidents}?employee_id=${encodeURIComponent(employee)}&limit=1`)).next_offset,
+  ).toBe(1)
 
   const report = {
     id: crypto.randomUUID(),

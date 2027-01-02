@@ -70,6 +70,7 @@ export class ReadFixedAssetSchedule {
       acquisition_cost_yen: history.asset.version.acquisition_cost_yen,
       residual_yen: history.asset.residualYen,
       rule_version: history.asset.ruleVersion,
+      rule_review: history.asset.ruleReview,
       records: history.records,
       projection_starts: first,
       projection,

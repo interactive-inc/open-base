@@ -8,6 +8,10 @@ import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-s
 type SystemSignedInSession = NonNullable<ReturnType<SystemSignedInSessionChannel<object>["read"]>>
 
 const app = new Hono<HonoEnv>()
+  .post("/tasks/:id", (c) => {
+    requireBrowserDecision(c, "work_item", c.req.param("id"))
+    return c.json({ decided: true })
+  })
   .post("/applications/:id", (c) => {
     requireBrowserDecision(c, "application", c.req.param("id"))
     return c.json({ decided: true })
@@ -50,6 +54,7 @@ describe("requireBrowserDecision", () => {
     async (method) => {
       const response = await post("/applications/12", signedIn(method))
       expect(response.status).toBe(200)
+      expect((await post("/tasks/" + crypto.randomUUID(), signedIn(method))).status).toBe(200)
     },
   )
 
@@ -75,6 +80,16 @@ describe("requireBrowserDecision", () => {
   test("セッションの無い要求（access tokenや機械credential）は通さない", async () => {
     const response = await post("/applications/12", base)
     expect(response.status).toBe(403)
+  })
+
+  test("デバイス認証でも作業の判断は画面へ案内する", async () => {
+    const id = crypto.randomUUID()
+    const response = await post("/tasks/" + id, signedIn("device"))
+    expect(response.status).toBe(403)
+    expect(await response.json()).toMatchObject({
+      code: "decision_requires_browser",
+      decision_url: "https://base.example.com/decisions/tasks/" + id,
+    })
   })
 
   test("Service Bindingの主体は通さない", async () => {

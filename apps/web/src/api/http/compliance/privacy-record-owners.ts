@@ -5,6 +5,9 @@ import {
   NotFoundError,
   UnavailableError,
 } from "@open-base/core/lib/errors"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
+import { HealthErasure } from "@open-base/core/safety/health/interface/operations/health-erasure"
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/infrastructure/adapters/privacy-record-owners"
 import type { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
@@ -33,6 +36,7 @@ export class PrivacyRecordOwnersGateway implements PrivacyRecordOwners {
     private readonly c: Context<HonoEnv>,
     private readonly actor: Actor,
     private readonly today: CalendarDate,
+    private readonly healthContents?: JsonSealer,
   ) {}
 
   private readonly canReadEscalated = () => this.actor.permissionKeys.has("inquiry:escalated:read")
@@ -115,6 +119,42 @@ export class PrivacyRecordOwnersGateway implements PrivacyRecordOwners {
       default:
         return new ConflictError(result.code, undefined, { cause: result })
     }
+  }
+
+  async prepareHealthErasure(
+    props: Parameters<PrivacyRecordOwners["prepareHealthErasure"]>[0],
+  ): ReturnType<PrivacyRecordOwners["prepareHealthErasure"]> {
+    if (!this.healthContents || props.target.preservation !== "clear") {
+      return new ForbiddenError("health_handler_required")
+    }
+
+    const procedure = this.c.env.HEALTH_ERASURE_PROCEDURE
+
+    const result = await new HealthErasure(withRevisionAccess(this.c, this.actor)).erase(
+      { employee_id: props.target.employee_id, privacy_action_id: props.actionId },
+      {
+        today: this.today,
+        decidedByHuman: this.c.var.resolveOperationPrincipal() === "human",
+        request: {
+          requestId: props.requestId,
+          preservationReference: props.target.preservation_reference,
+          contents: this.healthContents,
+          procedure,
+          applicationNumber: props.target.application_number,
+          preview: props.preview,
+          submission: await readRequestSubmission(this.c, {
+            number: props.target.application_number,
+            procedure,
+          }),
+        },
+      },
+    )
+
+    if (result instanceof ApplicationError || "counts" in result) {
+      return result
+    }
+
+    return new UnavailableError("health_erasure_unavailable")
   }
 
   async requestEmployeeErasure(

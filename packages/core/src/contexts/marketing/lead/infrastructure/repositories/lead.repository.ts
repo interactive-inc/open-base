@@ -150,7 +150,7 @@ export class LeadRepository {
    * いない番号がほかにあれば、断られていないとみなす。宣伝のメールは、拒否より後の日に改めて同意を受けていれば、断られていない
    * とみなす。メールが届かなかったアドレスは、断られたのと同じに数える。
    */
-  async refusals(filter: LeadFilter) {
+  async refusals(filter: LeadFilter, on: string) {
     const latest = this.latest()
     const phone = this.withoutSymbols(this.at("current", "$.phone"))
     const mobilePhone = this.withoutSymbols(this.at("current", "$.mobile_phone"))
@@ -160,7 +160,7 @@ export class LeadRepository {
     const refusesFax = sql`${this.at("current", "$.fax_refusal.on")} IS NOT NULL`
     const undeliverable = this.at("current", "$.email_undeliverable_on")
     const refusal = this.at("current", "$.marketing_email.refusal.on")
-    const consent = this.at("current", "$.marketing_email.consent.on")
+    const consent = this.effectiveConsent(on)
 
     const statement = toD1Statement(
       this.c.env.DB,
@@ -233,8 +233,8 @@ export class LeadRepository {
    * 同じアドレスを持つリードのどれかが、最後に宣伝のメールを断った記録。どれも断っていないか、`refusals` と同じく、断った日
    * より後に改めて同意を受けていれば null。
    */
-  async latestEmailRefusal(email: string) {
-    const consentedOn = this.at("current", "$.marketing_email.consent.on")
+  async latestEmailRefusal(email: string, on: string) {
+    const consentedOn = this.effectiveConsent(on)
     const refusal = await this.latestRefusal({ email }, "$.marketing_email.refusal", consentedOn)
 
     return marketingEvent.nullable().parse(refusal)
@@ -313,6 +313,12 @@ export class LeadRepository {
       id: command.id,
       expected_revision: command.expected_revision,
     })
+  }
+
+  private effectiveConsent(on: string) {
+    const date = this.at("current", "$.marketing_email.consent.on")
+
+    return sql`CASE WHEN ${date} <= ${on} THEN ${date} END`
   }
 
   /** 条件に当たるリードの最新の版が持つ `path` の記録のうち、一番新しい日のもの。それより後の日に同意があれば null。 */

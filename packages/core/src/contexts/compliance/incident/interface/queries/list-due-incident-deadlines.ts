@@ -1,3 +1,5 @@
+import { IncidentDirectoryAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-directory.adapter"
+import { UnavailableError } from "@open-base/core/lib/errors"
 import { groupBy } from "@open-base/core/lib/utils"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import { IncidentReportRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-report.repository"
@@ -8,6 +10,8 @@ type Props = Readonly<{
   gdprApplies: boolean
   additionalClosedDates?: ReadonlySet<string> | undefined
   dateOf: (instant: string) => string
+  today: string
+  needsAssignment: boolean
   until: string
   offset: number
   limit: number
@@ -18,10 +22,12 @@ type Props = Readonly<{
  * 示す。対応中の事故を `offset` から `limit` 件読み、その中から選ぶ。
  */
 export class ListDueIncidentDeadlines {
+  private readonly directory
   private readonly incidentsRepository
   private readonly reportsRepository
 
   constructor(c: Context) {
+    this.directory = new IncidentDirectoryAdapter(c)
     this.incidentsRepository = new IncidentRepository(c)
     this.reportsRepository = new IncidentReportRepository(c)
     Object.freeze(this)
@@ -66,8 +72,39 @@ export class ListDueIncidentDeadlines {
       ]
     })
 
+    const owners = await this.directory.recipients(
+      [
+        ...new Set(
+          data.flatMap((row) => (row.assignee_employee_id ? [row.assignee_employee_id] : [])),
+        ),
+      ],
+      props.today,
+    )
+
+    if (owners instanceof Error) {
+      return new UnavailableError("employee_directory_unavailable", undefined, { cause: owners })
+    }
+
     return {
-      data,
+      data: data.flatMap((row) => {
+        const assignment = !row.assignee_employee_id
+          ? "unassigned"
+          : owners.has(row.assignee_employee_id)
+            ? "assigned"
+            : "unavailable"
+
+        if (props.needsAssignment && assignment === "assigned") {
+          return []
+        }
+
+        return [
+          {
+            ...row,
+            assignment,
+            next: assignment === "assigned" ? "check_report" : "assign_employee",
+          },
+        ]
+      }),
       next_offset: incidents.length === props.limit ? props.offset + props.limit : null,
     }
   }

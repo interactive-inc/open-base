@@ -49,12 +49,49 @@ export class QuotationRepository {
   constructor(private readonly c: Context) {}
 
   /** 見積の版を、承認に回す本文を付けて返す。`opportunity_id` と `number` は、その商談か番号の見積だけに絞る。 */
-  async list(query: CatalogQuery & { opportunity_id?: string; number?: string }) {
+  async list(
+    query: CatalogQuery & {
+      opportunity_id?: string
+      number?: string
+      customer_id?: string
+      customer_name?: string
+      issued_from?: string
+      issued_to?: string
+      currency?: string
+      min_amount_minor?: number
+      max_amount_minor?: number
+      status?: string
+    },
+  ) {
     const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) => sql`json_extract(snapshot_json,'$.opportunity_id')=${search}`,
         scope: and(
+          query.customer_id === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.customer_id')=${query.customer_id}`,
+          query.status === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.status')=${query.status}`,
+          query.issued_from === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.issued_on')>=${query.issued_from}`,
+          query.issued_to === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.issued_on')<=${query.issued_to}`,
+          query.currency === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.currency')=${query.currency}`,
+          query.min_amount_minor === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.total_minor')>=${query.min_amount_minor}`,
+          query.max_amount_minor === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json,'$.total_minor')<=${query.max_amount_minor}`,
+          query.customer_name === undefined
+            ? undefined
+            : sql`instr(lower(json_extract(current.snapshot_json,'$.customer_name')),lower(${query.customer_name}))>0`,
           query.opportunity_id === undefined
             ? undefined
             : sql`json_extract(current.snapshot_json, '$.opportunity_id') = ${query.opportunity_id}`,

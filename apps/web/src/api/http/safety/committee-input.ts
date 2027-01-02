@@ -20,7 +20,7 @@ export const committeeInputSchema = z
     members: z
       .array(
         z.strictObject({
-          employee_id: id,
+          employee_id: z.string().regex(/^\S{1,128}$/),
           seat: z.enum([
             "chair",
             "safety_manager",

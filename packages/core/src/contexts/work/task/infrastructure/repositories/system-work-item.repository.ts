@@ -151,19 +151,37 @@ export class SystemWorkItemRepository {
     return records instanceof Error ? records : (records.at(0) ?? null)
   }
 
+  /** 引継ぎ待ちの間は受取人、確認待ちなら責任者、それまでの作業は担当者の受信箱だけに出す。 */
+  private inbox(authorization: SystemWorkAuthorization) {
+    const accountId = authorization.actor.accountId
+    const principalId = authorization.actor.principalId
+
+    return sql`(
+      (json_extract(current.snapshot_json,'$.handover.to.accountId')=${accountId}
+        AND json_extract(current.snapshot_json,'$.handover.to.principalId')=${principalId})
+      OR (json_extract(current.snapshot_json,'$.handover') IS NULL AND (
+        (current.state IN ('offered','active') AND current.assignee_account_id=${accountId} AND current.assignee_principal_id=${principalId})
+        OR (current.state='review_pending' AND current.accountable_account_id=${accountId} AND current.accountable_principal_id=${principalId})
+      ))
+    )`
+  }
+
   async list(
     authorization: SystemWorkAuthorization,
-    input: Readonly<{ after: string | null; limit: number }>,
+    input: Readonly<{ after: string | null; limit: number; inbox?: boolean }>,
   ) {
+    const readable = input.inbox ? this.inbox(authorization) : this.visible(authorization)
+
     return this.read(
       authorization,
       toD1Statement(
         this.c.env.DB,
         sql`SELECT current.snapshot_json,current.command_id AS access_command
-      FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible(authorization)}
+      FROM ${taskRevisions} current WHERE ${latest} AND ${readable}
       ${input.after === null ? sql`` : sql`AND current.work_item_id>${input.after}`}
       ORDER BY current.work_item_id LIMIT ${input.limit}`,
       ),
+      readable,
     )
   }
 

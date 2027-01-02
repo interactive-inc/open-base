@@ -92,6 +92,7 @@ test("HTTPとMCPはAccessを必須とし、専用宛先・通常宛先・失効�
     "/connector/",
     "/connector/other",
     "/sign-in",
+    "/decisions/tasks/" + id,
   ]) {
     expect((await call(path, undefined, "tools/list", {}, locked)).status).toBe(401)
   }
@@ -132,6 +133,16 @@ test("HTTPとMCPはAccessを必須とし、専用宛先・通常宛先・失効�
     arguments: { kind: "application", id: "13" },
   })
   expect(await url.text()).toContain(origin + "/decisions/applications/13")
+  const task = await call("/connector", special, "tools/call", {
+    name: "tasks_approve",
+    arguments: { id },
+  })
+  const decisionPath = origin + "/decisions/tasks/" + id
+  expect(await task.text()).toContain(decisionPath)
+  const page = await gateway.fetch(new Request(decisionPath), env, ctx)
+  expect(page.status).toBe(200)
+  expect(page.headers.get("cache-control")).toContain("no-store")
+  expect(await page.text()).toContain("作業成果の確認")
   await DB.prepare(
     "UPDATE system_accounts SET status='suspended',token_version=1,updated_at=1 WHERE id=?1",
   )
@@ -324,6 +335,15 @@ test("デバイス承認を経たCLIセッションをAPIとMCPで照合し、�
       env,
       ctx,
     )
+  const browserRead = () =>
+    gateway.fetch(
+      new Request(origin + "/api/system/accounts", {
+        headers: { cookie, "sec-fetch-site": "same-origin" },
+      }),
+      env,
+      ctx,
+    )
+  expect((await browserRead()).status).toBe(200)
   const direct = await read()
   expect(direct.status).toBe(200)
   const viaTool = await post(
@@ -375,10 +395,11 @@ test("デバイス承認を経たCLIセッションをAPIとMCPで照合し、�
   expect(stored).not.toContain(account.accountId)
   expect(await audited()).toBe(auditBefore)
   await DB.prepare(
-    "UPDATE system_accounts SET token_version=token_version+1,updated_at=?1 WHERE id=?2",
+    "UPDATE system_accounts SET status='suspended',token_version=token_version+1,updated_at=?1 WHERE id=?2",
   )
     .bind(Date.now(), account.accountId)
     .run()
   expect((await post("/mcp", list, { authorization })).status).toBe(401)
+  expect((await browserRead()).status).toBe(401)
   expect((await read()).status).toBe(401)
 }, 30000)

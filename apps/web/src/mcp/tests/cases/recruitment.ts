@@ -23,7 +23,7 @@ const posting = {
   name: "Support specialist",
   conditions,
   stages: ["Documents"],
-  selectors: [crypto.randomUUID()],
+  selectors: ["EMP/1:社員"],
   retention_days: 180,
   status: "open",
   change: { type: "opened" },
@@ -50,6 +50,13 @@ const application = {
 const erasure = { candidate_id: application.candidate_id, basis: "retention_expired" }
 
 export const recruitmentCases: ToolCase[] = [
+  {
+    tool: "list_job_applications",
+    args: { handover: "true", id: application.id },
+    method: "GET",
+    path: "/talent/recruitments/applications",
+    query: { handover: "true", id: application.id },
+  },
   {
     tool: "list_job_applications",
     args: { disclosure_candidate_id: application.candidate_id, limit: 25 },

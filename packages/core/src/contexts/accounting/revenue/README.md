@@ -1,6 +1,6 @@
 # 売上の計上
 
-一つの取引の売上を、どの月に、いくら計上するかの予定と、計上した事実を所有する。請求の日と額は `accounting/billing`、帳簿は `accounting/journal` が持ち、月次照合で帳簿から全社の収益を読み、円の税抜の計上額と差を求める。請求書と仕訳は作らない。
+一つの取引の売上を、どの月に、いくら計上するかの予定と、計上した事実を所有する。請求の日と額は `accounting/billing`、帳簿は `accounting/journal` が持ち、月次照合で帳簿から全社の収益を読み、円の税抜の計上額と差を求める。設定に応じて仕訳の下書きを作る。
 
 ## 版と記録
 
@@ -25,6 +25,10 @@
 
 - `interface/queries/is-counterparty-referenced-by-revenue-schedules` は、取引先を相手にした計上があるかを答える。取引先を消す入口が使う。
 - `interface/queries/is-project-referenced-by-revenue-schedules` は、案件を元にした計上があるかを答える。案件を消す入口が使う。
+
+## 月別の仕訳案
+
+`RevenueJournal` が版の差から月ごとの起票と取消を決め、`RevenueScheduleRepository` が `JournalDrafts` の文を計上の版と同じバッチに置く。自動起票した月は出所の版と仕訳識別子を `journal_links` に持つ。利用者の入力と売上一覧には含めない。月を予定に戻した後も結び付きを保持し、逆仕訳の計上前に再度起票しない。
 
 ## 検証
 

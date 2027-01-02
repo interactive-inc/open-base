@@ -57,6 +57,25 @@ export class LeaveEntity {
     return calendarDate(this.version.starts_at, this.timeZone)
   }
 
+  /** 日数は期間が触れる暦日数まで。時間数は実際の経過時間まで。所定日数は別途照合する。 */
+  get quantityFits() {
+    const use = this.version.deduction
+
+    if (!use) {
+      return false
+    }
+
+    const end = Date.parse(this.version.ends_at)
+
+    if (use.unit === "hour") {
+      return use.amount * 3600000 <= end - Date.parse(this.version.starts_at)
+    }
+
+    const lastDay = calendarDate(new Date(end - 1).toISOString(), this.timeZone)
+
+    return use.amount <= 1 + (Date.parse(lastDay) - Date.parse(this.businessDate)) / 86400000
+  }
+
   /** 次の版。認められない遷移なら null。 */
   change(command: LeaveChangeValue, context: Readonly<{ employeeId: string; now: Date }>) {
     if (

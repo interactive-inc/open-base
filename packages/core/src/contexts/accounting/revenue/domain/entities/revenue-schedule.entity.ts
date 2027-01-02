@@ -2,7 +2,10 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import { sameJson } from "@open-base/core/lib/utils"
 import type { RevenueScheduleChangeValue } from "@open-base/core/accounting/revenue/domain/values/revenue-schedule-change.value"
 
-type Props = Readonly<{ version: RevenueScheduleChangeValue }>
+type Props = Readonly<{
+  version: RevenueScheduleChangeValue
+  journalLinks?: readonly { month: string; revision: number; entry_id: string }[] | undefined
+}>
 
 /**
  * 売上の計上の一件。元の記録と相手は最初の版から変えない。月の合計は総額を超えない。計上済みの月は、予定に戻すまで変えない。
@@ -10,9 +13,11 @@ type Props = Readonly<{ version: RevenueScheduleChangeValue }>
  */
 export class RevenueScheduleEntity {
   readonly version
+  readonly journalLinks
 
   constructor(props: Props) {
     this.version = props.version
+    this.journalLinks = props.journalLinks ?? []
     Object.freeze(this)
   }
 

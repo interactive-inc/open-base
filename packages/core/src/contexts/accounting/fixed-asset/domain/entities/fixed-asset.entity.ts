@@ -1,3 +1,4 @@
+import { SmallAssetRuleVersionValue } from "@open-base/core/accounting/fixed-asset/domain/values/small-asset-rule-version.value"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { sameJson } from "@open-base/core/lib/utils"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
@@ -129,6 +130,23 @@ export class FixedAssetEntity {
 
   get id() {
     return this.version.id
+  }
+
+  get ruleReview() {
+    if (this.version.method !== "immediate" && this.version.method !== "lump_sum") {
+      return null
+    }
+
+    if (
+      SmallAssetRuleVersionValue.needsFiscalYear(this.version.acquired_on) &&
+      !this.version.acquisition_fiscal_year
+    ) {
+      return "acquisition_fiscal_year_required"
+    }
+
+    return SmallAssetRuleVersionValue.on(this.version.acquired_on)?.confirmed
+      ? null
+      : "historical_rule_unconfirmed"
   }
 
   get revision() {

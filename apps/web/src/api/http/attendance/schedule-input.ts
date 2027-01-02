@@ -10,11 +10,23 @@ export const scheduleInputSchema = z
     expected_revision: z.number().int().nonnegative().max(2147483646),
     reason: z.string().trim().min(1).max(500),
     application_number: z.number().int().positive().optional(),
+    preview_correction: z.boolean().optional(),
     action: z.enum(["plan", "overtime", "cancel", "apply"]),
     starts_at: instant,
     ends_at: instant,
   })
   .refine(
     (c) =>
-      c.ends_at > c.starts_at && (c.action === "apply") === (c.application_number !== undefined),
+      c.ends_at > c.starts_at &&
+      (c.action === "apply"
+        ? c.application_number !== undefined
+        : c.application_number === undefined ||
+          (c.expected_revision > 0 && (c.action === "plan" || c.action === "cancel"))),
+  )
+  .refine(
+    (c) =>
+      !c.preview_correction ||
+      (c.expected_revision > 0 &&
+        c.application_number === undefined &&
+        (c.action === "plan" || c.action === "cancel")),
   )

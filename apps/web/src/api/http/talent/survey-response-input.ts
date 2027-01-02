@@ -1,3 +1,4 @@
+import { ResponseChangeValue } from "@open-base/core/talent/survey/domain/values/response-change.value"
 import { z } from "zod"
 
 /** 調査への回答を変える依頼。 */
@@ -13,3 +14,4 @@ export const surveyResponseInputSchema = z
     answers: z.array(z.string().trim().min(1).max(1200)).max(20),
   })
   .refine((c) => (c.action === "withdraw") === (c.answers.length === 0))
+  .refine(ResponseChangeValue.acceptsText, "individual_number_detected")

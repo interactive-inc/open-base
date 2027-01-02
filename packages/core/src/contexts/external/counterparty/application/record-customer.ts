@@ -1,4 +1,9 @@
-import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import {
+  UnprocessableError,
+  ApplicationError,
+  ConflictError,
+  NotFoundError,
+} from "@open-base/core/lib/errors"
 import type { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
@@ -67,6 +72,10 @@ export class RecordCustomer {
       return loaded.replay.isRecordOf(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
+    if (!CustomerChangeValue.acceptsText(command)) {
+      return new UnprocessableError("individual_number_detected")
     }
 
     if (props.expected_revision !== 0) {

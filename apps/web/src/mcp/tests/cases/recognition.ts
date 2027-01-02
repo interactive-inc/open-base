@@ -2,7 +2,7 @@ import type { ToolCase } from "@/mcp/tests/support/tool-cases"
 
 const record = {
   id: crypto.randomUUID(),
-  recipient_id: crypto.randomUUID(),
+  recipient_id: "EMP/1:社員",
   expected_revision: 0,
   status: "given",
   message: "Thanks",

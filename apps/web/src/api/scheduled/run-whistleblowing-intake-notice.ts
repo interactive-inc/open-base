@@ -60,7 +60,8 @@ export async function runScheduledWhistleblowingIntakeNotice(
   }
   const db = input.env.DB
   const context = createContext(db)
-  const designations = await new WhistleblowingDesignationReadAdapter(context).effective()
+  const handlers = new WhistleblowingDesignationReadAdapter(context)
+  const designations = await handlers.effective()
   if (designations.length === 0) {
     return []
   }
@@ -107,8 +108,10 @@ export async function runScheduledWhistleblowingIntakeNotice(
       continue
     }
     try {
-      await db.batch(
-        dates.flatMap((date) => {
+      await db.batch([
+        handlers.requireEffective([designation.id]),
+        intake.requireDates(designation.employeeId, designation.kinds, dates),
+        ...dates.flatMap((date) => {
           const statements = notification.execute({
             ...WHISTLEBLOWING_INTAKE_NOTICE,
             recipientAccountIds: [accountId],
@@ -120,7 +123,7 @@ export async function runScheduledWhistleblowingIntakeNotice(
           }
           return statements.map((statement) => toD1Statement(db, statement))
         }),
-      )
+      ])
       published.push(accountId)
     } catch (error) {
       failure = error instanceof Error ? error : new Error("whistleblowing notice failed")

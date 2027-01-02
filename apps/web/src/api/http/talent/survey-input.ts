@@ -1,3 +1,4 @@
+import { SurveyChangeValue } from "@open-base/core/talent/survey/domain/values/survey-change.value"
 import { z } from "zod"
 
 const label = z.string().trim().min(1).max(200)
@@ -12,7 +13,10 @@ export const surveyInputSchema = z
     name: label,
     action: z.enum(["draft", "open", "close", "cancel"]),
     questions: z.array(label).min(1).max(20),
-    participants: z.array(z.uuid().lowercase()).min(1).max(90),
+    participants: z
+      .array(z.string().regex(/^\S{1,128}$/))
+      .min(1)
+      .max(90),
     deadline: z.iso.datetime({ precision: 3 }),
   })
   .refine(
@@ -20,3 +24,4 @@ export const surveyInputSchema = z
       new Set(c.questions).size === c.questions.length &&
       new Set(c.participants).size === c.participants.length,
   )
+  .refine(SurveyChangeValue.acceptsText, "individual_number_detected")

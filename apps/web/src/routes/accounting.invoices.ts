@@ -1,3 +1,4 @@
+import { requireSingleRevenueJournal } from "@/api/http/accounting/require-single-revenue-journal"
 import { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-receivable.adapter"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
@@ -90,6 +91,9 @@ export const POST = factory.createHandlers(
         key: "billing",
         message: "billing_plan_reference_forbidden",
       })
+    }
+    if (type === "issued") {
+      requireSingleRevenueJournal(c.env)
     }
     const journal = type === "issued" || type === "voided" ? readInvoiceJournal(c) : null
     if (type === "drafted" || type === "revised" || journal) {

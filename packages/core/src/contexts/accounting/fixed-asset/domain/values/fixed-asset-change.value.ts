@@ -44,6 +44,7 @@ type Props = Readonly<{
     equipment?: { id: string; revision: number } | undefined
     location: { municipality: string; detail: string | null }
     opening: { on: string; accumulated_yen: number; revised_base_yen: number | null } | null
+    acquisition_fiscal_year?: { starts_on: string; ends_on: string } | undefined
     non_core_lending?: true | undefined
   } | null
   disposal: {
@@ -62,6 +63,7 @@ type Props = Readonly<{
     | { type: "disposed"; application_number: number }
     | { type: "withdrawn" }
   reason: string
+  acquisition_fiscal_year?: { starts_on: string; ends_on: string } | undefined
   non_core_lending?: true | undefined
 }>
 
@@ -139,6 +141,9 @@ export class FixedAssetChangeValue {
      * 貸付け（主要な事業として行われるものを除く。）の用に供した資産。2022年4月1日以後に取得したものは、
      * 少額の資産、一括償却資産、中小企業者等の特例から外れる。あたるかは導入先が判断し、あたらなければ省く。
      */
+    acquisition_fiscal_year: z
+      .strictObject({ starts_on: FixedAssetChangeValue.date, ends_on: FixedAssetChangeValue.date })
+      .optional(),
     non_core_lending: z.literal(true).optional(),
   })
 
@@ -213,6 +218,7 @@ export class FixedAssetChangeValue {
   readonly disposal
   readonly change
   readonly reason
+  declare readonly acquisition_fiscal_year?: Props["acquisition_fiscal_year"]
   declare readonly non_core_lending?: Props["non_core_lending"]
 
   constructor(props: Props) {
@@ -240,6 +246,10 @@ export class FixedAssetChangeValue {
     this.disposal = fields.disposal
     this.change = fields.change
     this.reason = fields.reason
+
+    if (fields.acquisition_fiscal_year) {
+      this.acquisition_fiscal_year = fields.acquisition_fiscal_year
+    }
 
     if (fields.non_core_lending !== undefined) {
       this.non_core_lending = fields.non_core_lending

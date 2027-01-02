@@ -90,6 +90,15 @@ export class ContactEntity {
       return new ConflictError("contact_subject_fixed")
     }
 
+    // 同意・拒否を受けた宛先はその記録に残す。新しいアドレスには別の連絡先を作る。
+    if (
+      (this.version.marketing_email?.consent || this.version.marketing_email?.refusal) &&
+      ContactChangeValue.destinationOf(this.version.channel) !==
+        ContactChangeValue.destinationOf(command.channel)
+    ) {
+      return new ConflictError("contact_marketing_address_fixed")
+    }
+
     if (
       !this.isKept(this.version.marketing_email?.consent, command.marketing_email?.consent) ||
       !this.isKept(this.version.marketing_email?.refusal, command.marketing_email?.refusal)

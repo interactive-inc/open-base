@@ -8,6 +8,8 @@ import { factory } from "@/api/http/factory"
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { ReadOrderAgreement } from "@open-base/core/commerce/order/interface/queries/read-order-agreement"
+import { ReadInventoryOrderLines } from "@open-base/core/commerce/inventory/interface/queries/read-inventory-order-lines"
 import { IsOrderConfirmed } from "@open-base/core/commerce/order/interface/queries/is-order-confirmed"
 import { RecordInventoryDispatch } from "@open-base/core/commerce/inventory/application/record-inventory-dispatch"
 import { InventoryAvailabilityAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-availability.adapter"
@@ -23,6 +25,7 @@ const querySchema = z
     item_id: z.uuid().lowercase().optional(),
     location_id: z.uuid().lowercase().optional(),
     order_id: z.uuid().lowercase().optional(),
+    include_order_lines: z.enum(["true", "false"]).optional(),
     status: z.enum(["reserved", "instructed", "released", "shipped"]).optional(),
     history: z
       .enum(["true", "false"])
@@ -32,8 +35,9 @@ const querySchema = z
     limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .refine((query) => !query.history || !!query.id)
+  .refine((query) => query.include_order_lines !== "true" || !!query.order_id)
 
-// @authorization permission - 在籍と在庫の参照権限を確かめ、引当から出荷までの版を監査に残して返す
+// @authorization permission - 在籍と在庫の参照権限、残数を読むときは受注の参照も確かめ、引当から出荷までの版を監査に残して返す
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
@@ -42,8 +46,29 @@ export const GET = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
     const inventoryDispatchRepository = new InventoryDispatchRepository(context)
+    let orderLines
+    if (query.include_order_lines === "true" && query.order_id) {
+      requireReadableFeature(c, actor, { key: "order", message: "order_reference_forbidden" })
+      const order = await new ReadOrderAgreement(context).execute({ id: query.order_id })
+      if (!order) {
+        throw new HTTPException(409, { message: "inventory_order_unavailable" })
+      }
+      try {
+        orderLines = await new ReadInventoryOrderLines(context).execute({
+          order_id: query.order_id,
+          lines: order.agreement.lines,
+          guard: order.guard,
+        })
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("malformed JSON")) {
+          throw new HTTPException(409, { message: "inventory_order_unavailable", cause: error })
+        }
+        throw error
+      }
+    }
     const data = await inventoryDispatchRepository.list(query)
     return c.json({
+      ...(orderLines ? { order_lines: orderLines } : {}),
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
     })

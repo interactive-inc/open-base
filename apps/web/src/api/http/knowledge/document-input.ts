@@ -49,3 +49,4 @@ export const documentInputSchema = z
     reason: z.string().trim().min(1).max(500).optional(),
   })
   .refine(ArticleChangeValue.isWellFormed)
+  .refine(ArticleChangeValue.acceptsText, "individual_number_detected")

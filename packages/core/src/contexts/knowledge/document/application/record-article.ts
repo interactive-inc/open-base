@@ -1,4 +1,4 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { UnprocessableError, ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ArticleRepository } from "@open-base/core/knowledge/document/infrastructure/repositories/article.repository"
 import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -72,6 +72,10 @@ export class RecordArticle {
       return sameJson(loaded.replay.version, command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
+    if (!ArticleChangeValue.acceptsText(command)) {
+      return new UnprocessableError("individual_number_detected")
     }
 
     const article = loaded.latest

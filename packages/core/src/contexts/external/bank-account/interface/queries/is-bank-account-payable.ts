@@ -1,3 +1,4 @@
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { bankAccountRevisions as accounts } from "@open-base/core/database/schema/external/bank-account"
@@ -16,12 +17,17 @@ export class IsBankAccountPayable {
   }
 
   async execute(props: Props): Promise<boolean> {
-    return checkCondition(
-      this.c.env.DB,
-      sql`(SELECT revision = ${props.revision}
+    return checkCondition(this.c.env.DB, this.condition(props))
+  }
+
+  guard(props: Props) {
+    return batchGuard(this.c.env.DB, this.condition(props))
+  }
+
+  private condition(props: Props) {
+    return sql`(SELECT revision = ${props.revision}
           AND json_extract(snapshot_json, '$.status') = 'active'
           AND json_extract(snapshot_json, '$.counterparty_id') = ${props.counterpartyId}
-        FROM ${accounts} WHERE record_id = ${props.id} ORDER BY revision DESC LIMIT 1) IS 1`,
-    )
+        FROM ${accounts} WHERE record_id = ${props.id} ORDER BY revision DESC LIMIT 1) IS 1`
   }
 }

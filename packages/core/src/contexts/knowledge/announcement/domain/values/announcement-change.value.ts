@@ -57,7 +57,7 @@ export class AnnouncementChangeValue {
             .refine((titles) => new Set(titles).size === titles.length, "duplicate title")
             .optional(),
           organization_unit_ids: z
-            .array(AnnouncementChangeValue.id)
+            .array(z.string().regex(/^\S{1,128}$/))
             .min(1)
             .max(20)
             .refine((ids) => new Set(ids).size === ids.length, "duplicate unit"),
@@ -65,7 +65,7 @@ export class AnnouncementChangeValue {
         z.strictObject({
           type: z.literal("employees"),
           employee_ids: z
-            .array(AnnouncementChangeValue.id)
+            .array(z.string().regex(/^\S{1,128}$/))
             .min(1)
             .max(200)
             .refine((ids) => new Set(ids).size === ids.length, "duplicate employee"),

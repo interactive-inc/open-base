@@ -14,10 +14,13 @@ import { RecordCreditLimit } from "@open-base/core/external/credit-limit/applica
 import { CreditLimitRepository } from "@open-base/core/external/credit-limit/infrastructure/repositories/credit-limit.repository"
 import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 
-const querySchema = catalogQuerySchema.safeExtend({
-  counterparty_id: z.uuid().lowercase().optional(),
-  status: z.enum(["requested", "approved", "withdrawn"]).optional(),
-})
+const querySchema = catalogQuerySchema
+  .safeExtend({
+    counterparty_id: z.uuid().lowercase().optional(),
+    status: z.enum(["requested", "approved", "withdrawn"]).optional(),
+    review_by: z.iso.date().optional(),
+  })
+  .refine((q) => !q.review_by || (!q.history && (!q.status || q.status === "approved")))
 
 // @authorization permission - 在籍と、限度額の参照権限か申請の権限を検査し、参照権限の無い人には自分の申請だけを返して、読んだ識別子と版だけを監査に残す
 export const GET = factory.createHandlers(
@@ -29,9 +32,15 @@ export const GET = factory.createHandlers(
       canReadAll ? "credit_limit:read" : "credit_limit:request",
     )
     const query = c.req.valid("query")
+    if (query.review_by && !canReadAll) {
+      throw new HTTPException(403, { message: "credit_limit_review_forbidden" })
+    }
     const creditLimitRepository = new CreditLimitRepository(withRevisionAccess(c, actor))
     const data = await creditLimitRepository.list({
       ...query,
+      review: query.review_by
+        ? { on: c.var.businessDateOf(actor.now.toISOString()), by: query.review_by }
+        : undefined,
       requested_by: canReadAll ? undefined : actor.accountId,
     })
     return c.json({

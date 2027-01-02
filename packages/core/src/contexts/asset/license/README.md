@@ -6,6 +6,7 @@
 
 - `license_revisions` に契約の版を追記する。登録（register）、変更（amend）、終了（end）を `action` で区別する。サービスの名前、契約の単位、席数、更新日、担当者の従業員、参照する契約の版を持つ。終了した契約には版を足さない。更新はtriggerが拒否する。
 - `license_assignment_revisions` に割当の版を追記する。版1が割当、版2が回収で、回収は割り当てた契約、従業員、日、割り当てた担当者を変えずに、回収した日と担当者を足す。
+- 回収時には利用先の停止記録の参照を `revocation_reference` に残せる。従業員の識別子は、契約と割当の両方で会社の名簿のまま保持する。
 - 席数は回収していない割当の数を数える。割り当てた日と回収した日は今日より後にできない。
 - 契約と割当は危険度の低い記録なので、版の理由を省け、全ての版ごと消せる（`.docs/decisions/013-low-value-records-are-loose.md`）。削除は読んだ最新の版を前提にする。保存、閲覧、削除のログは残さない（`.docs/decisions/015-work-records-leave-no-log.md`）。回収したものも含めて割当のどれかの版が指す契約は、`license_no_delete` のtriggerが削除を拒否する（`license_referenced`）。割当を消すと、その席は空く。
 

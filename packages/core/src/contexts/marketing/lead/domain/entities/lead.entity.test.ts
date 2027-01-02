@@ -272,3 +272,14 @@ test("断られた記録を、残した方が同じ日かそれより後で持�
   // 同意だけなら、残した方に写さなくても、断られた相手に声を掛けることは無い。
   expect(consented.isRefusalKeptBy(open())).toBe(true)
 })
+
+test("同意を新しいメールアドレスに移さない", () => {
+  const marketing_email = { consent: event("2027-04-01"), refusal: null }
+  const current = open({ email: "you@example.com", marketing_email })
+  expect(change(current, next({ email: "YOU@example.com", marketing_email }))).toBeInstanceOf(
+    LeadEntity,
+  )
+  expect(change(current, next({ email: "other@example.com", marketing_email }))).toMatchObject({
+    code: "lead_marketing_address_fixed",
+  })
+})

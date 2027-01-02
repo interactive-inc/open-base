@@ -71,6 +71,13 @@ export const inquiryCases: ToolCase[] = [
   },
   {
     tool: "list_inquiries",
+    args: { retention_review: true },
+    method: "GET",
+    path: "/support/inquiries",
+    query: { retention_review: "true" },
+  },
+  {
+    tool: "list_inquiries",
     args: { person_id: personId, lead_id: leadId, opportunity_id: opportunityId, status: "new" },
     method: "GET",
     path: "/support/inquiries",

@@ -1,7 +1,8 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ExpenseChangeValue } from "@open-base/core/accounting/expense/domain/values/expense-change.value"
-import { ExpenseRepository } from "@open-base/core/accounting/expense/infrastructure/repositories/expense.repository"
+import { ExpenseCapAdapter } from "@open-base/core/accounting/expense/infrastructure/adapters/expense-cap.adapter"
+import { ExpenseTaxingValue } from "@open-base/core/accounting/expense/domain/values/expense-taxing.value"
 import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/tax-calculator"
 import { TaxRegistrations } from "@open-base/core/accounting/tax/interface/operations/tax-registrations"
 
@@ -9,6 +10,7 @@ type Props = Readonly<{
   expense: ExpenseChangeValue
   /** 課税期間の初日の月日（`04-01` の形）。決めていなければ null。 */
   taxPeriodStart: string | null
+  taxPeriodMonths?: string
 }>
 
 type TaxGroups = ReadonlyArray<
@@ -22,7 +24,11 @@ type Supplier = Readonly<{
   profile: { id: string; revision: number } | null
 }>
 
-type Period = Readonly<{ starts_on: string; prior_inclusive_minor: number }>
+type Period = Readonly<{
+  year_starts_on?: string
+  starts_on: string
+  prior_inclusive_minor: number
+}>
 
 const ROUNDINGS = ["floor", "ceil", "half_up"] as const
 
@@ -52,16 +58,23 @@ export class ExpenseTaxAdapter {
     const counts =
       supplier.status === "unregistered" && tax.groups.some((group) => group.kind === "taxable")
 
-    if (counts && props.taxPeriodStart === null) {
+    const starts = ExpenseTaxingValue.period(
+      props.expense.spent_on,
+      props.taxPeriodStart,
+      props.taxPeriodMonths,
+    )
+
+    if (counts && !starts) {
       return new UnavailableError("expense_tax_period_unavailable")
     }
 
-    const period =
-      counts && props.taxPeriodStart !== null
-        ? await this.periodOf(props.expense, props.taxPeriodStart)
-        : null
+    const period = counts && starts ? await this.periodOf(props.expense, starts) : null
 
-    const deductions = this.deductionsOf(props.expense, supplier, tax.groups, period)
+    if (period instanceof ApplicationError) {
+      return period
+    }
+
+    const deductions = ExpenseTaxAdapter.deductionsOf(props.expense, supplier, tax.groups, period)
 
     if (deductions instanceof ApplicationError) {
       return deductions
@@ -82,7 +95,7 @@ export class ExpenseTaxAdapter {
       ? await new TaxRegistrations(this.c).supplierOn(counterparty.id, expense.spent_on)
       : null
 
-    if (found?.profile && number !== null && found.registration?.number !== number) {
+    if (found?.profile && (found.registration?.number ?? null) !== number) {
       return new ConflictError("expense_registration_mismatch")
     }
 
@@ -125,29 +138,25 @@ export class ExpenseTaxAdapter {
     return new ConflictError("expense_tax_mismatch")
   }
 
-  /** 支払った日を含む課税期間の初日と、その期間に同じ取引先へ立て替えた他の経費の合計。 */
-  private async periodOf(expense: ExpenseChangeValue, monthDay: string): Promise<Period> {
-    const year = Number(expense.spent_on.slice(0, 4))
-    const candidate = `${String(year).padStart(4, "0")}-${monthDay}`
-
-    const startsOn =
-      candidate <= expense.spent_on ? candidate : `${String(year - 1).padStart(4, "0")}-${monthDay}`
-
+  private async periodOf(
+    expense: ExpenseChangeValue,
+    starts: Omit<Period, "prior_inclusive_minor">,
+  ): Promise<Period | UnavailableError> {
     const counterparty = expense.payee.counterparty
 
     const prior = counterparty
-      ? await new ExpenseRepository(this.c).priorFromPayee(
-          counterparty.id,
-          startsOn,
-          expense.spent_on,
-          expense.id,
-        )
+      ? await new ExpenseCapAdapter(this.c).prior({
+          id: expense.id,
+          supplier: counterparty.id,
+          from: starts.year_starts_on ?? starts.starts_on,
+          to: expense.spent_on,
+        })
       : 0
 
-    return { starts_on: startsOn, prior_inclusive_minor: prior }
+    return prior instanceof ApplicationError ? prior : { ...starts, prior_inclusive_minor: prior }
   }
 
-  private deductionsOf(
+  static deductionsOf(
     expense: ExpenseChangeValue,
     supplier: Supplier,
     groups: TaxGroups,

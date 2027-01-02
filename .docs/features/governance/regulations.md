@@ -48,6 +48,10 @@ reviewed: 2026-12-20
 
 APIは `/api/governance/regulations`（版の一覧と保存）、`/api/governance/regulations/:regulation/revisions/:revision/documents/:attachmentId`（原本）、`/api/governance/regulations/effective`（ある日に有効な版）、`/api/governance/regulations/:regulation/events`（手続きの記録）、`/api/governance/regulations/:regulation/acknowledgments`（確認）。MCPは `list_regulations`、`save_regulation`、`list_effective_regulations`、`list_regulation_events`、`record_regulation_event`、`list_regulation_acknowledgments`、`acknowledge_regulation` と、原本を開くURLを示す `get_record_attachment_url`。一覧は状態、種類、題名、`expires_by`（最後に確定した版の終了日）で絞れる。有効な版は `on` に日付を指定し、省略すると会社の暦日の今日を使う。
 
+更新の担当者（`renewal.owner_employee_id`）、周知の対象者（`target_employee_ids`）、確認した本人には、社員名簿の従業員IDをそのまま使う。空白のない1〜128文字で大文字と小文字を区別する。下書きを作った人（`drafted_by`）には承認申請と照合するアカウントIDを使う。
+
+入社・異動後は `list_regulation_acknowledgments` に `coverage_revision` を付けて対象版を確認する。未対象者に追加で周知したら `record_regulation_event` で同じ版に対象者と日付を記録する。本人が `list_effective_regulations` で有効な版を読み、`acknowledge_regulation` で確認を記録する。社内告知で集めた確認は規程の確認には含めない。
+
 確定に使う承認の手続きを `REGULATION_APPROVAL_PROCEDURE` に [`手続きのキー@版`](../system/approvals.md#承認に使う手続きの版) で指定する。申請の書式には、文字の `regulation_action`、`regulation_record_id`、`regulation_terms` と、数の `regulation_record_revision` を必須の項目として置く。`regulation_action` はいまは `establish` だけ。設定が無ければ確定を受け付けない。
 
 権限は、有効な版と自分の確認を読み、確認を記録するのが `regulation:acknowledge`、すべての版と原本、手続きの記録、全員の確認を読むのが `regulation:read`、下書き、確定、取消、手続きの記録が `regulation:write`。書き込みは `regulation:read` と在籍も求める。機能のキーは `regulation` で、前提の機能は無い。
@@ -59,6 +63,7 @@ APIは `/api/governance/regulations`（版の一覧と保存）、`/api/governan
 - 施行した版は変えず、改定は新しい版にする。確定の版は直前の下書きの版の内容を変えず、改定の下書きは改定の要点を必須にし、施行日を前の確定の版の施行日より後にする。改定を確定するまで、前の確定の版が最後に確定した版として残る。
 - 周知の記録の無い版は、施行済みとして他の機能に渡さない。ある日に有効な版は、施行日がその日まで、終了日が無いかその日以後の確定の版のうち施行日の最も遅い版で、その日までに取り消していない周知の記録が無ければ、前の版に戻さず渡さない。規程の参照の権限を持つ人には、渡さなかった版の識別子と通し番号を返す。
 - 協定の上限の値は版の一部として持ち、計算に使った版を記録に残す。上限の値を法令の上限と比べる判定はしない。
+- 勤務月計（`get_attendance_totals`）で `include_agreement=true` を指定すると、勤務と予定の営業日ごとに `agreement_coverage` を返す。勤務月計の権限に加えて規程の参照権限を求める。事業場ごとに協定を分け、複数候補なら事業場を確かめて `agreement_id` を指定し直す。候補がなければ施行期間を、候補に不足があれば届出、本人を対象とした周知、上限のうち `missing` に挙がる記録を確かめる。取消済みの手続きと営業日より後の手続きは数えず、改定後の手続きが不足していても前の版に戻さない。照合結果は勤務や残業申請と同じ時点で読み、確定の版と上限の値、手続きの識別子を示す。適用の判断や上限の判定は行わず、未確認でも打刻を妨げない。
 - 時間外・休日労働の協定は終了日を必須にする。上限の値と更新の担当者は協定だけが持つ。種類は最初の版から変えない。
 - 周知と届出は確定の版だけに記録し、日付は会社の暦日の今日より後にできない。手続きの記録は追記だけで、取消は取り消していない周知、届出、意見の聴取を一度だけ指せる。取り消した周知は有効な版の判定にも確認の受付にも数えない。
 - 確認は、取り消していない周知の記録がある確定の版だけを受け付け、同じ人の同じ版の確認は一つにする。確定していない版と周知の無い版の確認は、規程が無いときと同じ404にする。

@@ -41,6 +41,10 @@ test("取引先は組織か人物の主体を必ず指し、主体の機能と�
   // 個人の取引先は人物を、法人の取引先は組織を指す。
   const individual = { ...subjected, party_type: "individual" }
   expect((await call("counterparties", individual)).status).toBe(400)
+  const sample = "１２３４－５６７８－９０１８"
+  const rejected = await call("counterparties", { ...subjected, reason: sample })
+  expect(rejected.status).toBe(400)
+  expect(await rejected.text()).not.toContain(sample)
   expect((await call("counterparties", subjected)).status).toBe(200)
   const duplicate = { ...subjected, id: crypto.randomUUID(), name: "Duplicate" }
   expect(await failure(duplicate)).toMatchObject({

@@ -1,3 +1,4 @@
+import { addMigratedEmployee } from "@tests/company/add-migrated-employee.test-support"
 import { expect, test } from "vitest"
 import { addDays, setupRecruitment as setup } from "@tests/talent/recruitment.test-support"
 import { prepareReview } from "@tests/prepare-review"
@@ -111,10 +112,11 @@ test("候補者と応募は選考に関わる人だけが見て変え、閲覧�
 })
 
 test("内定はSystemで承認を受けた案の版だけを出し、引き渡しは台帳の従業員へ一度だけ行う", async () => {
-  const { call, fixture, posting, application, step, list, today } = await setup()
+  const team = await setup()
+  const { call, fixture, posting, application, step, list, today } = team
   expect((await call(postings, posting)).status).toBe(200)
   const { submit, approve } = await prepareReview(fixture, call, "offer_review")
-  const first = application()
+  const first = application({ candidate: { ...application().candidate, note: "Internal only" } })
   expect((await call(applications, first)).status).toBe(200)
   const interview = step(first, { type: "advanced" }, { stage: "Interview" })
   expect((await call(applications, interview)).status).toBe(200)
@@ -165,6 +167,7 @@ test("内定はSystemで承認を受けた案の版だけを出し、引き渡�
   expect(await list(applications, "?handover_due_by=" + addDays(today, 30))).toMatchObject([
     { id: first.id },
   ])
+  expect(await list(applications, "?handover=true")).toEqual([])
   const handover = (employee_id: string) =>
     step(
       accepted,
@@ -172,7 +175,7 @@ test("内定はSystemで承認を受けた案の版だけを出し、引き渡�
       { status: "handed_over", handover: { employee_id, handed_over_on: today } },
     )
   expect((await call(applications, handover(crypto.randomUUID()))).status).toBe(409)
-  const employee = String(fixture.people[3]!.employeeId)
+  const employee = (await addMigratedEmployee(team)).employeeId
   const key = crypto.randomUUID()
   for (let i = 0; i < 2; i++) {
     expect(await (await call(applications, handover(employee), key)).json()).toEqual({
@@ -182,6 +185,16 @@ test("内定はSystemで承認を受けた案の版だけを出し、引き渡�
   }
   expect((await call(applications, handover(employee))).status).toBe(409)
   expect(await list(applications, "?handover_due_by=" + addDays(today, 30))).toEqual([])
+  expect(await list(applications, "?handover=true&id=" + first.id)).toEqual([
+    {
+      id: first.id,
+      revision: 6,
+      handover: { employee_id: employee, handed_over_on: today },
+      starts_on: offer.starts_on,
+      conditions: offer.conditions,
+      responded_on: today,
+    },
+  ])
   const corrected = step(handover(employee), { type: "corrected" }, { reason: "Fix" })
   expect(
     (
@@ -229,6 +242,7 @@ test("選考を終えた候補者を期限の後に消去し、消去した事�
   const recent = await close(addDays(today, -5))
   const open = application()
   expect((await call(applications, open)).status).toBe(200)
+  const closedSibling = await close(addDays(today, -100), open.candidate_id)
   const due = await list(erasures, "?due_by=" + today)
   expect(due).toEqual([
     {
@@ -249,6 +263,10 @@ test("選考を終えた候補者を期限の後に消去し、消去した事�
     call(erasures, { candidate_id, basis }, key)
   expect((await erase(recent.candidate_id)).status).toBe(409)
   expect((await erase(open.candidate_id, "candidate_request")).status).toBe(409)
+  expect((await erase(open.candidate_id)).status).toBe(409)
+  expect(await list(applications, "?id=" + closedSibling.id)).toMatchObject([
+    { status: "rejected" },
+  ])
   expect((await erase(crypto.randomUUID(), "candidate_request")).status).toBe(404)
   await expect(
     db
@@ -531,4 +549,34 @@ test("応募書類を担当者だけに開示し、候補者の承認済み消�
   expect(await count()).toBe(2)
   expect((await call(path)).status).toBe(404)
   expect(await list(applications)).toEqual([])
+})
+
+test("移行した従業員IDで求人の選考に参加し、本人の評価を記録できる", async () => {
+  const team = await setup()
+  const migrated = await addMigratedEmployee(team)
+  const save = async (path: string, input: unknown) => {
+    const result = await team.call(path, input, undefined, undefined, undefined, migrated)
+    expect(result.status, await result.text()).toBe(200)
+  }
+  await save(postings, { ...team.posting, selectors: [migrated.employeeId] })
+  const first = team.application()
+  await save(applications, first)
+  await save(
+    applications,
+    team.step(
+      first,
+      { type: "evaluated" },
+      {
+        evaluations: [
+          {
+            stage: first.stage,
+            evaluator_id: migrated.employeeId,
+            recommendation: "advance",
+            comment: "OK",
+            evaluated_on: team.today,
+          },
+        ],
+      },
+    ),
+  )
 })

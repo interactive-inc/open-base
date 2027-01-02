@@ -1,4 +1,4 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { UnprocessableError, ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { MeetingRepository } from "@open-base/core/talent/meeting/infrastructure/repositories/meeting.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { MeetingChangeValue } from "@open-base/core/talent/meeting/domain/values/meeting-change.value"
@@ -54,6 +54,10 @@ export class RecordMeeting {
       return loaded.replay.version.equals(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
+    if (!MeetingChangeValue.acceptsText(command)) {
+      return new UnprocessableError("individual_number_detected")
     }
 
     if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {

@@ -10,6 +10,7 @@ type Props = Readonly<{
   stock: Readonly<{
     item_id: string
     location_id: string
+    order_line?: number
     quantity: number
     unit: string
     lot_number?: string

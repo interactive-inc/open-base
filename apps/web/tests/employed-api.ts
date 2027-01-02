@@ -20,8 +20,10 @@ export async function employedApiFixture(
     | "ORDER_APPROVAL_WAIVED_AT_LIST_PRICE"
     | "PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT"
     | "INVOICE_JOURNAL_ACCOUNTS"
+    | "REVENUE_JOURNAL_ACCOUNTS"
     | "EXPENSE_JOURNAL_ACCOUNTS"
     | "EXPENSE_TAX_PERIOD_START"
+    | "EXPENSE_TAX_PERIOD_MONTHS"
     | "FIXED_ASSET_APPROVAL_THRESHOLD_YEN"
     | "FIXED_ASSET_JOURNAL_ACCOUNTS"
     | "INQUIRY_RETENTION_DAYS"
@@ -33,13 +35,13 @@ export async function employedApiFixture(
     | "WHISTLEBLOWING_RETENTION_REVIEW_DAYS"
     | "WHISTLEBLOWING_CONTENT_KEYS"
     | "HEALTH_RECORD_KEYS"
-  > = {},
+  > & { DB?: D1Database } = {},
   /** Companyの組み立て。組織の履歴を確かめた組織に役職を置く試験は、配属の試験の組み立てを渡す。 */
   company: (
     database: D1Database,
   ) => ReturnType<typeof createGovernanceTaskTestContext> = createGovernanceTaskTestContext,
 ) {
-  const db = await createLocalD1Database()
+  const db = directory.DB ?? (await createLocalD1Database())
   const fixture = await company(db)
   const person = fixture.people[personIndex]!
   const role = crypto.randomUUID()
@@ -81,6 +83,7 @@ export async function employedApiFixture(
         CREDIT_LIMIT_APPROVAL_PROCEDURE: procedure,
         RECRUITMENT_OFFER_PROCEDURE: procedure,
         RECRUITMENT_ERASURE_PROCEDURE: procedure,
+        HEALTH_ERASURE_PROCEDURE: procedure,
         JOURNAL_APPROVAL_PROCEDURE: procedure,
         BUDGET_APPROVAL_PROCEDURE: procedure,
         FIXED_ASSET_APPROVAL_PROCEDURE: procedure,

@@ -29,14 +29,14 @@ export const GET = factory.createHandlers(
     const replyRepository = new FeedbackReplyRepository(context)
     const { feedback } = c.req.valid("param")
     const query = c.req.valid("query")
-    const isVisible = await feedbackRepository.isVisible(feedback, {
+    const reporter = await feedbackRepository.visibleReporter(feedback, {
       accountId: actor.accountId,
       canReadAll: actor.permissionKeys.has("feedback:manage"),
     })
-    if (!isVisible) {
+    if (!reporter) {
       throw new HTTPException(404, { message: "feedback_not_found" })
     }
-    const data = await replyRepository.list(feedback, query)
+    const data = await replyRepository.list(feedback, query, reporter)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,

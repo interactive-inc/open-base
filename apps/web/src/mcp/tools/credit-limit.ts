@@ -11,10 +11,11 @@ const root = "/external/credit-limits"
 export function registerCreditLimitTools(server: McpServer) {
   server.tool(
     "list_credit_limits",
-    "List decisions on how much each counterparty may buy on credit: currency, limit_minor in the smallest unit of the currency, effective_on, review_on, basis and status (requested, approved or withdrawn). One record is one decision; a new amount is a new record. Without credit_limit:read you see only your own requests. A requested record carries approval_payload, the body to submit to the approval procedure. Use get_effective_credit_limit for the amount in effect on a day. Reads record the IDs and revisions in the audit, never amounts, names or search words.",
+    "List decisions on how much each counterparty may buy on credit: currency, limit_minor in the smallest unit of the currency, effective_on, review_on, basis and status (requested, approved or withdrawn). One record is one decision; a new amount is a new record. Without credit_limit:read you see only your own requests. A requested record carries approval_payload, the body to submit to the approval procedure. With credit_limit:read, pass review_by for decisions in force today with review dates up to and including that date, earliest first. Omit history and status. Use get_effective_credit_limit for the amount in effect on a day. Reads record the IDs and revisions in the audit, never amounts, names or search words.",
     {
       id: z.uuid().lowercase().optional(),
       counterparty_id: z.uuid().lowercase().optional(),
+      review_by: z.iso.date().optional(),
       status: z.enum(["requested", "approved", "withdrawn"]).optional(),
       search: z.string().trim().min(1).max(200).optional(),
       history: z.boolean().optional(),

@@ -1,6 +1,6 @@
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ApplicationError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
@@ -59,7 +59,15 @@ const rowSchema = z.discriminatedUnion("kind", [
     kind: z.literal("issue"),
     location_id: z.string(),
     order_id: z.string().nullable(),
-    lines: quantityLines,
+    lines: z.array(
+      z.strictObject({
+        ...trace,
+        item_id: z.string(),
+        quantity: z.number(),
+        unit: z.string(),
+        order_line: z.number().int().positive().optional(),
+      }),
+    ),
   }),
   z.strictObject({
     ...rowBase,
@@ -165,7 +173,7 @@ export class InventoryMovementRepository {
       return links
     }
 
-    return this.c.var.revisions.save(storage, {
+    const saved = await this.c.var.revisions.save(storage, {
       command: this.toRow(movement),
       key,
       references: [
@@ -173,6 +181,16 @@ export class InventoryMovementRepository {
         ...links,
       ],
     })
+
+    if (
+      saved instanceof ConflictError &&
+      saved.cause instanceof Error &&
+      saved.cause.message.includes("catalog_revision_conflict:inventory_order_line_unavailable")
+    ) {
+      return new ConflictError("inventory_order_line_unavailable", undefined, { cause: saved })
+    }
+
+    return saved
   }
 
   /**

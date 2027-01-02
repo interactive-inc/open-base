@@ -1,3 +1,9 @@
+import { addMigratedEmployee } from "@tests/company/add-migrated-employee.test-support"
+import { readFileSync, readdirSync } from "node:fs"
+import { join } from "node:path"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
+import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -16,7 +22,7 @@ type Json = Record<string, unknown>
 type Person = Readonly<{ employeeId: string; accountId: string }>
 
 /** 一人目に全ての権限と案件の権限を、残りの人に `others` の権限を付け、進行中の案件を一つ作る。 */
-async function setup(others: string[] = all) {
+async function setup(others: string[] = all, database?: D1Database) {
   const api = await employedApiFixture(
     "/",
     features,
@@ -29,6 +35,7 @@ async function setup(others: string[] = all) {
       "organization:read",
     ],
     0,
+    database ? { DB: database } : {},
   )
   const { subjectOf, db, fixture, call } = api
   const role = crypto.randomUUID()
@@ -412,6 +419,51 @@ test("作業報告は工程の担当者が今日までの日に一件だけ記�
   )
 })
 
+test("担当交代後の訂正と、受注割当のない案件の再開後の訂正を別の版に残す", async () => {
+  const { as, read, owner, member, other, project } = await setup()
+  const work = phase(project.id, { assignee_id: member.employeeId })
+  expect((await as(owner, phases, work)).status).toBe(200)
+  const daily = report(work.id)
+  expect((await as(member, reports, daily)).status).toBe(200)
+  expect((await as(owner, phases, revise(work, 1, { assignee_id: other.employeeId }))).status).toBe(
+    200,
+  )
+  const change = {
+    ...daily,
+    expected_revision: 1,
+    action: "correct",
+    minutes: 300,
+    reason: "First correction",
+  }
+  expect((await as(other, reports, change)).status).toBe(409)
+  expect((await as(member, reports, change)).status).toBe(200)
+  const close = { ...project, status: "completed", expected_revision: 1, reason: "Done" }
+  expect((await as(owner, projects, close)).status).toBe(200)
+  const final = {
+    ...change,
+    expected_revision: 2,
+    minutes: 290,
+    reason: "Correct time after review",
+  }
+  expect((await as(member, reports, final)).status).toBe(409)
+  expect(
+    (
+      await as(owner, projects, {
+        ...project,
+        expected_revision: 2,
+        reason: "Reopen to correct report",
+      })
+    ).status,
+  ).toBe(200)
+  expect((await as(member, reports, final)).status).toBe(200)
+  expect(
+    (await as(owner, projects, { ...close, expected_revision: 3, reason: "Checked correction" }))
+      .status,
+  ).toBe(200)
+  const history = await read(owner, reports + "?id=" + daily.id + "&history=true")
+  expect(history.map((item) => item.revision)).toEqual([3, 2, 1])
+})
+
 test("完了した案件には工程も作業報告も足せず、締める前に保存した版の再送は同じ版を返す", async () => {
   const { as, read, owner, project } = await setup()
   const work = phase(project.id, { assignee_id: owner.employeeId })
@@ -667,4 +719,55 @@ test("案件の担当を外すと工程、依存先、作業報告の過去版�
   expect((await as(member, `${phases}/${task.id}/impact`)).status).toBe(404)
   expect((await as(member, phases, phase(project.id))).status).toBe(409)
   expect((await as(member, reports, result, key)).status).toBe(409)
+})
+
+test("工程と報告の移行は版・索引・参照を保ち、会社の従業員IDで担当と公開範囲を検査する", async () => {
+  const name = "0174_plan_employees.sql"
+  const source = (file: string) => readFileSync(join(CORE_MIGRATIONS_DIRECTORY, file), "utf8")
+  const schema = readdirSync(CORE_MIGRATIONS_DIRECTORY)
+    .filter((file) => file.endsWith(".sql") && file < name)
+    .sort()
+    .map(source)
+    .join("\n")
+  const db = await createLocalD1Database({ schema })
+  const api = await setup(all, db)
+  const { as, owner, member, read, project } = api
+  const task = phase(project.id, { assignee_id: member.employeeId })
+  expect((await as(owner, phases, task)).status).toBe(200)
+  expect((await as(member, reports, report(task.id))).status).toBe(200)
+  const snapshot = () =>
+    Promise.all(
+      [
+        "SELECT * FROM plan_phase_revisions ORDER BY record_id,revision",
+        "SELECT * FROM plan_report_revisions ORDER BY record_id,revision",
+        "SELECT type,name FROM sqlite_master WHERE name LIKE 'plan_%' ORDER BY type,name",
+      ].map(async (query) => (await db.prepare(query).all()).results),
+    )
+  const original = await snapshot()
+  await execSql(db, source(name))
+  expect(await snapshot()).toEqual(original)
+  await expect(db.prepare("DELETE FROM plan_phase_revisions").run()).rejects.toThrow(
+    /plan_phase_referenced/,
+  )
+  const migrated = await addMigratedEmployee(api)
+  const short = phase(project.id, { assignee_id: migrated.employeeId })
+  expect((await as(owner, phases, { ...short, id: migrated.employeeId })).status).toBe(400)
+  expect((await as(owner, phases, { ...short, assignee_id: "EMP 1" })).status).toBe(400)
+  expect((await as(owner, phases, short)).status).toBe(200)
+  const entry = report(short.id)
+  expect((await as(member, reports, entry)).status).toBe(409)
+  expect((await as(migrated, reports, entry)).status).toBe(200)
+  const query = reports + "?reporter_id=" + encodeURIComponent(migrated.employeeId)
+  expect(await read(owner, query)).toMatchObject([
+    { id: entry.id, reporter_id: migrated.employeeId },
+  ])
+  expect(
+    (await as(owner, projects, { ...project, expected_revision: 1, member_employee_ids: [] }))
+      .status,
+  ).toBe(200)
+  expect(await read(migrated, query)).toEqual([])
+  expect(
+    (await as(migrated, reports, { ...entry, action: "correct", expected_revision: 1 })).status,
+  ).toBe(409)
+  expect((await db.prepare("PRAGMA foreign_key_check").all()).results).toEqual([])
 })

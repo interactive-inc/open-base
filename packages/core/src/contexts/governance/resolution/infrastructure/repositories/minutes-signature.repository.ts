@@ -30,9 +30,6 @@ const rowSchema = z.strictObject({
   note: z.string().nullable(),
 })
 
-/** 一つの会議の署名の記録の上限。 */
-const LIMIT = 5000
-
 export class MinutesSignatureRepository {
   constructor(private readonly c: Context) {}
 
@@ -58,6 +55,7 @@ export class MinutesSignatureRepository {
       return {
         record: {
           ...omitKeys(this.toRow(signature), ["expected_revision"]),
+          sequence: row.sequence,
           actor_account_id: row.actor_account_id,
           recorded_at: row.recorded_at,
         },
@@ -69,6 +67,7 @@ export class MinutesSignatureRepository {
   private async readRows(meetingId: string) {
     const result = (
       await this.c.env.DB.batch<{
+        sequence: number
         record_id: string
         snapshot_json: string
         actor_account_id: string
@@ -78,6 +77,7 @@ export class MinutesSignatureRepository {
           this.c.env.DB,
           new QueryBuilder()
             .select({
+              sequence: signatures.sequence,
               record_id: signatures.recordId,
               snapshot_json: signatures.snapshotJson,
               actor_account_id: signatures.actorAccountId,
@@ -85,8 +85,7 @@ export class MinutesSignatureRepository {
             })
             .from(signatures)
             .where(sql`json_extract(${signatures.snapshotJson}, '$.meeting_id') = ${meetingId}`)
-            .orderBy(asc(sql`${signatures}.rowid`))
-            .limit(LIMIT),
+            .orderBy(asc(signatures.sequence)),
         ),
         ...this.c.var.revisions.access.guards,
       ])

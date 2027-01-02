@@ -28,9 +28,17 @@ type Props = Readonly<{
         inquiry_id: string
         basis: "retention_expired" | "individual_number" | "requester_request"
       }
+    | {
+        type: "health"
+        employee_id: string
+        preservation: "clear" | "held"
+        preservation_reference: string
+        application_number: number | null
+      }
     | { type: "shareholder"; shareholder_id: string }
     | { type: "other"; owner: string; description: string }
   blocked: { reason_kind: "other" | "legal_hold" | "statutory_retention"; detail: string } | null
+  prepare_approval?: true | undefined
   key: string
 }>
 
@@ -54,10 +62,17 @@ export class HandOffPrivacyErasure {
     if (loaded.replay) {
       const action = loaded.replay.action
 
-      return loaded.replay.requestId === props.request_id &&
+      return !props.prepare_approval &&
+        loaded.replay.id === props.id &&
+        loaded.replay.requestId === props.request_id &&
         action.kind === "erasure" &&
         sameJson(action.target, props.target)
-        ? { id: props.id, revision: 1, outcome: action.outcome }
+        ? {
+            id: props.id,
+            revision: 1,
+            outcome: action.outcome,
+            ...(action.counts ? { counts: action.counts } : {}),
+          }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -99,10 +114,53 @@ export class HandOffPrivacyErasure {
       return new ConflictError("privacy_erasure_target_mismatch")
     }
 
+    if (
+      props.target.type === "health" &&
+      (requester.type !== "employee" ||
+        requester.employee_id !== props.target.employee_id ||
+        !state.request.scope.categories.includes("health") ||
+        state.request.kind !== "erasure")
+    ) {
+      return new ConflictError("privacy_erasure_target_mismatch")
+    }
+
+    const prepared =
+      props.target.type === "health" && props.blocked === null
+        ? await this.deps.recordOwners.prepareHealthErasure({
+            target: props.target,
+            requestId: props.request_id,
+            actionId: props.id,
+            preview: !!props.prepare_approval,
+          })
+        : null
+
+    if (prepared instanceof ApplicationError) {
+      return prepared
+    }
+
+    if (prepared && props.prepare_approval) {
+      return {
+        counts: prepared.counts,
+        procedure: prepared.procedure,
+        approval_payload: prepared.approval_payload,
+        document_count: prepared.document_count,
+      }
+    }
+
     const outcome: PrivacyErasure["outcome"] | ApplicationError =
       props.blocked !== null
         ? { type: "blocked", ...props.blocked }
-        : await this.handOff(props.target, props.id, requester)
+        : prepared
+          ? prepared.counts.erased > 0
+            ? { type: "erased", revision: 1 }
+            : prepared.counts.retained > 0
+              ? {
+                  type: "blocked",
+                  reason_kind: "retention_period",
+                  detail: "health_retention_not_elapsed",
+                }
+              : { type: "nothing_to_erase", detail: "not_found" }
+          : await this.handOff(props.target, props.id, requester)
 
     if (outcome instanceof ApplicationError) {
       return outcome
@@ -113,7 +171,12 @@ export class HandOffPrivacyErasure {
         id: props.id,
         expected_revision: 0,
         request_id: props.request_id,
-        action: { kind: "erasure", target: props.target, outcome },
+        action: {
+          kind: "erasure",
+          target: props.target,
+          outcome,
+          ...(prepared ? { counts: prepared.counts } : {}),
+        },
       }),
       { request: state.request, isVerified },
     )
@@ -122,13 +185,20 @@ export class HandOffPrivacyErasure {
       return action
     }
 
-    const saved = await this.deps.actionsRepository.save(action, props.key, state.revision)
+    const saved = prepared
+      ? await this.deps.actionsRepository.save(
+          action,
+          props.key,
+          state.revision,
+          prepared.statements,
+        )
+      : await this.deps.actionsRepository.save(action, props.key, state.revision)
 
     if (saved instanceof ApplicationError) {
       return saved
     }
 
-    return { ...saved, outcome }
+    return { ...saved, outcome, ...(prepared ? { counts: prepared.counts } : {}) }
   }
 
   /** 消去を所有する業務の手続きに渡し、結果を返す。 */
@@ -157,6 +227,7 @@ export class HandOffPrivacyErasure {
         })
       case "shareholder":
         return this.keepShareholder(target.shareholder_id, requester)
+      case "health":
       case "other":
         return new ConflictError("privacy_erasure_owner_unknown")
     }

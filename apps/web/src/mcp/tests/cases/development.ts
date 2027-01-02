@@ -25,7 +25,7 @@ for (const [listTool, saveTool, deleteTool, path, details] of [
     "/talent/meetings",
     {
       action: "schedule",
-      partner_id: crypto.randomUUID(),
+      partner_id: "EMP/1:社員",
       name: "Review",
       ...interval,
       notes: null,
@@ -41,7 +41,7 @@ for (const [listTool, saveTool, deleteTool, path, details] of [
       action: "draft",
       name: "Feedback",
       questions: ["What helped?"],
-      participants: [crypto.randomUUID()],
+      participants: ["EMP/1:社員"],
       deadline: interval.ends_at,
     },
   ],

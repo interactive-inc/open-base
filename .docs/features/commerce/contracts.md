@@ -69,6 +69,7 @@ APIは `/api/commerce/contracts` と `/api/commerce/contracts/:contract/revision
 
 ## 業務の規則
 
+- 固定額の顧客契約は `pricing.limit_orders: true` で契約額を累積受注の上限にする。固定額のまま訂正するときに省けば前の設定を引き継ぎ、`false` で外す。[[orders|受注]]を確定するときに検査する。
 - 締結日の範囲は `concluded_from` と `concluded_to`、金額の範囲は `currency` と `min_amount_minor`、`max_amount_minor` で検索する。範囲は両端を含む。金額は固定額か定期契約の一回分で、単価契約や金額の無い契約は金額検索に含めない。
 - `CONTRACT_APPROVAL_PROCEDURE` に手続きのキーと版を `@` で結ぶと、締結前の草案を除く保存に承認を求める。未設定のときは従来どおり承認を求めない。設定した場合は `prepare_approval: true` を付けて変更を送り、保存せずに返る `approval_payload` を申請する。書式は文字の `contract_id`、`contract_action`、`contract_terms` と数の `contract_revision`。承認後は `prepare_approval` を外し、同じ変更に `application_number` を付けて送る。申請者、本人や代理と異なる最終承認者、対象の版、原本を含む条件を照合し、手続きと申請番号を版に残す。
 - 締結した版は変えず、変更は新しい版にする。締結は一度だけで、締結した契約は締結前に戻せない。取消した契約には版を足せない。版の前提が古い書込みは競合として拒否する。

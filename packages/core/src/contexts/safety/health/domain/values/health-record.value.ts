@@ -50,7 +50,7 @@ const measure = z.strictObject({
 })
 
 /**
- * 面接指導の判断に使った労働時間の状況（66条の8の3）。勤務の記録の識別子だけを持ち、勤務の業務を読まず、時間を写さない。
+ * 面接指導の判断に使った労働時間の状況（66条の8の3）。勤務の記録の識別子と版を持ち、勤務の業務を読まず、時間を写さない。
  * 識別子が勤務の記録を指すかは合成側が勤務の公開操作で確かめる。
  */
 const workingTime = z
@@ -58,6 +58,7 @@ const workingTime = z
     period_from: date,
     period_to: date,
     record_ids: distinct(id, 62).min(1),
+    record_revisions: z.array(z.number().int().positive()).min(1).max(62).optional(),
   })
   .refine((value) => value.period_from <= value.period_to, {
     message: "period reversed",
@@ -83,7 +84,7 @@ const recordBase = {
 const checkup = z.strictObject({
   type: z.literal("checkup"),
   ...recordBase,
-  employee_id: id,
+  employee_id: z.string().regex(/^\S{1,128}$/),
   kind: z.enum([
     "hiring",
     "periodic",
@@ -112,7 +113,7 @@ const checkup = z.strictObject({
 const interview = z.strictObject({
   type: z.literal("interview"),
   ...recordBase,
-  employee_id: id,
+  employee_id: z.string().regex(/^\S{1,128}$/),
   basis: z.enum(["long_hours", "research_development", "high_professional", "stress"]),
   requested_on: date.nullable(),
   working_time_notified_on: date.optional(),
@@ -155,13 +156,21 @@ const stressCheckResult = z.strictObject({
   type: z.literal("stress_check_result"),
   ...recordBase,
   round_id: id,
-  employee_id: id,
+  employee_id: z.string().regex(/^\S{1,128}$/),
   consent: z.strictObject({
     obtained_on: date,
     method: z.enum(["written", "electronic"]),
     evidence: document,
   }),
   received_on: date,
+  stress_timeline: z
+    .strictObject({
+      conducted_at: z.iso.datetime({ offset: true, precision: 3 }),
+      result_notified_at: z.iso.datetime({ offset: true, precision: 3 }),
+      obtained_at: z.iso.datetime({ offset: true, precision: 3 }),
+      received_at: z.iso.datetime({ offset: true, precision: 3 }),
+    })
+    .optional(),
   result: document,
 })
 

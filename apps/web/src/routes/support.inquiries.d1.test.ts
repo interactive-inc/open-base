@@ -1,3 +1,4 @@
+import { addMigratedEmployee } from "@tests/company/add-migrated-employee.test-support"
 import { expect, test } from "vitest"
 import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
 import { deleteRecord } from "@tests/delete-record"
@@ -927,6 +928,9 @@ test("消去は保存期間を過ぎた終了した問い合わせか個人番�
   const inquiry = inquiryOf(at)
   expect(await status(root, inquiry)).toBe(200)
   expect(await status(`${root}/${inquiry.id}/entries`, entryOf(inquiry.id))).toBe(200)
+  const review = async (days: number) =>
+    await (await send(root + "?retention_review=true", undefined, undefined, later(days))).json()
+  expect(await review(0)).toMatchObject({ data: [] })
   const erasure = `${root}/${inquiry.id}/erasure`
   const expired = { inquiry_id: inquiry.id, basis: "retention_expired" }
   expect(await failure(erasure, expired, later(40))).toMatchObject({
@@ -946,7 +950,16 @@ test("消去は保存期間を過ぎた終了した問い合わせか個人番�
     message: "inquiry_retention_not_elapsed",
   })
   const key = crypto.randomUUID()
+  expect(await review(49)).toMatchObject({
+    data: [{ id: inquiry.id, revision: 3, next: "retain" }],
+  })
+  const due = await review(50)
+  expect(due).toMatchObject({
+    data: [{ id: inquiry.id, revision: 3, next: "review_preservation" }],
+  })
+  expect(JSON.stringify(due)).not.toContain("requester")
   const first = await send(erasure, expired, key, later(60))
+  expect(await review(60)).toMatchObject({ data: [] })
   expect(first.status).toBe(200)
   const tombstone = (await first.json()) as Json
   expect(tombstone).toMatchObject({
@@ -1079,4 +1092,16 @@ test("消去の再送と消去済みの答えは、引き上げた事案を今�
   expect(resent.status).toBe(404)
   expect(await resent.text()).not.toContain(String(tombstone.erased_at))
   expect(await failure(erasure, expired, later(42))).toMatchObject({ status: 404 })
+})
+
+test("移行した従業員の問い合わせを元の識別子で読み、個人と従業員を区別する", async () => {
+  const api = await setup()
+  const { employeeId } = await addMigratedEmployee(api)
+  const record = inquiryOf(api.at, { requester: { type: "employee", employee_id: employeeId } })
+  expect(await api.status(root, record)).toBe(200)
+  const query = encodeURIComponent(employeeId)
+  expect(await api.read(root + "?retention_review=false&employee_id=" + query)).toMatchObject({
+    data: [{ id: record.id }],
+  })
+  expect(await api.status(root + "?person_id=" + query)).toBe(400)
 })

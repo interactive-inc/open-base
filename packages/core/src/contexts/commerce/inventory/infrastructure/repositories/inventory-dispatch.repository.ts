@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { inventoryDispatchRevisions as dispatches } from "@open-base/core/database/schema/commerce/inventory"
 import { InventoryDispatchEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-dispatch.entity"
@@ -13,6 +14,7 @@ const rowSchema = z.strictObject({
   status: z.enum(["reserved", "instructed", "released", "shipped"]),
   stock: z.strictObject({
     item_id: z.string(),
+    order_line: z.number().int().positive().optional(),
     location_id: z.string(),
     quantity: z.number(),
     unit: z.string(),
@@ -72,13 +74,27 @@ export class InventoryDispatchRepository {
   }
 
   /** 出荷の版を足すと引当が外れる。その分を同じバッチ内の出庫だけに使う。 */
-  save(dispatch: InventoryDispatchEntity, key: string, movement: InventoryMovementEntity | null) {
-    return this.c.var.revisions.save(storage, {
+  async save(
+    dispatch: InventoryDispatchEntity,
+    key: string,
+    movement: InventoryMovementEntity | null,
+  ) {
+    const saved = await this.c.var.revisions.save(storage, {
       command: rowSchema.parse(dispatch),
       same: (prior) => Promise.resolve(this.restore(prior).matches(dispatch)),
       key,
       after: movement ? new InventoryMovementRepository(this.c).prepare(movement, key) : [],
     })
+
+    if (
+      saved instanceof ConflictError &&
+      saved.cause instanceof Error &&
+      saved.cause.message.includes("catalog_revision_conflict:inventory_order_line_unavailable")
+    ) {
+      return new ConflictError("inventory_order_line_unavailable", undefined, { cause: saved })
+    }
+
+    return saved
   }
 
   private restore(row: Readonly<{ snapshot_json: string }>) {

@@ -51,14 +51,17 @@ export const POST = factory.createHandlers(
     const recordBooking = new RecordBooking(context, {
       bookingRepository: repository,
     })
+    const proof =
+      command.status === "reserved"
+        ? await new IsFacilityAvailable(context).execute({ id: command.facility_id })
+        : null
     const result = await recordBooking.execute({
       ...command,
       key: key.data,
       employeeId: actor.employeeId,
       now: actor.now,
-      isFacilityAvailable:
-        command.status === "reserved" &&
-        (await new IsFacilityAvailable(context).execute({ id: command.facility_id })),
+      isFacilityAvailable: proof?.available ?? false,
+      facilityGuard: proof?.guard,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -7,7 +7,14 @@ type TaxableCategory = NonNullable<TaxCategoryValue["taxable"]>
 /** 明細が申告する経過措置の取引と、その判定に使った日付。 */
 type TransitionalClaim =
   | Readonly<{ type: "subscription"; concluded_on: string; received_on: string }>
-  | Readonly<{ type: "mail_order"; presented_on: string; applied_on: string }>
+  | Readonly<{
+      type: "mail_order"
+      prepared_on?: string
+      preparation_evidence?: string
+      presented_on: string
+      presentation_evidence?: string
+      applied_on: string
+    }>
 
 type Props = Readonly<{
   /** 施行日。 */
@@ -20,7 +27,7 @@ type Props = Readonly<{
   transitional: Readonly<{
     /** 2027年1月1日（指定日）より前に結んだ定期供給の契約で、施行日より前に代金を受け取った部分。 */
     subscription: Readonly<{ concluded_before: string; received_before: string }>
-    /** 指定日より前に販売条件を示した通信販売で、施行日より前に申込みを受けたもの。 */
+    /** 指定日より前に販売条件を示すか提示の準備を終えた通信販売で、施行日より前に申込みを受けたもの。 */
     mail_order: Readonly<{ presented_before: string; applied_before: string }>
     category: TaxableCategory
     rate: TaxRateValue
@@ -173,7 +180,10 @@ export class TaxRateVersionValue {
     }
 
     return (
-      claim.presented_on < this.transitional.mail_order.presented_before &&
+      (!claim.preparation_evidence || claim.prepared_on !== undefined) &&
+      (claim.prepared_on ?? claim.presented_on) < this.transitional.mail_order.presented_before &&
+      (!claim.prepared_on || claim.prepared_on <= claim.presented_on) &&
+      claim.presented_on <= claim.applied_on &&
       claim.applied_on < this.transitional.mail_order.applied_before
     )
   }

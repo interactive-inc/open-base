@@ -84,6 +84,7 @@ reviewed: 2027-01-02
 - `transaction_from` から `transaction_to` までの日付と、`min_amount_minor` から `max_amount_minor` までの金額は、両端を含む。片方だけでもよく、一致で探すには両端を同じ値にする。金額で絞るときは `currency` が要る。通貨を換算しない。
 - `counterparty_name` は名前全体で絞る。前後の空白を除き、半角英字の大小を区別しない。`search` は題と署名する人の部分一致に使う。
 - `transaction_status=unpriced` は金額の記載が無い書類、`priced` は0を含む金額のある書類、`unrecorded` は取引をまだ入力していない記録を返す。検索項目を持つ前の記録も未入力で、`transaction` は `null` になる。
+- 金額の補完後も当初の原本は当初の版を指定して開ける。追加で検証資料を受け取ったときは、追加した版を指定する。
 - 通常は各記録の最新版だけを照合する。`id` と `history=true` を指定すると、訂正前の値も版ごとに探せる。検索には在籍と `signature:read` が要る。取引先や契約の台帳から情報を追加で取り出すことはない。
 
 `POST /api/commerce/signatures` と `save_signature` は、`transaction` を省くと前の版の値を引き継ぐ。追加や訂正は、現在の版を `expected_revision` に指定し、状態、原本、署名の日付や宛先などはそのままで、検索項目と理由を記録する。送付、締結、取り消しの後も、この方法で元の記録を残したまま検索項目を補える。入力済みの検索項目を消すことや、訂正と同時に状態や原本を変えることはできない。

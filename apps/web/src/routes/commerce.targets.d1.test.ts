@@ -1,3 +1,4 @@
+import { addMigratedEmployee } from "@tests/company/add-migrated-employee.test-support"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { expect, test } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
@@ -527,6 +528,42 @@ test("担当者の目標は本人の商談、組織の目標は今日その下�
       { snapshot_id: snapshot.id, projected_yen: 506300, difference_yen: 523000 - 506300 },
     ],
   })
+  // 翌月に子部署を移す。現在の組織で計算し直しても保存済みの写しは当時の額を保つ。
+  const next = shift(today, 32) + "T01:00:00.000Z"
+  const revision = await call(
+    "company/organization-units/EAST",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    next,
+  )
+  expect(revision.status).toBe(200)
+  const unitData = (await revision.json()) as { organization_revision: number; as_of: string }
+  const moved = await call(
+    "company/organization-units/EAST",
+    {
+      name: "EAST",
+      parent_code: "SUPPORT",
+      expected_organization_revision: unitData.organization_revision,
+      expected_as_of: unitData.as_of,
+    },
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    next,
+    {},
+    "PUT",
+  )
+  expect(moved.status).toBe(200)
+  expect(await middle.read(next)).toMatchObject({
+    actual: 20000,
+    comparisons: [
+      { snapshot_id: snapshot.id, projected_yen: 506300, difference_yen: 20000 - 506300 },
+    ],
+  })
 })
 
 test("見通しと写しには商談の参照権限が要り、組織を読めなければ部署を数え漏らさずに断る", async () => {
@@ -765,4 +802,39 @@ test("会社目標と指定した同期間の配分先を照合し、閲覧で�
   expect((await as(member, query + b.id)).status).toBe(404)
   expect((await as(owner, query + org.id)).status).toBe(409)
   expect((await as(owner, query + a.id)).status).toBe(409)
+})
+
+test("移行した従業員が担当する目標と見込みの写しで大文字小文字と閲覧範囲を保つ", async () => {
+  const api = await setup()
+  const person = await addMigratedEmployee(api)
+  const employee = person.employeeId
+  const goal = target(api.period, employee, {
+    scope: { kind: "employee", employee_id: employee },
+    visibility: { viewer_ids: [employee] },
+  })
+  const save = await api.as(person, targets, goal)
+  expect(save.status, await save.text()).toBe(200)
+  const query = targets + "?employee_id=" + encodeURIComponent(employee)
+  expect(await api.read(person, query)).toMatchObject([
+    {
+      id: goal.id,
+      owner_id: employee,
+      created_by: employee,
+      scope: goal.scope,
+      visibility: goal.visibility,
+    },
+  ])
+  expect(await api.read(api.other, query)).toEqual([])
+  expect(
+    await api.read(person, targets + "?employee_id=" + encodeURIComponent(employee.toLowerCase())),
+  ).toEqual([])
+  expect((await api.as(person, targets, { ...goal, id: crypto.randomUUID() })).status).toBe(409)
+  const snapshot = { id: crypto.randomUUID(), target_id: goal.id, target_revision: 1 }
+  const response = await api.as(person, snapshots, snapshot)
+  expect(response.status, await response.text()).toBe(200)
+  expect(await api.read(person, snapshots)).toMatchObject([{ id: snapshot.id, taken_by: employee }])
+  expect(await api.read(api.other, snapshots)).toEqual([])
+  await expect(
+    api.db.prepare("DELETE FROM target_revisions WHERE record_id=?").bind(goal.id).run(),
+  ).rejects.toThrow(/target_referenced/)
 })

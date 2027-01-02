@@ -1,3 +1,4 @@
+import { IsBankAccountPayable } from "@open-base/core/external/bank-account/interface/queries/is-bank-account-payable"
 import { ArePurchasesPayable } from "@open-base/core/commerce/purchase/interface/queries/are-purchases-payable"
 import { ReadPurchasePayments } from "@open-base/core/commerce/purchase/interface/queries/read-purchase-payments"
 import { PaymentReconciliationService } from "@open-base/core/accounting/payment-request/domain/services/payment-reconciliation.service"
@@ -95,7 +96,7 @@ export class PaymentRequestRepository {
    * 支払依頼の版を一覧する。期日で絞ると期日の順に、ほかは識別子の順に並べる。検索語は依頼の名前と相手の名前の一部に一致
    * させる。申請できる版には、承認に回す本文を付ける。口座を指した版の本文には番号が入るので、口座を読めない人には付けない。
    */
-  async list(query: PaymentRequestQuery, readsBankAccounts: boolean) {
+  async list(query: PaymentRequestQuery, readsBankAccounts: boolean, readsPurchases = false) {
     const isByDue = query.due_from !== undefined || query.due_by !== undefined
 
     const matchingDue =
@@ -155,20 +156,23 @@ export class PaymentRequestRepository {
       }),
     }))
 
-    const accounts = await new ReadBankAccountVersions(this.c).execute({
+    const reviewed = await new ReadBankAccountVersions(this.c).withReview({
       versions: readsBankAccounts
         ? found.flatMap((item) =>
-            item.request.isSubmittable ? (item.request.version.bank_account ?? []) : [],
+            item.request.version.isActive ? (item.request.version.bank_account ?? []) : [],
           )
         : [],
       isShown: true,
     })
 
+    const accounts = reviewed.map((item) => item.account)
+
     const linked =
-      query.reconcile === "purchases" && !query.history
+      (readsPurchases || query.reconcile === "purchases") && !query.history
         ? found.filter(
             (item) =>
-              item.request.version.status === "approved" &&
+              (item.request.version.status === "draft" ||
+                (query.reconcile === "purchases" && item.request.version.status === "approved")) &&
               item.request.version.purchase_ids.length > 0,
           )
         : null
@@ -201,7 +205,27 @@ export class PaymentRequestRepository {
     return found.map((item) => ({
       ...item.row,
       approval_payload: item.request.approvalPayload(accounts),
-      ...(byId
+      ...(readsBankAccounts &&
+      !query.history &&
+      item.request.version.isActive &&
+      item.request.version.bank_account
+        ? {
+            bank_account_review: reviewed.some(
+              (entry) =>
+                entry.current &&
+                entry.account.id === item.request.version.bank_account?.id &&
+                entry.account.revision === item.request.version.bank_account.revision,
+            )
+              ? "current"
+              : "review",
+          }
+        : {}),
+      ...(byId &&
+      item.request.version.status === "draft" &&
+      item.request.version.purchase_ids.length > 0
+        ? { schedule_review: reconciliation.plan(item.request.version, byId) }
+        : {}),
+      ...(byId && query.reconcile === "purchases"
         ? {
             reconciliation: reconciliation.compare(
               item.request.version,
@@ -253,6 +277,14 @@ export class PaymentRequestRepository {
       command: this.toRow(request),
       key,
       references: [
+        ...(request.version.isActive && request.version.bank_account
+          ? [
+              new IsBankAccountPayable(this.c).guard({
+                ...request.version.bank_account,
+                counterpartyId: request.version.payee.counterparty!.id,
+              }),
+            ]
+          : []),
         ...(request.version.isActive && request.version.purchase_ids.length > 0
           ? [
               batchGuard(this.c.env.DB, sql`NOT ${this.takenBy(request.version)}`),

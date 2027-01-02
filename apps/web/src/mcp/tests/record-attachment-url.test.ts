@@ -46,6 +46,10 @@ test("MCP returns the URL of an attached original or receipt without reading it"
         "regulation",
         "/governance/regulations/:regulation/revisions/:revision/documents/:attachmentId",
       ],
+      [
+        "meeting_minutes",
+        "/governance/meetings/:meeting/revisions/:revision/documents/:attachmentId",
+      ],
       ["signature", "/commerce/signatures/:signature/revisions/:revision/documents/:attachmentId"],
     ] as const) {
       expect(operationRiskCatalog).toHaveProperty([`GET ${route}`])

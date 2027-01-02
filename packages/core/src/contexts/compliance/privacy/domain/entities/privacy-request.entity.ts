@@ -31,6 +31,7 @@ type PrivacyRequestScope = {
     | "inquiry"
     | "transaction"
     | "provision_record"
+    | "health"
   )[]
 }
 type PrivacyRequestProposal = {

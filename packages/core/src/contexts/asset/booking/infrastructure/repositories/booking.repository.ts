@@ -18,7 +18,7 @@ const rowSchema = z.strictObject({
   starts_at: z.string(),
   ends_at: z.string(),
   status: z.enum(["reserved", "cancelled"]),
-  reserved_by: z.uuid(),
+  reserved_by: z.string().regex(/^\S{1,128}$/),
   reason: z.string().optional(),
 })
 
@@ -48,8 +48,12 @@ export class BookingRepository {
     }
   }
 
-  save(booking: BookingEntity, key: string) {
-    return this.c.var.revisions.save(storage, { command: this.toRow(booking), key })
+  save(booking: BookingEntity, key: string, guard?: D1PreparedStatement) {
+    return this.c.var.revisions.save(storage, {
+      command: this.toRow(booking),
+      key,
+      references: guard ? [guard] : [],
+    })
   }
 
   /** 予約を全ての版ごと消す。誰の予約でも消せる。 */

@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
@@ -69,6 +70,13 @@ const privacyActionRecordSchema = z.strictObject({
     }),
     z.strictObject({
       kind: z.literal("erasure"),
+      counts: z
+        .strictObject({
+          erased: z.number().int().nonnegative(),
+          retained: z.number().int().nonnegative(),
+          retained_until: z.iso.date().nullable(),
+        })
+        .optional(),
       target: z.discriminatedUnion("type", [
         z.strictObject({
           type: z.literal("employee"),
@@ -79,6 +87,13 @@ const privacyActionRecordSchema = z.strictObject({
           type: z.literal("inquiry"),
           inquiry_id: z.string(),
           basis: z.enum(["retention_expired", "individual_number", "requester_request"]),
+        }),
+        z.strictObject({
+          type: z.literal("health"),
+          employee_id: z.string().regex(/^\S{1,128}$/),
+          preservation: z.enum(["clear", "held"]),
+          preservation_reference: z.uuid(),
+          application_number: z.number().int().positive().nullable(),
         }),
         z.strictObject({ type: z.literal("shareholder"), shareholder_id: z.string() }),
         z.strictObject({
@@ -143,7 +158,12 @@ export class PrivacyActionRepository {
   }
 
   /** `requestRevision` は記録の前に読んだ請求の版。その版が最新のままであることを、保存と同じバッチで確かめる。 */
-  save(action: PrivacyActionEntity, key: string, requestRevision: number) {
+  async save(
+    action: PrivacyActionEntity,
+    key: string,
+    requestRevision: number,
+    statements: readonly D1PreparedStatement[] = [],
+  ) {
     const command = {
       id: action.id,
       expected_revision: 0 as const,
@@ -151,13 +171,25 @@ export class PrivacyActionRepository {
       action: action.action,
     }
 
-    return this.c.var.revisions.save(storage, {
-      command,
-      key,
-      references: [
-        new PrivacyRequestRepository(this.c).requireRevision(action.requestId, requestRevision),
-      ],
-    })
+    try {
+      return await this.c.var.revisions.save(storage, {
+        command,
+        key,
+        references: [
+          new PrivacyRequestRepository(this.c).requireRevision(action.requestId, requestRevision),
+          ...statements,
+        ],
+      })
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        /attachment_preserved|attachment_key_destruction_incomplete/.test(error.message)
+      ) {
+        return new ConflictError("health_attachment_not_erasable", undefined, { cause: error })
+      }
+
+      throw error
+    }
   }
 
   private restore(stored: Readonly<{ snapshot_json: string }>) {

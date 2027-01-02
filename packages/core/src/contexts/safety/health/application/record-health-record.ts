@@ -78,7 +78,12 @@ type Props = Readonly<
         requested_on: string | null
         working_time_notified_on?: string
         conducted_on: string
-        working_time: { period_from: string; period_to: string; record_ids: string[] } | null
+        working_time: {
+          period_from: string
+          period_to: string
+          record_ids: string[]
+          record_revisions?: number[]
+        } | null
         result: { attachment_id: string; sha256: string }
         opinion: {
           heard_on: string
@@ -113,6 +118,12 @@ type Props = Readonly<
           evidence: { attachment_id: string; sha256: string }
         }
         received_on: string
+        stress_timeline?: Readonly<{
+          conducted_at: string
+          result_notified_at: string
+          obtained_at: string
+          received_at: string
+        }>
         result: { attachment_id: string; sha256: string }
         id: string
         expected_revision: number
@@ -132,6 +143,7 @@ type Props = Readonly<
     isEmployeeRegistered: boolean
     /** 労働時間の状況として参照する勤務の記録が、すべてその従業員のものか。参照の無い記録では見ない。時間は受け取らない。 */
     areWorkingTimeRecordsOwned: boolean
+    workingTimeGuard?: Parameters<HealthRecordRepository["save"]>[3]
   }
 >
 
@@ -166,6 +178,7 @@ export class RecordHealthRecord {
         "scopes",
         "isEmployeeRegistered",
         "areWorkingTimeRecordsOwned",
+        "workingTimeGuard",
       ]),
     )
 
@@ -198,10 +211,13 @@ export class RecordHealthRecord {
       return new ConflictError("catalog_write_conflict")
     }
 
-    const roundId = props.type === "stress_check_result" ? props.round_id : null
-
     const roundExists =
-      roundId === null ? true : await this.deps.recordsRepository.hasOpenRound(roundId)
+      props.type !== "stress_check_result" ||
+      props.status === "voided" ||
+      (await this.deps.recordsRepository.hasOpenRound(
+        props.round_id,
+        props.stress_timeline?.conducted_at.slice(0, 10),
+      ))
 
     const context = {
       today: props.today,
@@ -221,10 +237,20 @@ export class RecordHealthRecord {
       return new NotFoundError("employee_not_found")
     }
 
-    if (props.type === "interview" && props.working_time && !props.areWorkingTimeRecordsOwned) {
+    if (
+      props.type === "interview" &&
+      props.working_time &&
+      props.status === "recorded" &&
+      !props.areWorkingTimeRecordsOwned
+    ) {
       return new NotFoundError("working_time_not_found")
     }
 
-    return this.deps.recordsRepository.save(record, props.key, this.deps.contents)
+    return this.deps.recordsRepository.save(
+      record,
+      props.key,
+      this.deps.contents,
+      props.workingTimeGuard,
+    )
   }
 }

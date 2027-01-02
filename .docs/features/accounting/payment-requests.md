@@ -63,6 +63,12 @@ reviewed: 2027-01-02
 
 権限は、依頼すること、自分の依頼を読み、直し、取り下げ、承認と取り消しを記録することが `payment_request:request`、全ての依頼と証憑の参照が `payment_request:read`、ほかの人の依頼の承認と取り消しの記録と取り下げが `payment_request:write`。ほかの人の依頼を扱うには、三つとも要る。どの操作も在籍を求める。下書きで取引先、口座、購買を指すには、それぞれの機能と参照の権限が要る（`counterparty_reference_forbidden`、`bank_account_reference_forbidden`、`purchase_reference_forbidden`）。判断する人が証憑を開くにも、`payment_request:request` が要る。
 
+## 承認前の支払予定を確認する
+
+`list_payment_requests` で `status` を `draft` にする。購買を読める人には、発注に結び付いた最新の下書きに `schedule_review` を返す。履歴には付けない。購買側の期日ごとに `deadlines` に発注の識別子と版、その日までの発注累計（`required_minor`）、予定累計（`scheduled_minor`）、不足額（`shortfall_minor`）を示す。例えば月末までに11万円必要で、当月6万円、翌月5万円なら、当月末の不足額は5万円。同じ支払予定を二つの発注に重ねて充てない。
+
+期日の不足、合計の不一致、期日不明、支払済み、取消、通貨違いなどは `status` が `review` になる。担当者は `reason` と対象の発注を確認し、必要なら下書きを直してから申請する。額や期日の差だけでは承認を止めない。口座がある場合は、口座の閲覧権限を持つ人が `bank_account_review` も確かめる。
+
 ## 支払の実績を照合する
 
 `GET /api/accounting/payment-requests?status=approved&reconcile=purchases` または `list_payment_requests` に `status` を `approved`、`reconcile` を `purchases` として渡す。通常の閲覧範囲で、購買の機能と `purchase:read` も必要になる。履歴とは併用できない。読んだ購買の識別子と版を監査に記録する。照合中に対象の依頼が取り消された場合は、別の依頼での支払を取り消した依頼に結び付けないため、409（`payment_request_revision_conflict`）で断る。最新版を読み直して照合する。

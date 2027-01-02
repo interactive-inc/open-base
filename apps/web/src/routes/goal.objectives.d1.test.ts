@@ -155,6 +155,41 @@ test("閲覧は既定で登録した人と責任者に限り、明示した閲�
   expect(await read(member, `${indicators}?objective_id=${goal.id}`)).toEqual([])
 })
 
+test("退職前に目標の責任者と閲覧者を入れ替え、後任が指標を訂正する", async () => {
+  const { as, read, unit, owner, member, other } = await setup()
+  const goal = objective(unit, owner.employeeId, {
+    visibility: { organization: false, viewer_ids: [member.employeeId] },
+  })
+  const kpi = indicator(goal.id)
+  expect((await as(owner, objectives, goal)).status).toBe(200)
+  expect((await as(owner, indicators, kpi)).status).toBe(200)
+  const path = indicators + "?id=" + kpi.id + "&history=true"
+  expect(await read(member, path)).toHaveLength(1)
+  expect(await read(other, path)).toEqual([])
+  const change = {
+    ...goal,
+    action: "amend",
+    owner_id: other.employeeId,
+    visibility: { organization: false, viewer_ids: [] },
+    expected_revision: 1,
+    reason: "Handover",
+  }
+  expect((await as(owner, objectives, change)).status).toBe(200)
+  expect(
+    (
+      await as(other, indicators, {
+        ...kpi,
+        action: "revise",
+        expected_revision: 1,
+        target: "26.0",
+        reason: "New target",
+      })
+    ).status,
+  ).toBe(200)
+  expect(await read(member, path)).toEqual([])
+  expect(await read(other, path)).toHaveLength(2)
+})
+
 test("担当の組織を範囲に含めると、その組織を主務とする人の問い合わせにも返す", async () => {
   const { db, as, unit, owner, person } = await setup()
   const closed = objective(unit, owner.employeeId)

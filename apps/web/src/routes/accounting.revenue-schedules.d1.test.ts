@@ -1,3 +1,4 @@
+import { prepareReview } from "@tests/prepare-review"
 import { ReadMonthlyIncome } from "@open-base/core/accounting/journal/interface/queries/read-monthly-income"
 import { expect, test, vi } from "vitest"
 import {
@@ -117,6 +118,161 @@ const recording = { change: { type: "recorded" as const }, reason: "Closed the m
 const revising = { change: { type: "revised" as const }, reason: "Changed the schedule" }
 const basisTaken = { status: 409, error: "revenue_schedule_basis_taken" }
 const saleTaken = { status: 409, error: "revenue_schedule_sale_taken" }
+
+test("同じ案件の二か月を一度だけ仕訳にし、予定に戻した月だけ下書きを破棄し、計上後は逆仕訳を作る", async () => {
+  const env = { REVENUE_JOURNAL_ACCOUNTS: "offset=130,revenue=400", INVOICE_JOURNAL_ACCOUNTS: "" }
+  const api = await employedApiFixture(
+    "/",
+    features + ",journal,tax,invoice",
+    [
+      "revenue:read",
+      "revenue:write",
+      "counterparty:read",
+      "counterparty:write",
+      "organization:read",
+      "project:write",
+      "project:read",
+      "journal:read",
+      "journal:chart",
+    ],
+    0,
+    env,
+  )
+  const records = await saleRecords(api)
+  const project = await records.project()
+  const draft = revenueScheduleOf({
+    counterparty: { id: records.party.id, revision: 1, name: records.party.name },
+    basis: project,
+    lines: [revenueLineOf("2026-04"), revenueLineOf("2026-05")],
+  })
+  const first = {
+    ...draft,
+    expected_revision: 1,
+    ...recording,
+    lines: draft.lines.map((line) => ({
+      ...line,
+      status: "recorded",
+      recorded_on: line.month + "-20",
+    })),
+  }
+  expect((await api.call(root, draft)).status).toBe(200)
+  expect((await api.call(root, first)).status).toBe(403)
+  await api.grant("journal:write").run()
+  env.INVOICE_JOURNAL_ACCOUNTS = "receivable=130,revenue=400,tax=240,cash=100"
+  expect(await (await api.call(root, first)).json()).toMatchObject({
+    error: "revenue_journal_source_conflict",
+  })
+  env.INVOICE_JOURNAL_ACCOUNTS = ""
+  env.REVENUE_JOURNAL_ACCOUNTS = "offset=130,revenue=130"
+  expect((await api.call(root, first)).status).toBe(503)
+  env.REVENUE_JOURNAL_ACCOUNTS = "offset=130,revenue=400"
+  expect((await api.call(root, first)).status).toBe(409)
+  const books = "accounting/journals/"
+  for (const [code, category] of [
+    ["130", "asset"],
+    ["400", "revenue"],
+  ]) {
+    const result = await api.call(books + "accounts", {
+      id: crypto.randomUUID(),
+      expected_revision: 0,
+      code,
+      name: code,
+      category,
+      valid_from: "2020-01-01",
+      valid_until: null,
+      sub_accounts: [],
+      status: "active",
+      change: { type: "registered" },
+      reason: "Register",
+    })
+    expect(result.status, await result.clone().text()).toBe(200)
+  }
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    const response = await api.call(root, first, key)
+    expect(await response.json()).toEqual({ id: draft.id, revision: 2 })
+  }
+  const entries = async () => {
+    const result = await api.call(books + "entries")
+    return ((await result.json()) as { data: Row[] }).data
+  }
+  const rows = await entries()
+  expect(rows).toHaveLength(2)
+  for (const month of ["2026-04", "2026-05"]) {
+    expect(rows.find((row) => row.entry_date === month + "-20")).toMatchObject({
+      status: "draft",
+      source: { context: "revenue_month", record_id: draft.id + ":" + month + ":2", revision: 2 },
+      lines: [
+        { side: "debit", amount_minor: 300000, account_code: "130" },
+        { side: "credit", amount_minor: 300000, account_code: "400" },
+      ],
+    })
+  }
+  const reopen = {
+    ...draft,
+    expected_revision: 2,
+    lines: [draft.lines[0], first.lines[1]],
+    change: { type: "reopened" },
+  }
+  env.INVOICE_JOURNAL_ACCOUNTS = "receivable=130,revenue=400,tax=240,cash=100"
+  const secondKey = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect(await (await api.call(root, reopen, secondKey)).json()).toEqual({
+      id: draft.id,
+      revision: 3,
+    })
+  }
+  const pending = await entries()
+  env.INVOICE_JOURNAL_ACCOUNTS = ""
+  expect(pending).toHaveLength(2)
+  expect(pending.find((row) => row.entry_date === "2026-04-20")).toMatchObject({
+    status: "discarded",
+  })
+  const may = pending.find((row) => row.entry_date === "2026-05-20")!
+  expect(may).toMatchObject({ status: "draft", revision: 1 })
+  const review = await prepareReview(api.fixture, api.call, "journal_review")
+  const application = await review.submit(may.approval_payload as Json)
+  await review.approve(application, 1)
+  await review.approve(application, 2)
+  const stored = await api.db
+    .prepare("SELECT snapshot_json FROM journal_entry_revisions WHERE record_id=? AND revision=1")
+    .bind(may.id)
+    .first<string>("snapshot_json")
+  const posted: Json = {
+    ...JSON.parse(stored!),
+    expected_revision: 1,
+    status: "posted",
+    change: { type: "posted", application_number: application.id },
+    reason: "Approved",
+  }
+  for (const property of ["total_minor", "prepared_by", "approval", "tax_result"]) {
+    delete posted[property]
+  }
+  const result = await api.call(books + "entries", posted, undefined, undefined, "journal_review@1")
+  expect(result.status, await result.clone().text()).toBe(200)
+  const cancel = { ...draft, expected_revision: 3, change: { type: "reopened" } }
+  const thirdKey = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect(await (await api.call(root, cancel, thirdKey)).json()).toEqual({
+      id: draft.id,
+      revision: 4,
+    })
+  }
+  const final = await entries()
+  expect(final).toHaveLength(3)
+  expect(final.find((row) => row.status === "draft")).toMatchObject({
+    source: { context: "revenue_month_void", record_id: draft.id + ":2026-05:4" },
+    corrects: { kind: "reversal", entry_id: may.id },
+    lines: [
+      { side: "credit", amount_minor: 300000 },
+      { side: "debit", amount_minor: 300000 },
+    ],
+  })
+  expect(await (await api.call(root, { ...first, expected_revision: 4 })).json()).toMatchObject({
+    error: "revenue_journal_reversal_pending",
+  })
+  expect(await entries()).toHaveLength(3)
+})
 
 test("機能と権限の無い人には、計上の有無も中身も見せない", async () => {
   const { call, save, scheduleOf, orderLine, party } = await setup()

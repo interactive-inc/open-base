@@ -11,11 +11,12 @@ const root = "/accounting/billing-plans"
 export function registerBillingPlanTools(server: McpServer) {
   server.tool(
     "list_billing_plans",
-    "List billing plans: when and how much to bill a counterparty for one order, project or contract (basis), or for no record (basis null). Each plan has total_minor in the smallest unit of the currency, price_basis (exclusive or inclusive of tax) and numbered lines with billing_on, due_on, amount_minor and status (planned, billed or cancelled). billed_minor is what has been billed, unscheduled_minor what no line covers yet, and fully_billed is true once the whole total has been billed. basis_id finds the plan of an order, project or contract by its ID. billing_by finds plans with a planned line to bill on or before that day; lines without a date never match. search matches the plan name and the counterparty name. These are plans, not invoices: use list_invoices for issued invoices. Reads record the IDs and revisions in the audit, never amounts, names or search words.",
+    "List billing plans: when and how much to bill a counterparty for one order, project or contract (basis), or for no record (basis null). Each plan has total_minor in the smallest unit of the currency, price_basis (exclusive or inclusive of tax) and numbered lines with billing_on, due_on, amount_minor and status (planned, billed or cancelled). billed_minor is what has been billed, unscheduled_minor what no line covers yet, and fully_billed is true once the whole total has been billed. basis_id finds the plan of an order, project or contract by its ID. Set view to unbilled with history off for one row per pending installment ordered by billing_on (missing dates last), with its billing_plan reference for an invoice. billing_by finds plans with a planned line to bill on or before that day; lines without a date never match. search matches the plan name and the counterparty name. These are plans, not invoices: use list_invoices for issued invoices. Reads record the IDs and revisions in the audit, never amounts, names or search words.",
     {
       id: z.uuid().lowercase().optional(),
       counterparty_id: z.uuid().lowercase().optional(),
       basis_id: z.uuid().lowercase().optional(),
+      view: z.literal("unbilled").optional(),
       billing_by: z.iso.date().optional(),
       search: z.string().trim().min(1).max(200).optional(),
       history: z.boolean().optional(),

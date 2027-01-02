@@ -1,3 +1,4 @@
+import { addMigratedEmployee } from "@tests/company/add-migrated-employee.test-support"
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
@@ -900,4 +901,14 @@ test("本人請求は請求者以外の問い合わせを消せず、本人で�
     }
     expect(JSON.stringify(await ok(`support/inquiries?id=${id}`))).toContain("Request details")
   }
+})
+
+test("移行した従業員からの請求を元の識別子で検索する", async () => {
+  const api = await setup()
+  const { employeeId } = await addMigratedEmployee(api)
+  const request = await api.receive({ requester: { type: "employee", employee_id: employeeId } })
+  expect(await api.ok(root + "?employee_id=" + encodeURIComponent(employeeId))).toMatchObject({
+    data: [{ id: request.id }],
+  })
+  expect((await api.send(root + "?employee_id=EMP%201")).status).toBe(400)
 })

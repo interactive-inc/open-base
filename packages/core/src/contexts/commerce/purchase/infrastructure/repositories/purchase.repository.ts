@@ -29,6 +29,15 @@ const noticeItem = z.enum([
 ])
 
 /** 保存した版のJSONの形。依頼の内容に、版ごとに導いた項目を足す。`expected_revision` は一つ前の版の番号を表す。 */
+const freelanceParty = z
+  .strictObject({
+    form: z.enum(["individual", "corporation"]),
+    officers: z.number().int().nonnegative(),
+    uses_employees: z.boolean(),
+    evidence_revision: z.string().trim().min(1).max(200),
+  })
+  .refine((party) => (party.form === "individual" ? party.officers === 0 : party.officers >= 1))
+
 const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
@@ -62,6 +71,7 @@ const rowSchema = z.strictObject({
   total_minor: z.number(),
   scale: z.strictObject({
     self_capital_yen: z.number().nullable(),
+    freelance: z.strictObject({ self: freelanceParty, supplier: freelanceParty }).optional(),
     self_employees: z.number().nullable(),
     supplier_capital_yen: z.number().nullable(),
     supplier_employees: z.number().nullable(),

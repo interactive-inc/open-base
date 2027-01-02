@@ -96,3 +96,15 @@ test("段階と運転者は変えず、訂正は理由を持ち、取り消し�
     changeAlcoholCheck(voided, checkOf({ expected_revision: 2, reason: "x" }), context),
   ).toMatchObject({ constructor: ConflictError, code: "alcohol_check_voided" })
 })
+
+test("運転者と確認者の移行IDはそのまま扱い、車両のUUIDや空白の検査は緩めない", () => {
+  const values = checkOf({ driver_employee_id: "Emp/1:社員", checker_employee_id: "Emp/2:社員" })
+  expect(new AlcoholCheckChangeValue(values)).toMatchObject({
+    driver_employee_id: "Emp/1:社員",
+    checker_employee_id: "Emp/2:社員",
+  })
+  for (const driver_employee_id of ["", "Emp 1", "E".repeat(129)]) {
+    expect(() => new AlcoholCheckChangeValue({ ...values, driver_employee_id })).toThrow()
+  }
+  expect(() => new AlcoholCheckChangeValue({ ...values, vehicle_id: "Emp/1:社員" })).toThrow()
+})

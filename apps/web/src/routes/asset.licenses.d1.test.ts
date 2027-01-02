@@ -132,7 +132,17 @@ test("回収は割り当てた内容を変えずに日と担当者を残し、�
   expect((await call(assignments, assigned)).status).toBe(200)
   expect((await call(assignments, seat(license.id, second!))).status).toBe(409)
 
-  const revoke = { ...assigned, expected_revision: 1, revoked_on: "2020-02-01", reason: "Left" }
+  const revoke = {
+    ...assigned,
+    expected_revision: 1,
+    revoked_on: "2020-02-01",
+    reason: "Left",
+    revocation_reference: "Confirmation 1",
+  }
+  expect((await call(assignments, { ...assigned, revocation_reference: "Premature" })).status).toBe(
+    400,
+  )
+  expect((await call(assignments, { ...assigned, employee_id: "bad id" })).status).toBe(400)
   expect((await call(assignments, { ...revoke, employee_id: second })).status).toBe(409)
   expect((await call(assignments, { ...revoke, revoked_on: "2019-12-31" })).status).toBe(400)
   const key = crypto.randomUUID()
@@ -150,7 +160,12 @@ test("回収は割り当てた内容を変えずに日と担当者を残し、�
     data: Assigned[]
   }
   expect(history.data).toMatchObject([
-    { revision: 2, revoked_on: "2020-02-01", revoked_by: person.employeeId },
+    {
+      revision: 2,
+      revoked_on: "2020-02-01",
+      revoked_by: person.employeeId,
+      revocation_reference: "Confirmation 1",
+    },
     { revision: 1, revoked_on: null, revoked_by: null, assigned_by: person.employeeId },
   ])
   const ending = { ...license, expected_revision: 1, action: "end", reason: "Cancelled" }

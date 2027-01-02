@@ -6,13 +6,11 @@ const permissions = ["employee:read", "iam:read", "application:read:all"]
 const path = "company/employee-lifecycle/offboarding?employee_id="
 
 test("退職後も貸与中の備品と割当、アカウント、開始前の代理を点検できる。回収した版は残さない", async () => {
-  const { fixture, call, db, person } = await employedApiFixture("/", "equipment,booking,license", [
-    ...permissions,
-    "equipment:read",
-    "equipment:write",
-    "license:read",
-    "license:write",
-  ])
+  const { fixture, call, db, person, grant } = await employedApiFixture(
+    "/",
+    "equipment,booking,license",
+    [...permissions, "equipment:read", "equipment:write", "license:read", "license:write"],
+  )
   const holder = fixture.people[2]!
   const employee = holder.employeeId
   const check = async () => {
@@ -135,12 +133,87 @@ test("退職後も貸与中の備品と割当、アカウント、開始前の�
     accounts: { open: 0 },
     delegations: { given: 0, received: 0 },
   })
+  const cleared = (await check()) as {
+    recovery_target: { employment_id: string; employment_revision: number; ends_on: string }
+    as_of: string
+  }
+  expect(cleared).toMatchObject({
+    offboarding_complete: false,
+    manual_review: null,
+    recovery_revision: 0,
+  })
+  const done = { status: "done", completed_on: cleared.as_of, reference: "Receipt 1" }
+  const pending = { status: "pending", completed_on: null, reference: null }
+  const record = {
+    employee_id: employee,
+    target: cleared.recovery_target,
+    expected_revision: 0,
+    owner_employee_id: person.employeeId,
+    checks: { external_access: pending, property: done, handover: done, other: done },
+    reason: "Property returned",
+  }
+  const write = "company/employee-lifecycle/offboarding"
+  expect((await call(write, record)).status).toBe(403)
+  await grant("employee:lifecycle:apply").run()
+  expect((await call(write, { ...record, owner_employee_id: employee })).status).toBe(409)
+  expect(
+    (
+      await call(write, {
+        ...record,
+        checks: { ...record.checks, external_access: { ...done, completed_on: "2099-01-01" } },
+      })
+    ).status,
+  ).toBe(409)
+  const saved = await call(write, record)
+  expect(saved.status, await saved.clone().text()).toBe(200)
+  expect(await check()).toMatchObject({
+    recovery: "clear",
+    offboarding_complete: false,
+    recovery_revision: 1,
+  })
+  const closed = {
+    ...record,
+    expected_revision: 1,
+    checks: { ...record.checks, external_access: done },
+    owner_employee_id: fixture.people[1]!.employeeId,
+    reason: "Service stopped",
+  }
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect((await call(write, closed, key)).status).toBe(200)
+  }
+  expect((await call(write, closed)).status).toBe(409)
+  expect(await check()).toMatchObject({
+    offboarding_complete: true,
+    recovery_revision: 2,
+    recovery_history: [
+      { revision: 2, owner_employee_id: closed.owner_employee_id },
+      { revision: 1, owner_employee_id: person.employeeId },
+    ],
+  })
   const withoutAssets = await call(path + employee, undefined, undefined, "none")
   expect(await withoutAssets.json()).toMatchObject({
+    offboarding_complete: false,
     recovery: "unchecked",
     equipment: null,
     license_assignments: null,
   })
+  // 雇用が再び有効になり、もう一度終了しても前回の確認では完了しない。
+  await endEmployment(db, employee, "2099-01-01")
+  expect(await check()).toMatchObject({
+    employment: "active",
+    offboarding_complete: false,
+    manual_review: null,
+  })
+  await endEmployment(db, employee)
+  expect(await check()).toMatchObject({
+    employment: "retired",
+    offboarding_complete: false,
+    manual_review: null,
+    recovery_revision: 2,
+  })
+  expect((await call(write, { ...closed, expected_revision: 2 })).status).toBe(409)
+  expect((await call(write, closed, key)).status).toBe(200)
 })
 
 test("有効な台帳の参照権限や人事・承認・権限管理のいずれかを欠けば、対象の有無も返さない", async () => {

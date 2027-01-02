@@ -2,6 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { LeadRepository } from "@open-base/core/marketing/lead/infrastructure/repositories/lead.repository"
 
 type Props = Readonly<{
+  on: string
   ids?: readonly string[]
   search?: string
   organization_id?: string
@@ -30,6 +31,6 @@ export class ReadLeadRefusals {
   }
 
   async execute(props: Props) {
-    return new LeadRepository(this.c).refusals(props)
+    return new LeadRepository(this.c).refusals(props, props.on)
   }
 }

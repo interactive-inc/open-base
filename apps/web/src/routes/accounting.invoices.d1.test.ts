@@ -252,6 +252,46 @@ test("登録のない課税事業者、期限切れ、端数処理未設定の�
   expect(await rounding.text()).toContain("invoice_tax_rounding_unset")
 })
 
+test("登録前の取引をまとめて適格扱いせず、登録日からの明細だけを交付する", async () => {
+  const api = await setup({
+    profile: {
+      ...selfProfile,
+      registrations: [{ number: "T1234567890123", effective_on: "2027-01-01", expires_on: null }],
+    },
+  })
+  const dated = (taxed_on: string) => ({ ...line(10000), tax: { ...line(10000).tax, taxed_on } })
+  const valid = dated("2027-01-01")
+  const draft = invoice([valid], { issued_on: "2027-01-02" })
+  const mixed = await api.send("invoices", { ...draft, lines: [dated("2026-12-31"), valid] })
+  expect(mixed.status).toBe(409)
+  expect(await mixed.text()).toContain("invoice_issuer_registration_period_mismatch")
+  expect((await api.send("invoices", draft)).status).toBe(200)
+  expect((await api.send("invoices", await api.issuing(draft))).status).toBe(200)
+  expect(await api.listed(draft.id)).toMatchObject({
+    status: "issued",
+    issuer: { registration_number: "T1234567890123" },
+    tax_result: { groups: [{ consideration_minor: 10000, tax_minor: 1000, lines: [0] }] },
+  })
+})
+
+test("再登録で空白期間の取引が適格にならない", async () => {
+  const api = await setup({
+    profile: {
+      ...selfProfile,
+      registrations: [
+        { number: "T1234567890123", effective_on: "2023-10-01", expires_on: "2027-03-31" },
+        { number: "T1234567890123", effective_on: "2027-04-02", expires_on: null },
+      ],
+    },
+  })
+  const gap = await api.send(
+    "invoices",
+    invoice([{ ...line(10000), tax: { ...line(10000).tax, taxed_on: "2027-04-01" } }]),
+  )
+  expect(gap.status).toBe(409)
+  expect(await gap.text()).toContain("invoice_issuer_registration_period_mismatch")
+})
+
 test("登録の履歴のない免税事業者は番号なしで申請して承認を受け、交付と消し込みができる", async () => {
   const profile = { ...selfProfile, taxable: "exempt", registrations: [] }
   const api = await setup({ profile })
@@ -487,8 +527,20 @@ test("会社が付けた番号は訂正で後から付けられて変えられ�
 })
 
 test("交付した請求書の誤りは承認を受けた取消と、取り消した請求書を指す修正した請求書の交付で直す", async () => {
-  const { send, listed, approved, issue, issuing, receivables } = await setup()
+  const { send, listed, approved, issue, issuing, receivables, call } = await setup()
   const wrong = await issue(invoice([line(10000)]))
+  // 交付済みの版は、登録情報が更新されても入金や取消に使える。
+  expect(
+    (
+      await call("accounting/taxes/profiles", {
+        ...selfProfile,
+        expected_revision: 1,
+        name: "Renamed Company",
+        change: { type: "updated" },
+        reason: "Renamed",
+      })
+    ).status,
+  ).toBe(200)
   const paid = payment(5000, [{ invoice_id: wrong.id, amount_minor: 5000 }])
   expect((await send("payments", paid)).status).toBe(200)
   const voiding = (application: number) => ({
@@ -1647,6 +1699,82 @@ test("判断の資格を確かめた後でも閲覧の監査までに取り下�
       )
       .first("n"),
   ).toBe(0)
+})
+
+test("請求予定三回の二回目だけを取り消し、再送後も未請求にその回だけが戻る", async () => {
+  const api = await setup({ features: "counterparty,organization,tax,invoice,billing" })
+  await grantPermissions(api.db, api.person.accountId, ["billing:read", "billing:write"])
+  const plans = "accounting/billing-plans"
+  const id = crypto.randomUUID()
+  const lines = [1, 2, 3].map((number) => ({
+    number,
+    billing_on: "2026-0" + number + "-10",
+    due_on: "2026-0" + number + "-28",
+    amount_minor: 10000,
+    status: "planned",
+    billed_on: null,
+    reference: null,
+  }))
+  const record = {
+    id,
+    expected_revision: 0,
+    name: "Service",
+    basis: null,
+    counterparty,
+    currency: "JPY",
+    price_basis: "exclusive",
+    total_minor: 30000,
+    lines,
+    change: { type: "planned" },
+    reason: "Plan",
+  }
+  expect((await api.call(plans, record)).status).toBe(200)
+  const list = async (query = "") => (await api.call(plans + "?view=unbilled" + query)).json()
+  expect(await list("&limit=1&offset=1")).toMatchObject({ data: [{ number: 2 }], next_offset: 2 })
+  const drafts = lines.map((item) =>
+    invoice(
+      [
+        line(10000, "standard", {
+          tax: {
+            category: "standard",
+            taxed_on: item.billing_on,
+            date_basis: "delivery",
+            transitional: null,
+          },
+        }),
+      ],
+      {
+        issued_on: item.billing_on,
+        due_on: item.due_on,
+        billing_plan: { id, revision: item.number, line: item.number },
+        number: "S-" + item.number,
+      },
+    ),
+  )
+  for (const draft of drafts) {
+    await api.issue(draft)
+  }
+  expect(await list()).toMatchObject({ data: [] })
+  const second = drafts[1]!
+  const cancel = {
+    ...second,
+    expected_revision: 2,
+    status: "voided",
+    change: { type: "voided", application_number: await api.approved(second.id) },
+  }
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect(await (await api.send("invoices", cancel, { key })).json()).toEqual({
+      id: second.id,
+      revision: 3,
+    })
+  }
+  expect(await list()).toMatchObject({
+    data: [
+      { billing_plan: { id, revision: 5, line: 2 }, billing_on: "2026-02-10", amount_minor: 10000 },
+    ],
+  })
+  expect(await list("&billing_by=2026-02-09")).toMatchObject({ data: [] })
 })
 
 test("予定を指す請求書は権限と承認した版を守り、交付と取消だけが予定を動かす", async () => {

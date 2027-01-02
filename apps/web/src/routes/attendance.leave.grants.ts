@@ -14,7 +14,10 @@ import { leaveGrantInputSchema } from "@/api/http/attendance/leave-grant-input"
 
 const querySchema = z
   .strictObject({
-    employee_id: z.uuid().lowercase().optional(),
+    employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .optional(),
     id: z.uuid().lowercase().optional(),
     on: z.iso.date().optional(),
     history: z

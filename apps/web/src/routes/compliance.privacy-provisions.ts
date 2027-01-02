@@ -24,7 +24,10 @@ const querySchema = z
     offset: z.coerce.number().int().min(0).default(0),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     person_id: uuid,
-    employee_id: uuid,
+    employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .optional(),
     organization_id: uuid,
     retention_ended_before: z.iso.date().optional(),
     direction: z.enum(["provided", "received"]).optional(),

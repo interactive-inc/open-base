@@ -17,7 +17,14 @@ type Props = Readonly<{
     date_basis: "delivery" | "service_completion" | "original_sale"
     transitional:
       | { type: "subscription"; concluded_on: string; received_on: string }
-      | { type: "mail_order"; presented_on: string; applied_on: string }
+      | {
+          type: "mail_order"
+          prepared_on?: string
+          preparation_evidence?: string
+          presented_on: string
+          presentation_evidence?: string
+          applied_on: string
+        }
       | null
   }[]
 }>

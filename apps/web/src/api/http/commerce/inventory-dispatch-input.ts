@@ -10,6 +10,7 @@ export const inventoryDispatchInputSchema = z
     status: z.enum(["reserved", "instructed", "shipped", "released"]),
     stock: z.strictObject({
       item_id: id,
+      order_line: z.number().int().positive().optional(),
       location_id: id,
       quantity: z.number().int().positive().max(1_000_000_000_000),
       unit: z.string().regex(/^[a-z][a-z0-9_]{0,29}$/u),
@@ -21,6 +22,10 @@ export const inventoryDispatchInputSchema = z
     movement_id: id.nullable(),
     reason: z.string().trim().min(1).max(1000),
   })
+  .refine(
+    (command) => !!command.order_id || command.stock.order_line === undefined,
+    "order_line requires order_id",
+  )
   .refine(
     (command) => (command.status === "shipped") === (command.movement_id !== null),
     "Only shipment requires a new issue ID",

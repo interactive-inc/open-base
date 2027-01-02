@@ -89,8 +89,12 @@ export class VehicleRepository {
   }
 
   /** 車両を全ての版ごと消す。 */
-  delete(command: RevisionToDelete) {
-    return this.c.var.revisions.delete(storage, command)
+  delete(command: RevisionToDelete, guard?: D1PreparedStatement) {
+    return this.c.var.revisions.delete(storage, {
+      id: command.id,
+      expected_revision: command.expected_revision,
+      references: guard ? [guard] : [],
+    })
   }
 
   private toRow(vehicle: VehicleEntity): z.infer<typeof rowSchema> {

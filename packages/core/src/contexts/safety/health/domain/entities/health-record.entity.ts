@@ -264,10 +264,35 @@ export class HealthRecordEntity {
           return new NotFoundError("stress_check_round_not_found")
         }
 
-        return this.details.consent.obtained_on > this.details.received_on
-          ? new ConflictError("stress_check_consent_after_receipt")
-          : null
+        if (this.details.consent.obtained_on > this.details.received_on) {
+          return new ConflictError("stress_check_consent_after_receipt")
+        }
+
+        if (this.status === "voided") {
+          return null
+        }
+
+        return this.checkSequence(this.details)
     }
+  }
+
+  private checkSequence(result: Extract<Details, { type: "stress_check_result" }>) {
+    const times = result.stress_timeline
+
+    if (
+      !times ||
+      times.obtained_at.slice(0, 10) !== result.consent.obtained_on ||
+      times.received_at.slice(0, 10) !== result.received_on ||
+      !(
+        Date.parse(times.conducted_at) <= Date.parse(times.result_notified_at) &&
+        Date.parse(times.result_notified_at) < Date.parse(times.obtained_at) &&
+        Date.parse(times.obtained_at) < Date.parse(times.received_at)
+      )
+    ) {
+      return new ConflictError("stress_check_sequence_invalid")
+    }
+
+    return null
   }
 
   private checkCheckup(checkup: Extract<Details, { type: "checkup" }>): ApplicationError | null {
@@ -302,6 +327,14 @@ export class HealthRecordEntity {
 
     if (WORKING_TIME_INTERVIEW_BASES.includes(interview.basis) && interview.working_time === null) {
       return new ConflictError("health_working_time_required")
+    }
+
+    if (
+      this.status === "recorded" &&
+      interview.working_time &&
+      interview.working_time.record_revisions?.length !== interview.working_time.record_ids.length
+    ) {
+      return new ConflictError("working_time_revision_required")
     }
 
     if (interview.working_time && interview.working_time.period_to > interview.conducted_on) {

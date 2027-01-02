@@ -54,6 +54,10 @@ reviewed: 2026-12-26
 - 元の内容のまま取り下げる。
 - 商談か番号で絞って一覧する。APIは `GET /api/commerce/quotations` の `opportunity_id` と `number`、MCPは `list_quotations` の同じ名前の項目。
 
+## 提出した条件を固定する
+
+`terms` には、[[activities|活動]]の覚え書きから同意した条件を移し、適用する約款の版、周知日、効力発生日、返品特約があればその版と内容を残す。商品名と商品の版は見積明細に、相手の発注意思を確認した根拠の参照は[[orders|受注]]に残す。
+
 ## 業務の規則
 
 - 明細は1行以上。行の数と取引条件の長さに上限は無く、要求の本文の大きさだけで断る。各行に商品、その版、数量、提示単価、値引きを持つ。
@@ -64,6 +68,7 @@ reviewed: 2026-12-26
 - 使わなくなった価格表と、記録の無い価格表では見積もれない（`quotation_price_list_unavailable`）。
 - 宛先（`recipient_person_id`）は、一人の[[external-people|社外の人物]]を識別子で指す。取引先に属する人かは確かめない。宛先のある見積を下書きするか提出するには、社外の人物の機能と参照の権限が要る（`person_reference_forbidden`）。記録の無い人物は断る（`quotation_recipient_unavailable`）。
 - 番号（`number`）は、付け方が会社ごとに違うので、自動では付けない。番号の無い見積には、後の版で付けられる。付けた後の版では、変えることも外すこともできない（`invalid_quotation_transition`）。
+- `list_quotations` は見積日の範囲（`issued_from` と `issued_to`）、顧客の `customer_id` や当時の名前の一部 `customer_name`、`currency` と総額の範囲（`min_amount_minor` と `max_amount_minor`）、状態 `status` で同じ版を絞る。見積日のない版は日付で絞ると除外する。再提示したら `id` と `history=true`、`status=submitted` で提出した各版を比較する。
 - 番号はほかの見積と重ならない（`quotation_number_taken`）。取り下げた見積の番号も使えない。一覧は、番号の全体が同じ見積だけを返す。
 - 取り下げるときは、期限も、指す先の今の状態も確かめない。
 - 提出した版の金額や商品は変えられない。商談と取引先も変えられない。取り下げた後は変更できない。

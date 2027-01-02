@@ -73,7 +73,7 @@ APIは `/api/accounting/invoices`（請求書と返還の請求書）、`/api/ac
 
 入金に承認が必要な会社は、同じ書式の手続きを `INVOICE_PAYMENT_APPROVAL_PROCEDURE` に指定する。入金、消し込み変更、返金と各取消で `prepare_invoice_payment_approval` か `POST /api/accounting/invoices/payments` に `{"preview": 入金の次の版}` を渡し、保存せずに `approval_payload` を得る。`invoice_action` は `payment_` と変更の種類、`invoice_terms` は申請番号を除く次の版の全文。本文を見せてよい承認者を指定する。本人が申請し別人が承認してから、同じ版に `approval: { type: "approved", application_number: 申請番号 }` を加えて保存する。未設定なら従来どおり権限と監査で記録できる。
 
-仕訳の下書きに使う科目を `INVOICE_JOURNAL_ACCOUNTS` に `receivable=130,revenue=400,tax=240,cash=100` の形で指定する。売掛金、売上、仮受消費税、入金を受ける科目の番号で、形が違えば交付と入金の記録を受け付けない。設定が無ければ下書きを作らない。
+仕訳の下書きに使う科目を `INVOICE_JOURNAL_ACCOUNTS` に `receivable=130,revenue=400,tax=240,cash=100` の形で指定する。売掛金、売上、仮受消費税、入金を受ける科目の番号で、形が違えば交付と入金の記録を受け付けない。設定が無ければ下書きを作らない。月別売上の自動起票と同時に使う設定では交付時に `revenue_journal_source_conflict` となる。既存の請求書は取り消せる。
 
 権限は、参照が `invoice:read`、請求書の記録、交付、取消が `invoice:write`、入金の記録と消し込みが `invoice:payment`。どの書き込みも `invoice:read` と在籍を求める。請求書の下書きと訂正には `tax` の機能と `tax:read`、受け手と支払い手の確認には `counterparty` の機能と `counterparty:read`、受注から作る請求書には `order` の機能と `order:read`、契約から作る請求書には `contract` の機能と `contract:read` も要る。
 
@@ -91,6 +91,7 @@ APIは `/api/accounting/invoices`（請求書と返還の請求書）、`/api/ac
 
 - 取り消した請求書の版から起こした仕訳の下書きは残し、計上を拒否する。計上と取消が競合して元仕訳が先に計上された場合は取消を再試行し、逆仕訳の下書きを作る。
 - 金額は円の整数で持ち、浮動小数点を使わない。各行の金額は数量と単価の積から値引きを引いた額で、合計はBigIntで足す。合計が0円以下の請求書は作らない。ドメインとデータベースのtriggerの両方で確かめる。
+- 登録番号を付ける場合は、全明細の取引日が交付日の登録の有効期間に入ることを確かめる。期間外を含む下書き・訂正は `invoice_issuer_registration_period_mismatch` で拒否する。制度開始日をまたぐ場合も区分を省略せず、適格分だけを別に請求する。旧下書きも交付時に再確認し、期間外や登録版の変更があれば `invoice_issuer_outdated` で拒否する。保存と同時に登録版の競合も検査する。[国税庁の問77](https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/77.pdf)
 - 下書きと訂正の版で、交付の日に効力のある自社の登録番号と、自社の請求書の端数処理を消費税の登録情報から読む。自社の登録情報が無いか、端数処理を決めていなければ記録しない。下書き、訂正、交付の版では、読んだ登録情報が今も最新の版かを保存の前に確かめる。
 - 自社を免税と記録し、登録番号の履歴が無いときは、番号の無い通常の請求書にする。応答と保存する版の `issuer.registration_number` は `null`、申請の `invoice_terms` に `qualified: false` が入る。受け手に渡す書類を適格請求書として扱わない。登録が切れた場合、登録開始前、課税と記録して番号が無い場合は従来どおり `invoice_issuer_unregistered` で断る。
 - 免税でも合意した税込・税抜と端数処理から請求総額と内訳を計算する。仕訳の下書きは総額を売上にし、仮受消費税の行を作らない。

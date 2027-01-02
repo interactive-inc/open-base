@@ -32,7 +32,7 @@ const schema = z
     id,
     expected_revision: revision,
     role: z.enum(DRIVING_MANAGER_ROLES),
-    employee_id: id,
+    employee_id: z.string().regex(/^\S{1,128}$/),
     home_base: text(200),
     starts_on: date,
     ends_on: date.nullable(),

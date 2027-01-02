@@ -27,7 +27,10 @@ const querySchema = z.union([
   catalogQuerySchema.safeExtend({
     scope: z.enum(["company", "organization", "employee"]).optional(),
     organization_id: z.uuid().lowercase().optional(),
-    employee_id: z.uuid().lowercase().optional(),
+    employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .optional(),
     active_on: z.iso.date().optional(),
   }),
 ])

@@ -1,3 +1,4 @@
+import { ReadScheduleCorrection } from "@open-base/core/attendance/schedule/interface/queries/read-schedule-correction"
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -55,6 +56,17 @@ export const POST = factory.createHandlers(
     c.var.businessDateOf(actor.now.toISOString())
 
     const context = withRevisionAccess(c, actor)
+    if (command.preview_correction) {
+      const preview = await new ReadScheduleCorrection(context).execute({
+        ...command,
+        key: key.data,
+        now: actor.now,
+      })
+      if (preview instanceof ApplicationError) {
+        throw toHttpException(preview)
+      }
+      return c.json(preview)
+    }
     const repository = new ScheduleRepository(context)
     const recordSchedule = new RecordSchedule(context, {
       scheduleRepository: repository,
@@ -65,7 +77,7 @@ export const POST = factory.createHandlers(
       accountId: actor.accountId,
       procedure: c.env.SCHEDULE_APPROVAL_PROCEDURE,
       submission: await readRequestSubmission(c, {
-        number: command.action === "apply" ? (command.application_number ?? null) : null,
+        number: command.application_number ?? null,
         procedure: c.env.SCHEDULE_APPROVAL_PROCEDURE,
       }),
       employeeId: actor.employeeId,

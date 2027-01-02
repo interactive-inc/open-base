@@ -67,7 +67,10 @@ const schema = z.strictObject({
   discovered_at: instant,
   discoverer: incidentDiscovererSchema,
   /** 期限を知らせる担当者の従業員。未定なら null。 */
-  assignee_employee_id: id.nullable(),
+  assignee_employee_id: z
+    .string()
+    .regex(/^\S{1,128}$/)
+    .nullable(),
   affected_records: z
     .array(incidentRecordReferenceSchema)
     .max(200)

@@ -159,6 +159,7 @@ for (const path of [
   "/enroll",
   "/decisions/applications/:id",
   "/decisions/reviews/:id",
+  "/decisions/tasks/:id",
 ]) {
   gateway.get(path, (c) => humanPage(readSignInMethod(c.env)))
 }

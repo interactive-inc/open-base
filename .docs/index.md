@@ -41,12 +41,15 @@
 
 ## 機能と運用
 
+- [小さな会社で使い始める](small-company.md)。MCPで毎日の未処理を調べ、外部に任せる範囲を決める。
 - [[company-operations|会社の業務を目的から探す]]。どの記録から始め、何を確定し、次の担当者がどう確かめるか。
 - [[operational-acceptance|業務の受入条件]]。業務ごとの責任と試験、法令資料、[[recovery|隔離環境での復旧検証]]。
 - [[business-year|小さな会社の一年]]。業務のつながり、手作業が残る所と導入先の範囲。
 - [[setup|管理者と会社の初期化]]。サインインとローカル MCP の接続。
 - [[deployment|業務の設定と導入先での配備]]。機能の組み合わせ、承認手続き、リリース。
 - [[features/index|機能一覧]]。System、Company、業務ごとの機能と、実装状況、危険度。
+- [実装と検品の記録](implementation-review.md)。調査後の変更と業務をまたぐ確認。
+- [法令対応と完成条件の調査](readiness-review.md)。[勤怠の記録と法令の照合](attendance-compliance.md)、[機能ごとの残作業と受入例](feature-readiness.md)。
 - [[references/laws/index|法令と保守]]。機能が従う法令と、改正と切り替えの予定。
 - [[architecture|設計]]。四つの責務、依存の方向、コードで検査する境界、配備。
 - [[contexts|業務の分類と境界]]。分類と所有者、確定者と引き渡す事実、受入のシナリオ。

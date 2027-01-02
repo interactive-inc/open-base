@@ -113,10 +113,17 @@ export class PurchaseRuleValue {
 
     const outsourcing = purchase.kind !== "goods"
     const subcontract = outsourcing && PurchaseRuleValue.meetsThreshold(purchase) !== false
-    const freelance = outsourcing && (purchase.scale.supplier_employees ?? 0) === 0
+    const parties = purchase.scale.freelance
+
+    // 旧形式は、発注者に従業員がいなくても複数の役員がいる可能性を除外できない。
+    const freelance =
+      outsourcing &&
+      (parties
+        ? !parties.supplier.uses_employees && parties.supplier.officers <= 1
+        : (purchase.scale.supplier_employees ?? 0) === 0)
 
     const freelanceDue =
-      freelance && (purchase.scale.self_employees === null || purchase.scale.self_employees > 0)
+      freelance && (!parties || parties.self.uses_employees || parties.self.officers >= 2)
 
     const limited = subcontract || freelanceDue || (outsourcing && version.limits_all_outsourcing)
 

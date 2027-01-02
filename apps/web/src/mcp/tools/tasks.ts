@@ -30,9 +30,11 @@ const retryNote = "Reuse the same commandId when retrying; after a conflict read
 export function registerTaskTools(server: McpServer) {
   registerApiTool(server, {
     name: "list_work_items",
-    description: "List work items I participate in or administer. Continue with after.",
+    description:
+      "List work items I participate in or administer. Set inbox to true for my next actions only, including handovers and reviews. Continue with after and the same filter.",
     annotations: toolAnnotations.readOnly,
     input: {
+      inbox: z.boolean().optional(),
       after: z.uuid().lowercase().optional(),
       limit: z.number().int().min(1).max(50).optional(),
     },
@@ -119,37 +121,6 @@ export function registerTaskTools(server: McpServer) {
       json: body,
     }),
   })
-  for (const [name, action, summary] of [
-    [
-      "approve_work_item",
-      "approve",
-      "As the accountable person, confirm the exact result (resultId and resultDigest from a fresh read) and complete the work item.",
-    ],
-    [
-      "return_work_item",
-      "return",
-      "As the accountable person, ask for corrections to the exact result (resultId and resultDigest from a fresh read).",
-    ],
-  ] as const) {
-    registerApiTool(server, {
-      name,
-      description: `${summary} ${intentNote} ${stepUpNote} ${retryNote}`,
-      annotations: toolAnnotations.write,
-      input: {
-        id: workItemId,
-        ...command,
-        resultId: z.uuid().lowercase(),
-        resultDigest: digest,
-        step_up_token: stepUpToken,
-      },
-      request: ({ id, step_up_token, ...body }) => ({
-        path: `/work/tasks/${segment(id)}/${action}`,
-        method: "POST",
-        json: body,
-        stepUpToken: step_up_token,
-      }),
-    })
-  }
   registerApiTool(server, {
     name: "request_work_item_handover",
     description: `Ask another person to take over accountability for a work item; they must accept it. ${intentNote} ${stepUpNote} ${retryNote}`,

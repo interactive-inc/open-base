@@ -34,7 +34,7 @@ const changeSchema = z.discriminatedUnion("type", [
 const schema = z.strictObject({
   id,
   expected_revision: revision,
-  employee_id: id,
+  employee_id: z.string().regex(/^\S{1,128}$/),
   /**
    * 担当者の立場。産業医、衛生管理者、人事の担当者、その他の事務の担当者。立場は記録するだけで、読める範囲は受け持つ
    * 範囲（`scopes`）で決まる。

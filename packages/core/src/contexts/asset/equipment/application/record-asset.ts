@@ -32,6 +32,7 @@ type Props = Readonly<{
   isHolderActive: boolean
   /** 施設に、まだ終わっていない予約があるか。予約は施設を参照する側なので、入口が読んで渡す。 */
   isFacilityBooked: boolean
+  bookingGuard?: Parameters<AssetRepository["save"]>[2]
 }>
 
 /**
@@ -70,6 +71,10 @@ export class RecordAsset {
         : new ConflictError("idempotency_key_reused")
     }
 
+    if (command.action === "lend" && loaded.latest?.inspection?.result === "missing") {
+      return new ConflictError("asset_missing")
+    }
+
     const actor = { employeeId: props.employeeId, now: props.now, today: props.today }
 
     const asset = loaded.latest
@@ -92,6 +97,10 @@ export class RecordAsset {
       return new ConflictError("asset_facility_booked")
     }
 
-    return this.deps.assetRepository.save(asset, props.key)
+    return this.deps.assetRepository.save(
+      asset,
+      props.key,
+      command.closesFacility ? props.bookingGuard : undefined,
+    )
   }
 }

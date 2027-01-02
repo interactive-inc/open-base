@@ -69,7 +69,7 @@ export function registerFileTools(server: McpServer) {
   )
   server.tool(
     "delete_file",
-    "Delete a file with all its versions from every record it is on. This cannot be undone. To take it off only one record use unlink_file. Use only with explicit user intent. Needs the right to change every record the file is on. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log without the title or the file name.",
+    "Delete a file with all its versions from every record it is on. This cannot be undone. Contract originals remain available on their contract revisions. Erasing stored attachment bytes requires a separate approved procedure. To take it off only one record use unlink_file. Use only with explicit user intent. Needs the right to change every record the file is on. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log without the title or the file name.",
     { id: file, expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>

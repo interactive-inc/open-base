@@ -10,6 +10,7 @@ type Props = Readonly<{
   baseRevision: number
   driverEmployeeId: string
   vehicleId: string
+  duty?: Readonly<{ from: string; to: string }>
   startedAt: string
   endedAt: string
   distanceKm: number | null
@@ -28,6 +29,7 @@ export class DrivingLogEntity {
   readonly baseRevision
   readonly driverEmployeeId
   readonly vehicleId
+  readonly duty
   readonly startedAt
   readonly endedAt
   readonly distanceKm
@@ -41,6 +43,7 @@ export class DrivingLogEntity {
     this.baseRevision = props.baseRevision
     this.driverEmployeeId = props.driverEmployeeId
     this.vehicleId = props.vehicleId
+    this.duty = props.duty
     this.startedAt = props.startedAt
     this.endedAt = props.endedAt
     this.distanceKm = props.distanceKm
@@ -58,6 +61,7 @@ export class DrivingLogEntity {
       baseRevision: command.expected_revision,
       driverEmployeeId: command.driver_employee_id,
       vehicleId: command.vehicle_id,
+      duty: command.duty,
       startedAt: command.started_at,
       endedAt: command.ended_at,
       distanceKm: command.distance_km,

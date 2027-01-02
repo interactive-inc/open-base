@@ -69,10 +69,13 @@ const storage = { table: orderCatalogRevisions, target: "order" }
 export class OrderRepository {
   constructor(private readonly c: Context) {}
 
-  list(query: CatalogQuery) {
+  list(query: CatalogQuery & { contract_id?: string }) {
     return this.c.var.revisions.read<Readonly<z.infer<typeof rowSchema>>>(
       {
         ...storage,
+        scope: query.contract_id
+          ? sql`json_extract(current.snapshot_json,'$.contract.id')=${query.contract_id}`
+          : undefined,
         predicate: (search) =>
           sql`json_extract(snapshot_json,'$.quotation_id')=${search} OR instr(lower(json_extract(snapshot_json,'$.confirmation_reference')),lower(${search}))>0`,
       },
@@ -108,6 +111,14 @@ export class OrderRepository {
       saved.cause.message.includes("catalog_revision_conflict:order_allocated")
     ) {
       return new ConflictError("order_allocated", undefined, { cause: saved })
+    }
+
+    if (
+      saved instanceof ConflictError &&
+      saved.cause instanceof Error &&
+      saved.cause.message.includes("catalog_revision_conflict:order_contract_limit")
+    ) {
+      return new ConflictError("order_contract_limit", undefined, { cause: saved })
     }
 
     return saved

@@ -35,7 +35,7 @@ const schema = z.strictObject({
   held_on: date,
   recorded_on: date,
   attendee_employee_ids: z
-    .array(id)
+    .array(z.string().regex(/^\S{1,128}$/))
     .min(1)
     .max(100)
     .refine((values) => new Set(values).size === values.length, "duplicate"),

@@ -105,7 +105,7 @@ export function registerShareholderTools(server: McpServer) {
   )
   server.tool(
     "get_shareholder_register",
-    "Read the shareholder register as of a date (default today in the company time zone): share classes with issued shares, held shares and whether they balance, and shareholders holding shares on that date with the entry version effective that day. Individual names and addresses only with the personal-data permission. Reads record the IDs and revisions in the audit.",
+    "Read the shareholder register as of a date (default today in the company time zone): overall balanced flag, share classes with issued shares, held shares and difference_shares (issued minus held), and shareholders holding shares on that date with the entry version effective that day. Individual names and addresses only with the personal-data permission. Reads record the IDs and revisions in the audit.",
     { as_of: z.iso.date().optional() },
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest(`${root}/shareholder-register`, { query })),

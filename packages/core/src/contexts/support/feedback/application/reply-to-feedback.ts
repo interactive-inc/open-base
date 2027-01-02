@@ -48,7 +48,12 @@ export class ReplyToFeedback {
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (!(await this.deps.feedbackRepository.isVisible(props.feedback_id, props.writer))) {
+    const reporterAccountId = await this.deps.feedbackRepository.visibleReporter(
+      props.feedback_id,
+      props.writer,
+    )
+
+    if (!reporterAccountId) {
       return new NotFoundError("feedback_not_found")
     }
 
@@ -56,6 +61,14 @@ export class ReplyToFeedback {
       return new ConflictError("feedback_reply_exists")
     }
 
-    return this.deps.replyRepository.save(reply, props.key)
+    return this.deps.replyRepository.save(
+      new FeedbackReplyEntity({
+        id: reply.id,
+        feedbackId: reply.feedbackId,
+        body: reply.body,
+        reporterAccountId,
+      }),
+      props.key,
+    )
   }
 }

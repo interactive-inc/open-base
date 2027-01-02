@@ -19,7 +19,7 @@ export async function readMemberRefusals(
   ]
 
   const [leads, people, refusing] = await Promise.all([
-    new ReadLeadRefusals(context).execute({ ids: idsOf("lead") }),
+    new ReadLeadRefusals(context).execute({ ids: idsOf("lead"), on: today }),
     new ReadPersonStatuses(context).execute({ ids: idsOf("person") }),
     new ReadPersonRefusals(context).execute({ people: idsOf("person"), on: today }),
   ])
