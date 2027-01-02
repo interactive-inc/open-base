@@ -1146,6 +1146,60 @@ test("固定額は別期間の合計でも超えられず、通貨と単価は�
   }
 })
 
+test("契約の変更と解約を先に記録しても、効力の日までは前の額、後は新しい額、解約の後は断る", async () => {
+  const { send, insert } = await setup()
+  const id = crypto.randomUUID()
+  const version = (revision: number, amount: number, change: Json, extra: Json = {}) =>
+    insert("contract_catalog_revisions", id, revision, {
+      id,
+      expected_revision: revision - 1,
+      counterparty_id: customer.id,
+      counterparty_role: "customer",
+      owner_employee_id: null,
+      status: "active",
+      starts_on: "2027-04-01",
+      ends_on: "2028-03-31",
+      change,
+      pricing: {
+        method: "recurring",
+        currency: "JPY",
+        amount_minor: amount,
+        interval: "monthly",
+      },
+      ...extra,
+    })
+  const bill = async (revision: number, month: string, last: string, amount: number) => {
+    const response = await send(
+      "invoices",
+      invoice([line(amount)], {
+        basis: {
+          type: "contract",
+          contract_id: id,
+          contract_revision: revision,
+          period: { starts_on: month + "-01", ends_on: `${month}-${last}` },
+        },
+      }),
+    )
+    const text = await response.text()
+
+    return response.status === 200 ? "ok" : (/invoice_contract_\w+/.exec(text)?.[0] ?? text)
+  }
+  await version(1, 2000, { type: "concluded" })
+  await version(2, 3000, { type: "amended", effective_on: "2027-07-01" })
+  expect(await bill(1, "2027-06", "30", 2000)).toBe("ok")
+  expect(await bill(2, "2027-06", "30", 3000)).toBe("invoice_contract_inactive")
+  expect(await bill(2, "2027-07", "31", 3000)).toBe("ok")
+  expect(await bill(1, "2027-07", "31", 2000)).toBe("invoice_contract_inactive")
+  await version(
+    3,
+    3000,
+    { type: "terminated" },
+    { status: "terminated", termination: { terminated_on: "2027-09-30" } },
+  )
+  expect(await bill(2, "2027-09", "30", 3000)).toBe("ok")
+  expect(await bill(2, "2027-10", "31", 3000)).toBe("invoice_contract_inactive")
+})
+
 test("締結前の契約からは請求書を作れず、締結した後も締結前の版は指せない", async () => {
   const { send, insert } = await setup()
   const contractId = crypto.randomUUID()

@@ -4,95 +4,8 @@ import { expect } from "vitest"
 import type { employedApiFixture } from "@tests/employed-api"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import { ProcedureDefinitionEntity } from "@open-base/core/approval/workflow/domain/entities/procedure-definition.entity"
+import { approvalFields } from "@tests/approval-fields"
 import { SystemProcedureRepository } from "@open-base/core/approval/workflow/infrastructure/repositories/system-procedure.repository"
-
-/** 承認に回す本文の項目。版の項目と金額は数で、それ以外は文字で受け取る。 */
-const fieldsOf = {
-  quotation_review: [
-    "quotation_id",
-    "quotation_revision",
-    "quotation_terms",
-    "total_minor",
-    "currency",
-  ],
-  contract_review: ["contract_id", "contract_revision", "contract_action", "contract_terms"],
-  purchase_review: [
-    "purchase_id",
-    "purchase_revision",
-    "purchase_terms",
-    "total_minor",
-    "currency",
-  ],
-  credit_limit_review: [
-    "credit_limit_id",
-    "credit_limit_revision",
-    "credit_limit_terms",
-    "limit_minor",
-    "currency",
-  ],
-  recruitment_erasure: ["candidate_id", "erasure_basis", "applications_hash", "documents_hash"],
-  offer_review: ["application_id", "application_revision", "offer_terms"],
-  journal_review: [
-    "journal_action",
-    "journal_record_id",
-    "journal_record_revision",
-    "journal_terms",
-  ],
-  invoice_review: [
-    "invoice_action",
-    "invoice_record_id",
-    "invoice_record_revision",
-    "invoice_terms",
-  ],
-  expense_review: [
-    "expense_action",
-    "expense_record_id",
-    "expense_record_revision",
-    "expense_terms",
-  ],
-  payment_request_review: [
-    "payment_request_action",
-    "payment_request_record_id",
-    "payment_request_record_revision",
-    "payment_request_terms",
-    "currency",
-    "amount_minor",
-  ],
-  budget_review: ["budget_action", "budget_record_id", "budget_record_revision", "budget_terms"],
-  fixed_asset_review: [
-    "fixed_asset_action",
-    "fixed_asset_record_id",
-    "fixed_asset_record_revision",
-    "fixed_asset_terms",
-  ],
-  regulation_review: [
-    "regulation_action",
-    "regulation_record_id",
-    "regulation_record_revision",
-    "regulation_terms",
-  ],
-  privacy_review: [
-    "privacy_action",
-    "privacy_record_id",
-    "privacy_record_revision",
-    "privacy_terms",
-  ],
-  whistleblowing_review: [
-    "whistleblowing_action",
-    "whistleblowing_designation_id",
-    "whistleblowing_designation_revision",
-    "whistleblowing_terms",
-  ],
-  health_erasure: ["action_id", "records_hash", "documents_hash"],
-  health_review: [
-    "health_action",
-    "health_designation_id",
-    "health_designation_revision",
-    "health_terms",
-  ],
-  // 個人データの消去の申請は、Systemが固定した本文を使い、入力の項目を持たない。
-  privacy_erasure: [],
-} as const
 
 export async function prepareReview(
   fixture: Awaited<ReturnType<typeof employedApiFixture>>["fixture"],
@@ -174,7 +87,7 @@ export async function prepareReview(
       fields:
         key === "attendance_review"
           ? [{ id: "attendance_record", type: "text", required: true }]
-          : fieldsOf[key].map((id) => ({
+          : approvalFields[key].map((id) => ({
               id,
               type: id.endsWith("_revision") || id.endsWith("_minor") ? "number" : "text",
               required: true,
