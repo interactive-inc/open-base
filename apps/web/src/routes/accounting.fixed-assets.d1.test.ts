@@ -589,7 +589,7 @@ test("旧年度の照合結果と賦課期日当日の除却を申告資料の�
   expect((await send(assets, { ...old, acquisition_fiscal_year: year })).status).toBe(200)
   expect(await listed(old.id)).toMatchObject({
     acquisition_fiscal_year: year,
-    rule_review: "historical_rule_unconfirmed",
+    rule_review: null,
   })
   const rack = asset()
   expect((await send(assets, rack)).status).toBe(200)
