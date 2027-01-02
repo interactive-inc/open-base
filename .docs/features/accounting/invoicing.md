@@ -12,6 +12,18 @@ context: accounting/invoice
 status: 実装済
 decision: 決定
 risk: 高
+tier: 必須
+nature: 出来事
+universal: 4
+use: 3
+value: 4
+replaceable: 3
+leak: 3
+audit: 4
+upkeep: 3
+source: 1
+tables: 4
+operations: 6
 enablement: opt-in
 feature_key: invoice
 permissions:
@@ -50,6 +62,11 @@ reviewed: 2026-12-25
 [[orders|受注]]や[[contracts|契約]]から請求書を発行し、売掛金を管理し、入金を記録して消し込む。送金と引き落としはしない。相手から届いた請求書は、[[payment-requests|支払依頼]]で扱う。
 
 いつ、いくら請求するかの予定は、[[billing-plans|請求の予定]]が持つ。請求書の下書きに予定の版と回を指定すると、その回だけが交付と取消に連動する。交付の日と違う月の売上にする取引は、月ごとの額を[[revenue-schedules|売上の計上]]で持つ。
+
+## 持つ理由
+
+- 持つ理由: 誰にいくら請求し、いくら入ったかを残すために持つ。交付した版の税額を固定し、後の改正で変わらない。
+- 使わない方がよい場合: 別の製品を請求書の正本にしている会社では、両方に作ると番号と税額が食い違う。
 
 ## できること
 
@@ -130,9 +147,9 @@ APIは `/api/accounting/invoices`（請求書と返還の請求書）、`/api/ac
 
 ## 対象外
 
-- 交付した写しそのものの保管手続きと、取引ごとの交付免除の判断。利用側が交付した版と照合できる形で保管する。
-- 外貨換算、定期契約の日割りや何回分を一括で請求するかの判断。回数と金額は請求予定で明示する。
-- 帳票のレイアウト、PDF 生成、印刷、受け手への送付。[[decisions/044-product-independent-interfaces|導入先のクライアント]]が、交付した版の明細、税額、合計額を使う。
-- 特定の取込形式への変換と電子請求書の送受信。必要な導入先で[[decisions/044-product-independent-interfaces|公開操作から変換・送信する]]。
-- 送金、口座振替、クレジットカード決済。
-- 督促の自動送信。
+- 交付した写しそのものの保管手続きと、取引ごとの交付免除の判断。利用側が交付した版と照合できる形で保管する。理由は[[scope/output-and-integration|写しの保管]]、[[scope/legal-judgment|免除の判断]]。
+- 外貨換算、定期契約の日割りや何回分を一括で請求するかの判断。回数と金額は請求予定で明示する。理由は[[scope/unproven-need|外貨]]、[[scope/adopter-choice|回数と金額]]。
+- 帳票のレイアウト、PDF 生成、印刷、受け手への送付。[[decisions/044-product-independent-interfaces|導入先のクライアント]]が、交付した版の明細、税額、合計額を使う。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
+- 特定の取込形式への変換と電子請求書の送受信。必要な導入先で[[decisions/044-product-independent-interfaces|公開操作から変換・送信する]]。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
+- 送金、口座振替、クレジットカード決済。理由は[[scope/money-transfer|送金と引き落とし]]。
+- 督促の自動送信。理由は[[scope/output-and-integration|出力、連携、外への発信]]。

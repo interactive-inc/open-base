@@ -14,6 +14,18 @@ context: commerce/opportunity
 status: 実装済
 decision: 決定
 risk: 低
+tier: 必須
+nature: 台帳と出来事
+universal: 3
+use: 3
+value: 3
+replaceable: 3
+leak: 3
+audit: 1
+upkeep: 1
+source: 1
+tables: 3
+operations: 10
 enablement: opt-in
 feature_key: opportunity
 permissions:
@@ -35,6 +47,11 @@ reviewed: 2026-12-26
 # 商談
 
 一件の売り込みを、会社が決めた段階で、引き合いから受注か失注まで追う。商談のための電話、打合せ、訪問、メールは[[activities|活動]]に残し、商談を指す。
+
+## 持つ理由
+
+- 持つ理由: 進んでいる売り込みと見込みの額を残すために持つ。
+- 使わない方がよい場合: 問い合わせがそのまま受注になる商いは要らない。見込みの額を会計の売上に使わない。
 
 ## できること
 
@@ -101,7 +118,7 @@ APIは `/api/commerce/opportunities`（`stage_id`、`owner_employee_id`、`organ
 
 ## 対象外
 
-- 段階ごとの必須の項目、受注の後に直せる人など、会社ごとの営業の決まり。利用側の入口で確かめる。
-- 営業目標と売上予測。[[sales-targets|営業目標と予測]]で扱う。
-- まだ取引の話になっていない相手の氏名と連絡先。[[leads|リード]]で扱う。
-- 営業メールの一斉送信。
+- 段階ごとの必須の項目、受注の後に直せる人など、会社ごとの営業の決まり。利用側の入口で確かめる。理由は[[scope/adopter-choice|会社ごとの決まりと選択]]。
+- 営業目標と売上予測。[[sales-targets|営業目標と予測]]で扱う。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+- まだ取引の話になっていない相手の氏名と連絡先。[[leads|リード]]で扱う。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+- 営業メールの一斉送信。理由は[[scope/output-and-integration|出力、連携、外への発信]]。

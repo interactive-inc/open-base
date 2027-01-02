@@ -12,6 +12,18 @@ context: company/calendar
 status: 実装済
 decision: 決定
 risk: 低
+tier: 必須
+nature: 台帳
+universal: 4
+use: 2
+value: 2
+replaceable: 2
+leak: 1
+audit: 1
+upkeep: 1
+source: 1
+tables: 1
+operations: 4
 enablement: required
 feature_key: null
 permissions:
@@ -25,6 +37,11 @@ reviewed: 2026-12-26
 # 休業日の暦
 
 会社が毎週閉じる曜日と、それと違う日を、一年に一つの暦で持つ。期間の中で会社が開いている日（営業日）を、この暦から返す。
+
+## 持つ理由
+
+- 持つ理由: 会社が閉じる日を一か所で決めるために持つ。
+- 使わない方がよい場合: 今はどの業務の計算もこの暦を読まない。期日が自動でずれると思って使わない。
 
 ## できること
 
@@ -50,10 +67,10 @@ APIは `/api/company/calendars`（一覧と保存）、`/api/company/calendars/:
 
 ## まだ持たないこと
 
-- 休暇の日数、勤務の予定、支払いなどの期日の計算に、この暦を使うこと。いまは、どの業務も暦を読まない。
-- 事業所ごとに違う休業日。いまは、会社に一つの暦だけを持つ。
+- 休暇の日数、勤務の予定、支払いなどの期日の計算に、この暦を使うこと。いまは、どの業務も暦を読まない。理由は[[scope/calendar-use|会社の休業日を期日の計算に使うこと]]。
+- 事業所ごとに違う休業日。いまは、会社に一つの暦だけを持つ。理由は[[scope/calendar-use|会社の休業日を期日の計算に使うこと]]。
 
 ## 対象外
 
-- 国民の祝日の一覧と、その取り込み。
-- 従業員ごとの休日と勤務。[[attendance-schedules|勤務予定と残業申請]]が持つ。
+- 国民の祝日の一覧と、その取り込み。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
+- 従業員ごとの休日と勤務。[[attendance-schedules|勤務予定と残業申請]]が持つ。理由は[[scope/other-feature|ほかの機能が持つもの]]。

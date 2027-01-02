@@ -12,6 +12,18 @@ context: work/plan
 status: 実装済
 decision: 要相談
 risk: 低
+tier: 任意
+nature: 台帳と出来事
+universal: 2
+use: 3
+value: 2
+replaceable: 3
+leak: 2
+audit: 1
+upkeep: 1
+source: 1
+tables: 2
+operations: 7
 enablement: opt-in
 feature_key: plan
 permissions:
@@ -28,6 +40,11 @@ reviewed: 2026-12-20
 # 工程と依存
 
 [[client-project|クライアント案件]]を工程に分け、工程どうしの依存、節目の日付、日々の作業報告を持つ。
+
+## 持つ理由
+
+- 持つ理由: 案件の工程と前後の関係、日々の報告を残すために持つ。
+- 使わない方がよい場合: 工程が数個で一人が進める仕事は、作業依頼で足りる。
 
 ## できること
 
@@ -74,6 +91,6 @@ APIは `/api/work/plans/phases`、`/api/work/plans/phases/:phase`（削除）、
 
 ## 対象外
 
-- 自動での工程の移動、通知の配信、工程ごとの独自の公開、作業報告をそのまま工数として記帳すること。親を替える場合は新しい工程を作り、元の工程を取り消す。
-- 工程の自動スケジューリングと人員の最適配置。
-- 勤務時間と、案件の工数の正本。
+- 自動での工程の移動、通知の配信、工程ごとの独自の公開、作業報告をそのまま工数として記帳すること。親を替える場合は新しい工程を作り、元の工程を取り消す。理由は[[scope/automatic-decision|工程の移動]]、[[scope/output-and-integration|配信]]、[[scope/unproven-need|独自の公開]]、[[scope/no-guess|工数への記帳]]。
+- 工程の自動スケジューリングと人員の最適配置。理由は[[scope/industry-specific|自動の計画と配置]]。
+- 勤務時間と、案件の工数の正本。理由は[[scope/other-feature|ほかの機能が持つもの]]。

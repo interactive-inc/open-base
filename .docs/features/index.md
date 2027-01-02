@@ -189,12 +189,4 @@
 
 ## 基盤が持たないこと
 
-足りないのではなく、持たないと決めたこと。必要な会社は専用の製品か導入先の開発で補い、基盤の公開操作とつなぐ。
-
-- 自社の口座、残高と入出金の明細、資金繰りの予測。正本は銀行にあり、写しの誤りは訂正が間に合わない（[[decisions/048-leave-own-accounts-and-cash-to-the-adopter|判断の記録]]）。
-- 送金、引き落とし、振込データの作成（[[decisions/002-accounting-in-scope|判断の記録]]）。
-- 給与、割増賃金、源泉徴収、社会保険料の計算。計算した結果だけを受け取る（[[decisions/051-receive-payroll-results|判断の記録]]）。
-- 共通費の自動配賦。正しい一つの基準が無い（[[decisions/049-put-projects-and-departments-on-lines|判断の記録]]）。
-- 申告と届出、信用調査、法的・医学的な判断（[[decisions/001-record-not-judge|判断の記録]]）。
-- 帳票の描画と、製品ごとの変換や送信（[[decisions/044-product-independent-interfaces|判断の記録]]）。
-- 部品表や工程の原価のように、業種で形が変わる業務。業種の製品が持つ。
+何を持ち、何を持たないかは[[scope/index|範囲の判断]]にまとめる。会社に何があるかの全体は[[business-map|会社の機能とデータの地図]]にある。

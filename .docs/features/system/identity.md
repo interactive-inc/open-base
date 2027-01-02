@@ -13,6 +13,18 @@ context: system/identity
 status: 実装済
 decision: 決定
 risk: 重大
+tier: 必須
+nature: システム
+universal: 4
+use: 4
+value: 4
+replaceable: 1
+leak: 4
+audit: 4
+upkeep: 2
+source: 1
+tables: 19
+operations: 16
 enablement: required
 feature_key: null
 permissions:
@@ -34,6 +46,11 @@ reviewed: 2026-12-19
 # 認証とアカウント
 
 人、AI、他のサービスが、誰としてこの基盤を使うかを確かめる。人は配備ごとに選んだ一つの方式でサインインし、CLIとMCPはデバイス認証、他のサービスは機械用の資格情報か外部の access token を使う。
+
+## 持つ理由
+
+- 持つ理由: 操作した人とAIを一人ずつ特定するために持つ。
+- 使わない方がよい場合: 任意に外せない。客向けの会員登録には使わない。
 
 ## できること
 
@@ -67,4 +84,4 @@ reviewed: 2026-12-19
 
 ## 対象外
 
-- 社外の利用者向けの会員登録。
+- 社外の利用者向けの会員登録。理由は[[scope/unproven-need|使う場面がまだ示されていないもの]]。

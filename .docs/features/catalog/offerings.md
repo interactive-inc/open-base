@@ -12,6 +12,18 @@ context: catalog/offering
 status: 実装済
 decision: 決定
 risk: 低
+tier: 必須
+nature: 台帳
+universal: 4
+use: 3
+value: 3
+replaceable: 1
+leak: 2
+audit: 1
+upkeep: 1
+source: 1
+tables: 2
+operations: 6
 enablement: opt-in
 feature_key: offering
 permissions:
@@ -30,6 +42,11 @@ reviewed: 2026-12-25
 # 商品・サービス
 
 会社が提供する物品とサービスを、提供期間とプランごとの価格とともに管理する。
+
+## 持つ理由
+
+- 持つ理由: 何をいくらで売るかを、見積と受注が同じ名前と価格で指すために持つ。
+- 使わない方がよい場合: 全てが個別の見積の会社では、価格を入れずに名前だけを使う。
 
 ## できること
 
@@ -64,5 +81,5 @@ reviewed: 2026-12-25
 
 ## 対象外
 
-- 在庫数の管理。販売する物品の在庫は[[inventory|在庫]]が商品の識別子と版を指して持ち、社内の貸与品は[[assets|備品と施設]]で管理する。
-- 消費税の区分。会計を実装するとき[[consumption-tax|消費税]]の区分と結びつける。
+- 在庫数の管理。販売する物品の在庫は[[features/commerce/inventory|在庫]]が商品の識別子と版を指して持ち、社内の貸与品は[[assets|備品と施設]]で管理する。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+- 消費税の区分。会計を実装するとき[[consumption-tax|消費税]]の区分と結びつける。理由は[[scope/offering-tax|商品に消費税の区分を持たせること]]。

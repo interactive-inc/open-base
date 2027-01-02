@@ -16,6 +16,18 @@ context: commerce/inventory
 status: 実装済
 decision: 決定
 risk: 中
+tier: 任意
+nature: 台帳と出来事
+universal: 2
+use: 4
+value: 3
+replaceable: 3
+leak: 2
+audit: 3
+upkeep: 2
+source: 1
+tables: 6
+operations: 15
 enablement: opt-in
 feature_key: inventory
 permissions:
@@ -35,6 +47,11 @@ reviewed: 2026-12-20
 # 在庫
 
 販売する物品の数を、置き場ごとに入庫、出庫、移動、調整、棚卸の記録から持つ。
+
+## 持つ理由
+
+- 持つ理由: 物がいくつあり、いくらで仕入れたかを残すために持つ。
+- 使わない方がよい場合: 物を売らない会社は入れない。製造の工程や原価の計算には使わない。
 
 ## できること
 
@@ -113,7 +130,7 @@ reviewed: 2026-12-20
 
 ## 対象外
 
-- 社内の貸与品と備品。[[assets|備品と施設]]で管理する。
-- 発注点の計算、自動補充、配送業者への依頼。
-- 低価法、個別法、先入先出法、最終仕入原価法、売価還元法と、評価損の判定。
-- 売上原価の仕訳と申告。評価の `issued` の額を根拠に、仕訳を書く。仕入れた在庫の棚卸資産への計上は[[purchasing|購買の検収]]の下書きが行う。
+- 社内の貸与品と備品。[[assets|備品と施設]]で管理する。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+- 発注点の計算、自動補充、配送業者への依頼。理由は[[scope/reorder-point|発注点と補充]]、[[scope/output-and-integration|配送の依頼]]。
+- 低価法、個別法、先入先出法、最終仕入原価法、売価還元法と、評価損の判定。理由は[[scope/unproven-need|ほかの評価の方法]]、[[scope/legal-judgment|評価損の判定]]。
+- 売上原価の仕訳と申告。評価の `issued` の額を根拠に、仕訳を書く。仕入れた在庫の棚卸資産への計上は[[purchasing|購買の検収]]の下書きが行う。理由は[[scope/adopter-choice|売上原価の振替]]、[[scope/filing|申告]]。

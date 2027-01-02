@@ -10,6 +10,18 @@ context: commerce/order
 status: 実装済
 decision: 決定
 risk: 中
+tier: 必須
+nature: 出来事
+universal: 3
+use: 3
+value: 4
+replaceable: 2
+leak: 3
+audit: 4
+upkeep: 1
+source: 1
+tables: 2
+operations: 2
 enablement: opt-in
 feature_key: order
 permissions:
@@ -44,6 +56,11 @@ reviewed: 2026-12-26
 # 受注
 
 提出した見積と顧客の合意を照合し、合意した条件を受注として固定する。
+
+## 持つ理由
+
+- 持つ理由: 相手が申し込み、自社が受けた条件を残すために持つ。請求と納品の根拠になる。
+- 使わない方がよい場合: 店頭で売って終わる商いは、一件ずつ入れると手間だけが増える。
 
 ## できること
 
@@ -85,6 +102,6 @@ reviewed: 2026-12-26
 
 ## 対象外
 
-- いつ、いくらに分けて請求するか。[[billing-plans|請求の予定]]で扱う。
-- どの月に、いくら売上にするか。[[revenue-schedules|売上の計上]]で、明細ごとに扱う。
-- 請求書の発行。[[invoicing|請求と入金]]で扱う。
+- いつ、いくらに分けて請求するか。[[billing-plans|請求の予定]]で扱う。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+- どの月に、いくら売上にするか。[[revenue-schedules|売上の計上]]で、明細ごとに扱う。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+- 請求書の発行。[[invoicing|請求と入金]]で扱う。理由は[[scope/other-feature|ほかの機能が持つもの]]。

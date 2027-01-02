@@ -19,6 +19,18 @@ context: external/organization
 status: 実装済
 decision: 決定
 risk: 低
+tier: 必須
+nature: 台帳
+universal: 4
+use: 4
+value: 3
+replaceable: 1
+leak: 2
+audit: 1
+upkeep: 1
+source: 2
+tables: 6
+operations: 14
 enablement: opt-in
 feature_key: organization
 permissions:
@@ -38,6 +50,11 @@ reviewed: 2026-12-26
 # 社外の組織
 
 取引の有無にかかわらず、社外の法人と団体の存在、その中の部署の木、組織どうしの関係を持つ。部署と関係は期間付きで持つ。自社が把握した情報で、社内の組織図と判断資格（[[organization|組織と判断資格]]）とは別に持つ。[[decisions/006-party-identity-and-relationship|社外の組織と人物の判断]]の一段目にあたる。
+
+## 持つ理由
+
+- 持つ理由: 社外の同じ組織を二つ登録しないために持つ。
+- 使わない方がよい場合: 相手が個人だけの商いは要らない。
 
 ## できること
 
@@ -105,8 +122,8 @@ reviewed: 2026-12-26
 
 ## 対象外
 
-- 組織どうしの関係の、出資の割合、根拠、確かめた日と、出資、関連会社、事業の譲渡という種類。[[decisions/006-party-identity-and-relationship|判断]]の補足にある提案で、採用していない。
-- 親会社をたどって、企業グループの全体を一度に返すこと。
-- 法人番号の公表情報との照合と自動の取り込み。ウェブサイトや資本金などを外から取り込むこと。
-- 名寄せによる自動統合と、二つの組織を一つにまとめる操作。
-- 外部リンクの先のシステムへの問い合わせと、外部リンクが今も有効かの確かめ。
+- 組織どうしの関係の、出資の割合、根拠、確かめた日と、出資、関連会社、事業の譲渡という種類。[[decisions/006-party-identity-and-relationship|判断]]の補足にある提案で、採用していない。理由は[[scope/group-relations|出資や企業グループの関係]]。
+- 親会社をたどって、企業グループの全体を一度に返すこと。理由は[[scope/group-relations|出資や企業グループの関係]]。
+- 法人番号の公表情報との照合と自動の取り込み。ウェブサイトや資本金などを外から取り込むこと。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
+- 名寄せによる自動統合と、二つの組織を一つにまとめる操作。理由は[[scope/automatic-merge|名寄せと自動の統合]]。
+- 外部リンクの先のシステムへの問い合わせと、外部リンクが今も有効かの確かめ。理由は[[scope/output-and-integration|出力、連携、外への発信]]。

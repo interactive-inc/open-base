@@ -12,6 +12,18 @@ context: asset/equipment
 status: 実装済
 decision: 決定
 risk: 低
+tier: 必須
+nature: 台帳と出来事
+universal: 4
+use: 2
+value: 2
+replaceable: 2
+leak: 2
+audit: 1
+upkeep: 1
+source: 1
+tables: 1
+operations: 3
 enablement: opt-in
 feature_key: equipment
 permissions:
@@ -34,6 +46,11 @@ reviewed: 2026-12-26
 # 備品と施設
 
 社内の備品と施設を一つずつ管理し、貸与、返却、棚卸し、修理、廃棄の履歴を残す。
+
+## 持つ理由
+
+- 持つ理由: 会社の物がどこにあり、誰が使うかを残すために持つ。退職の時に返す物が分かる。
+- 使わない方がよい場合: 物が数点の会社は、一覧表で足りる。償却の計算には使わない。
 
 ## できること
 
@@ -73,6 +90,6 @@ reviewed: 2026-12-26
 
 ## 対象外
 
-- 減価償却と固定資産台帳。
-- 点検を担当に頼むこと、写真を付けた報告、その承認。[[tasks|作業依頼]]で扱う。
-- 販売用の在庫数の管理。[[inventory|在庫]]で管理する。
+- 減価償却と固定資産台帳。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+- 点検を担当に頼むこと、写真を付けた報告、その承認。[[tasks|作業依頼]]で扱う。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+- 販売用の在庫数の管理。[[features/commerce/inventory|在庫]]で管理する。理由は[[scope/other-feature|ほかの機能が持つもの]]。

@@ -12,6 +12,18 @@ context: goal/objective
 status: 実装済
 decision: 要相談
 risk: 低
+tier: 必須
+nature: 台帳と出来事
+universal: 3
+use: 2
+value: 2
+replaceable: 3
+leak: 2
+audit: 1
+upkeep: 1
+source: 1
+tables: 3
+operations: 9
 enablement: opt-in
 feature_key: objective
 permissions:
@@ -31,6 +43,11 @@ reviewed: 2026-12-21
 # 会社目標と指標
 
 会社や組織の期間ごとの目標と、その達成を測る指標を持つ。個人の目標は[[performance-review|目標管理と評価]]が持ち、この機能はそれより上位の目標を扱う。
+
+## 持つ理由
+
+- 持つ理由: 会社の目標と実績を、数字と期限で残すために持つ。
+- 使わない方がよい場合: 目標を四半期に一度も見直さない会社では、古い数字が残るだけになる。
 
 ## できること
 
@@ -82,7 +99,7 @@ APIは `/api/goal/objectives`、`/api/goal/objectives/:objective`（削除）、
 
 ## 対象外
 
-- 他の業務のデータの自動取り込み、期日の通知、証憑ファイルの管理。実績には取り込み元と根拠の参照先を記録する。
-- 主務以外の所属や役職から閲覧者を選ぶ運用、評価票の内容を目標の閲覧者へ公開すること。
-- 予算と会計上の実績の管理。
-- 個人の評価への自動反映。
+- 他の業務のデータの自動取り込み、期日の通知、証憑ファイルの管理。実績には取り込み元と根拠の参照先を記録する。理由は[[scope/output-and-integration|取り込み]]、[[scope/due-dates|期日]]、[[scope/other-feature|証憑]]。
+- 主務以外の所属や役職から閲覧者を選ぶ運用、評価票の内容を目標の閲覧者へ公開すること。理由は[[scope/adopter-choice|閲覧者]]、[[scope/prevent-misuse|評価の公開]]。
+- 予算と会計上の実績の管理。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+- 個人の評価への自動反映。理由は[[scope/automatic-decision|人の処遇と取引の自動の決定]]。

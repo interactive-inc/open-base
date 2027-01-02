@@ -12,6 +12,18 @@ context: apps/web/worker
 status: 実装済
 decision: 決定
 risk: 重大
+tier: 必須
+nature: システム
+universal: 3
+use: 4
+value: 4
+replaceable: 1
+leak: 4
+audit: 4
+upkeep: 2
+source: 1
+tables: 0
+operations: 0
 enablement: required
 feature_key: null
 permissions: []
@@ -34,6 +46,11 @@ reviewed: 2026-12-19
 配備ごとに、APIとMCPへの入口と、それを守る認証の組み立てを選ぶ。別リポジトリで開発する専門業務も、同じ接続点からこの基盤を使う。
 
 [[architecture|目標設計]]では、アプリのホスト全体をAccessで保護する。例外は自動接続を有効にした配備の `/connector` 完全一致だけ。二種類のMCP入口を同じ配備に置ける。各入口に一つの認証方式を固定し、同じ業務規則を適用する。
+
+## 持つ理由
+
+- 持つ理由: どの入口でも本人を確かめるために、認証の組み立てを持つ。
+- 使わない方がよい場合: 任意に外せない。業務の決まりをここに置かない。
 
 ## このリポジトリで提供する範囲
 

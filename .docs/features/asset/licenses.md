@@ -12,6 +12,18 @@ context: asset/license
 status: 実装済
 decision: 要相談
 risk: 低
+tier: 必須
+nature: 台帳と出来事
+universal: 4
+use: 2
+value: 2
+replaceable: 2
+leak: 2
+audit: 1
+upkeep: 1
+source: 2
+tables: 2
+operations: 6
 enablement: opt-in
 feature_key: license
 permissions:
@@ -28,6 +40,11 @@ reviewed: 2026-12-21
 # ソフトウェアの契約と割当
 
 会社が契約するソフトウェアとサービスの席数と、どの従業員に割り当てたかを記録する。
+
+## 持つ理由
+
+- 持つ理由: 何を何席契約し、誰に割り当てたかを残すために持つ。退職の時に外し忘れを見つけられる。契約の中身は提供元が正本なので、人が確かめて写す。
+- 使わない方がよい場合: 実際の利用状況を知る用途には使えない。
 
 ## できること
 
@@ -72,8 +89,8 @@ APIは `/api/asset/licenses`、`/api/asset/licenses/:license`（削除）、`/ap
 
 ## 対象外
 
-- 取引先の更新手続きや通知、回収の自動化。連携先、通知先、時期は導入先が決める。
-- 利用開始前の仮予約、端末の台数や同時接続の測定。この台帳は人への割当を一席として管理する。
+- 取引先の更新手続きや通知、回収の自動化。連携先、通知先、時期は導入先が決める。理由は[[scope/output-and-integration|手続きと通知]]、[[scope/scheduled-start|自動の回収]]。
+- 利用開始前の仮予約、端末の台数や同時接続の測定。この台帳は人への割当を一席として管理する。理由は[[scope/unproven-need|使う場面がまだ示されていないもの]]。
 
-- 外部のサービスのアカウントの発行と停止。
-- 利用料の支払い。
+- 外部のサービスのアカウントの発行と停止。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
+- 利用料の支払い。理由は[[scope/money-transfer|送金と引き落とし]]。

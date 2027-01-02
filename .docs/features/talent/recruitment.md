@@ -13,6 +13,18 @@ context: talent/recruitment
 status: 実装済
 decision: 決定
 risk: 高
+tier: 必須
+nature: 台帳と出来事
+universal: 3
+use: 2
+value: 3
+replaceable: 3
+leak: 3
+audit: 4
+upkeep: 3
+source: 1
+tables: 3
+operations: 7
 enablement: opt-in
 feature_key: recruitment
 permissions:
@@ -42,6 +54,11 @@ reviewed: 2026-12-20
 # 採用
 
 求人、候補者、応募、選考、内定を記録し、入社が決まった人の必要な事実だけを[[workforce|会社と従業員台帳]]へ引き渡す。
+
+## 持つ理由
+
+- 持つ理由: 応募から内定までの事実と、消す約束を残すために持つ。
+- 使わない方がよい場合: 年に一人も採らない会社は要らない。健康や思想などの情報は集めない。
 
 ## できること
 
@@ -104,7 +121,7 @@ APIは `/api/talent/recruitments/postings`、`/api/talent/recruitments/applicati
 
 ## 対象外
 
-- 保存期限が来た候補者を無条件に自動で消すこと。対象を確認してから消去を指示する。引き渡した後の保存方針は導入先が決める。
-- 採用選考のために性別や健康の情報を追加収集すること。公表のための集計や個別の配慮の受付は別の目的と権限で扱う。
-- 求人媒体への掲載と応募の取り込み。接続点で受け取る。
-- 適性検査の実施と判定。
+- 保存期限が来た候補者を無条件に自動で消すこと。対象を確認してから消去を指示する。引き渡した後の保存方針は導入先が決める。理由は[[scope/unattended-erasure|人の確認の無い自動の消去]]。
+- 採用選考のために性別や健康の情報を追加収集すること。公表のための集計や個別の配慮の受付は別の目的と権限で扱う。理由は[[scope/prevent-misuse|漏えいと悪用を防ぐために置かない機能]]。
+- 求人媒体への掲載と応募の取り込み。接続点で受け取る。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
+- 適性検査の実施と判定。理由は[[scope/outside-verification|署名の実施と外の事実の証明]]。

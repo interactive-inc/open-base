@@ -12,6 +12,18 @@ context: marketing/campaign
 status: 実装済
 decision: 決定
 risk: 低
+tier: 任意
+nature: 台帳と出来事
+universal: 2
+use: 2
+value: 2
+replaceable: 3
+leak: 3
+audit: 1
+upkeep: 1
+source: 1
+tables: 2
+operations: 8
 enablement: opt-in
 feature_key: campaign
 permissions:
@@ -30,6 +42,11 @@ reviewed: 2026-12-26
 # キャンペーン
 
 多くの相手にまとめて声を掛ける企画と、声を掛ける相手の名簿を持つ。何を、どの手段で、いつ、誰の担当で行うかを決め、誰に当たったかを追い、期間ごとの成果を比べる。相手そのものは[[leads|リード]]と[[external-people|社外の人物]]が持ち、名簿は指すだけにする。
+
+## 持つ理由
+
+- 持つ理由: どの働きかけから商談が生まれたかを残すために持つ。
+- 使わない方がよい場合: 紹介と継続の取引だけの会社は入れない。
 
 ## できること
 
@@ -93,6 +110,6 @@ reviewed: 2026-12-26
 
 ## 対象外
 
-- 予算と費用。使う場面が決まっていない。
-- 確度を掛けた見込みの売上。[[sales-targets|営業目標と予測]]が、期間ごとに数える。
-- 電話の発信、メールの配信、催しの申し込みの受け付け。
+- 予算と費用。使う場面が決まっていない。理由は[[scope/campaign-cost|販促の費用]]。
+- 確度を掛けた見込みの売上。[[sales-targets|営業目標と予測]]が、期間ごとに数える。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+- 電話の発信、メールの配信、催しの申し込みの受け付け。理由は[[scope/output-and-integration|出力、連携、外への発信]]。

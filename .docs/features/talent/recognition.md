@@ -10,6 +10,18 @@ context: talent/recognition
 status: 実装済
 decision: 決定
 risk: 低
+tier: 任意
+nature: 出来事
+universal: 2
+use: 2
+value: 2
+replaceable: 4
+leak: 2
+audit: 1
+upkeep: 1
+source: 1
+tables: 1
+operations: 3
 enablement: opt-in
 feature_key: recognition
 permissions:
@@ -28,6 +40,11 @@ reviewed: 2026-12-21
 # ピアボーナス
 
 従業員が同僚の貢献にメッセージとポイントを贈る。ポイントは人事評価に転記せず、金銭に換算しない。
+
+## 持つ理由
+
+- 持つ理由: 同僚の貢献に気づいたことを残すために持つ。
+- 使わない方がよい場合: 人数が少なく直接言える会社は要らない。金銭や評価に結ばない。
 
 ## できること
 
@@ -54,4 +71,4 @@ reviewed: 2026-12-21
 
 ## 対象外
 
-- 金銭、商品、給与への換算と決済。
+- 金銭、商品、給与への換算と決済。理由は[[scope/money-transfer|送金と引き落とし]]。

@@ -2,7 +2,7 @@
 
 独立したオープンソースのライブラリとして開発する。SystemとCompanyを共通基盤とし、独立した業務contextを追加できるTypeScriptモノレポ。社内外の特定の業務製品から独立させる。
 
-設計・実装の着手時は [.docs/index.md](.docs/index.md) と [.docs/architecture.md](.docs/architecture.md) を確認する。機能の範囲、危険度、関係する法令は [.docs/features/index.md](.docs/features/index.md) の各機能の Front Matter、法令の要点と改正の予定は [.docs/references/laws/index.md](.docs/references/laws/index.md) を使う。主体・権限・監査の変更は [.docs/features/system/ai-authority.md](.docs/features/system/ai-authority.md)、台帳・参照・検索の変更は [.docs/features/app/connected-apps.md](.docs/features/app/connected-apps.md) の受入条件を使う。目標設計を実装済みとみなさない。
+設計・実装の着手時は [.docs/index.md](.docs/index.md) と [.docs/architecture.md](.docs/architecture.md) を確認する。機能を足す、外す、範囲を話すときは、提案の前に [.docs/scope/index.md](.docs/scope/index.md) を読む。決めた項目は、見直す条件に当たる新しい事実があるときだけ議論し、決定を変えるのは保守者だけにする。決めたが未実装のものは [.docs/plan.md](.docs/plan.md) にあり、着手の条件がそろうまでコードを変えない。機能の範囲、危険度、関係する法令は [.docs/features/index.md](.docs/features/index.md) の各機能の Front Matter、法令の要点と改正の予定は [.docs/references/laws/index.md](.docs/references/laws/index.md) を使う。主体・権限・監査の変更は [.docs/features/system/ai-authority.md](.docs/features/system/ai-authority.md)、台帳・参照・検索の変更は [.docs/features/app/connected-apps.md](.docs/features/app/connected-apps.md) の受入条件を使う。目標設計を実装済みとみなさない。
 
 ## 公開リポジトリの絶対規範
 
@@ -35,7 +35,7 @@
 - `apps/web/src/auth.ts` はBetter Authの設定だけを持つ。人のサインインは配備ごとに `SIGN_IN_METHOD` で選ぶパスワード・パスキー・OIDCの一つで、SystemはcompositionがBetter Authで検証したセッションを受け取ってAccountの現在状態と照合する。
 - `packages/core/src/lib` と `apps/web/src/lib` はcontext、API、DB所有schemaに依存しない技術部品だけを置く。
 - `packages/core/src/contexts/talent/review` は `talent.reviews` の所有者。評価期間、目標、実績、自己評価・上長評価とその版を所有する。承認の正本はSystem、評価者の会社上の資格はCompanyに委ねる。
-- 給与計算、源泉徴収、自社の口座と資金繰り、決済（送金・引き落とし）、共通費の自動配賦、信用調査、法的・医学的判断を実装しない。給与は外で計算した結果を受け取るだけにする。理由は `.docs/decisions/048` から `051` に書く。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務context同士は、依存の許可表で先に登録した相手の公開操作だけをimportする。ユースケースは照会を呼ばず、入口が読んだ答えを受け取る。逆向きと循環、SystemとCompanyから業務contextへの依存は禁止する。規則は `packages/core/src/contexts/README.md` に従う。
+- 給与計算、源泉徴収、決済（送金・引き落とし）、共通費の自動配賦、信用調査、法的・医学的判断を実装しない。給与は外で計算した結果を受け取るだけにする。自社の口座は、人が確かめた残高と見通しまでを持つと決めたが未実装で、銀行とはつながない。理由と見直す条件は `.docs/scope` に書く。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務context同士は、依存の許可表で先に登録した相手の公開操作だけをimportする。ユースケースは照会を呼ばず、入口が読んだ答えを受け取る。逆向きと循環、SystemとCompanyから業務contextへの依存は禁止する。規則は `packages/core/src/contexts/README.md` に従う。
 - Account roleとtechnical permissionを会社上の判断資格の代用にしない。未定義、候補ゼロ、評価不能はfail closedにする。
 
 ## 構成と実装規約
@@ -76,6 +76,8 @@
 
 ## 機能の完成条件
 
+- 機能文書の Front Matter に `tier`（必須か任意）、`nature`、点数を書き、「持つ理由」に理由と使わない方がよい場合を書く。「対象外」の項目は全て `.docs/scope` の項目を指す。無い項目は先に候補として足す。`lint:scope` が検査する。
+- 必須の機能から任意の機能への依存を増やさない。
 - 対象、主体、状態、有効期間、版、正本、不変条件を型と制約で定義する。
 - 作成、参照、変更、取消、失敗、競合、訂正、再試行を定義する。
 - technical permissionと会社上のauthorityを合成し、評価不能時は拒否する。
@@ -94,7 +96,7 @@
 ## 開発と検証
 
 - 業務の追加は [.docs/company-operations.md](.docs/company-operations.md) で入口と引き渡し先を確認し、目的を一つ選ぶ。機能の状態、権限と設定は各機能の Front Matter だけで管理する。集計、通知、承認から業務の状態を復元しない。根拠の識別子と版、本人・代理の範囲、取消・競合時に守る事実を試験する。
-- 実装と同じ変更で機能文書と一覧を更新し、古い記載を削る。所有者と受け渡す事実は [.docs/contexts.md](.docs/contexts.md)、判断の理由は `.docs/decisions/` に残す。
+- 実装と同じ変更で機能文書と一覧を更新し、古い記載を削る。所有者と受け渡す事実は [.docs/boundaries/index.md](.docs/boundaries/index.md) の各境界、contextの一覧は [.docs/contexts.md](.docs/contexts.md)、判断の理由は `.docs/decisions/` に残す。
 - 依存は import、機能の有効化、保存に必要な表・ビュー・トリガーを別々に検査する。SQL の参照を増やすときは [保存先の依存](.docs/decisions/045-sql-dependencies.md) を確認する。
 
 `README.md` の手順でローカル設定と新規DBを用意する。秘密値は `pnpm --dir apps/web run setup:dev-vars` で生成する。

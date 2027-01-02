@@ -11,6 +11,18 @@ context: work/task
 status: 実装済
 decision: 決定
 risk: 低
+tier: 必須
+nature: 台帳と出来事
+universal: 4
+use: 4
+value: 3
+replaceable: 3
+leak: 2
+audit: 4
+upkeep: 1
+source: 1
+tables: 4
+operations: 14
 enablement: required
 feature_key: null
 permissions:
@@ -29,6 +41,11 @@ reviewed: 2026-12-19
 # 作業依頼
 
 人が担当者に作業を依頼し、成果を受け取って確認する。依頼の責任者は引き継ぎで交代できる。
+
+## 持つ理由
+
+- 持つ理由: 誰に何を頼み、終わったと認めたかを残すために持つ。
+- 使わない方がよい場合: 任意に外せない。自分だけの覚え書きには使わない。
 
 ## できること
 
@@ -62,4 +79,4 @@ reviewed: 2026-12-19
 
 ## 対象外
 
-- 一つの依頼を超える案件全体の管理。[[client-project|クライアント案件]]と[[project-plans|工程と依存]]で扱う。
+- 一つの依頼を超える案件全体の管理。[[client-project|クライアント案件]]と[[project-plans|工程と依存]]で扱う。理由は[[scope/other-feature|ほかの機能が持つもの]]。

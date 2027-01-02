@@ -13,6 +13,18 @@ context: system/notification, system/delivery, system/integration
 status: 実装済
 decision: 決定
 risk: 中
+tier: 必須
+nature: システム
+universal: 3
+use: 3
+value: 2
+replaceable: 1
+leak: 2
+audit: 4
+upkeep: 2
+source: 1
+tables: 7
+operations: 14
 enablement: required
 feature_key: null
 permissions:
@@ -47,6 +59,11 @@ reviewed: 2026-12-19
 # 通知と外部連携
 
 社内への通知、外部システムへの接続先の登録、定期処理の実行の記録を扱う。
+
+## 持つ理由
+
+- 持つ理由: 社内の人に、確かめる記録があることを伝えるために持つ。
+- 使わない方がよい場合: 客への配信には使わない。
 
 ## できること
 
@@ -124,5 +141,5 @@ HTTP では一覧に GET、送信と返信に POST を使う。パスは共通�
 
 ## 対象外
 
-- 社外の顧客へのメール配信。
-- 汎用のジョブと配送の登録、失敗した処理の再投入、外部システムとの受け渡しの記録と照合。以前の版で残した記録は表に残るが、読み書きする入口は無い。
+- 社外の顧客へのメール配信。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
+- 汎用のジョブと配送の登録、失敗した処理の再投入、外部システムとの受け渡しの記録と照合。以前の版で残した記録は表に残るが、読み書きする入口は無い。理由は[[scope/unproven-need|使う場面がまだ示されていないもの]]。

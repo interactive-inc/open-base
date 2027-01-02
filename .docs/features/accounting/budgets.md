@@ -11,6 +11,18 @@ context: accounting/budget
 status: 実装済
 decision: 要相談
 risk: 中
+tier: 必須
+nature: 台帳と出来事
+universal: 3
+use: 3
+value: 3
+replaceable: 2
+leak: 2
+audit: 4
+upkeep: 2
+source: 1
+tables: 1
+operations: 4
 enablement: opt-in
 feature_key: budget
 permissions:
@@ -27,6 +39,11 @@ reviewed: 2026-12-20
 # 予算と実績
 
 会社全体と組織ごとに、年度と月ごとの予算を勘定科目別に立てる。[[journals|仕訳と帳簿]]で計上した実績と比べる。
+
+## 持つ理由
+
+- 持つ理由: 部門と科目ごとの計画を残し、仕訳の実績と比べるために持つ。実績は仕訳から数えるので、二重に入力しない。
+- 使わない方がよい場合: 計画を立てない会社や、仕訳を基盤に置かない会社では、差額が意味を持たない。
 
 ## できること
 
@@ -75,7 +92,7 @@ APIは `/api/accounting/budgets`（予算の一覧と版の保存）、`DELETE /
 
 ## 対象外
 
-- 複数部門への自動配賦、外貨や負額、補助科目や取引先ごとの計画、業績指標への自動転記とその更新時期の決定。
-- 金額に応じた承認者の選択や、予実の写しを別の台帳として管理すること。確定した額の変更は履歴を残した補正と再承認で行う。補正の下書きの間は前の確定版を使う。
-- 予算と予実の[[decisions/044-product-independent-interfaces|製品ごとの書き出し]]。導入先が参照権限で API の JSON を取得して変換する。
-- 資金繰りの予測と資金の移動。[[decisions/048-leave-own-accounts-and-cash-to-the-adopter|持たないと決めた理由]]がある。
+- 複数部門への自動配賦、外貨や負額、補助科目や取引先ごとの計画、業績指標への自動転記とその更新時期の決定。理由は[[scope/overhead-allocation|配賦]]、[[scope/unproven-need|外貨と細かい計画]]、[[scope/automatic-decision|自動転記]]。
+- 金額に応じた承認者の選択や、予実の写しを別の台帳として管理すること。確定した額の変更は履歴を残した補正と再承認で行う。補正の下書きの間は前の確定版を使う。理由は[[scope/adopter-choice|承認者の選択]]、[[scope/other-feature|写しの台帳]]。
+- 予算と予実の[[decisions/044-product-independent-interfaces|製品ごとの書き出し]]。導入先が参照権限で API の JSON を取得して変換する。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
+- 資金の見通しと資金の移動。見通しは予算と別の機能として[[plan|計画]]にある。理由は[[scope/own-accounts|見通し]]、[[scope/money-transfer|資金の移動]]。

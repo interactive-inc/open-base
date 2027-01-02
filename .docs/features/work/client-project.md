@@ -12,6 +12,18 @@ context: work/project
 status: 実装済
 decision: 決定
 risk: 低
+tier: 任意
+nature: 台帳と出来事
+universal: 2
+use: 4
+value: 3
+replaceable: 2
+leak: 3
+audit: 4
+upkeep: 1
+source: 1
+tables: 2
+operations: 4
 enablement: opt-in
 feature_key: project
 permissions:
@@ -41,6 +53,11 @@ reviewed: 2027-01-01
 # クライアント案件
 
 受託した案件と、案件に配分した時間の予実を管理する。顧客は必須、商品・サービスは任意で参照する。
+
+## 持つ理由
+
+- 持つ理由: どの仕事に誰が何時間使ったかを残すために持つ。
+- 使わない方がよい場合: 物を売るだけで、仕事を案件に分けない会社は入れない。勤怠の代わりにしない。
 
 ## できること
 
@@ -107,4 +124,4 @@ reviewed: 2027-01-01
 
 ## 対象外
 
-- 勤怠、給与、請求の正本。工数は案件への時間の配分であり、[[attendance-shifts|出退勤]]の代わりにならない。案件ごとに分けて請求するときは[[billing-plans|請求の予定]]が、案件ごとに月の売上を見るときは[[revenue-schedules|売上の計上]]が、案件を指す。費用は購買、経費、仕訳の明細が案件を指し、利益は[[project-profits|案件と商品の採算]]が計算する。
+- 勤怠、給与、請求の正本。工数は案件への時間の配分であり、[[attendance-shifts|出退勤]]の代わりにならない。案件ごとに分けて請求するときは[[billing-plans|請求の予定]]が、案件ごとに月の売上を見るときは[[revenue-schedules|売上の計上]]が、案件を指す。費用は購買、経費、仕訳の明細が案件を指し、利益は[[project-profits|案件と商品の採算]]が計算する。理由は[[scope/other-feature|ほかの機能が持つもの]]。

@@ -11,6 +11,18 @@ context: apps/web
 status: 実装済
 decision: 決定
 risk: 中
+tier: 必須
+nature: システム
+universal: 3
+use: 2
+value: 3
+replaceable: 2
+leak: 2
+audit: 3
+upkeep: 2
+source: 1
+tables: 0
+operations: 0
 enablement: required
 feature_key: null
 permissions: []
@@ -39,6 +51,11 @@ reviewed: 2026-12-19
 認証、MCP、内部API、検索の負荷を運用ログと集計で調べ、業務監査と照合する。運用ログが失われても、監査が必須の操作は止める。
 
 「検索が遅かった」「拒否された」という問い合わせは運用ログで調べる。誰にどのレコードのどの版を開示したかは [[connected-apps|業務監査]] で確認する。集計への書き込み失敗は `operation_metric_failed` として警告し、業務を続行する。監査が必須の操作では証跡を残せない場合の拒否を維持する。
+
+## 持つ理由
+
+- 持つ理由: 遅い、失敗した、容量が足りないを早く見つけるために持つ。
+- 使わない方がよい場合: 業務の証跡には使わない。集計で、全ての出来事を残すとは限らない。
 
 ## 一件の問い合わせを調べる
 

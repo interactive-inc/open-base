@@ -12,6 +12,18 @@ context: system/authorization, system/audit
 status: 実装済
 decision: 決定
 risk: 重大
+tier: 必須
+nature: システム
+universal: 3
+use: 4
+value: 4
+replaceable: 1
+leak: 3
+audit: 4
+upkeep: 2
+source: 1
+tables: 10
+operations: 0
 enablement: required
 feature_key: null
 permissions: []
@@ -39,6 +51,11 @@ reviewed: 2026-12-19
 # AIの代理実行・自律実行・例外権限と監査
 
 本人、人の代理をするAI、独立して動くAIのどれが操作しても、同じ規則で許否を決め、誰が誰の権限で何をしたかを後から検証できるようにする。緊急時に制限を一時的に緩める例外も、期限と証跡の付いた許可として扱う。
+
+## 持つ理由
+
+- 持つ理由: AIが誰の権限で何をしたかを後から確かめるために持つ。
+- 使わない方がよい場合: 任意に外せない。AIを使わない会社では、自律の権限を誰にも与えない。
 
 ## 自律実行の設定
 

@@ -12,6 +12,18 @@ context: accounting/profitability
 status: 実装済
 decision: 決定
 risk: 中
+tier: 任意
+nature: 計算
+universal: 2
+use: 3
+value: 3
+replaceable: 1
+leak: 3
+audit: 3
+upkeep: 1
+source: 1
+tables: 1
+operations: 4
 enablement: opt-in
 feature_key: profitability
 permissions:
@@ -31,6 +43,11 @@ reviewed: 2027-01-02
 # 案件と商品の採算
 
 どの案件とどの商品で儲かっているかを、受注、売上の計上、購買、経費、工数、在庫の記録から計算する。計算した利益は保存せず、元の記録が直れば次に読む利益も変わる。決まりと理由は[[decisions/050-profit-is-computed-not-guessed|判断の記録]]にある。
+
+## 持つ理由
+
+- 持つ理由: どの仕事と商品で利益が出たかを、記録した事実から求めるために持つ。利益は保存せず、材料の記録を正本にする。
+- 使わない方がよい場合: 工数や購買を案件に結ばない会社では、費用が抜けて利益が高く見える。
 
 ## できること
 
@@ -88,6 +105,6 @@ reviewed: 2027-01-02
 
 ## 対象外
 
-- 共通費の配賦、原価差異の分析、部品表からの製造原価。
-- 利益からの評価、報酬、値付けの自動の決定。
-- 外貨の換算。
+- 共通費の配賦、原価差異の分析、部品表からの製造原価。理由は[[scope/overhead-allocation|配賦]]、[[scope/industry-specific|製造の原価と差異]]。
+- 利益からの評価、報酬、値付けの自動の決定。理由は[[scope/automatic-decision|人の処遇と取引の自動の決定]]。
+- 外貨の換算。理由は[[scope/unproven-need|使う場面がまだ示されていないもの]]。

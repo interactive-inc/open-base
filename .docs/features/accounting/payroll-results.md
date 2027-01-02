@@ -11,6 +11,18 @@ context: accounting/payroll
 status: 実装済
 decision: 決定
 risk: 中
+tier: 必須
+nature: 出来事
+universal: 3
+use: 3
+value: 3
+replaceable: 2
+leak: 4
+audit: 3
+upkeep: 2
+source: 3
+tables: 1
+operations: 3
 enablement: opt-in
 feature_key: payroll
 permissions:
@@ -31,6 +43,11 @@ reviewed: 2027-01-02
 # 給与の結果
 
 給与の製品や社会保険労務士が計算した結果を、一人の一回の支払ごとに受け取って残す。計算も支払もしない。人件費の合計を仕訳と照合し、本人が自分の結果を確かめるために使う。計算を持たない理由は[[decisions/051-receive-payroll-results|判断の記録]]にある。
+
+## 持つ理由
+
+- 持つ理由: 外で計算した支給額を、本人が読み、人件費の仕訳と照らすために持つ。結果は確定した事実なので受け取れる。正本は外にあるので、訂正が遅れて届く。
+- 使わない方がよい場合: 給与の製品だけで本人の閲覧と照合が済む会社は入れない。漏えいの影響が大きいデータを増やすだけになる。
 
 ## できること
 
@@ -72,10 +89,10 @@ reviewed: 2027-01-02
 
 ## まだ持たないこと
 
-- 保存期間を過ぎた結果を、全ての版ごと消す操作。
+- 保存期間を過ぎた結果を、全ての版ごと消す操作。理由は[[scope/retention-erasure|保存の期間を過ぎた記録を全ての版ごと消すこと]]。
 
 ## 対象外
 
-- 給与、割増賃金、源泉徴収、社会保険料の計算と、勤怠の記録との照合。
-- 支払明細の交付、振込、納付、届出。
-- 特定の給与の製品の書き出しの形式への対応。導入先が[[decisions/044-product-independent-interfaces|公開操作の形に変換する]]。
+- 給与、割増賃金、源泉徴収、社会保険料の計算と、勤怠の記録との照合。理由は[[scope/payroll-calculation|給与と税と保険料の計算]]。
+- 支払明細の交付、振込、納付、届出。理由は[[scope/output-and-integration|明細の交付]]、[[scope/money-transfer|振込と納付]]、[[scope/filing|届出]]。
+- 特定の給与の製品の書き出しの形式への対応。導入先が[[decisions/044-product-independent-interfaces|公開操作の形に変換する]]。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
