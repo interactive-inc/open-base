@@ -12,6 +12,21 @@ context: company/workforce, company/employment, company/profile, company/revisio
 status: 実装済
 decision: 決定
 risk: 高
+tier: 必須
+nature: 台帳
+keep: 事実
+common: はい
+truth: 基盤
+universal: 3
+use: 4
+value: 4
+replaceable: 1
+leak: 3
+audit: 3
+upkeep: 2
+source: 1
+tables: 14
+operations: 28
 enablement: required
 feature_key: null
 permissions:
@@ -50,6 +65,11 @@ reviewed: 2026-12-19
 # 会社と従業員台帳
 
 法人と会社のプロフィール、人、従業員、雇用、アカウントとの対応を、有効期間付きで持つ正本。各業務は従業員の安定した識別子だけを持ち、必要な時点の情報をここから得る。
+
+## 持つ理由
+
+- 持つ理由: 誰が働いているかの唯一の名簿として持つ。ほかの業務は名前を写さず、ここを指す。
+- 使わない方がよい場合: 任意に外せない。個人番号と給与の額は入れない。
 
 ## できること
 
@@ -116,5 +136,5 @@ reviewed: 2026-12-19
 
 ## 対象外
 
-- 社会保険と雇用保険の手続き、マイナンバーの管理。
-- 給与の計算と支払い。
+- 社会保険と雇用保険の手続き、マイナンバーの管理。理由は[[scope/filing|手続き]]、[[scope/national-id|個人番号]]。
+- 給与の計算と支払い。計算した結果は[[payroll-results|給与の結果]]が受け取る。理由は[[scope/payroll-calculation|計算]]、[[scope/money-transfer|支払]]。

@@ -17,6 +17,9 @@ type Props = Readonly<{
     amount_minor: number
     stated_tax_minor: number | null
     transitional: Record<string, string> | null
+    /** 費用を負担する案件と部門。 */
+    project_id?: string | undefined
+    organization_id?: string | undefined
   }[]
   evidence: {
     attachment_id: string
@@ -78,6 +81,8 @@ export class ExpenseChangeValue {
       amount_minor: ExpenseChangeValue.positiveMinor,
       stated_tax_minor: ExpenseChangeValue.minor.nullable(),
       transitional: z.record(ExpenseChangeValue.token, z.string().min(1).max(40)).nullable(),
+      project_id: z.uuid().lowercase().optional(),
+      organization_id: z.uuid().lowercase().optional(),
     })
     .refine(
       (line) => line.stated_tax_minor === null || line.stated_tax_minor < line.amount_minor,
@@ -221,6 +226,16 @@ export class ExpenseChangeValue {
   /** 経費の税込の額。明細の合計で、安全な整数に収まる。 */
   get totalMinor() {
     return Number(ExpenseChangeValue.totalOf(this.lines))
+  }
+
+  /** 明細が案件を指しているか。 */
+  get hasProjects() {
+    return this.lines.some((line) => line.project_id !== undefined)
+  }
+
+  /** 明細が部門を指しているか。 */
+  get hasOrganizations() {
+    return this.lines.some((line) => line.organization_id !== undefined)
   }
 
   /**

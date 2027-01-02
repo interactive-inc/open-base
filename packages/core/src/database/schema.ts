@@ -80,13 +80,16 @@ import {
   objectiveRevisions,
 } from "@open-base/core/database/schema/goal/objective"
 import { recognitionCatalogRevisions } from "@open-base/core/database/schema/talent/recognition"
-import { orderCatalogRevisions } from "@open-base/core/database/schema/commerce/order"
+import { orderCatalogRevisions, orderLines } from "@open-base/core/database/schema/commerce/order"
 import {
   targetRevisions,
   targetSnapshotRevisions,
 } from "@open-base/core/database/schema/commerce/target"
 import { contractCatalogRevisions } from "@open-base/core/database/schema/commerce/contract"
-import { purchaseCatalogRevisions } from "@open-base/core/database/schema/commerce/purchase"
+import {
+  purchaseCatalogRevisions,
+  purchaseLines,
+} from "@open-base/core/database/schema/commerce/purchase"
 import { signatureRevisions } from "@open-base/core/database/schema/commerce/signature"
 import {
   inventoryDispatchRevisions,
@@ -207,9 +210,12 @@ import {
 } from "@open-base/core/database/schema/accounting/invoice"
 import { billingPlanRevisions } from "@open-base/core/database/schema/accounting/billing"
 import { revenueScheduleRevisions } from "@open-base/core/database/schema/accounting/revenue"
+import { laborRateRevisions } from "@open-base/core/database/schema/accounting/profitability"
+import { payrollResultRevisions } from "@open-base/core/database/schema/accounting/payroll"
 import { paymentRequestRevisions } from "@open-base/core/database/schema/accounting/payment-request"
 import {
   expenseReceipts,
+  expenseLines,
   expenseRevisions,
 } from "@open-base/core/database/schema/accounting/expense"
 import { quotationCatalogRevisions } from "@open-base/core/database/schema/commerce/quotation"
@@ -419,10 +425,12 @@ export const schema = {
   objectiveMeasurementRevisions,
   recognitionCatalogRevisions,
   orderCatalogRevisions,
+  orderLines,
   targetRevisions,
   targetSnapshotRevisions,
   contractCatalogRevisions,
   purchaseCatalogRevisions,
+  purchaseLines,
   signatureRevisions,
   inventoryLocationRevisions,
   inventoryItemRevisions,
@@ -510,8 +518,11 @@ export const schema = {
   billingPlanRevisions,
   revenueScheduleRevisions,
   paymentRequestRevisions,
+  laborRateRevisions,
+  payrollResultRevisions,
   expenseRevisions,
   expenseReceipts,
+  expenseLines,
   quotationCatalogRevisions,
   activityRecords,
   activityReferences,

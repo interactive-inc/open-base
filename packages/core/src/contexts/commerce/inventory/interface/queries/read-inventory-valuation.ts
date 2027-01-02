@@ -62,7 +62,7 @@ export class ReadInventoryValuation {
 
     const valuation =
       item.version.valuation_method === "moving_average"
-        ? ledger.valueByMovingAverage(props.as_of)
+        ? ledger.valueByMovingAverage(props.as_of, props.period_starts_on)
         : ledger.valueByTotalAverage({
             starts_on: props.period_starts_on ?? props.as_of,
             ends_on: props.as_of,

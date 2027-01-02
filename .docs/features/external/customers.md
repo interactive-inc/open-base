@@ -14,6 +14,21 @@ context: external/counterparty
 status: 実装済
 decision: 決定
 risk: 中
+tier: 必須
+nature: 台帳
+keep: 事実
+common: はい
+truth: 基盤
+universal: 4
+use: 4
+value: 4
+replaceable: 1
+leak: 3
+audit: 3
+upkeep: 1
+source: 1
+tables: 1
+operations: 3
 enablement: opt-in
 feature_key: counterparty
 permissions:
@@ -41,6 +56,11 @@ reviewed: 2026-12-26
 # 取引先
 
 会社が取引する相手を一つの台帳で管理する。一社が顧客であり仕入先でもある場合も識別子は一つで、取引上の役割を期間付きで持つ。
+
+## 持つ理由
+
+- 持つ理由: どの相手と、買い手や売り手としていつから取引しているかを残すために持つ。
+- 使わない方がよい場合: 取引の無い相手は入れず、社外の組織か人物に置く。
 
 ## できること
 
@@ -97,5 +117,5 @@ reviewed: 2026-12-26
 
 ## 対象外
 
-- 信用調査。
-- 名寄せによる自動統合。
+- 信用調査。理由は[[scope/credit-research|信用調査]]。
+- 名寄せによる自動統合。理由は[[scope/automatic-merge|名寄せと自動の統合]]。

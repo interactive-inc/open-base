@@ -9,6 +9,21 @@ context: commerce/quotation
 status: 実装済
 decision: 決定
 risk: 中
+tier: 必須
+nature: 出来事
+keep: 事実
+common: はい
+truth: 基盤
+universal: 3
+use: 3
+value: 3
+replaceable: 2
+leak: 3
+audit: 3
+upkeep: 1
+source: 1
+tables: 1
+operations: 2
 enablement: opt-in
 feature_key: quotation
 permissions:
@@ -43,6 +58,11 @@ reviewed: 2026-12-26
 # 見積
 
 商談の相手に提示する明細と条件を版として固定し、社内承認に回す。
+
+## 持つ理由
+
+- 持つ理由: 出した条件を版で固定し、後から言った言わないにならないようにするために持つ。
+- 使わない方がよい場合: 価格が決まっていて見積を出さない商いは要らない。
 
 ## できること
 
@@ -96,4 +116,4 @@ reviewed: 2026-12-26
 
 ## 対象外
 
-- 消費税額の計算と、適格請求書の要件を満たす帳票の出力。
+- 消費税額の計算と、適格請求書の要件を満たす帳票の出力。理由は[[scope/other-feature|税額]]、[[scope/output-and-integration|帳票]]。

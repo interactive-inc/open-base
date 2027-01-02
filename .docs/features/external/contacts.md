@@ -16,6 +16,21 @@ context: external/contact
 status: 実装済
 decision: 決定
 risk: 中
+tier: 必須
+nature: 台帳
+keep: 事実
+common: はい
+truth: 外
+universal: 4
+use: 4
+value: 3
+replaceable: 2
+leak: 3
+audit: 3
+upkeep: 2
+source: 2
+tables: 2
+operations: 3
 enablement: opt-in
 feature_key: contact
 permissions:
@@ -42,6 +57,11 @@ reviewed: 2026-12-26
 # 社外の連絡先
 
 社外の人物、所属、組織、部署が持つメールアドレス、電話番号、FAXの番号、住所を一件ずつ持つ。用途、有効期間と、宣伝のメールの同意と拒否、電話とFAXを断られた記録、メールが届かなかった日を残す。[[decisions/006-party-identity-and-relationship|社外の組織と人物の判断]]の二段目で、旧い社外担当者を[[external-people|社外の人物]]、[[external-affiliations|社外の所属]]、連絡先に分けた。
+
+## 持つ理由
+
+- 持つ理由: どこへ連絡してよいか、断られたかを残すために持つ。
+- 使わない方がよい場合: 社内の人の連絡先には使わない。配信の製品が同意の正本なら、二か所に置かない。
 
 ## できること
 
@@ -106,5 +126,5 @@ reviewed: 2026-12-26
 
 ## 対象外
 
-- 宣伝のメールの送信、表示、配信停止の受付。届かなかったことを、メールを送る製品から自動で受け取ること。
-- 従業員台帳との自動結合と、名寄せによる自動統合。
+- 宣伝のメールの送信、表示、配信停止の受付。届かなかったことを、メールを送る製品から自動で受け取ること。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
+- 従業員台帳との自動結合と、名寄せによる自動統合。理由は[[scope/automatic-merge|名寄せと自動の統合]]。

@@ -40,13 +40,19 @@ test("移動平均法は入庫のたびに単価を改定し、出庫をその�
     quantity: 20,
     amount_yen: 2300,
     unit_cost: { amount_yen: 2300, quantity: 20 },
+    issued: { quantity: 0, amount_yen: 0 },
   })
   expect(
     new InventoryLedgerValue({ entries: ledger }).valueByMovingAverage("2027-01-31"),
   ).toMatchObject({
     quantity: 15,
     amount_yen: 1725,
+    issued: { quantity: 5, amount_yen: 575 },
   })
+  // 期間の始まりを渡すと、それより前の出庫は残高にだけ数える。
+  expect(
+    new InventoryLedgerValue({ entries: ledger }).valueByMovingAverage("2027-01-31", "2027-01-21"),
+  ).toMatchObject({ quantity: 15, amount_yen: 1725, issued: { quantity: 0, amount_yen: 0 } })
 })
 
 test("払い出しの円未満は切り捨て、端数は残る在庫に残し、すべて払い出すと金額は0になる", () => {
@@ -121,6 +127,7 @@ test("総平均法は期首と期中の入庫の金額の合計を総数量で�
     quantity: 15,
     amount_yen: 1725,
     unit_cost: { amount_yen: 2300, quantity: 20 },
+    issued: { quantity: 5, amount_yen: 575 },
   })
   expect(
     new InventoryLedgerValue({ entries: ledger }).valueByTotalAverage({

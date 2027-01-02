@@ -12,6 +12,21 @@ context: commerce/activity
 status: 実装済
 decision: 決定
 risk: 低
+tier: 必須
+nature: 出来事
+keep: 事実
+common: はい
+truth: 基盤
+universal: 3
+use: 4
+value: 2
+replaceable: 2
+leak: 3
+audit: 1
+upkeep: 1
+source: 1
+tables: 2
+operations: 5
 enablement: opt-in
 feature_key: activity
 permissions:
@@ -32,6 +47,11 @@ reviewed: 2026-12-25
 # 活動
 
 相手との電話、メール、打合せ、訪問と、そのための作業を、予定と済みの両方で記録する。
+
+## 持つ理由
+
+- 持つ理由: 相手といつ何を話したかを残し、担当が替わっても続けられるようにするために持つ。
+- 使わない方がよい場合: 契約や合意の証拠には使わない。直した前の内容が残らない。
 
 ## できること
 
@@ -84,5 +104,5 @@ APIは `/api/commerce/activities` と `DELETE /api/commerce/activities/:activity
 
 ## 対象外
 
-- 電話の発信、メールの送信、カレンダーの招待。
-- 社内だけの依頼。[[tasks|作業依頼]]で扱う。相手への回答の経過は[[inquiries|問い合わせ]]で扱う。
+- 電話の発信、メールの送信、カレンダーの招待。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
+- 社内だけの依頼。[[tasks|作業依頼]]で扱う。相手への回答の経過は[[inquiries|問い合わせ]]で扱う。理由は[[scope/other-feature|ほかの機能が持つもの]]。

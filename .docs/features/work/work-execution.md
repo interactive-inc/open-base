@@ -11,6 +11,21 @@ context: work/routine
 status: 実装済
 decision: 決定
 risk: 低
+tier: 任意
+nature: 台帳と出来事
+keep: 事実
+common: はい
+truth: 基盤
+universal: 2
+use: 2
+value: 2
+replaceable: 3
+leak: 2
+audit: 1
+upkeep: 1
+source: 1
+tables: 2
+operations: 7
 enablement: opt-in
 feature_key: routine
 permissions:
@@ -32,6 +47,11 @@ reviewed: 2026-12-19
 # AI業務実行台帳
 
 繰り返し行う業務を定義し、どのAIや人が、いつ、どの業務を実行し、どんな結果になったかを記録して検索できるようにする。
+
+## 持つ理由
+
+- 持つ理由: くり返す業務をAIか人がいつ実行し、どうなったかを残すために持つ。
+- 使わない方がよい場合: くり返しの業務が少ない会社は入れない。業務を起動する道具ではない。
 
 ## できること
 
@@ -66,8 +86,8 @@ reviewed: 2026-12-19
 
 ## 対象外
 
-- 手順、チェックリスト、プロンプトの本文の管理。外部の文書に置き、参照先だけを持つ。
-- 業務の起動とスケジュール実行。実行環境が担う。
+- 手順、チェックリスト、プロンプトの本文の管理。外部の文書に置き、参照先だけを持つ。理由は[[scope/other-feature|本文の管理]]。
+- 業務の起動とスケジュール実行。実行環境が担う。理由は[[scope/scheduled-start|決まった時刻に動く処理]]。
 
 ## 責任者の照合
 

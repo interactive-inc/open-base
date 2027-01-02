@@ -10,6 +10,21 @@ context: talent/meeting
 status: 実装済
 decision: 決定
 risk: 低
+tier: 任意
+nature: 出来事
+keep: 事実
+common: はい
+truth: 基盤
+universal: 2
+use: 3
+value: 2
+replaceable: 4
+leak: 3
+audit: 1
+upkeep: 1
+source: 1
+tables: 1
+operations: 3
 enablement: opt-in
 feature_key: meeting
 permissions:
@@ -37,6 +52,11 @@ reviewed: 2026-12-19
 二人の従業員が面談の予定と、実施後の共有メモを残す。記録は当事者の二人だけが読める。
 
 面談相手の従業員IDには、空白を含まない1〜128文字の会社台帳のIDをそのまま使う。
+
+## 持つ理由
+
+- 持つ理由: 面談の約束と、二人で共有する内容を残すために持つ。
+- 使わない方がよい場合: ハラスメントや健康の相談には使わない。
 
 ## できること
 
@@ -69,5 +89,5 @@ reviewed: 2026-12-19
 
 ## 対象外
 
-- 片方だけの非公開メモ。
-- ハラスメント相談の受付と調査。
+- 片方だけの非公開メモ。理由は[[scope/unproven-need|使う場面がまだ示されていないもの]]。
+- ハラスメント相談の受付と調査。理由は[[scope/other-feature|ほかの機能が持つもの]]。

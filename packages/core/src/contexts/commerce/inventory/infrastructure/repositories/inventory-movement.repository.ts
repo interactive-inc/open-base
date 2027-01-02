@@ -92,7 +92,7 @@ export class InventoryMovementRepository {
   constructor(private readonly c: Context) {}
 
   /**
-   * 入出庫を一覧する。品目、置き場、種類を指せば、その入出庫だけを返す。置き場は移動の出す側と入れる側のどちらにも
+   * 入出庫を一覧する。品目、置き場、購買、種類を指せば、その入出庫だけを返す。置き場は移動の出す側と入れる側のどちらにも
    * 当たる。読んだ識別子を監査に残す。
    */
   list(
@@ -102,12 +102,20 @@ export class InventoryMovementRepository {
       lot_number?: string
       serial_number?: string
       location_id?: string
+      purchase_id?: string
       kind?: InventoryMovementChangeValue["movement"]["kind"]
       offset: number
       limit: number
     }>,
   ) {
-    const page = omitKeys(query, ["item_id", "lot_number", "serial_number", "location_id", "kind"])
+    const page = omitKeys(query, [
+      "item_id",
+      "lot_number",
+      "serial_number",
+      "location_id",
+      "purchase_id",
+      "kind",
+    ])
 
     const lineFilters = [
       ...(query.item_id === undefined
@@ -135,6 +143,9 @@ export class InventoryMovementRepository {
               json_extract(current.snapshot_json, '$.from_location_id'),
               json_extract(current.snapshot_json, '$.to_location_id'))`,
           ]),
+      ...(query.purchase_id === undefined
+        ? []
+        : [sql`json_extract(current.snapshot_json, '$.purchase_id') = ${query.purchase_id}`]),
       ...(query.kind === undefined
         ? []
         : [sql`json_extract(current.snapshot_json, '$.kind') = ${query.kind}`]),

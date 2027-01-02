@@ -17,6 +17,9 @@ const line = z
     amount_minor: positiveMinor,
     stated_tax_minor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable(),
     transitional: z.record(token, z.string().min(1).max(40)).nullable(),
+    /** 費用を負担する案件と部門。 */
+    project_id: z.uuid().lowercase().optional(),
+    organization_id: z.uuid().lowercase().optional(),
   })
   .refine(
     (value) => value.stated_tax_minor === null || value.stated_tax_minor < value.amount_minor,

@@ -34,7 +34,7 @@ function expectFailure(
 const key = () => crypto.randomUUID()
 
 /** 入口が読む会社の今日と、購買と受注の状態。その照会は経路の試験で確かめる。 */
-const movementFacts = { today, isPurchaseReceived: true, isOrderConfirmed: true }
+const movementFacts = { today, isPurchaseReceived: true, receivedItems: [], isOrderConfirmed: true }
 
 /** 品目一つと置き場二つを登録した台帳。 */
 async function prepared() {
@@ -594,6 +594,7 @@ test("置き場と品目は理由を省いて直せ、入出庫と棚卸が指�
     await new DeleteInventoryItem(createContext(db), c).execute({
       id: item.id,
       expected_revision: 1,
+      isReferenced: false,
     }),
     ConflictError,
     "inventory_item_referenced",
@@ -621,6 +622,7 @@ test("置き場と品目は理由を省いて直せ、入出庫と棚卸が指�
     await new DeleteInventoryItem(createContext(db), c).execute({
       id: spare.id,
       expected_revision: 2,
+      isReferenced: false,
     }),
     ConflictError,
     "inventory_item_revision_conflict",
@@ -629,6 +631,7 @@ test("置き場と品目は理由を省いて直せ、入出庫と棚卸が指�
     await new DeleteInventoryItem(createContext(db), c).execute({
       id: spare.id,
       expected_revision: 1,
+      isReferenced: false,
     }),
   ).toEqual({
     id: spare.id,
@@ -638,6 +641,7 @@ test("置き場と品目は理由を省いて直せ、入出庫と棚卸が指�
     await new DeleteInventoryItem(createContext(db), c).execute({
       id: spare.id,
       expected_revision: 1,
+      isReferenced: false,
     }),
     NotFoundError,
     "inventory_item_not_found",

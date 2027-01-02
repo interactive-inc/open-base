@@ -54,6 +54,8 @@ export const featureRouteRegistry: Readonly<
     tax: ["/accounting/taxes"],
     journal: ["/accounting/journals"],
     budget: ["/accounting/budgets"],
+    profitability: ["/accounting/profitability"],
+    payroll: ["/accounting/payroll"],
     "fixed-asset": ["/accounting/fixed-assets"],
     regulation: ["/governance/regulations"],
     shareholder: [

@@ -99,6 +99,17 @@ export class PurchaseTransitionService {
     )
   }
 
+  /** 明細の訂正で変えられるのは、費用を負担する案件と部門と、消費税の区分だけ。 */
+  private static keepsStock(previous: PurchaseChangeValue, next: PurchaseChangeValue) {
+    return (
+      PurchaseTransitionService.same(previous.agreedLines, next.agreedLines) &&
+      PurchaseTransitionService.same(
+        previous.lines.map((item) => item.item_id ?? null),
+        next.lines.map((item) => item.item_id ?? null),
+      )
+    )
+  }
+
   private static respondsToLast(previous: PurchaseChangeValue, next: PurchaseChangeValue) {
     const open = previous.negotiations.at(-1)
     const answered = next.negotiations.at(-1)
@@ -213,10 +224,12 @@ export class PurchaseTransitionService {
           active &&
           previous.status === next.status &&
           PurchaseTransitionService.keepsShape(previous, next) &&
+          PurchaseTransitionService.keepsStock(previous, next) &&
           this.sameTerms(previous, next, [
             "name",
             "purpose",
             "recipient_person_id",
+            "lines",
             "scale",
             "notice",
             "receipts",

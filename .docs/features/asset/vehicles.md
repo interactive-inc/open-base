@@ -13,6 +13,21 @@ context: asset/vehicle
 status: 実装済
 decision: 要相談
 risk: 低
+tier: 任意
+nature: 台帳
+keep: 事実
+common: はい
+truth: 外
+universal: 2
+use: 2
+value: 2
+replaceable: 2
+leak: 2
+audit: 1
+upkeep: 1
+source: 2
+tables: 1
+operations: 3
 enablement: opt-in
 feature_key: vehicle
 permissions:
@@ -28,6 +43,11 @@ reviewed: 2026-12-21
 # 社用車
 
 会社が使う自動車と二輪の車両を一台ずつ台帳に版で残す。[[safe-driving|安全運転管理者の業務]]の酒気帯びの確認と運転の日誌は、この台帳の車両を指す。
+
+## 持つ理由
+
+- 持つ理由: 社用車と、運転の記録が指す車両を特定するために持つ。
+- 使わない方がよい場合: 車を持たない会社は入れない。車検や保険の手続きは管理しない。
 
 ## 使い方
 
@@ -76,6 +96,6 @@ reviewed: 2026-12-21
 
 ## 対象外
 
-- 自動車検査、保険、リースの契約の手続きと費用の支払い。
-- 固定資産としての償却。[[fixed-assets|固定資産と償却]]が持つ。
-- 車両の予約。必要なら[[facility-bookings|施設予約]]の考え方で別に設ける。
+- 自動車検査、保険、リースの契約の手続きと費用の支払い。理由は[[scope/output-and-integration|手続き]]、[[scope/money-transfer|支払]]。
+- 固定資産としての償却。[[fixed-assets|固定資産と償却]]が持つ。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+- 車両の予約。必要なら[[facility-bookings|施設予約]]の考え方で別に設ける。理由は[[scope/unproven-need|使う場面がまだ示されていないもの]]。

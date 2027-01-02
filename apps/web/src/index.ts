@@ -4,6 +4,7 @@ import type { Environment } from "./worker/environment"
 import { runCreditLimitReviewNotice } from "@/api/scheduled/run-credit-limit-review-notice"
 import { runScheduledAttachmentPurge } from "@/api/scheduled/run-attachment-purge"
 import { runScheduledAttachmentReconciliation } from "@/api/scheduled/run-attachment-reconciliation"
+import { measureDatabaseSize } from "@/api/scheduled/measure-database-size"
 import { runScheduledCompanyTodayRefresh } from "@/api/scheduled/run-company-today-refresh"
 import { runScheduledWhistleblowingIntakeNotice } from "@/api/scheduled/run-whistleblowing-intake-notice"
 import { executeServiceBindingRequest } from "@/api/http/auth/execute-service-binding-request"
@@ -130,12 +131,17 @@ async function scheduled(controller: ScheduledController, env: Environment) {
     }
     return
   }
-  const run = controller.cron === "47 * * * *" ? runScheduledAttachmentReconciliation : null
-  if (!run) {
+  if (controller.cron !== "47 * * * *") {
     throw new Error("Unknown schedule")
   }
-  const result = await run({ env, clock: () => new Date() })
-  if (result instanceof Error) {
-    throw result
+  const [reconciled, measured] = await Promise.all([
+    runScheduledAttachmentReconciliation({ env, clock: () => new Date() }),
+    measureDatabaseSize(env),
+  ])
+  if (reconciled instanceof Error) {
+    throw reconciled
+  }
+  if (measured instanceof Error) {
+    throw measured
   }
 }

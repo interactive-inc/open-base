@@ -11,12 +11,28 @@ context: apps/web
 status: 実装済
 decision: 決定
 risk: 中
+tier: 必須
+nature: システム
+keep: 仕組み
+common: はい
+truth: 基盤
+universal: 3
+use: 2
+value: 3
+replaceable: 2
+leak: 2
+audit: 3
+upkeep: 2
+source: 1
+tables: 0
+operations: 0
 enablement: required
 feature_key: null
 permissions: []
 settings:
   - OPERATION_LOGS
   - OPERATION_METRICS
+  - DATABASE_SIZE_WARNING_BYTES
   - SENTRY_DSN
   - SENTRY_ENVIRONMENT
   - SENTRY_RELEASE
@@ -38,6 +54,11 @@ reviewed: 2026-12-19
 認証、MCP、内部API、検索の負荷を運用ログと集計で調べ、業務監査と照合する。運用ログが失われても、監査が必須の操作は止める。
 
 「検索が遅かった」「拒否された」という問い合わせは運用ログで調べる。誰にどのレコードのどの版を開示したかは [[connected-apps|業務監査]] で確認する。集計への書き込み失敗は `operation_metric_failed` として警告し、業務を続行する。監査が必須の操作では証跡を残せない場合の拒否を維持する。
+
+## 持つ理由
+
+- 持つ理由: 遅い、失敗した、容量が足りないを早く見つけるために持つ。
+- 使わない方がよい場合: 業務の証跡には使わない。集計で、全ての出来事を残すとは限らない。
 
 ## 一件の問い合わせを調べる
 
@@ -69,7 +90,7 @@ reviewed: 2026-12-19
 
 `apps/web/wrangler.local.json` の observability、upload_source_maps、analytics_engine_datasets、logpush と vars の `OPERATION_LOGS=1` を配備先ごとに検討する。ローカル用の認証設定、DB、ホストは流用しない。ログとトレースの採取率は検証用に 1。運用時は件数と費用を測り、例えばトレースを 0.05 から始める。API の例外は応答に変換するので Issues には出ない。API は前の節の記録で、定期処理などの未処理例外は Issues で調べる。場所の復元にはソースマップを使う。自動の起動ログは無効にし、クエリ文字列のマスキングを指定している。クエリ文字列には、預けるファイルの名前や検索の言葉が入る。トレースの URL パス、SQL、例外、依存ライブラリの出力は配備前に疑似データで点検する。
 
-集計は `OPERATION_METRICS` のバインディングで有効になる。環境別にデータセットを分ける。index1 は api、mcp、query、cron、ingress の区分。blob1〜3 は操作、経路、結果。double1〜4 は時間（ミリ秒）、HTTP ステータス、読み取り行数、書き込み行数。該当しない数値は 0。ingress は入口拒否だけを数える。次の SQL は直近 1 時間を操作別に集計する。サンプリング補正後の推計値を監査件数に使わない。
+集計は `OPERATION_METRICS` のバインディングで有効になる。環境別にデータセットを分ける。index1 は api、mcp、query、cron、ingress、storage の区分。blob1〜3 は操作、経路、結果。double1〜5 は時間（ミリ秒）、HTTP ステータス、読み取り行数、書き込み行数、バイト数。該当しない数値は 0。ingress は入口拒否だけを数える。次の SQL は直近 1 時間を操作別に集計する。サンプリング補正後の推計値を監査件数に使わない。
 
 ```sql
 SELECT index1, blob1, blob2, blob3,
@@ -81,6 +102,12 @@ WHERE timestamp >= NOW() - INTERVAL '1' HOUR
 GROUP BY index1, blob1, blob2, blob3
 ORDER BY rows_read DESC
 ```
+
+## データベースの大きさ
+
+版を追記し続けるので、DB は使うほど大きくなる。毎時の定期起動（`47 * * * *`）が大きさを測り、集計の `database_size`（index1 は storage、double5 がバイト数）と、`OPERATION_LOGS=1` なら運用ログの `database_size` に残す。D1 は問い合わせの結果に大きさを付けて返すので、表は読まない。
+
+`DATABASE_SIZE_WARNING_BYTES` に達すると、ログの設定によらず `database_size` を警告として残す。既定は80億バイトで、D1 の有料プランの一つの DB の上限10GBの8割にあたる。上限に達すると書き込みが全て止まるので、知らせを受けたら、増え方から達する時期を見積もり、保存期間を過ぎた記録の扱いを決める。無料プランの上限は500MBなので、400000000 のように小さくする。通知先は配備先で設定する。
 
 ## 外部保管
 

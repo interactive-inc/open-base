@@ -13,6 +13,7 @@ import { InventoryLocationRepository } from "@open-base/core/commerce/inventory/
 import { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
 import { IsOrderConfirmed } from "@open-base/core/commerce/order/interface/queries/is-order-confirmed"
 import { IsPurchaseReceived } from "@open-base/core/commerce/purchase/interface/queries/is-purchase-received"
+import { ReadPurchaseReceivedItems } from "@open-base/core/commerce/purchase/interface/queries/read-purchase-received-items"
 import { inventoryMovementInputSchema } from "@/api/http/commerce/inventory-movement-input"
 import { RecordInventoryMovement } from "@open-base/core/commerce/inventory/application/record-inventory-movement"
 import { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
@@ -23,6 +24,7 @@ const querySchema = z.strictObject({
   lot_number: z.string().trim().min(1).max(100).optional(),
   serial_number: z.string().trim().min(1).max(100).optional(),
   location_id: z.uuid().lowercase().optional(),
+  purchase_id: z.uuid().lowercase().optional(),
   kind: z.enum(["receipt", "issue", "transfer", "adjustment"]).optional(),
   offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -86,6 +88,10 @@ export const POST = factory.createHandlers(
         command.kind === "receipt" &&
         command.purchase_id !== null &&
         (await new IsPurchaseReceived(context).execute({ id: command.purchase_id })),
+      receivedItems:
+        command.kind === "receipt" && command.purchase_id !== null
+          ? await new ReadPurchaseReceivedItems(context).execute({ id: command.purchase_id })
+          : [],
       isOrderConfirmed:
         command.kind === "issue" &&
         command.order_id !== null &&

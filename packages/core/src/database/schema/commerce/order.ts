@@ -5,8 +5,8 @@ import {
   integer,
   primaryKey,
   unique,
-  uniqueIndex,
   index,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
@@ -35,5 +35,29 @@ export const orderCatalogRevisions = sqliteTable(
       .where(sql`${t.revision} = 1`),
     primaryKey({ columns: [t.recordId, t.revision] }),
     unique().on(t.actorAccountId, t.idempotencyKey),
+  ],
+)
+
+/**
+ * 受注の最新の版の明細。版を足すたびにtriggerが入れ替え、業務のコードは書かない。`orderedAt` は最初の版を記録した時刻、
+ * `amountMinor` は値引きを引いた額。
+ */
+export const orderLines = sqliteTable(
+  "order_lines",
+  {
+    orderId: text("order_id").notNull(),
+    lineNo: integer("line_no").notNull(),
+    revision: integer("revision").notNull(),
+    customerId: text("customer_id").notNull(),
+    status: text("status").notNull(),
+    currency: text("currency").notNull(),
+    orderedAt: text("ordered_at").notNull(),
+    offeringId: text("offering_id").notNull(),
+    quantity: integer("quantity").notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orderId, t.lineNo] }),
+    index("order_line_offering").on(t.offeringId, t.orderedAt),
   ],
 )

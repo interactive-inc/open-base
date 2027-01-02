@@ -11,6 +11,21 @@ context: accounting/budget
 status: 実装済
 decision: 要相談
 risk: 中
+tier: 必須
+nature: 台帳と出来事
+keep: 事実
+common: はい
+truth: 基盤
+universal: 3
+use: 3
+value: 3
+replaceable: 2
+leak: 2
+audit: 4
+upkeep: 2
+source: 1
+tables: 1
+operations: 4
 enablement: opt-in
 feature_key: budget
 permissions:
@@ -28,6 +43,11 @@ reviewed: 2026-12-20
 
 会社全体と組織ごとに、年度と月ごとの予算を勘定科目別に立てる。[[journals|仕訳と帳簿]]で計上した実績と比べる。
 
+## 持つ理由
+
+- 持つ理由: 部門と科目ごとの計画を残し、仕訳の実績と比べるために持つ。実績は仕訳から数えるので、二重に入力しない。
+- 使わない方がよい場合: 計画を立てない会社や、仕訳を基盤に置かない会社では、差額が意味を持たない。
+
 ## できること
 
 - `get_budget_variance` と予実のAPIで `descendants_on` に日付を指定すると、部門予算の実績にその日の下位組織を含める。組織の版と集計した組織数は `organization_scope` で返す。指定日時点の範囲を全年月に使い、対象部門が無い場合や階層が循環する場合、全社予算への指定は断る。他部門の予算額を加算しない。
@@ -37,7 +57,7 @@ reviewed: 2026-12-20
 - 一度も確定していない予算は全ての版ごと消せる。読んだ最新の版を `expected_revision` に渡し、消したことは同じバッチで監査イベント（`budget.record.deleted`）に残す。確定の版が一つでもある予算は、補正の下書きが最新の版でも消さず、`budget_confirmed_retained` で断る。
 - 締めた月の実績を仕訳から集計し、予算との差を示す。確定した予算の科目と年度の月について、計上した仕訳の明細を科目と月ごとに合計し、科目が残高を持つ側のその月の増減を実績にする。差は実績から予算を引いた額。
 
-組織の単位で比べるときは、対象の勘定科目と月の仕訳から `organization_id` が予算の組織と一致するものだけを集計する。下位組織は `descendants_on` を省略すると含めず、所属の未指定分は常に除く。期間内に一致する明細が一つも無いときは `budget_actuals_unattributed` で断る。全社では未指定も含める。どちらも `fiscal_transfer` を付けた決算振替とその逆仕訳を除く。
+組織の単位で比べるときは、対象の勘定科目と月の仕訳から 行の部門（無ければ仕訳の部門）が予算の組織と一致する行だけを集計する。下位組織は `descendants_on` を省略すると含めず、所属の未指定分は常に除く。期間内に一致する明細が一つも無いときは `budget_actuals_unattributed` で断る。全社では未指定も含める。どちらも `fiscal_transfer` を付けた決算振替とその逆仕訳を除く。
 
 APIは `/api/accounting/budgets`（予算の一覧と版の保存）、`DELETE /api/accounting/budgets/:budget`（下書きの削除）と `/api/accounting/budgets/:budget/variance`（予実）、MCPは `list_budgets`、`save_budget`、`delete_budget`、`get_budget_variance` を使う。予実は既定で最後に確定した版を使い、`revision` で前に確定した版も指定できる。一覧は年度に含む月、状態、組織の単位、題名で絞れる。
 
@@ -79,7 +99,7 @@ APIは `/api/accounting/budgets`（予算の一覧と版の保存）、`DELETE /
 
 ## 対象外
 
-- 複数部門への自動配賦、外貨や負額、補助科目や取引先ごとの計画、業績指標への自動転記とその更新時期の決定。
-- 金額に応じた承認者の選択や、予実の写しを別の台帳として管理すること。確定した額の変更は履歴を残した補正と再承認で行う。補正の下書きの間は前の確定版を使う。
-- 予算と予実の[[decisions/044-product-independent-interfaces|製品ごとの書き出し]]。導入先が参照権限で API の JSON を取得して変換する。
-- 資金繰りの予測と資金の移動。
+- 複数部門への自動配賦、外貨や負額、補助科目や取引先ごとの計画、業績指標への自動転記とその更新時期の決定。理由は[[scope/overhead-allocation|配賦]]、[[scope/unproven-need|外貨と細かい計画]]、[[scope/automatic-decision|自動転記]]。
+- 金額に応じた承認者の選択や、予実の写しを別の台帳として管理すること。確定した額の変更は履歴を残した補正と再承認で行う。補正の下書きの間は前の確定版を使う。理由は[[scope/adopter-choice|承認者の選択]]、[[scope/other-feature|写しの台帳]]。
+- 予算と予実の[[decisions/044-product-independent-interfaces|製品ごとの書き出し]]。導入先が参照権限で API の JSON を取得して変換する。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
+- 資金の見通しと資金の移動。見通しは予算と別の機能として[[plan|計画]]にある。理由は[[scope/own-accounts|見通し]]、[[scope/money-transfer|資金の移動]]。

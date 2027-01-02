@@ -12,6 +12,21 @@ context: knowledge/document
 status: 実装済
 decision: 要相談
 risk: 中
+tier: 必須
+nature: 台帳
+keep: 事実
+common: はい
+truth: 基盤
+universal: 4
+use: 3
+value: 3
+replaceable: 3
+leak: 3
+audit: 3
+upkeep: 1
+source: 1
+tables: 1
+operations: 3
 enablement: opt-in
 feature_key: document
 permissions:
@@ -38,6 +53,11 @@ reviewed: 2026-12-19
 # 知識管理
 
 文書、議事録、手順、規程、報告、論点、提案、要約を、出典と閲覧者を付けて管理する。業務の正式な記録は各業務に残し、この機能はその背景を説明する資料を持つ。
+
+## 持つ理由
+
+- 持つ理由: 手順や決めた理由を、人とAIが同じ版で読むために持つ。
+- 使わない方がよい場合: 共同で同時に書く文書には使わない。秘密の値を書かない。
 
 ## できること
 
@@ -83,5 +103,5 @@ reviewed: 2026-12-19
 
 ## 対象外
 
-- 別の業務の権限を引き継いだ自動取り込みと、多段の引用。
-- 原資料の物理削除と、派生した要約・索引の消去。外部に出した写しの回収。
+- 別の業務の権限を引き継いだ自動取り込みと、多段の引用。理由は[[scope/prevent-misuse|権限の引き継ぎ]]、[[scope/unproven-need|多段の引用]]。
+- 原資料の物理削除と、派生した要約・索引の消去。外部に出した写しの回収。理由は[[scope/retention-erasure|保存の期間を過ぎた記録を全ての版ごと消すこと]]。

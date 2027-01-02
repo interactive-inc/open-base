@@ -18,6 +18,7 @@ export const featurePrerequisites: Readonly<Record<string, ReadonlyArray<string>
   billing: ["counterparty"],
   revenue: ["counterparty"],
   expense: ["tax"],
+  profitability: ["project"],
   budget: ["journal"],
   "fixed-asset": ["journal"],
   booking: ["equipment"],

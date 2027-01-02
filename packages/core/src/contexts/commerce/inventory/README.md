@@ -69,5 +69,5 @@ HTTPは `/api/commerce/inventory`、MCPは `list_inventory_items`、`record_inve
 ## 対象外
 
 - 発注点の計算、自動補充、配送業者への依頼。
-- 原価の仕訳と売上原価の計算。仕訳の下書きは会計の公開操作を使う合成側が作る。
+- 売上原価の仕訳。評価の `issued` が期間の払出の原価を返すので、それを根拠に人が書く。採算は `interface/queries/read-offering-issue-costs` で商品ごとの払出の原価を読む。
 - 評価の方法の選定と届出、低価法の時価の判定、申告。

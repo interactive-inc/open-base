@@ -76,7 +76,7 @@ export function registerJournalTools(server: McpServer) {
   )
   server.tool(
     "save_journal_entry",
-    "Optionally assign the entire draft to one organization_id active on the entry date. Draft, revise, post or discard a journal entry only with explicit user intent. Debits must equal credits in integer yen. Lines with a tax category get their tax calculated by the consumption tax rules, and tax lines must match it. Post only a draft revision another person approved, with its application number; this tool cannot approve. Entries in a closed period cannot be posted. Correct a posted entry with a reversal (same lines with sides swapped) and a replacement. Posting a reversal needs a step-up token from `base step-up`. Retry with the same body and key.",
+    "Optionally assign the entire draft to one organization_id active on the entry date. Draft, revise, post or discard a journal entry only with explicit user intent. A line may name the project_id it belongs to and an organization_id that differs from the entry; then debits must equal credits within each department too. Debits must equal credits in integer yen. Lines with a tax category get their tax calculated by the consumption tax rules, and tax lines must match it. Post only a draft revision another person approved, with its application number; this tool cannot approve. Entries in a closed period cannot be posted. Correct a posted entry with a reversal (same lines with sides swapped) and a replacement. Posting a reversal needs a step-up token from `base step-up`. Retry with the same body and key.",
     {
       idempotency_key: z.uuid().lowercase(),
       record: journalEntryInputSchema,
@@ -110,7 +110,7 @@ export function registerJournalTools(server: McpServer) {
   )
   server.tool(
     "get_trial_balance",
-    "Show the trial balance of posted entries for a date range: opening, debit, credit and closing per account, and whether debits equal credits. Filter by exact organization_id or set tax_groups to 1 for posted tax totals by debit/credit, category and rate. Transfers require company-wide figures. Set statements to 1 for the balance sheet and profit and loss, or transfer_to to the equity account code for a fiscal period transfer proposal. Add a fresh id and use save_journal_entry with explicit user intent for a draft. Posting requires independent approval before closing the final month.",
+    "Show the trial balance of posted entries for a date range: opening, debit, credit and closing per account, and whether debits equal credits. Filter by exact organization_id (of the line, or of the entry when the line has none) or set tax_groups to 1 for posted tax totals by debit/credit, category and rate. Transfers require company-wide figures. Set statements to 1 for the balance sheet and profit and loss, or transfer_to to the equity account code for a fiscal period transfer proposal. Add a fresh id and use save_journal_entry with explicit user intent for a draft. Posting requires independent approval before closing the final month.",
     {
       from: z.iso.date(),
       to: z.iso.date(),

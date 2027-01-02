@@ -1,7 +1,5 @@
 import { GuardExpensePosting } from "@open-base/core/accounting/expense/interface/queries/guard-expense-posting"
 import { GuardInvoicePosting } from "@open-base/core/accounting/invoice/interface/queries/guard-invoice-posting"
-import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -11,6 +9,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { readCostAllocations } from "@/api/http/accounting/read-cost-allocations"
 import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { JournalEntryReferenceAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-entry-reference.adapter"
 import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
@@ -96,6 +95,10 @@ export const POST = factory.createHandlers(
       command.change.type === "posted" && command.source && sourceId.success
         ? { ...command.source, record_id: sourceId.data }
         : null
+    const allocations = await readCostAllocations(c, context, actor, {
+      lines: drafting ? [{ organization_id: command.organization_id }, ...command.lines] : [],
+      on: command.entry_date,
+    })
     const result = await recordJournalEntry.execute({
       sourceGuard:
         source?.context === "expense"
@@ -111,15 +114,8 @@ export const POST = factory.createHandlers(
         number: "application_number" in command.change ? command.change.application_number : null,
         procedure: c.env.JOURNAL_APPROVAL_PROCEDURE,
       }),
-      organizationActive:
-        drafting && command.organization_id
-          ? Boolean(
-              await new ReadOrganizationUnits(c).findActiveOn(
-                command.organization_id,
-                CalendarDateValue.restore(command.entry_date),
-              ),
-            )
-          : undefined,
+      areOrganizationsActive: allocations.areOrganizationsActive,
+      areProjectsKnown: allocations.areProjectsKnown,
       isCounterpartyCurrent:
         counterparty !== null &&
         (await new IsCustomerVersionCurrent(context).execute({

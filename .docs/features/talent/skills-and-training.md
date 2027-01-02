@@ -11,6 +11,21 @@ context: talent/development
 status: 実装済
 decision: 決定
 risk: 低
+tier: 必須
+nature: 台帳と出来事
+keep: 事実
+common: はい
+truth: 基盤
+universal: 3
+use: 2
+value: 2
+replaceable: 3
+leak: 2
+audit: 1
+upkeep: 1
+source: 1
+tables: 1
+operations: 3
 enablement: opt-in
 feature_key: development
 permissions:
@@ -27,6 +42,11 @@ reviewed: 2026-12-21
 # スキル・資格・研修
 
 本人が自分のスキル、資格、研修の記録を持つ。本人だけが読み書きでき、評価票や会社の判断資格は変えない。
+
+## 持つ理由
+
+- 持つ理由: 誰が何をできるかと、資格の期限を残すために持つ。
+- 使わない方がよい場合: 資格が無いと就けない仕事の可否を、この記録だけで決めない。
 
 ## できること
 
@@ -50,4 +70,4 @@ reviewed: 2026-12-21
 
 ## 対象外
 
-- 資格の真偽の確認と、有効期限による業務権限の変更。
+- 資格の真偽の確認と、有効期限による業務権限の変更。理由は[[scope/outside-verification|真偽の確かめ]]、[[scope/automatic-decision|権限の変更]]。

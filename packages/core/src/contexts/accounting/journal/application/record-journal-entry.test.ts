@@ -22,6 +22,8 @@ const inputs = {
   procedure: "journal_review@1",
   submission: null,
   isCounterpartyCurrent: true,
+  areOrganizationsActive: true,
+  areProjectsKnown: true,
 }
 
 function fake(

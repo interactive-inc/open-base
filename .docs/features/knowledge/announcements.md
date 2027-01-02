@@ -11,6 +11,21 @@ context: knowledge/announcement
 status: 実装済
 decision: 要相談
 risk: 低
+tier: 必須
+nature: 出来事
+keep: 事実
+common: はい
+truth: 基盤
+universal: 3
+use: 3
+value: 2
+replaceable: 4
+leak: 2
+audit: 1
+upkeep: 1
+source: 1
+tables: 3
+operations: 6
 enablement: opt-in
 feature_key: announcement
 permissions:
@@ -29,6 +44,11 @@ reviewed: 2026-12-21
 # 社内告知
 
 会社から従業員へのお知らせを、対象者、掲載の期間、確認した人とともに記録する。
+
+## 持つ理由
+
+- 持つ理由: 全員に伝え、誰が確かめたかを残すために持つ。
+- 使わない方がよい場合: 毎日会って話せる人数なら要らない。雑談の道具には使わない。
 
 ## できること
 
@@ -72,8 +92,8 @@ reviewed: 2026-12-21
 
 ## 対象外
 
-- 予約時刻に掲載を実行する処理。導入先から掲載時に呼び出す。通知には題名だけを載せ、対象を確認してから本文を返す。
-- 資料や規程の複製と閲覧権の移譲。原本の版とその閲覧権は、それぞれの業務で管理する。
+- 予約時刻に掲載を実行する処理。導入先から掲載時に呼び出す。通知には題名だけを載せ、対象を確認してから本文を返す。理由は[[scope/scheduled-start|決まった時刻に動く処理]]。
+- 資料や規程の複製と閲覧権の移譲。原本の版とその閲覧権は、それぞれの業務で管理する。理由は[[scope/other-feature|ほかの機能が持つもの]]。
 
-- 社外への公表。
-- 個人あての業務の通知。[[notifications-and-integrations|通知と外部連携]]で扱う。
+- 社外への公表。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
+- 個人あての業務の通知。[[notifications-and-integrations|通知と外部連携]]で扱う。理由は[[scope/other-feature|ほかの機能が持つもの]]。

@@ -12,6 +12,21 @@ context: system/workflow, company/procedure
 status: 実装済
 decision: 決定
 risk: 高
+tier: 必須
+nature: システム
+keep: 仕組み
+common: はい
+truth: 基盤
+universal: 4
+use: 4
+value: 4
+replaceable: 1
+leak: 3
+audit: 4
+upkeep: 1
+source: 1
+tables: 16
+operations: 23
 enablement: required
 feature_key: null
 permissions:
@@ -37,6 +52,11 @@ reviewed: 2026-12-19
 # 申請と承認
 
 業務の対象を版として固定し、決められた判断者が専用の画面で承認、却下、差し戻しをする。各業務は承認の結果をこの機能から受け取り、自分の対象の版と照合して反映する。
+
+## 持つ理由
+
+- 持つ理由: 決めた人と、決めた時に見た版を残すために持つ。
+- 使わない方がよい場合: 任意に外せない。相談や意見の募集には使わない。
 
 ## できること
 
@@ -132,7 +152,7 @@ reviewed: 2026-12-19
 
 ## 対象外
 
-- 上長、責任者、役職のような会社上の資格を誰が持つかの判定。[[organization|組織と判断資格]]が持ち、この機能はその答えから段階の承認者を決める。
+- 上長、責任者、役職のような会社上の資格を誰が持つかの判定。[[organization|組織と判断資格]]が持ち、この機能はその答えから段階の承認者を決める。理由は[[scope/other-feature|ほかの機能が持つもの]]。
 
 ## 判断待ちの確認
 

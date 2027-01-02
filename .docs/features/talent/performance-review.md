@@ -11,6 +11,21 @@ context: talent/review
 status: 実装済
 decision: 決定
 risk: 高
+tier: 任意
+nature: 出来事
+keep: 事実
+common: はい
+truth: 基盤
+universal: 2
+use: 2
+value: 3
+replaceable: 3
+leak: 3
+audit: 4
+upkeep: 1
+source: 1
+tables: 3
+operations: 8
 enablement: default
 feature_key: review
 permissions:
@@ -33,6 +48,11 @@ reviewed: 2026-12-19
 # 目標管理と評価
 
 評価期間ごとに、本人が目標を立て、自己評価を出し、評価者が承認して確定する。承認の正本は[[approvals|申請と承認]]、評価者の資格は[[organization|組織と判断資格]]が持ち、この機能は評価票とその版を所有する。
+
+## 持つ理由
+
+- 持つ理由: 目標、自己評価、上長の評価と確定を残すために持つ。
+- 使わない方がよい場合: 評価の制度が決まっていない会社は、先に制度を決める。給与を自動で決める用途には使えない。
 
 ## できること
 
@@ -78,5 +98,5 @@ reviewed: 2026-12-19
 
 ## 対象外
 
-- 給与や処遇の自動計算と自動決定。
-- 期限による自動提出や期末の自動確定。
+- 給与や処遇の自動計算と自動決定。理由は[[scope/automatic-decision|人の処遇と取引の自動の決定]]。
+- 期限による自動提出や期末の自動確定。理由は[[scope/scheduled-start|決まった時刻に動く処理]]。

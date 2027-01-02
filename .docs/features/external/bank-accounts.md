@@ -11,6 +11,21 @@ context: external/bank-account
 status: 実装済
 decision: 決定
 risk: 中
+tier: 必須
+nature: 台帳
+keep: 事実
+common: はい
+truth: 外
+universal: 4
+use: 3
+value: 3
+replaceable: 2
+leak: 4
+audit: 3
+upkeep: 1
+source: 2
+tables: 1
+operations: 3
 enablement: opt-in
 feature_key: bank-account
 permissions:
@@ -27,6 +42,11 @@ reviewed: 2026-12-26
 # 取引先の口座
 
 [[customers|取引先]]に払うときの振込先を、銀行、支店、種類、番号、名義とその読みで一件ずつ持つ。いまの番号が何か、誰がいつどんな理由で変えたかを、払う前に確かめる材料にする。金融機関へは何も送らず、送金はしない。
+
+## 持つ理由
+
+- 持つ理由: 相手に払う時の振込先を、確かめた記録とともに残すために持つ。
+- 使わない方がよい場合: 振込先を銀行の製品だけで管理する会社は入れない。送金はできない。
 
 ## できること
 
@@ -73,6 +93,6 @@ reviewed: 2026-12-26
 
 ## 対象外
 
-- 送金、振込データの作成、口座が実在するかの確かめ。
-- 自社の口座と、従業員に払う口座。
-- 銀行と支店の番号から名前を引く名簿。
+- 送金、振込データの作成、口座が実在するかの確かめ。理由は[[scope/money-transfer|送金]]、[[scope/outside-verification|実在の確かめ]]。
+- 従業員に払う口座。理由は[[scope/employee-bank-accounts|従業員に払う口座]]。
+- 銀行と支店の番号から名前を引く名簿。理由は[[scope/output-and-integration|出力、連携、外への発信]]。

@@ -12,6 +12,21 @@ context: external/affiliation
 status: 実装済
 decision: 決定
 risk: 低
+tier: 必須
+nature: 台帳
+keep: 事実
+common: はい
+truth: 外
+universal: 3
+use: 3
+value: 2
+replaceable: 2
+leak: 3
+audit: 3
+upkeep: 1
+source: 2
+tables: 3
+operations: 9
 enablement: opt-in
 feature_key: affiliation
 permissions:
@@ -33,6 +48,11 @@ reviewed: 2026-12-26
 # 社外の所属
 
 [[external-people|社外の人物]]が[[external-organizations|社外の組織]]に、任意で部署を添えて、どの役職でいつからいつまでいたかを持つ。相手側の決裁の流れでの役割は、事実ではなく自社が把握した情報として、根拠と確かめた日とともに残す。[[decisions/006-party-identity-and-relationship|社外の組織と人物の判断]]の二段目にあたる。
+
+## 持つ理由
+
+- 持つ理由: 社外の誰がどの組織で何の役割かを残すために持つ。自社が把握した情報で、相手の正本ではない。
+- 使わない方がよい場合: 個人の客だけの商いは要らない。相手の決裁権の証明には使えない。
 
 ## できること
 
@@ -79,6 +99,6 @@ reviewed: 2026-12-26
 
 ## 対象外
 
-- 人物どうしの関係。組織どうしの関係は[[external-organizations|社外の組織]]が持つ。
-- 名寄せによる自動統合と、社内の人との自動の結び付け。
-- 決裁の流れの推定と、役割の自動の更新。
+- 人物どうしの関係。組織どうしの関係は[[external-organizations|社外の組織]]が持つ。理由は[[scope/group-relations|出資や企業グループの関係]]。
+- 名寄せによる自動統合と、社内の人との自動の結び付け。理由は[[scope/automatic-merge|名寄せと自動の統合]]。
+- 決裁の流れの推定と、役割の自動の更新。理由は[[scope/no-guess|推測で記録を作ること]]。

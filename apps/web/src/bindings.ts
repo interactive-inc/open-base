@@ -16,6 +16,8 @@ import type { SystemReadAuthentication } from "@open-base/core/system/identity/d
 export type Bindings = {
   OPERATION_METRICS?: AnalyticsEngineDataset
   OPERATION_LOGS?: string
+  /** DBの大きさがこのバイト数に達したら、定期起動が警告を残す。省くと80億。 */
+  DATABASE_SIZE_WARNING_BYTES?: string
   OPERATION_READ_AUDIT_FROM?: string
   RECORD_OPERATION_AUTHORITY?: string
   // 重大な変更の前に、業務の保存先から独立した保管先へ要求ごとに一度だけ書く。
@@ -157,6 +159,9 @@ export type Bindings = {
   // 経費から仕訳の下書きを作るときの勘定科目（例: "expense=600,payable=210,cash=100"）。
   // 未設定なら下書きを作らない。`journal` の機能が無効でも作らない。
   EXPENSE_JOURNAL_ACCOUNTS?: string
+  // 購買の検収と支払から仕訳の下書きを作るときの勘定科目（例: "expense=600,inventory=150,payable=200,cash=100"）。
+  // 未設定なら下書きを作らない。`journal` の機能が無効でも作らない。
+  PURCHASE_JOURNAL_ACCOUNTS?: string
   // 登録の無い相手からの仕入の上限を数える年または事業年度の初日の月日（例: "04-01"）。
   // 未設定なら、登録の無い相手からの課税の仕入の経費を下書きにしない。
   EXPENSE_TAX_PERIOD_START?: string

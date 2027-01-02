@@ -10,6 +10,21 @@ context: asset/booking
 status: 実装済
 decision: 決定
 risk: 低
+tier: 任意
+nature: 出来事
+keep: 事実
+common: はい
+truth: 会社が選ぶ
+universal: 2
+use: 3
+value: 2
+replaceable: 4
+leak: 2
+audit: 1
+upkeep: 1
+source: 1
+tables: 1
+operations: 3
 enablement: opt-in
 feature_key: booking
 permissions:
@@ -25,6 +40,11 @@ reviewed: 2026-12-21
 # 施設予約
 
 会議室などの施設の時間枠を予約する。施設が使えるかどうかは[[assets|備品と施設]]が、予約の重なりはこの機能が判定する。
+
+## 持つ理由
+
+- 持つ理由: 部屋や機材の取り合いを防ぐために持つ。
+- 使わない方がよい場合: 共有の施設が無い会社や、予定表の製品で予約が済む会社は入れない。
 
 ## できること
 
@@ -46,4 +66,4 @@ reviewed: 2026-12-21
 
 ## 対象外
 
-- 繰り返し予約と、社外の人の予約。
+- 繰り返し予約と、社外の人の予約。理由は[[scope/unproven-need|使う場面がまだ示されていないもの]]。

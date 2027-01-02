@@ -53,6 +53,8 @@ import { INCIDENT_PERMISSION_ENTRIES } from "@open-base/core/compliance/incident
 import { WHISTLEBLOWING_PERMISSION_ENTRIES } from "@open-base/core/compliance/whistleblowing/permissions"
 import { INVOICE_PERMISSION_ENTRIES } from "@open-base/core/accounting/invoice/permissions"
 import { BILLING_PERMISSION_ENTRIES } from "@open-base/core/accounting/billing/permissions"
+import { PROFITABILITY_PERMISSION_ENTRIES } from "@open-base/core/accounting/profitability/permissions"
+import { PAYROLL_PERMISSION_ENTRIES } from "@open-base/core/accounting/payroll/permissions"
 import { REVENUE_PERMISSION_ENTRIES } from "@open-base/core/accounting/revenue/permissions"
 import { PAYMENT_REQUEST_PERMISSION_ENTRIES } from "@open-base/core/accounting/payment-request/permissions"
 import { EXPENSE_PERMISSION_ENTRIES } from "@open-base/core/accounting/expense/permissions"
@@ -141,6 +143,8 @@ export const PERMISSION_CATALOG = [
   ...INVOICE_PERMISSION_ENTRIES,
   ...BILLING_PERMISSION_ENTRIES,
   ...REVENUE_PERMISSION_ENTRIES,
+  ...PROFITABILITY_PERMISSION_ENTRIES,
+  ...PAYROLL_PERMISSION_ENTRIES,
   ...PAYMENT_REQUEST_PERMISSION_ENTRIES,
   ...EXPENSE_PERMISSION_ENTRIES,
   ...QUOTATION_PERMISSION_ENTRIES,

@@ -97,7 +97,12 @@ test("見積と受注のどれかの版の明細が指す商品・サービス�
   })
   await refer("order_catalog_revisions", {
     id: crypto.randomUUID(),
-    agreement: { lines: [line(ordered.id)] },
+    agreement: {
+      customer_id: crypto.randomUUID(),
+      currency: "JPY",
+      lines: [{ ...line(ordered.id), quantity: 1, unit_minor: 100, discount_minor: 0 }],
+    },
+    status: "draft",
   })
   for (const product of [quoted, ordered]) {
     const refused = await remove(product.id, 1)

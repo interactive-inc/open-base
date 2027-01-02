@@ -11,6 +11,21 @@ context: commerce/target
 status: 実装済
 decision: 要相談
 risk: 低
+tier: 任意
+nature: 台帳と出来事
+keep: 事実
+common: はい
+truth: 基盤
+universal: 2
+use: 3
+value: 2
+replaceable: 3
+leak: 2
+audit: 1
+upkeep: 1
+source: 1
+tables: 2
+operations: 7
 enablement: opt-in
 feature_key: target
 permissions:
@@ -29,6 +44,11 @@ reviewed: 2026-12-26
 期間ごとの営業目標を立て、[[sales-pipeline|商談]]の段階と金額から、実績と見込み、目標との差を示す。
 
 担当者、責任者、登録者、閲覧者、見込みの写しを取った人には、会社台帳から移した従業員IDを使える。APIとMCPは空白を含まない1〜128文字を大文字小文字を変えずに扱う。目標と写しのIDはUUIDのまま。移行 `0171_employee_ids_driving_targets.sql` は目標の版と既存の写し、写しから目標への参照を維持する。
+
+## 持つ理由
+
+- 持つ理由: 営業の目標と、受注した商談の差を見るために持つ。
+- 使わない方がよい場合: 担当が一人か二人の会社は、商談の一覧で足りる。個人の評価の根拠には使わない。
 
 ## できること
 
@@ -75,6 +95,6 @@ APIは `/api/commerce/targets`、`/api/commerce/targets/snapshots`、`/api/comme
 
 ## 対象外
 
-- 通貨の換算、組織や役職から閲覧者を選ぶ運用、配分先の選定、定期の記録、通知と外部への受け渡し。
-- 会計上の売上。帳簿は[[journals|仕訳と帳簿]]で、月ごとの予定と計上の管理は[[revenue-schedules|売上の計上]]で扱う。
-- 個人の評価への自動反映。
+- 通貨の換算、組織や役職から閲覧者を選ぶ運用、配分先の選定、定期の記録、通知と外部への受け渡し。理由は[[scope/unproven-need|通貨の換算]]、[[scope/adopter-choice|閲覧者と配分]]、[[scope/scheduled-start|定期の記録]]、[[scope/output-and-integration|通知と受け渡し]]。
+- 会計上の売上。帳簿は[[journals|仕訳と帳簿]]で、月ごとの予定と計上の管理は[[revenue-schedules|売上の計上]]で扱う。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+- 個人の評価への自動反映。理由は[[scope/automatic-decision|人の処遇と取引の自動の決定]]。

@@ -10,6 +10,21 @@ context: talent/survey
 status: 実装済
 decision: 決定
 risk: 低
+tier: 任意
+nature: 出来事
+keep: 事実
+common: はい
+truth: 基盤
+universal: 2
+use: 2
+value: 2
+replaceable: 4
+leak: 3
+audit: 1
+upkeep: 1
+source: 1
+tables: 2
+operations: 6
 enablement: opt-in
 feature_key: survey
 permissions:
@@ -34,6 +49,11 @@ reviewed: 2026-12-19
 作成者が在籍者を招待して記名の調査を行い、回答を集める。
 
 参加者の従業員IDには、空白を含まない1〜128文字の会社台帳のIDをそのまま使う。
+
+## 持つ理由
+
+- 持つ理由: 社内の意見を、質問と一緒に残すために持つ。
+- 使わない方がよい場合: 匿名で聞きたいことには使わない。回答者が分かる。
 
 ## できること
 
@@ -62,5 +82,5 @@ reviewed: 2026-12-19
 
 ## 対象外
 
-- 匿名調査と自由記述の自動匿名化。
-- ストレスチェックの実施と高ストレス者の判定。
+- 匿名調査と自由記述の自動匿名化。理由は[[scope/unproven-need|使う場面がまだ示されていないもの]]。
+- ストレスチェックの実施と高ストレス者の判定。理由は[[scope/other-feature|ストレスチェックの記録]]、[[scope/legal-judgment|判定]]。

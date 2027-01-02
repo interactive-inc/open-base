@@ -47,6 +47,11 @@ const facts = {
   isSupplierCurrent: true,
   isContractActive: true,
   isRecipientKnown: true,
+  areProjectsKnown: true,
+  areOrganizationsActive: true,
+  areItemsUsable: true,
+  areTaxCategoriesKnown: true,
+  journal: null,
 }
 
 function requestOf(accountId: string = requester) {

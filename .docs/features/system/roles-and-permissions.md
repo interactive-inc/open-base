@@ -12,6 +12,21 @@ context: system/authorization
 status: 実装済
 decision: 決定
 risk: 重大
+tier: 必須
+nature: システム
+keep: 仕組み
+common: はい
+truth: 基盤
+universal: 4
+use: 4
+value: 4
+replaceable: 1
+leak: 3
+audit: 4
+upkeep: 1
+source: 1
+tables: 7
+operations: 23
 enablement: required
 feature_key: null
 permissions:
@@ -33,6 +48,11 @@ reviewed: 2026-12-19
 # ロールと権限
 
 主体ごとに、どの操作をどの範囲で行えるかを決める。権限は操作の能力を表し、会社上の判断資格の代わりにはならない。
+
+## 持つ理由
+
+- 持つ理由: 誰が何を読み書きできるかを一か所で決めるために持つ。
+- 使わない方がよい場合: 任意に外せない。会社の決裁権の代わりにしない。
 
 ## できること
 
@@ -144,4 +164,4 @@ await context.env.DB.batch([...proof.assertions, saveAssignment, saveAudit])
 
 ## 対象外
 
-- 会社上の判断資格の判定。[[organization|組織と判断資格]]が持つ。
+- 会社上の判断資格の判定。[[organization|組織と判断資格]]が持つ。理由は[[scope/other-feature|ほかの機能が持つもの]]。

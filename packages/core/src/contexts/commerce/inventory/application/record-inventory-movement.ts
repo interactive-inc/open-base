@@ -113,6 +113,8 @@ type Props = Readonly<
     today: string
     /** 入庫が指す購買が受領の後か。購買を指す入庫だけで使う。 */
     isPurchaseReceived: boolean
+    /** 入庫が指す購買の明細が品目を指していれば、品目ごとの受け取った数量。購買を指す入庫だけで使う。 */
+    receivedItems: readonly { item_id: string; received_quantity: number }[]
     /** 出庫が指す受注が取り消されていないか。受注を指す出庫だけで使う。 */
     isOrderConfirmed: boolean
   }
@@ -120,7 +122,8 @@ type Props = Readonly<
 
 /**
  * 入出庫を一件記録する。同じ冪等キーの再送は記録済みの入出庫を返し、内容が違えば拒否する。同じ識別子の入出庫は足さない。
- * 入庫が指す購買は受領の後、出庫が指す受注は取り消していないことを確かめる。
+ * 入庫が指す購買は受領の後、出庫が指す受注は取り消していないことを確かめる。購買の明細が品目を指していれば、一度の入庫の数量は
+ * 受け取った数量までにする。誤った入庫は調整で直して入れ直すので、入庫の累計では断らない。
  * 行の品目、置き場、置き場の棚卸、触れる品目と置き場の組の増減を読んで確かめ、読んだ増減の数が保存の時にも変わって
  * いないことを同じバッチで確かめる。負の在庫と締めた期間への記録はtriggerも拒む。
  */
@@ -134,7 +137,7 @@ export class RecordInventoryMovement {
 
   async execute(props: Props) {
     const command = new InventoryMovementChangeValue(
-      omitKeys(props, ["key", "today", "isPurchaseReceived", "isOrderConfirmed"]),
+      omitKeys(props, ["key", "today", "isPurchaseReceived", "receivedItems", "isOrderConfirmed"]),
     )
 
     const loaded = await this.deps.inventoryMovementRepository.load(props.id, props.key)
@@ -151,6 +154,17 @@ export class RecordInventoryMovement {
 
     if (props.kind === "receipt" && props.purchase_id !== null && !props.isPurchaseReceived) {
       return new ConflictError("inventory_purchase_unavailable")
+    }
+
+    if (
+      props.kind === "receipt" &&
+      props.lines.some((line) => {
+        const received = props.receivedItems.find((item) => item.item_id === line.item_id)
+
+        return received !== undefined && line.quantity > received.received_quantity
+      })
+    ) {
+      return new ConflictError("inventory_purchase_quantity_exceeded")
     }
 
     if (props.kind === "issue" && props.order_id !== null && !props.isOrderConfirmed) {

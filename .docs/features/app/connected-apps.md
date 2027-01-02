@@ -12,6 +12,21 @@ context: app/collection
 status: 実装済
 decision: 決定
 risk: 中
+tier: 必須
+nature: システム
+keep: 仕組み
+common: はい
+truth: 基盤
+universal: 3
+use: 3
+value: 3
+replaceable: 2
+leak: 3
+audit: 4
+upkeep: 2
+source: 1
+tables: 16
+operations: 5
 enablement: opt-in
 feature_key: collection
 permissions:
@@ -37,6 +52,11 @@ reviewed: 2026-12-19
 現場の担当者が、従業員名簿などの正式なデータを参照する台帳をMCPから作る。従業員を再登録せずにその日から使え、異動や退職は会社の台帳に一度記録すれば各アプリの認可に反映される。
 
 [[architecture|目標設計]]の最初の利用例は、総務がMCPから作る社内図書の貸出。アプリ作成者が従業員名簿を複製せず、会社の正本を参照できることを優先する。
+
+## 持つ理由
+
+- 持つ理由: 会社ごとに違う台帳を、同じ権限と監査の下に置くために持つ。共通の機能を増やさずに済む受け皿になる。
+- 使わない方がよい場合: お金の確定や法令の帳簿のように、専用の決まりが要る記録には使わない。
 
 ## 作成から利用まで
 

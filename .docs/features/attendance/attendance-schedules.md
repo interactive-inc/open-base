@@ -11,6 +11,21 @@ context: attendance/schedule
 status: 実装済
 decision: 決定
 risk: 高
+tier: 必須
+nature: 出来事
+keep: 事実
+common: はい
+truth: 会社が選ぶ
+universal: 3
+use: 3
+value: 4
+replaceable: 3
+leak: 3
+audit: 4
+upkeep: 3
+source: 1
+tables: 1
+operations: 2
 enablement: opt-in
 feature_key: schedule
 permissions:
@@ -33,6 +48,11 @@ reviewed: 2026-12-19
 # 勤務予定と残業申請
 
 本人が将来の勤務予定と時間外勤務を記録し、時間外勤務は上長の承認を受ける。予定を変えても[[attendance-shifts|出退勤]]の実績は変わらない。
+
+## 持つ理由
+
+- 持つ理由: いつ働く約束かと、残業を頼んだ根拠を残すために持つ。
+- 使わない方がよい場合: 人を雇わない会社は要らない。違法な残業を見つける道具としては使えない。
 
 ## できること
 
@@ -73,5 +93,5 @@ reviewed: 2026-12-19
 
 ## 対象外
 
-- 36協定の上限超過の判定と警告。
-- シフト表の自動作成と人員配置の最適化。
+- 36協定の上限超過の判定と警告。理由は[[scope/overtime-warning|残業の上限を超えそうな人の警告]]。
+- シフト表の自動作成と人員配置の最適化。理由は[[scope/industry-specific|業種の専門領域]]。

@@ -11,6 +11,21 @@ context: external/screening
 status: 実装済
 decision: 決定
 risk: 中
+tier: 必須
+nature: 出来事
+keep: 事実
+common: はい
+truth: 外
+universal: 3
+use: 2
+value: 3
+replaceable: 3
+leak: 4
+audit: 3
+upkeep: 2
+source: 3
+tables: 1
+operations: 3
 enablement: opt-in
 feature_key: screening
 permissions:
@@ -29,6 +44,11 @@ reviewed: 2026-12-25
 # 取引前の確認
 
 取引を始める前に相手を確かめたことを、社外の組織か人物ごとに、確かめた日、結果、方法、いつまで有効かで残す。確かめるのは人で、外部の名簿への照会はせず、取引してよいかも決めない。
+
+## 持つ理由
+
+- 持つ理由: 取引の前に何を確かめたかを残すために持つ。結果は外の資料で人が確かめる。
+- 使わない方がよい場合: 相手を自動で調べる用途には使えない。結果の中身を広く読ませない。
 
 ## できること
 
@@ -82,11 +102,11 @@ reviewed: 2026-12-25
 
 ## まだ持たないこと
 
-- 残す必要の無くなった結果を、全ての版ごと消す操作。
-- 有効な最後の日が近いことの知らせ。
+- 残す必要の無くなった結果を、全ての版ごと消す操作。理由は[[scope/retention-erasure|保存の期間を過ぎた記録を全ての版ごと消すこと]]。
+- 有効な最後の日が近いことの知らせ。理由は[[scope/due-dates|期日が近い記録をまとめて読むこと]]。
 
 ## 対象外
 
-- 外部の名簿への照会と、名前の突き合わせ。
-- 取引してよいかの判断と、受注や契約を止めること。
-- 信用調査。
+- 外部の名簿への照会と、名前の突き合わせ。理由は[[scope/output-and-integration|照会]]、[[scope/no-guess|名前の突き合わせ]]。
+- 取引してよいかの判断と、受注や契約を止めること。理由は[[scope/automatic-decision|人の処遇と取引の自動の決定]]。
+- 信用調査。理由は[[scope/credit-research|信用調査]]。

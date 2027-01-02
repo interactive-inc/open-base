@@ -20,9 +20,10 @@
 
 - 支払先の登録と税額は `infrastructure/adapters/expense-tax.adapter` が `accounting/tax` の `tax-registrations` と `tax-calculator` で求め、`domain/services/reconcile-expense-tax.service.ts` が明細と照合する。
 - 支払先の取引先は `external/counterparty` の `is-party-active` で支払った日に有効な仕入先かを、`is-customer-version-current` で名称と版が最新かを確かめる。
+- 明細の案件と部門は、入口が確かめて真偽を渡す。最新の版の明細は `_cost_allocations.sql` のtriggerが `expense_lines` に置き、`interface/queries/read-project-expense-totals` が案件ごとに合計する。案件を消す入口は `interface/queries/is-project-referenced-by-expenses` を使う。
 - 証憑はSystemの添付を申請した人の持ち物として確かめ、版の追記と同じバッチで結び付ける。結び付きは版と一緒に残らなければならないので、保存と同時に行う。`infrastructure/adapters/expense-evidence.adapter` がSystemの公開操作 `SystemAttachmentEvidence` を直接呼ぶ。
 - 証憑は `interface/queries/read-expense-evidence` で開く。立て替えた本人でも、全員の経費を見られる人でもなければ、Systemの `authorize-submission-decider` で、その版の承認か取消の申請を判断する人かを確かめる。本体は `read-linked-attachment` が、監査を残してから返す。
-- 仕訳の下書きは `infrastructure/repositories/expense.repository.ts` が `accounting/journal` の `journal-drafts` で作り、版の追記と同じバッチで保存する。勘定科目はrouteが設定から読んで渡す。
+- 仕訳の下書きは `infrastructure/repositories/expense.repository.ts` が `accounting/journal` の `journal-drafts` で作り、版の追記と同じバッチで保存する。案件と部門ごとに行を分け、未払金も部門ごとに分ける。勘定科目はrouteが設定から読んで渡す。
 
 ## 検証
 

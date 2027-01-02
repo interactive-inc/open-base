@@ -50,6 +50,8 @@ const rowSchema = z.strictObject({
       amount_minor: z.number(),
       stated_tax_minor: z.number().nullable(),
       transitional: z.record(z.string(), z.string()).nullable(),
+      project_id: z.string().optional(),
+      organization_id: z.string().optional(),
     }),
   ),
   evidence: z.array(

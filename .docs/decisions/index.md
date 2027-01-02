@@ -48,3 +48,11 @@
 - [[decisions/045-sql-dependencies|保存先の依存を検査する]]
 - [[decisions/046-operational-handoffs|業務の引き渡しと集計の正本を区別する]]
 - [[decisions/047-mcp-public-names|MCP ツールの公開名を業務上の操作と対象で決める]]
+- [[decisions/048-leave-own-accounts-and-cash-to-the-adopter|自社の口座と資金繰りは持たない]]（撤回）
+- [[decisions/049-put-projects-and-departments-on-lines|購買、経費、仕訳の明細に案件と部門を持たせる]]
+- [[decisions/050-profit-is-computed-not-guessed|採算は記録した事実だけで計算し、足りなければ答えない]]
+- [[decisions/051-receive-payroll-results|給与は計算せず、計算した結果を受け取る]]
+- [[decisions/052-scope-by-value-and-scores|何を実装するかを、三つの基準と点数で決めて残す]]
+- [[decisions/053-three-natures-of-data|データの性質を、システム、台帳、出来事で見分ける]]（提案）
+- [[decisions/054-bounded-contexts|境界づけられたコンテキストを決め直す]]（採用）
+- [[decisions/055-four-questions-for-scope|責務の線を、四つの問いで引く]]

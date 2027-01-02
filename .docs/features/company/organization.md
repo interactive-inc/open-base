@@ -15,6 +15,21 @@ context: company/organization
 status: 実装済
 decision: 決定
 risk: 高
+tier: 必須
+nature: 台帳
+keep: 事実
+common: はい
+truth: 基盤
+universal: 3
+use: 4
+value: 4
+replaceable: 1
+leak: 2
+audit: 3
+upkeep: 1
+source: 1
+tables: 5
+operations: 26
 enablement: required
 feature_key: null
 permissions:
@@ -33,6 +48,11 @@ reviewed: 2026-12-19
 # 組織と判断資格
 
 組織単位、所属、上長関係、役職、等級、責任を持ち、ある時点で誰が何を判断できるかを決める。
+
+## 持つ理由
+
+- 持つ理由: 誰がどこに属し、何を判断できるかを残すために持つ。承認と権限の全てがこれを読む。
+- 使わない方がよい場合: 任意に外せない。一人の会社は部署を作らずに使う。
 
 ## できること
 
@@ -75,4 +95,4 @@ reviewed: 2026-12-19
 
 ## 対象外
 
-- 案件ごとの役割。各業務が独自の有効期間で持つ。
+- 案件ごとの役割。各業務が独自の有効期間で持つ。理由は[[scope/other-feature|ほかの機能が持つもの]]。

@@ -11,6 +11,21 @@ context: attendance/shift
 status: 実装済
 decision: 決定
 risk: 高
+tier: 必須
+nature: 出来事
+keep: 事実
+common: はい
+truth: 会社が選ぶ
+universal: 3
+use: 4
+value: 4
+replaceable: 3
+leak: 3
+audit: 4
+upkeep: 3
+source: 1
+tables: 2
+operations: 5
 enablement: opt-in
 feature_key: shift
 permissions:
@@ -33,6 +48,11 @@ reviewed: 2026-12-19
 # 出退勤
 
 従業員本人が出勤、休憩、退勤を記録し、締めと訂正を上長の承認で確定する。打刻は操作を受けた時刻を示す。導入先は勤務の実態と照合し、保存期間を通じて元の版と判断を復元できるようにする。給与計算と割増の判定は行わない。
+
+## 持つ理由
+
+- 持つ理由: 実際に働いた時間の客観的な記録を残すために持つ。本人の打刻を基盤が直接受けるので、正本になれる。
+- 使わない方がよい場合: 別の打刻の製品を使う会社では、打刻を二か所に置かない。
 
 ## できること
 
@@ -87,6 +107,6 @@ reviewed: 2026-12-19
 
 ## 対象外
 
-- 給与計算、割増賃金の計算、法定の労働時間区分の自動集計。
-- 勤怠システムへの引き渡しと、外部の打刻機器からの取り込み。
-- 案件への工数配分。これは[[client-project|クライアント案件]]で記録する。
+- 給与計算、割増賃金の計算（計算した結果は[[payroll-results|給与の結果]]が受け取る）、法定の労働時間区分の自動集計。理由は[[scope/payroll-calculation|賃金の計算]]、[[scope/legal-judgment|法定の区分]]。
+- 勤怠システムへの引き渡しと、外部の打刻機器からの取り込み。理由は[[scope/output-and-integration|出力、連携、外への発信]]。
+- 案件への工数配分。これは[[client-project|クライアント案件]]で記録する。理由は[[scope/other-feature|ほかの機能が持つもの]]。

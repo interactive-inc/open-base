@@ -11,6 +11,21 @@ context: company/personnel
 status: 実装済
 decision: 決定
 risk: 高
+tier: 必須
+nature: 出来事
+keep: 事実
+common: はい
+truth: 基盤
+universal: 3
+use: 2
+value: 4
+replaceable: 2
+leak: 3
+audit: 3
+upkeep: 2
+source: 1
+tables: 4
+operations: 10
 enablement: required
 feature_key: null
 permissions:
@@ -48,6 +63,11 @@ reviewed: 2026-12-19
 # 人事発令
 
 異動、昇格、雇用の変更などの発令を一件ずつ記録し、所属や雇用の変更と同時に確定する。
+
+## 持つ理由
+
+- 持つ理由: 入社、異動、退職の決定と根拠を残すために持つ。
+- 使わない方がよい場合: 任意に外せない。労働条件の通知や法定の届出の代わりにはならない。
 
 ## できること
 
@@ -111,4 +131,4 @@ reviewed: 2026-12-19
 
 ## 対象外
 
-- 就業規則の管理と、労働条件通知書の発行。
+- 就業規則の管理と、労働条件通知書の発行。理由は[[scope/other-feature|就業規則]]、[[scope/output-and-integration|通知書]]。

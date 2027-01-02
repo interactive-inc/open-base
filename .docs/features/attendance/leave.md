@@ -11,6 +11,21 @@ context: attendance/leave
 status: 実装済
 decision: 決定
 risk: 中
+tier: 必須
+nature: 台帳と出来事
+keep: 事実
+common: はい
+truth: 会社が選ぶ
+universal: 3
+use: 3
+value: 4
+replaceable: 3
+leak: 3
+audit: 3
+upkeep: 3
+source: 1
+tables: 2
+operations: 4
 enablement: opt-in
 feature_key: leave
 permissions:
@@ -33,6 +48,11 @@ reviewed: 2027-01-01
 # 休暇の届出と取得
 
 本人が休暇を届け出て、取得した事実を記録する。上長の承認は求めない。担当者は規程に基づく付与を記録し、本人の取得実績と結んで、付与ごとの残高を確認できる。権利の判定と法定の年次有給休暇管理簿の完成は導入先が担う。
+
+## 持つ理由
+
+- 持つ理由: 休暇の付与、取得、残りを残すために持つ。
+- 使わない方がよい場合: 付与の日数を自動で決める用途には使えない。人が決めた日数を入れる。
 
 ## できること
 
@@ -83,5 +103,5 @@ reviewed: 2027-01-01
 
 ## 対象外
 
-- 勤続期間や出勤率からの自動付与、法定の権利の判定。
-- 外部の勤怠・給与システムとの残高の同期。
+- 勤続期間や出勤率からの自動付与、法定の権利の判定。理由は[[scope/legal-judgment|法令に当たるか、足りるかの判定]]。
+- 外部の勤怠・給与システムとの残高の同期。理由は[[scope/output-and-integration|出力、連携、外への発信]]。

@@ -87,6 +87,8 @@ const rowSchema = z.strictObject({
         })
         .nullable(),
       memo: z.string().nullable(),
+      project_id: z.string().optional(),
+      organization_id: z.string().optional(),
     }),
   ),
   tax: z

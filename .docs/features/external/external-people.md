@@ -11,6 +11,21 @@ context: external/person
 status: 実装済
 decision: 決定
 risk: 低
+tier: 必須
+nature: 台帳
+keep: 事実
+common: はい
+truth: 外
+universal: 4
+use: 4
+value: 3
+replaceable: 1
+leak: 3
+audit: 3
+upkeep: 1
+source: 2
+tables: 4
+operations: 7
 enablement: opt-in
 feature_key: person
 permissions:
@@ -31,6 +46,11 @@ reviewed: 2026-12-21
 # 社外の人物
 
 社外の人の存在を、氏名、読み、別名、外部リンク、状態で持つ。連絡先と所属は人物自身には持たず、社内の人（[[workforce|会社と従業員台帳]]）とも自動で結び付けない。[[decisions/006-party-identity-and-relationship|社外の組織と人物の判断]]の一段目にあたる。
+
+## 持つ理由
+
+- 持つ理由: 社外の同じ人を二人登録しないために持つ。
+- 使わない方がよい場合: 名刺を集めるだけの用途には使わない。確かめる前の相手はリードに置く。
 
 ## できること
 
@@ -74,5 +94,5 @@ reviewed: 2026-12-21
 
 ## 対象外
 
-- 名寄せによる自動統合、二人の人物を一人にまとめる操作、社内の人との自動の結び付け。
-- 本人確認、信用調査。
+- 名寄せによる自動統合、二人の人物を一人にまとめる操作、社内の人との自動の結び付け。理由は[[scope/automatic-merge|名寄せと自動の統合]]。
+- 本人確認、信用調査。理由は[[scope/outside-verification|本人確認]]、[[scope/credit-research|信用調査]]。

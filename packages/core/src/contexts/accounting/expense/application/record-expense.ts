@@ -30,6 +30,9 @@ type Props = Readonly<{
     amount_minor: number
     stated_tax_minor: number | null
     transitional: Record<string, string> | null
+    /** 費用を負担する案件と部門。 */
+    project_id?: string | undefined
+    organization_id?: string | undefined
   }[]
   evidence: {
     attachment_id: string
@@ -73,6 +76,10 @@ type Props = Readonly<{
   isSupplierActive: boolean
   /** 下書きと訂正の版で取引先を指すとき、取引先の名称と版が最新か。 */
   isSupplierCurrent: boolean
+  /** 明細が指す案件が、全て記録されていて見られるか。案件を指す下書きと訂正の版で使う。 */
+  areProjectsKnown: boolean
+  /** 明細が指す部門が、どれも支払った日に有効か。部門を指す下書きと訂正の版で使う。 */
+  areOrganizationsActive: boolean
   /** 承認、取消、払い戻しの版で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
   journal: {
     entryId: string
@@ -116,6 +123,14 @@ export class RecordExpense {
 
     if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("expense_revision_conflict")
+    }
+
+    if (command.isDraft && command.hasProjects && !props.areProjectsKnown) {
+      return new ConflictError("expense_project_unavailable")
+    }
+
+    if (command.isDraft && command.hasOrganizations && !props.areOrganizationsActive) {
+      return new ConflictError("expense_organization_unavailable")
     }
 
     const drafted = command.isDraft

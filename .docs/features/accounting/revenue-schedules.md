@@ -11,6 +11,21 @@ context: accounting/revenue
 status: 実装済
 decision: 決定
 risk: 中
+tier: 任意
+nature: 出来事
+keep: 事実
+common: はい
+truth: 基盤
+universal: 2
+use: 3
+value: 3
+replaceable: 2
+leak: 2
+audit: 3
+upkeep: 1
+source: 1
+tables: 1
+operations: 3
 enablement: opt-in
 feature_key: revenue
 permissions:
@@ -35,6 +50,11 @@ reviewed: 2026-12-26
 # 売上の計上
 
 一つの取引の売上を、どの月に、いくら計上するかの予定と、計上した事実を持つ。数か月にわたる仕事の売上を月に分け、これから先の月の売上を見通し、計上の漏れと二重に気づくために使う。設定に応じて月別に仕訳の下書きを作る。
+
+## 持つ理由
+
+- 持つ理由: 契約の額を、どの月の売上にするかの決定を残すために持つ。
+- 使わない方がよい場合: 納品と請求が同じ月に終わる会社は要らない。
 
 ## 使い分け
 
@@ -108,5 +128,5 @@ reviewed: 2026-12-26
 
 ## 対象外
 
-- 日割り、端数、進み具合からの額の計算。月の額は、書く人が決める。
-- 売上原価と利益の計算。
+- 日割り、端数、進み具合からの額の計算。月の額は、書く人が決める。理由は[[scope/adopter-choice|会社ごとの決まりと選択]]。
+- 売上原価と利益の計算。利益は[[project-profits|案件と商品の採算]]が、計上した額を読んで求める。理由は[[scope/other-feature|ほかの機能が持つもの]]。

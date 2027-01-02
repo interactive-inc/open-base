@@ -1,3 +1,5 @@
+import { withOrganizationSubject } from "@tests/external-subject"
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { RecordExpense } from "@open-base/core/accounting/expense/application/record-expense"
 import { concurrentRetry } from "@tests/accounting/concurrent-retry.test-support"
 import { endEmployment } from "@tests/company/end-employment.test-support"
@@ -986,4 +988,104 @@ test("データベースも版の書き換え、証憑の取り外し、本人�
       )
       .run(),
   ).rejects.toThrow(/expense_evidence_removed/)
+})
+
+test("明細の案件と部門を確かめ、承認の仕訳を案件と部門ごとの行に分けて、部門ごとに貸借を合わせる", async () => {
+  const { send, upload, claim, db, call, fixture, person } = await setup({
+    features: "counterparty,organization,tax,expense,journal,project",
+    permissions: [...everything, ...journal, "project:read", "project:write"],
+    accounts: "expense=600,payable=210,cash=100",
+  })
+  const { organizationUnitId: unit } = await publishCompanyRoot(db, {
+    actorAccountId: fixture.creator.accountId,
+    recordedAt: fixture.at.getTime(),
+  })
+  const customer = {
+    ...supplierParty,
+    id: crypto.randomUUID(),
+    relationships: [{ role: "customer", starts_on: null, ends_on: null }],
+  }
+  expect(
+    (
+      await call(
+        "external/counterparties",
+        await withOrganizationSubject(db, person.accountId, customer),
+      )
+    ).status,
+  ).toBe(200)
+  const project = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    kind: "project",
+    name: "Example project",
+    customer_id: customer.id,
+    offering_id: null,
+    owner_employee_id: person.employeeId,
+    description: "",
+    status: "active",
+    starts_on: null,
+    due_on: null,
+    planned_minutes: null,
+    remaining_minutes: null,
+    work_items: [],
+  }
+  expect((await call("work/projects", project)).status).toBe(200)
+  for (const [code, category] of [
+    ["100", "asset"],
+    ["210", "liability"],
+    ["600", "expense"],
+  ]) {
+    const account = {
+      id: crypto.randomUUID(),
+      expected_revision: 0,
+      code,
+      name: `Account ${code}`,
+      category,
+      valid_from: "2020-01-01",
+      valid_until: null,
+      sub_accounts: [],
+      status: "active",
+      change: { type: "registered" },
+      reason: "Register",
+    }
+    expect((await call("accounting/journals/accounts", account)).status).toBe(200)
+  }
+  for (const [extra, code] of [
+    [{ project_id: crypto.randomUUID() }, "expense_project_unavailable"],
+    [{ organization_id: crypto.randomUUID() }, "expense_organization_unavailable"],
+  ] as const) {
+    const refused = await send(expense([await upload()], { lines: [line(1100, 100, extra)] }))
+    expect(refused.status).toBe(409)
+    expect(await refused.text()).toContain(code)
+  }
+  const draft = expense([await upload()], {
+    lines: [
+      line(1100, null, { project_id: project.id, organization_id: unit }),
+      line(2200, null, { project_id: project.id, organization_id: unit }),
+      line(550, null),
+    ],
+  })
+  await claim(draft)
+  const entry = await db
+    .prepare(
+      "SELECT snapshot_json FROM journal_entry_revisions WHERE json_extract(snapshot_json, '$.source.record_id') = ?",
+    )
+    .bind(draft.id)
+    .first<string>("snapshot_json")
+  expect(JSON.parse(entry!)).toMatchObject({
+    total_minor: 3850,
+    lines: [
+      { side: "debit", amount_minor: 3300, project_id: project.id, organization_id: unit },
+      { side: "debit", amount_minor: 550 },
+      { side: "credit", amount_minor: 3300, organization_id: unit },
+      { side: "credit", amount_minor: 550 },
+    ],
+  })
+  expect(
+    (await db.prepare("SELECT status, project_id, amount_minor FROM expense_lines").all()).results,
+  ).toEqual([
+    { status: "approved", project_id: project.id, amount_minor: 1100 },
+    { status: "approved", project_id: project.id, amount_minor: 2200 },
+    { status: "approved", project_id: null, amount_minor: 550 },
+  ])
 })
