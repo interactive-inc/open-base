@@ -11,7 +11,7 @@ const regulation = {
   effective_until: "2028-03-31",
   limits: [{ key: "monthly_overtime", label: "Monthly overtime", value: 45, unit: "hours" }],
   documents: [],
-  renewal: null,
+  renewal: { owner_employee_id: "EMP-002", notice_days: 30 },
   amendment_summary: null,
   change: { type: "established", application_number: 9 },
   reason: "Approved",
@@ -21,6 +21,7 @@ const notice = {
   revision: 2,
   occurred_on: "2027-03-25",
   method: "electronic",
+  target_employee_ids: ["EMP-002"],
   note: null,
 }
 const key = crypto.randomUUID()

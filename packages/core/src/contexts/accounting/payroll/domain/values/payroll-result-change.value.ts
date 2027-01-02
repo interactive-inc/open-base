@@ -41,7 +41,7 @@ const schema = z
   .strictObject({
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
-    employee_id: z.uuid().lowercase(),
+    employee_id: z.string().regex(/^\S{1,128}$/),
     kind: z.enum(["salary", "bonus", "other"]),
     /** 賃金計算期間。両端を含む。 */
     period: z

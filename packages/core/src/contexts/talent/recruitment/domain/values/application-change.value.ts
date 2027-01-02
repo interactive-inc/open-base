@@ -1,5 +1,5 @@
 import { WorkingConditionsValue } from "@open-base/core/talent/recruitment/domain/values/working-conditions.value"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { hasTwelveDigits, omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -112,15 +112,12 @@ const STATUS_BY_CHANGE: Readonly<Record<string, readonly Status[]>> = {
   cancelled: ["cancelled"],
 }
 
-/** 12桁の数字の並び。区切りに空白とハイフンを許す。個人番号の紛れ込みを見つける。 */
-const INDIVIDUAL_NUMBER = /(?<!\d)\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/u
-
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 
 /** 選考を終えた日。求人の消去までの日数（最長3650日）を足しても、年が4桁に収まる範囲に限る。 */
 const closedOn = date.refine((value) => value < "9990-01-01", "date out of range")
 
-const employeeId = z.uuid().lowercase()
+const employeeId = z.string().regex(/^\S{1,128}$/)
 
 /** 候補者について書く自由記述。個人番号に見える数字の並びを拒否する。 */
 const freeText = (max: number) =>
@@ -314,7 +311,7 @@ export class ApplicationChangeValue {
 
   /** 個人番号に見える数字の並びを含むか。選考の段階では個人番号を集めない（番号法15条、20条）。 */
   static containsIndividualNumber(this: void, value: string) {
-    return INDIVIDUAL_NUMBER.test(value)
+    return hasTwelveDigits(value)
   }
 
   /** 一つの版の中で成り立つ規則。版をまたぐ規則は `ApplicationEntity` が持つ。 */

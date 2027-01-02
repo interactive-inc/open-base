@@ -28,7 +28,7 @@ audit: 3
 upkeep: 2
 source: 1
 tables: 9
-operations: 14
+operations: 15
 enablement: opt-in
 feature_key: resolution
 permissions:
@@ -93,6 +93,12 @@ reviewed: 2026-12-20
 - 同じ冪等キーの再送は保存済みの記録を返し、内容が違えば拒否する。版の競合は後の方を取り消す。
 - 版の連番、会議体の固定、取りやめた会議と取り下げた提案の閉じ、固定した版と出席者の対応、確定した議事録の後の結果の拒否、確定の条件と取締役会と監査役会の署名、監査役会の出席者の区分、署名の対象の版、定款の定めの有効日の順、提案の定款の定め、意思表示の一人一つと決議の後の拒否、請求の固定、更新と削除の拒否は、ドメインとtriggerの両方で確かめる。
 - 定款の定めの参照は危険度低。会議の登録と一覧、詳細、議事録の下書き、署名の記録、決議の省略の提案、定款の定めの登録、請求の一覧と受付と応じた記録は危険度中。議題の結果、議事録の確定、決議の省略への同意と異議、請求を拒んだ記録は危険度高。
+
+## 訂正前後の原本と署名を取り出す
+
+会議の詳細で `minutes` の各版と `signatures` を照合する。確定した版への署名は、その直前の下書きの版を `minutes_revision` に持つ。`get_record_attachment_url` の `kind` に `meeting_minutes`、`id` に会議の識別子、`revision` に議事録の版を指定し、原本の `original` または検証資料の `verification` から `attachment_id` を渡す。
+
+`GET /api/governance/meetings/:meeting/revisions/:revision/documents/:attachmentId` は在籍と `resolution:read` を確かめ、その版が指す資料だけをハッシュと照合して返す。会議・議事録の版・添付の識別子を監査に残す。受入試験では取締役会の議事録を訂正し、データベースと添付を別の保存先に復元して、新旧の原本・署名・検証資料を別々に照合する。保管先と鍵の維持、実際の署名作成・外部検証は導入先が担う。
 
 ## 法令と保守
 

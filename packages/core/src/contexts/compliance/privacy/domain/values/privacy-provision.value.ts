@@ -34,7 +34,7 @@ const counterpartySchema = z.discriminatedUnion("type", [
 /** 記録の本人。社外の人物、従業員か、本人を特定するに足りる事項の文字。 */
 const privacyProvisionSubjectSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("person"), person_id: id }),
-  z.strictObject({ type: z.literal("employee"), employee_id: id }),
+  z.strictObject({ type: z.literal("employee"), employee_id: z.string().regex(/^\S{1,128}$/) }),
   z.strictObject({ type: z.literal("text"), description: asGiven(500) }),
 ])
 

@@ -14,6 +14,7 @@ type Props = Readonly<{
   expected_revision: number
   driver_employee_id: string
   vehicle_id: string
+  duty?: Readonly<{ from: string; to: string }>
   started_at: string
   ended_at: string
   distance_km: number | null
@@ -26,6 +27,7 @@ type Props = Readonly<{
   isEmployeeRegistered: boolean
   /** 車両が社用車の台帳にあるか。 */
   isVehicleRegistered: boolean
+  vehicleBasis?: Parameters<DrivingLogRepository["save"]>[2]
   today: string
   now: Date
 }>
@@ -44,7 +46,14 @@ export class RecordDrivingLog {
 
   async execute(props: Props) {
     const command = new DrivingLogChangeValue(
-      omitKeys(props, ["key", "isEmployeeRegistered", "isVehicleRegistered", "today", "now"]),
+      omitKeys(props, [
+        "key",
+        "isEmployeeRegistered",
+        "isVehicleRegistered",
+        "vehicleBasis",
+        "today",
+        "now",
+      ]),
     )
 
     const loaded = await this.deps.logsRepository.load(props.id, props.key)
@@ -80,6 +89,6 @@ export class RecordDrivingLog {
       return new NotFoundError("vehicle_not_found")
     }
 
-    return this.deps.logsRepository.save(log, props.key)
+    return this.deps.logsRepository.save(log, props.key, props.vehicleBasis)
   }
 }

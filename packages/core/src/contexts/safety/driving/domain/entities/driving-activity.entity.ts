@@ -7,7 +7,7 @@ const text = z.string().trim().min(1).max(1000)
 const common = {
   id,
   expected_revision: z.number().int().min(0).max(2147483646),
-  driver_employee_id: id,
+  driver_employee_id: z.string().regex(/^\S{1,128}$/),
   recorded_on: z.iso.date(),
   status: z.enum(["recorded", "voided"]),
   reason: text.nullable(),
@@ -18,7 +18,10 @@ const versionSchema = z.discriminatedUnion("kind", [
     ...common,
     kind: z.literal("plan"),
     vehicle_id: id,
-    relief_driver_employee_id: id.nullable(),
+    relief_driver_employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .nullable(),
     started_at: instant,
     ended_at: instant,
     route: text,
@@ -35,7 +38,7 @@ const versionSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     ...common,
     kind: z.literal("training"),
-    instructor_employee_id: id,
+    instructor_employee_id: z.string().regex(/^\S{1,128}$/),
     started_at: instant,
     ended_at: instant,
     topic: text,

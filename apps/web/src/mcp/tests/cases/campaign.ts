@@ -67,6 +67,23 @@ export const campaignCases: ToolCase[] = [
     query: { member: `lead:${member.id}`, status: "pending", limit: "10" },
   },
   {
+    tool: "list_campaign_members",
+    args: {
+      campaign_id: campaign.id,
+      member: { type: "lead", id: member.id },
+      email_record_id: member.id,
+      email_revision: 2,
+    },
+    method: "GET",
+    path: "/marketing/campaigns/members",
+    query: {
+      campaign_id: campaign.id,
+      member: `lead:${member.id}`,
+      email_record_id: member.id,
+      email_revision: "2",
+    },
+  },
+  {
     tool: "add_campaign_members",
     args: { idempotency_key: key, addition },
     method: "POST",

@@ -15,7 +15,7 @@ import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-gua
 
 /** 知らせた相手の並びとして保存した形。 */
 const recipientsSchema = z.array(
-  z.strictObject({ employee_id: z.uuid(), account_id: z.uuid().nullable() }),
+  z.strictObject({ employee_id: z.string().regex(/^\S{1,128}$/), account_id: z.uuid().nullable() }),
 )
 
 type AnnouncementReminder = Readonly<{

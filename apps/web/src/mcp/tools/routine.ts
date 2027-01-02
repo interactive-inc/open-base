@@ -45,7 +45,7 @@ export function registerRoutineTools(server: McpServer) {
   )
   server.tool(
     "save_work_definition",
-    "Register, revise, or retire a work definition at the user's request. Use expected revision 0 for registration.",
+    "Register, revise, or retire a work definition with explicit user intent. Use expected revision 0 for registration.",
     { definition: definitionInput },
     async ({ definition }) => ({
       content: [

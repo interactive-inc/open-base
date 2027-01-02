@@ -1,5 +1,7 @@
 import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import type { HealthErasureRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-erasure.repository"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { HealthRetentionValue } from "@open-base/core/safety/health/domain/values/health-retention.value"
 
@@ -20,7 +22,19 @@ type HealthErasureResult = Readonly<{
 type Props = Readonly<{
   employee_id: string
   privacy_action_id: string
-  context: Readonly<{ today: string; decidedByHuman: boolean }>
+  context: Readonly<{
+    today: string
+    decidedByHuman: boolean
+    request?: Readonly<{
+      requestId: string
+      preservationReference: string
+      contents: JsonSealer
+      procedure: string | undefined
+      submission: SubmissionEvidence | ApplicationError | null
+      applicationNumber: number | null
+      preview: boolean
+    }>
+  }>
 }>
 
 /**
@@ -35,7 +49,7 @@ export class EraseExpiredHealthRecords {
     Object.freeze(this)
   }
 
-  async execute(props: Props): Promise<HealthErasureResult | ApplicationError> {
+  async execute(props: Props) {
     if (!props.context.decidedByHuman) {
       return new ForbiddenError("health_human_required")
     }
@@ -62,6 +76,23 @@ export class EraseExpiredHealthRecords {
       }
     }
 
+    const counts: HealthErasureResult = {
+      erased: expired.length,
+      retained: retained.length,
+      retained_until: retained.length ? retained.reduce((a, b) => (a > b ? a : b)) : null,
+    }
+
+    if (props.context.request) {
+      const result = await this.deps.erasuresRepository.prepareForRequest(expired, candidates, {
+        ...props.context.request,
+        employeeId: props.employee_id,
+        privacyActionId: props.privacy_action_id,
+        today: props.context.today,
+      })
+
+      return result instanceof ApplicationError ? result : { ...result, counts }
+    }
+
     if (expired.length > 0) {
       const erased = await this.deps.erasuresRepository.erase(expired, {
         employeeId: props.employee_id,
@@ -74,10 +105,6 @@ export class EraseExpiredHealthRecords {
       }
     }
 
-    return {
-      erased: expired.length,
-      retained: retained.length,
-      retained_until: retained.length ? retained.reduce((a, b) => (a > b ? a : b)) : null,
-    }
+    return counts
   }
 }

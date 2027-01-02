@@ -115,6 +115,14 @@ export class RecordJournalEntry {
       return new ConflictError("journal_entry_revision_conflict")
     }
 
+    if (
+      !loaded.latest &&
+      (command.source?.context === "revenue_month" ||
+        command.source?.context === "revenue_month_void")
+    ) {
+      return new ConflictError("journal_source_reserved")
+    }
+
     const approval =
       props.change.type === "posted" && loaded.latest && loaded.recordedAt
         ? ApprovedSubmission.verify({

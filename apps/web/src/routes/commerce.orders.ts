@@ -22,7 +22,10 @@ import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 // @authorization permission - 在籍と受注台帳の参照権限を検査する
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", catalogQuerySchema),
+  zValidator(
+    "query",
+    catalogQuerySchema.safeExtend({ contract_id: z.uuid().lowercase().optional() }),
+  ),
   async (c) => {
     const actor = await c.var.requireEmployedActor(
       "order:read",
@@ -32,6 +35,9 @@ export const GET = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const repository = new OrderRepository(context)
     const query = c.req.valid("query")
+    if (query.contract_id) {
+      requireReadableFeature(c, actor, { key: "contract", message: "contract_reference_forbidden" })
+    }
     const data = await repository.list(query)
     return c.json({
       data: isFeatureReadable(c, actor, "contract")

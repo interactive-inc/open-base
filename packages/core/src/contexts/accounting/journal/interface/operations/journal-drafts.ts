@@ -7,7 +7,7 @@ import { sameJson } from "@open-base/core/lib/utils"
 import { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
 
 /**
- * 請求、経費、固定資産から仕訳の下書きを受ける公開操作。下書きは計上しない。計上は、仕訳の権限を
+ * 請求、月別売上、経費、固定資産から仕訳の下書きを受ける公開操作。下書きは計上しない。計上は、仕訳の権限を
  * 持つ主体が承認を受けた後に行う。同じ元の記録から取り消していない下書きを二つ作らない。
  */
 export class JournalDrafts {
@@ -35,6 +35,21 @@ export class JournalDrafts {
 
     if (reference instanceof ApplicationError) {
       return reference
+    }
+
+    if (command.source?.context === "revenue_month") {
+      const categories = new Map(
+        reference.accounts.map((account) => [account.version.code, account.version.category]),
+      )
+
+      const offset = categories.get(command.lines[0]!.account_code)
+
+      if (
+        (offset !== "asset" && offset !== "liability") ||
+        categories.get(command.lines[1]!.account_code) !== "revenue"
+      ) {
+        return new ConflictError("journal_account_invalid")
+      }
     }
 
     const entry = JournalEntryEntity.open(command, {
@@ -74,6 +89,51 @@ export class JournalDrafts {
       : input.guardUnposted
         ? { statements: [this.entries.guardUnposted(input.reverses)] }
         : null
+  }
+
+  /** 元の月を開き直す。計上前なら下書きを破棄し、計上後なら承認用の逆仕訳を作る。 */
+  async cancelLinked(
+    input: Readonly<{
+      entryId: string
+      reverses: { context: string; record_id: string; revision: number }
+      source: { context: string; record_id: string; revision: number }
+    }>,
+    key: string,
+  ) {
+    const loaded = await this.entries.load(input.entryId, key)
+
+    if (!loaded.latest || !sameJson(loaded.latest.version.source, input.reverses)) {
+      return new ConflictError("journal_source_changed")
+    }
+
+    if (loaded.latest.version.status === "posted") {
+      return this.prepareReversal({ ...input, id: this.c.var.uuid() }, key)
+    }
+
+    if (loaded.latest.version.status === "discarded") {
+      return null
+    }
+
+    const discarded = loaded.latest.change(
+      loaded.latest.version.discardedDraft(loaded.latest.revision),
+      {
+        accountId: this.c.var.revisions.access.accountId,
+        tax: null,
+        original: null,
+        accounts: [],
+        closed: false,
+        approval: null,
+      },
+    )
+
+    return discarded instanceof ApplicationError
+      ? discarded
+      : { statements: this.entries.statements(discarded, key, []) }
+  }
+
+  /** 既に計上した仕訳の取消がまだ計上されていないか。 */
+  async awaitsReversal(source: { context: string; record_id: string; revision: number }) {
+    return Boolean(await this.entries.findPostedSource(source))
   }
 
   private async statements(command: EntryChangeValue, key: string) {

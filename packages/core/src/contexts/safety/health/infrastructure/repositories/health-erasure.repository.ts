@@ -1,4 +1,10 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
+import { PrepareApprovedAttachmentDestruction } from "@open-base/core/system/attachment/interface/operations/prepare-approved-attachment-destruction"
+import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
+import { HealthRecordRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-record.repository"
+import { ApplicationError, UnavailableError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import {
@@ -68,7 +74,7 @@ export class HealthErasureRepository {
    * 消去の行を足して記録の版を消す。読んだ版が保存の時にも最新であることを同じバッチで確かめ、間に版が足されていれば
    * すべてを取り消して競合を返す。
    */
-  async erase(
+  private prepare(
     targets: ReadonlyArray<HealthErasureTarget>,
     input: Readonly<{ employeeId: string; privacyActionId: string; today: string }>,
   ) {
@@ -102,8 +108,111 @@ export class HealthErasureRepository {
       })),
     })
 
+    return [...access.guards, ...statements, event]
+  }
+
+  async prepareForRequest(
+    targets: ReadonlyArray<HealthErasureTarget>,
+    candidates: ReadonlyArray<HealthErasureCandidate>,
+    input: Readonly<{
+      employeeId: string
+      privacyActionId: string
+      today: string
+      requestId: string
+      preservationReference: string
+      contents: JsonSealer
+      procedure: string | undefined
+      submission: SubmissionEvidence | ApplicationError | null
+      applicationNumber: number | null
+      preview: boolean
+    }>,
+  ) {
+    const proof = batchGuard(
+      this.c.env.DB,
+      sql`(SELECT json_group_array(json_array(record_id,revision)) FROM (
+      SELECT record_id,max(revision) AS revision FROM ${records} WHERE json_extract(snapshot_json,'$.employee_id')=${input.employeeId}
+      GROUP BY record_id ORDER BY record_id))=${JSON.stringify(candidates.map((item) => [item.id, item.revision]))}`,
+    )
+
+    if (!targets.length) {
+      if (input.applicationNumber !== null) {
+        return new ConflictError("health_erasure_approval_not_applicable")
+      }
+
+      return { statements: [proof] }
+    }
+
+    const linked = await new HealthRecordRepository(this.c).documentsForErasure(
+      targets.map((t) => t.id),
+      input.contents,
+    )
+
+    if (linked instanceof ApplicationError) {
+      return linked
+    }
+
+    if (!linked.submittedAt || !linked.documents.length) {
+      return new ConflictError("health_erasure_records_changed")
+    }
+
+    if (!input.procedure) {
+      return new UnavailableError("health_erasure_approval_unavailable")
+    }
+
+    const payload = {
+      action_id: input.privacyActionId,
+      records_hash: await toSha256Hex(
+        JSON.stringify([input.requestId, input.preservationReference, targets]),
+      ),
+      documents_hash: await toSha256Hex(JSON.stringify(linked.documents)),
+    }
+
+    if (input.preview) {
+      return {
+        procedure: input.procedure,
+        approval_payload: payload,
+        document_count: linked.documents.length,
+      }
+    }
+
+    if (!input.applicationNumber) {
+      return new ConflictError("health_erasure_approval_required")
+    }
+
+    const approval = ApprovedSubmission.verify({
+      submission: input.submission,
+      procedure: input.procedure,
+      author: this.c.var.revisions.access.accountId,
+      submittedAt: linked.submittedAt,
+    })
+
+    if (approval instanceof ApplicationError) {
+      return approval
+    }
+
+    if (!approval.matches(input.applicationNumber, payload)) {
+      return new ConflictError("health_erasure_approval_invalid")
+    }
+
+    const destruction = await new PrepareApprovedAttachmentDestruction(this.c).execute({
+      documents: linked.documents,
+      approval,
+      payload,
+    })
+
+    if (destruction instanceof ApplicationError) {
+      return destruction
+    }
+
+    return { statements: [proof, ...destruction, ...this.prepare(targets, input)] }
+  }
+
+  async erase(
+    targets: ReadonlyArray<HealthErasureTarget>,
+    input: Readonly<{ employeeId: string; privacyActionId: string; today: string }>,
+  ) {
     try {
-      await this.c.env.DB.batch([...access.guards, ...statements, event])
+      await this.c.env.DB.batch(this.prepare(targets, input))
 
       return { erased: targets.length }
     } catch (error) {

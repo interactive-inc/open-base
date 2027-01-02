@@ -88,6 +88,38 @@ export class ScheduleEntity {
     }
   }
 
+  /** 開始済みの予定を変えるときと、開始時刻を過去へ動かすときは、前後の時刻と理由を含めて承認を取る。承認で将来へ動かした版も同様。 */
+  correctionPayload(command: ScheduleChangeValue, now: Date) {
+    if (
+      this.status !== "planned" ||
+      this.id !== command.id ||
+      this.revision !== command.expected_revision ||
+      (command.action !== "plan" && command.action !== "cancel") ||
+      (command.action === "cancel" && !command.hasSamePeriod(this.version)) ||
+      (this.version.application_number === undefined &&
+        this.version.starts_at > now.toISOString() &&
+        command.starts_at > now.toISOString())
+    ) {
+      return null
+    }
+
+    return {
+      attendance_record: JSON.stringify({
+        type: "schedule_correction",
+        id: this.id,
+        revision: this.revision,
+        employee_id: this.employeeId,
+        time_zone: this.timeZone,
+        previous_starts_at: this.version.starts_at,
+        previous_ends_at: this.version.ends_at,
+        action: command.action,
+        starts_at: command.starts_at,
+        ends_at: command.ends_at,
+        reason: command.reason,
+      }),
+    }
+  }
+
   /** 次の版。承認の反映では、この申請の版に結び付いた承認を確かめる。認められない遷移なら null。 */
   change(
     command: ScheduleChangeValue,
@@ -117,8 +149,26 @@ export class ScheduleEntity {
       return false
     }
 
-    if (command.action === "plan") {
-      return this.status === "planned" && command.starts_at > context.now.toISOString()
+    if (this.status === "planned") {
+      if (
+        command.action !== "plan" &&
+        (command.action !== "cancel" || !command.hasSamePeriod(this.version))
+      ) {
+        return false
+      }
+
+      const correction = this.correctionPayload(command, context.now)
+
+      return correction
+        ? !!context.approval?.matches(command.application_number, correction)
+        : command.application_number === undefined
+    }
+
+    if (
+      command.action === "plan" ||
+      (command.action !== "apply" && command.application_number !== undefined)
+    ) {
+      return false
     }
 
     if (command.action === "overtime") {

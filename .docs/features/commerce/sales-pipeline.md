@@ -33,6 +33,7 @@ enablement: opt-in
 feature_key: opportunity
 permissions:
   - opportunity:read
+  - order:read
   - opportunity:write
   - opportunity:stage
 settings:
@@ -78,6 +79,12 @@ APIは `/api/commerce/opportunities`（`stage_id`、`owner_employee_id`、`organ
 - `group_by` は段階 `stage`、担当 `employee`、部門 `department`、期日の月 `month` のいずれか。担当・部門の未設定は `null` にまとめる。絞り込みは `outcome`（`open`、`won`、`lost`）、`stage_id`、`owner_employee_id`、`organization_unit_id`。件数、金額未定の件数、金額が決まった商談の合計円を返す。100組を超える場合や整数を正確に表せない場合は422を返す。
 - `GET` と `POST /api/commerce/opportunities/reports` は本人の条件を一覧・保存する。道具は `list_opportunity_reports` と `save_opportunity_report`。`conditions` に集計と同じ条件を渡し、題、説明、任意の `dashboard` 名と `position` を保存する。初版は `expected_revision=0`、訂正や非表示（`archived=true`）は現在の版を指定する。同じ要求の再送には同じ冪等キーを使う。
 - `GET /api/commerce/opportunities/dashboard` と `run_opportunity_dashboard` は `dashboard` 名で位置順に最新の条件を8件ずつ実行する。`id` と任意の `revision` で一つの条件も実行できる。毎回閲覧権限を確かめる。返すのは条件の版と、実行時の商談から数えた結果。過去の数字そのものは保存しない。
+
+## 正式な受注額と照合する
+
+`list_opportunities` の `reconcile` に `orders` を指定する。通常の商談閲覧に加え、受注の機能と `order:read` が要る。履歴とは併用しない。商談ごとの `order_review.orders` に照合した受注の識別子、版、通貨、額、状態が入る。取消分を除いた受注合計が `ordered_yen`、商談の額からそれを引いた差が `difference_yen`。読んだ受注の識別子と版を監査する。
+
+100万円の見込みで80万円の注文を受けた場合、差は20万円で `review`。担当者が注文書を確かめ、追加受注の予定が無ければ商談の版を指定し、額を80万円に訂正して再照合する。商談の途中であれば総額と一部受注額を分けて記録する。円以外や安全に合計できない額は `not_comparable`、受注の記録が無ければ `no_orders`。受注の取消は商談の額を自動では変えない。
 
 ## 業務の規則
 

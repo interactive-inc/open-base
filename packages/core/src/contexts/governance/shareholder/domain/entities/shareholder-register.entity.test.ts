@@ -278,6 +278,7 @@ test("ある日の名簿は種類の合計と発行済みの総数の一致を�
       name: "Common",
       issued_shares: 100,
       held_shares: 100,
+      difference_shares: 0,
       balanced: true,
     },
   ])

@@ -1,3 +1,4 @@
+import { IsTaxProfileVersionCurrent } from "@open-base/core/accounting/tax/interface/queries/is-tax-profile-version-current"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { replayRevision } from "@open-base/core/lib/d1/replay-revision"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
@@ -395,6 +396,7 @@ export class InvoiceRepository {
     const access = this.c.var.revisions.access
     const write = { destination: storage, key }
     const command = this.toRow(entity)
+    const issuer = entity.checksReferences ? new IsTaxProfileVersionCurrent(this.c) : null
     const contractGuards: D1PreparedStatement[] = []
 
     if (contract) {
@@ -467,6 +469,7 @@ export class InvoiceRepository {
     try {
       await db.batch([
         ...access.guards,
+        ...(issuer ? [issuer.guard(entity.taxing.issuer.profile)] : []),
         ...contractGuards,
         revision.insert,
         ...revision.audit,
@@ -496,6 +499,14 @@ export class InvoiceRepository {
 
       if (failure) {
         return new ConflictError(failure, undefined, { cause: error })
+      }
+
+      if (
+        issuer &&
+        /malformed JSON/i.test(message) &&
+        !(await issuer.execute(entity.taxing.issuer.profile))
+      ) {
+        return new ConflictError("invoice_issuer_outdated", undefined, { cause: error })
       }
 
       if (contract && /malformed JSON/i.test(message)) {

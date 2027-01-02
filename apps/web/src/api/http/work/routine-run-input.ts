@@ -1,3 +1,4 @@
+import { RoutineRunValue } from "@open-base/core/work/routine/domain/values/routine-run.value"
 import { z } from "zod"
 
 const workSlug = z
@@ -26,3 +27,4 @@ export const executionInput = z
   })
   .refine((value) => value.started_at <= value.finished_at && value.corrects_id !== value.id)
   .refine((value) => value.tool_label === null || value.ai_assisted)
+  .refine(RoutineRunValue.acceptsText, "individual_number_detected")

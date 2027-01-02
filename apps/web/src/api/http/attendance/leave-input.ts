@@ -6,6 +6,10 @@ const instant = z.iso
   .refine((value) => value >= "1900-01-01" && value < "9999-12-31", "date out of range")
 export const leaveInputSchema = z
   .strictObject({
+    retired_employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .optional(),
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().nonnegative().max(2147483646),
     reason: z.string().trim().min(1).max(500),
@@ -26,5 +30,9 @@ export const leaveInputSchema = z
   .refine(
     (c) =>
       c.ends_at > c.starts_at &&
+      (!c.retired_employee_id ||
+        (c.expected_revision > 0 &&
+          !!c.reference &&
+          ["take", "correct", "cancel"].includes(c.action))) &&
       (["take", "correct"].includes(c.action) ? !!c.reference : c.deduction === undefined),
   )

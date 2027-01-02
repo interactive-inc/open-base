@@ -269,6 +269,32 @@ test("種類と記載は版を足し、冪等な再送は同じ版を返し、�
   expect(detail.shareholder).toMatchObject({ name: "Example Person ", withheld: false })
 })
 
+test("発行済み総数だけを改めた状態から差を調べて異動を再開し、再送しても一回だけ反映する", async () => {
+  const { ok, shareClass, entry, movementOf, lineOf } = await setup()
+  const common = await shareClass({ issued_shares: 100 })
+  const alice = await entry()
+  await ok(movements, movementOf("issuance", "2020-04-01", [lineOf(alice.id, common.id, 100)]))
+  const date = "2021-04-01"
+  await common.advance({ issued_shares: 120, effective_on: date })
+  const read = () => ok(register + "?as_of=" + date)
+  expect(await read()).toMatchObject({
+    balanced: false,
+    classes: [
+      { id: common.id, revision: 2, issued_shares: 120, held_shares: 100, difference_shares: 20 },
+    ],
+  })
+  const issue = movementOf("issuance", date, [
+    lineOf(alice.id, common.id, 20, { acquired_on: date }),
+  ])
+  const key = crypto.randomUUID()
+  const first = await ok(movements, issue, { key })
+  expect(await ok(movements, issue, { key })).toEqual(first)
+  expect(await read()).toMatchObject({
+    balanced: true,
+    classes: [{ held_shares: 120, difference_shares: 0 }],
+  })
+})
+
 test("異動は持株が負になる記録と、種類の合計が有効日の発行済みの総数と合わない記録を拒む", async () => {
   const api = await setup()
   const { ok, failure, shareClass, entry, lineOf, movementOf, db } = api
@@ -439,6 +465,7 @@ test("ある日の名簿は、その日に有効な種類と記載の版と、�
       name: "Common",
       issued_shares: 1000,
       held_shares: 1000,
+      difference_shares: 0,
       balanced: true,
     },
   ])

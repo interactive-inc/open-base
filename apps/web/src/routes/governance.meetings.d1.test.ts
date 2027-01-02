@@ -1,3 +1,5 @@
+import { startLocalD1 } from "@tests/system/start-local-d1.test-support"
+import { createAttachmentStorage } from "@tests/attachment-storage"
 import { expect, test } from "vitest"
 import { attachFile } from "@tests/attach-file"
 import { employedApiFixture } from "@tests/employed-api"
@@ -22,14 +24,25 @@ const everything = [
 
 type Json = Record<string, unknown>
 
-async function setup(permissions = everything, features = "resolution,shareholder") {
+async function setup(
+  permissions = everything,
+  features = "resolution,shareholder",
+  directory: Parameters<typeof employedApiFixture>[4] = {},
+) {
   let writeRevision: ((changes: ReadonlyArray<CompanyResourceDraft>) => Promise<void>) | undefined
-  const api = await employedApiFixture("/", features, permissions, 0, {}, async (database) => {
-    // 組織の履歴を確かめた組織に役職を置くため、配属の試験の組み立てを使う。
-    const company = await createCompanyAssignmentResourceTestContext(database)
-    writeRevision = company.writeRevision
-    return { ...company, write: company.writeRevision }
-  })
+  const api = await employedApiFixture(
+    "/",
+    features,
+    permissions,
+    0,
+    directory,
+    async (database) => {
+      // 組織の履歴を確かめた組織に役職を置くため、配属の試験の組み立てを使う。
+      const company = await createCompanyAssignmentResourceTestContext(database)
+      writeRevision = company.writeRevision
+      return { ...company, write: company.writeRevision }
+    },
+  )
   if (writeRevision === undefined) {
     throw new Error("company fixture missing")
   }
@@ -647,14 +660,34 @@ test("取締役会の議事録は、出席した取締役と監査役の全員�
 })
 
 test("確定した議事録は変えず、結果も記録せず、訂正は理由を付けた新しい版にして新しい署名を求める", async () => {
-  const api = await setup()
+  const local = await startLocalD1({ migrated: ["original", "restored"] })
+  const storage = createAttachmentStorage()
+  const directory = { ...storage.env, DB: await local.database("original") }
+  const api = await setup(undefined, undefined, directory)
+  const file = async (content: string) => {
+    const saved = await storage.store(api.db, {
+      ownerAccountId: api.fixture.people[0]!.accountId,
+      at: api.fixture.at,
+      name: "minutes.pdf",
+      content: "%PDF-1.7 " + content,
+    })
+    return { attachment_id: saved.attachment_id, sha256: saved.sha256 }
+  }
+  const oldOriginal = await file("old")
+  const oldSign = await file("old signature")
+  const newOriginal = await file("new")
+  const newSign = await file("new signature")
   const { ok, failure, minutesOf, signatureOf, resultOf, heldWithResults } = api
   const meeting = await heldWithResults()
   const minutes = `${meetings}/${meeting.id}/minutes`
-  const draft = minutesOf(meeting)
+  const draft = minutesOf(meeting, { original: oldOriginal })
   await ok(minutes, draft)
   for (const attendee of meeting.attendees) {
-    await ok(`${meetings}/${meeting.id}/signatures`, signatureOf(meeting, attendee.id as string, 1))
+    const signature = signatureOf(meeting, attendee.id as string, 1)
+    await ok(`${meetings}/${meeting.id}/signatures`, {
+      ...signature,
+      verification: { ...signature.verification, ...oldSign },
+    })
   }
   await ok(minutes, { ...draft, expected_revision: 1, status: "confirmed" })
   expect(
@@ -674,6 +707,7 @@ test("確定した議事録は変えず、結果も記録せず、訂正は理�
   await expect(api.db.prepare("DELETE FROM resolution_minutes_revisions").run()).rejects.toThrow()
   const correction = {
     ...draft,
+    original: newOriginal,
     expected_revision: 2,
     proceedings: "The chair opened the meeting and the budget was approved as amended.",
     correction_reason: "The amendment was missing",
@@ -693,10 +727,21 @@ test("確定した議事録は変えず、結果も記録せず、訂正は理�
     message: "resolution_minutes_signatures_missing",
   })
   for (const attendee of meeting.attendees) {
-    await ok(`${meetings}/${meeting.id}/signatures`, signatureOf(meeting, attendee.id as string, 4))
+    const signature = signatureOf(meeting, attendee.id as string, 4)
+    await ok(`${meetings}/${meeting.id}/signatures`, {
+      ...signature,
+      verification: { ...signature.verification, ...newSign },
+    })
   }
   expect(await ok(minutes, confirm)).toEqual({ id: meeting.id, revision: 5 })
-  const detail = await ok<{ minutes: Json[] }>(`${meetings}/${meeting.id}`)
+  await local.snapshot("original", "restored")
+  const copy = createAttachmentStorage()
+  for (const key of storage.bucket.keys()) {
+    await copy.bucket.put(key, storage.bucket.storedBytes(key)!.slice())
+  }
+  directory.DB = await local.database("restored")
+  directory.ATTACHMENTS = copy.env.ATTACHMENTS
+  const detail = await ok<{ minutes: Json[]; signatures: Json[] }>(`${meetings}/${meeting.id}`)
   expect(detail.minutes[0]).toMatchObject({
     status: "confirmed",
     corrects_revision: 2,
@@ -706,6 +751,47 @@ test("確定した議事録は変えず、結果も記録せず、訂正は理�
     status: "confirmed",
     proceedings: draft.proceedings,
   })
+  const path = (revision: number, id: string) =>
+    `${meetings}/${meeting.id}/revisions/${revision}/documents/${id}`
+  for (const [revision, original, signed, body] of [
+    [2, oldOriginal, oldSign, "old"],
+    [5, newOriginal, newSign, "new"],
+  ] as const) {
+    const signatures = detail.signatures.filter((item) => item.minutes_revision === revision - 1)
+    expect(signatures).toHaveLength(meeting.attendees.length)
+    for (const signature of signatures) {
+      expect(signature.verification).toMatchObject(signed)
+    }
+    expect(await (await api.send(path(revision, original.attachment_id))).text()).toBe(
+      "%PDF-1.7 " + body,
+    )
+    expect(await (await api.send(path(revision, signed.attachment_id))).text()).toBe(
+      "%PDF-1.7 " + body + " signature",
+    )
+  }
+  expect((await api.send(path(2, newSign.attachment_id))).status).toBe(404)
+  expect((await api.send(path(5, oldOriginal.attachment_id))).status).toBe(404)
+  expect((await api.send(path(6, newSign.attachment_id))).status).toBe(404)
+  expect(
+    (
+      await api.call(
+        path(2, oldSign.attachment_id),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        api.fixture.people[1]!,
+      )
+    ).status,
+  ).toBe(403)
+  expect(
+    await directory.DB.prepare(
+      "SELECT count(*) AS total FROM system_audit_events WHERE action='resolution_minutes.document.read' AND target_id=?",
+    )
+      .bind(meeting.id)
+      .first("total"),
+  ).toBe(4)
+  await local.dispose()
 })
 
 test("株主総会の議事録は署名を求めず、本店10年と支店の写し5年の備置きの最後の日を示す", async () => {

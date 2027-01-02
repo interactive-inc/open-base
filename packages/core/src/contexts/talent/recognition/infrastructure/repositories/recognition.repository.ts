@@ -1,4 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { recognitionCatalogRevisions } from "@open-base/core/database/schema/talent/recognition"
@@ -36,6 +37,26 @@ export class RecognitionRepository {
       },
       query,
     )
+  }
+
+  /** 保存時の上限と同じ協定世界時の月で、本人が贈れる残りを求める。 */
+  async allowance() {
+    const month = this.c.var.revisions.access.now.toISOString().slice(0, 7)
+
+    const rows = await this.c.env.DB.batch<{ used: number }>([
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT coalesce(sum(json_extract(s.snapshot_json,'$.points')),0) AS used FROM ${recognitionCatalogRevisions} s
+      WHERE json_extract(s.snapshot_json,'$.sender_id')=${this.c.var.revisions.employeeId}
+      AND json_extract(s.snapshot_json,'$.month')=${month}
+      AND s.revision=1 AND NOT EXISTS(SELECT 1 FROM ${recognitionCatalogRevisions} r WHERE r.record_id=s.record_id AND r.revision>1)`,
+      ),
+      ...this.c.var.revisions.access.guards,
+    ])
+
+    const used = z.number().int().min(0).max(100).parse(rows[0]?.results[0]?.used)
+
+    return { month, time_zone: "UTC", used, remaining: 100 - used }
   }
 
   async load(id: string, key: string) {

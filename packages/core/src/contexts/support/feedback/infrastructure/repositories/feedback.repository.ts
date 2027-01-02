@@ -1,3 +1,4 @@
+import { FeedbackNotificationAdapter } from "@open-base/core/support/feedback/infrastructure/adapters/feedback-notification.adapter"
 import { z } from "zod"
 import { sql } from "drizzle-orm"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -124,7 +125,7 @@ export class FeedbackRepository {
   }
 
   /** 読む人に見える報告があるか。無い報告と見えない報告を分けない。 */
-  async isVisible(id: string, reader: Readonly<{ accountId: string; canReadAll: boolean }>) {
+  async visibleReporter(id: string, reader: Readonly<{ accountId: string; canReadAll: boolean }>) {
     const result = (
       await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
@@ -137,7 +138,9 @@ export class FeedbackRepository {
 
     const row = result?.results[0]
 
-    return row !== undefined && this.restore(row).isVisibleTo(reader)
+    const report = row && this.restore(row)
+
+    return report?.isVisibleTo(reader) ? report.reporterAccountId : null
   }
 
   /** 同じ人が出した、題も本文も種類も同じで、まだ開いている報告。 */
@@ -158,9 +161,23 @@ export class FeedbackRepository {
   }
 
   /** 報告の版を足す。最初の版は、同じ内容の開いた報告が同時に入っていないことを、同じバッチで確かめる。 */
-  save(feedback: FeedbackEntity, key: string) {
+  async save(feedback: FeedbackEntity, key: string) {
+    const notification = feedback.statusChanged
+      ? await new FeedbackNotificationAdapter(this.c).prepare({
+          reporter: feedback.reporterAccountId,
+          feedbackId: feedback.id,
+          change: feedback.status === "closed" ? "closed" : "reopened",
+          version: feedback.revision,
+        })
+      : []
+
+    if (notification instanceof Error) {
+      return notification
+    }
+
     return this.c.var.revisions.save(storage, {
       command: this.toRow(feedback),
+      after: notification,
       key,
       references:
         feedback.revision === 1

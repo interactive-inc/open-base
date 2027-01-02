@@ -1,3 +1,4 @@
+import { FixedAssetYearValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-year.value"
 import { sameJson } from "@open-base/core/lib/utils"
 
 type Props = Readonly<{
@@ -20,6 +21,7 @@ type Props = Readonly<{
   equipment?: { id: string; revision: number } | undefined
   location: { municipality: string; detail: string | null }
   opening: { on: string; accumulated_yen: number; revised_base_yen: number | null } | null
+  acquisition_fiscal_year?: { starts_on: string; ends_on: string } | undefined
   non_core_lending?: true | undefined
 }>
 
@@ -27,6 +29,7 @@ type Props = Readonly<{
 export class FixedAssetContentValue {
   /** 償却の計算が依る項目。変えると承認が要る。 */
   private static readonly BASIS_KEYS = [
+    "acquisition_fiscal_year",
     "acquired_on",
     "service_started_on",
     "acquisition_cost_yen",
@@ -39,6 +42,7 @@ export class FixedAssetContentValue {
 
   /** 償却を記録した後は変えない項目。過去の記録がこの値で計算されている。 */
   private static readonly RECORDED_KEYS = [
+    "acquisition_fiscal_year",
     "acquired_on",
     "service_started_on",
     "method",
@@ -47,6 +51,7 @@ export class FixedAssetContentValue {
 
   readonly name
   readonly category
+  readonly acquisition_fiscal_year
   readonly acquired_on
   readonly service_started_on
   readonly acquisition_cost_yen
@@ -66,6 +71,7 @@ export class FixedAssetContentValue {
 
     this.name = props.name
     this.category = props.category
+    this.acquisition_fiscal_year = props.acquisition_fiscal_year
     this.acquired_on = props.acquired_on
     this.service_started_on = props.service_started_on
     this.acquisition_cost_yen = props.acquisition_cost_yen
@@ -85,6 +91,11 @@ export class FixedAssetContentValue {
     const lives = content.method === "straight_line" || content.method === "declining_balance"
 
     return (
+      (!content.acquisition_fiscal_year ||
+        FixedAssetYearValue.includesMonth(
+          content.acquisition_fiscal_year,
+          content.acquired_on.slice(0, 7),
+        )) &&
       content.acquired_on <= content.service_started_on &&
       (content.useful_life_years !== null) === lives &&
       (content.opening === null ||
@@ -115,6 +126,7 @@ export class FixedAssetContentValue {
     return {
       name: this.name,
       acquired_on: this.acquired_on,
+      acquisition_fiscal_year: this.acquisition_fiscal_year,
       service_started_on: this.service_started_on,
       acquisition_cost_yen: this.acquisition_cost_yen,
       method: this.method,

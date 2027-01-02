@@ -71,6 +71,7 @@ type Props = Readonly<{
   submission: SubmissionEvidence | ApplicationError | null
   /** 登録の無い相手からの仕入の上限を数える、課税期間の初日の月日。決めていなければ null。 */
   taxPeriodStart: string | null
+  taxPeriodMonths?: string
   /** 下書きと訂正の版で取引先を指すとき、支払った日に仕入先として有効か。 */
   isSupplierActive: boolean
   /** 下書きと訂正の版で取引先を指すとき、取引先の名称と版が最新か。 */
@@ -136,6 +137,7 @@ export class RecordExpense {
       ? await this.deps.expenseTaxAdapter.execute({
           expense: command,
           taxPeriodStart: props.taxPeriodStart,
+          taxPeriodMonths: props.taxPeriodMonths,
         })
       : null
 

@@ -26,7 +26,7 @@ test("招待された人だけが公開中の調査に答え、締めた後も�
     expected_revision: 0,
     name: "Pulse",
     action: "draft",
-    questions: ["How are you?"],
+    questions: ["How are you?", "Why?"],
     participants: [member.employeeId],
     deadline: "2099-01-01T00:00:00.000Z",
   }
@@ -36,7 +36,7 @@ test("招待された人だけが公開中の調査に答え、締めた後も�
     survey_id: survey.id,
     survey_revision: 2,
     action: "submit",
-    answers: ["Fine"],
+    answers: ["Fine", "Help"],
   }
   const refused = async (who: typeof person, path: string, body: unknown, code: string) => {
     const response = await as(who, path, body)
@@ -57,14 +57,20 @@ test("招待された人だけが公開中の調査に答え、締めた後も�
   ).toBe(200)
   await refused(outsider, responses, answer, "survey_unavailable")
   await refused(member, responses, { ...answer, survey_revision: 1 }, "stale_survey_revision")
-  await refused(
-    member,
-    responses,
-    { ...answer, answers: ["Fine", "Good"] },
-    "survey_answers_incomplete",
-  )
+  await refused(member, responses, { ...answer, answers: ["Fine"] }, "survey_answers_incomplete")
+  const sample = "１２３４－５６７８－９０１８"
+  const unsafe = { ...answer, answers: ["Fine", sample] }
+  const refusedNumber = async (body: unknown) => {
+    const result = await as(member, responses, body)
+    expect(result.status).toBe(400)
+    expect(await result.text()).not.toContain(sample)
+  }
+  await refusedNumber(unsafe)
   const key = crypto.randomUUID()
   expect((await as(member, responses, answer, key)).status).toBe(200)
+  await refusedNumber({ ...unsafe, expected_revision: 1, action: "amend" })
+  const history = await as(member, responses + "?id=" + answer.id + "&history=true", undefined)
+  expect(await history.json()).toMatchObject({ data: [{ command: { answers: answer.answers } }] })
   expect(
     (await as(person, surveys, { ...survey, expected_revision: 2, action: "close" })).status,
   ).toBe(200)
@@ -75,7 +81,7 @@ test("招待された人だけが公開中の調査に答え、締めた後も�
   await refused(
     member,
     responses,
-    { ...answer, expected_revision: 1, action: "amend", answers: ["Good"] },
+    { ...answer, expected_revision: 1, action: "amend", answers: ["Good", "Team"] },
     "survey_closed",
   )
 })

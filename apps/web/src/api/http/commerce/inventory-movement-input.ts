@@ -85,7 +85,16 @@ export const inventoryMovementInputSchema = z
       kind: z.literal("issue"),
       location_id: id,
       order_id: id.nullable(),
-      lines: quantityLines,
+      lines: oneLinePerItem(
+        z.strictObject({
+          ...trace,
+          item_id: id,
+          quantity,
+          unit,
+          order_line: z.number().int().positive().optional(),
+        }),
+        1,
+      ),
     }),
     z.strictObject({
       ...movementBase,
@@ -117,6 +126,13 @@ export const inventoryMovementInputSchema = z
       ),
     }),
   ])
+  .refine(
+    (movement) =>
+      movement.kind !== "issue" ||
+      !!movement.order_id ||
+      movement.lines.every((line) => line.order_line === undefined),
+    "order_line requires order_id",
+  )
   .refine(
     (movement) =>
       movement.kind !== "transfer" || movement.from_location_id !== movement.to_location_id,

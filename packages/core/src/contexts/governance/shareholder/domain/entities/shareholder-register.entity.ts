@@ -86,6 +86,7 @@ export class ShareholderRegisterEntity {
             name: version.version.name,
             issued_shares: version.version.issued_shares,
             held_shares: held,
+            difference_shares: version.version.issued_shares - held,
             balanced: held === version.version.issued_shares,
           },
         ]
@@ -100,7 +101,7 @@ export class ShareholderRegisterEntity {
       return shareholder ? [{ shareholder, holdings: entry[1] }] : []
     })
 
-    return { as_of: date, classes, entries }
+    return { as_of: date, balanced: classes.every((item) => item.balanced), classes, entries }
   }
 
   /**

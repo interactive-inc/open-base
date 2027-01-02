@@ -60,7 +60,8 @@ export function registerCompanySelfTools(server: McpServer) {
   })
   registerApiTool(server, {
     name: "get_inbox_counts",
-    description: "Count my pending inbox items. Counts I may not see are zero.",
+    description:
+      "Count applications awaiting my decision. Only applications is counted. Ignore legacy zero fields like expenses or shifts. For my work and notifications start with get_my_workday.",
     annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/company/inbox/counts" }),

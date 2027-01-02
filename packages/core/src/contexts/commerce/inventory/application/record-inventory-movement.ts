@@ -47,6 +47,7 @@ type Props = Readonly<
         location_id: string
         order_id: string | null
         lines: {
+          order_line?: number
           item_id: string
           quantity: number
           unit: string

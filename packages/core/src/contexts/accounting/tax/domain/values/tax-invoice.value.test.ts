@@ -225,6 +225,34 @@ test("指定日より前に条件を示した通信販売で、施行日より�
   })
 })
 
+test("通販の準備完了・提示・申込の順序と期限を検査し、証拠の版を明細に残す", () => {
+  const claim = {
+    type: "mail_order" as const,
+    prepared_on: "2026-12-25",
+    preparation_evidence: "print-v1",
+    presented_on: "2027-01-05",
+    presentation_evidence: "catalog-v3",
+    applied_on: "2027-03-01",
+  }
+  const sale = line({ category: "reduced_food", amount_minor: 10000, transitional: claim })
+  expect(calculate([sale])).toMatchObject({
+    tax_minor: 800,
+    lines: [{ transitional: claim, rule_version: "2027-04-01" }],
+  })
+  expect(calculate([{ ...sale, transitional: null }])).toMatchObject({ tax_minor: 100 })
+  for (const change of [
+    { prepared_on: "2027-01-01" },
+    { presented_on: "2026-12-24" },
+    { applied_on: "2027-01-04" },
+    { applied_on: "2027-04-01" },
+    { prepared_on: undefined, presented_on: "2026-12-31" },
+  ]) {
+    expect(invoice([{ ...sale, transitional: { ...claim, ...change } }]).calculate()).toMatchObject(
+      { code: "tax_transitional_not_applicable" },
+    )
+  }
+})
+
 test("経過措置の8%と通常の軽減税率8%は、同じ8%の組で一回だけ端数を処理する", () => {
   const result = calculate([
     line({ category: "reduced_newspaper", amount_minor: 105 }),

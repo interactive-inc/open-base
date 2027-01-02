@@ -252,8 +252,15 @@ function listProductionSources() {
 /** 決定045。表や所有者どうしを一括で許さず、必要な読み取りと更新列に限る。 */
 const REQUIRED_ACCESSES = new Map([
   ["project_revisions", ["project_order_confirmed READ order_catalog_revisions"]],
-  ["order_catalog_revisions", ["order_not_allocated READ project_current"]],
+  [
+    "order_catalog_revisions",
+    [
+      "order_not_allocated READ project_current",
+      "order_contract_limit READ contract_catalog_revisions",
+    ],
+  ],
   ["invoice_revisions", ["invoice_order_confirmed READ order_catalog_revisions"]],
+  ["inventory_order_lines", ["inventory_order_lines READ order_catalog_revisions"]],
   ["inventory_movements", ["inventory_issue_order_confirmed READ order_catalog_revisions"]],
   [
     "inventory_dispatch_revisions",

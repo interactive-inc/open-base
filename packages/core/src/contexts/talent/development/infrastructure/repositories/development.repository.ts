@@ -1,4 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { developmentCatalogRevisions } from "@open-base/core/database/schema/talent/development"
@@ -56,10 +57,22 @@ export class DevelopmentRepository {
       owner: sql`json_extract(${storage.table.snapshotJson}, '$.employee_id') = ${this.c.var.revisions.employeeId}`,
     })
 
-    return {
-      replay: loaded.replay ? this.restore(loaded.replay) : null,
-      latest: loaded.current ? this.restore(loaded.current) : null,
+    const latest = loaded.current ? this.restore(loaded.current) : null
+
+    if (!loaded.replay && loaded.current && latest?.status === "completed") {
+      // 修了後の訂正が続いた場合も、最後の受講中の版を基準にする。
+      const on = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT json_extract(snapshot_json,'$.command.on') AS enrolled_on
+         FROM ${storage.table} WHERE record_id=${id} AND revision<${latest.revision}
+         AND json_extract(snapshot_json,'$.employee_id')=${this.c.var.revisions.employeeId}
+         AND json_extract(snapshot_json,'$.status')='enrolled' ORDER BY revision DESC LIMIT 1`,
+      ).first<string>("enrolled_on")
+
+      return { replay: null, latest: this.restore(loaded.current, on) }
     }
+
+    return { replay: loaded.replay ? this.restore(loaded.replay) : null, latest }
   }
 
   save(entity: DevelopmentEntity, key: string) {
@@ -102,13 +115,14 @@ export class DevelopmentRepository {
     }
   }
 
-  private restore(row: Readonly<{ snapshot_json: string }>) {
+  private restore(row: Readonly<{ snapshot_json: string }>, enrolledOn: string | null = null) {
     const stored = rowSchema.parse(JSON.parse(row.snapshot_json))
 
     const entity = new DevelopmentEntity({
       version: new DevelopmentChangeValue(stored.command),
       employeeId: stored.employee_id,
       status: stored.status,
+      enrolledOn,
     })
 
     if (

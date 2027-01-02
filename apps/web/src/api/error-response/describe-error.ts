@@ -1,3 +1,4 @@
+import { hasTwelveDigits } from "@open-base/core/lib/utils"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { ZodError } from "zod"
 
@@ -37,14 +38,20 @@ const issuesOf = (error: ZodError) =>
 
 function describeOne(error: Error): ErrorDescription {
   const application = error instanceof ApplicationError ? identifier(error.code) : null
+  const code = application ?? identifier(error.message)
+  const detail = error instanceof ZodError ? issuesOf(error) : constraintOf(error.message)
   return {
-    name: error.name,
-    code: application ?? identifier(error.message),
-    detail: error instanceof ZodError ? issuesOf(error) : constraintOf(error.message),
+    name:
+      /^[A-Za-z][A-Za-z0-9_]{0,79}$/.test(error.name) && !hasTwelveDigits(error.name)
+        ? error.name
+        : "Error",
+    code: hasTwelveDigits(code) ? null : code,
+    detail: hasTwelveDigits(detail) ? null : detail,
     // 先頭には本文が入り、複数行になりうるので、呼び出しの行だけを残す。
     frames: (error.stack ?? "")
       .split("\n")
       .filter((line) => /^\s+at .+:\d+:\d+\)?$/.test(line))
+      .filter((line) => !hasTwelveDigits(line) && !/[?#@]/.test(line))
       .slice(0, MAX_FRAMES)
       .map((line) => line.trim()),
   }

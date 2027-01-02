@@ -75,7 +75,7 @@ async function setup(onRead?: (target: string) => Promise<void>) {
   }
 
   /** 口座の台帳に、口座の版を一つ置く。 */
-  const saveAccount = async (account: PayeeAccount) => {
+  const saveAccount = async (account: PayeeAccount, counterpartyId: string) => {
     const { id, revision, ...fields } = account
     await db
       .prepare(
@@ -88,7 +88,14 @@ async function setup(onRead?: (target: string) => Promise<void>) {
         crypto.randomUUID(),
         crypto.randomUUID(),
         "2027-04-01T00:00:00.000Z",
-        JSON.stringify({ id, expected_revision: revision - 1, ...fields, status: "active" }),
+        JSON.stringify({
+          id,
+          expected_revision: revision - 1,
+          counterparty_id: counterpartyId,
+          ...fields,
+          status: "active",
+          reason: "Account registration or correction",
+        }),
       )
       .run()
   }
@@ -189,17 +196,26 @@ test("期日で絞ると期日の順に並べ、直す前の版の期日は数�
 test("口座の番号は、口座を読める人に返す承認の本文にだけ入れ、読んだ口座の版を監査に残す", async () => {
   const { disclosed, requests, save, saveAccount } = await setup()
   const account = payeeAccountOf({ holder_name_kana: "エグザンプル" })
-  await saveAccount(account)
-  await saveAccount({ ...account, revision: 2, number: "7654321" })
-  const request = await save(transferTo(account))
+  const transfer = transferTo(account)
+  const counterpartyId = transfer.payee.counterparty.id
+  await saveAccount(account, counterpartyId)
+  const request = await save(transfer)
+  await saveAccount({ ...account, revision: 2, number: "7654321" }, counterpartyId)
+  // 口座の訂正前に準備した承認は保存できない。既存の依頼の開示・取り下げは引き続き行える。
+  const approving = paymentRequestEntityOf({ ...request, ...approved, expected_revision: 1 })
+  expect(await requests.save(approving, crypto.randomUUID())).toMatchObject({
+    code: "reference_unavailable",
+  })
 
   const hidden = await requests.list({ ...page }, false)
   expect(hidden).toMatchObject([{ id: request.id, approval_payload: null }])
+  expect(hidden[0]).not.toHaveProperty("bank_account_review")
   expect(JSON.stringify(hidden)).not.toContain(account.number)
   expect(disclosed.map((entry) => entry.target)).toEqual(["payment_request"])
 
   // 依頼が指すのは前の版なので、後から直した番号は出ない。
   const shown = await requests.list({ ...page }, true)
+  expect(shown[0]).toMatchObject({ bank_account_review: "review" })
   expect(
     JSON.parse(shown[0]?.approval_payload?.payment_request_terms ?? "{}").bank_account,
   ).toEqual(account)
@@ -251,9 +267,11 @@ test("同じ購買を指す依頼は、取り消すまで一つだけで、確�
 })
 
 test("取引先と口座からの参照を、前の版で指したものも含めて答える", async () => {
-  const { context, save } = await setup()
+  const { context, save, saveAccount } = await setup()
   const account = payeeAccountOf()
-  const request = await save(transferTo(account))
+  const transfer = transferTo(account)
+  await saveAccount(account, transfer.payee.counterparty.id)
+  const request = await save(transfer)
   await save({
     ...request,
     expected_revision: 1,
@@ -273,9 +291,10 @@ test("取引先と口座からの参照を、前の版で指したものも含�
 })
 
 test("期日の範囲、取引先、口座、同じ購買の依頼は、全件を読まずに索引で引く", async () => {
-  const { db, issued, context, requests, save, purchaseOf } = await setup()
+  const { db, issued, context, requests, save, saveAccount, purchaseOf } = await setup()
   const account = payeeAccountOf()
   const transfer = transferTo(account)
+  await saveAccount(account, transfer.payee.counterparty.id)
   const request = await save({
     ...transfer,
     purchase_ids: [(await purchaseOf(transfer.payee.counterparty.id)).id],

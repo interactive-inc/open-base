@@ -1,3 +1,5 @@
+import { hasTwelveDigits } from "@open-base/core/lib/utils"
+
 type Frame = Readonly<{
   filename?: string
   function?: string
@@ -33,12 +35,22 @@ export class WorkerErrorReporting {
   }
 
   frames(frames: readonly Frame[] | undefined) {
-    return frames?.map((frame) => ({
-      filename: frame.filename,
-      function: frame.function,
-      lineno: frame.lineno,
-      colno: frame.colno,
-      in_app: frame.in_app,
-    }))
+    return frames
+      ?.filter(
+        (frame) =>
+          !hasTwelveDigits(
+            frame.filename,
+            frame.function,
+            String(frame.lineno),
+            String(frame.colno),
+          ) && !/[?#@]/.test(frame.filename ?? ""),
+      )
+      .map((frame) => ({
+        filename: frame.filename,
+        function: frame.function,
+        lineno: frame.lineno,
+        colno: frame.colno,
+        in_app: frame.in_app,
+      }))
   }
 }

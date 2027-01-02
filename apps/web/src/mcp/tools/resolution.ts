@@ -45,7 +45,7 @@ export function registerResolutionTools(server: McpServer) {
   )
   server.tool(
     "get_corporate_meeting",
-    "Read one meeting: every version, the result versions per agenda item, the minutes versions, signature records, the last day to keep the minutes at the head office and branches, and the directors and auditors who still lack a verified signature on the current draft. Recorded audit board votes are compared with the number of auditors frozen on the referenced meeting version. Validity is never judged. Reads record the IDs and revisions in the audit.",
+    "Read one meeting: every version, the result versions per agenda item, the minutes versions, signature records (use get_record_attachment_url with kind meeting_minutes, meeting ID and minutes revision for originals and verification documents; confirmed minutes use signatures of the preceding draft), the last day to keep the minutes at the head office and branches, and the directors and auditors who still lack a verified signature on the current draft. Recorded audit board votes are compared with the number of auditors frozen on the referenced meeting version. Validity is never judged. Reads record the IDs and revisions in the audit.",
     { meeting_id: z.uuid().lowercase() },
     toolAnnotations.readOnly,
     async ({ meeting_id }) =>

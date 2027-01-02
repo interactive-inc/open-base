@@ -111,7 +111,7 @@ export function registerInventoryTools(server: McpServer) {
   )
   server.tool(
     "record_inventory_movement",
-    "Record one receipt, issue, transfer or adjustment only with explicit user intent. Movements cannot be amended or deleted; correct a mistake by recording the opposite movement. A receipt may refer to a received purchase and an issue to a confirmed order. When purchase lines name the item, one receipt cannot exceed the accepted quantity (inventory_purchase_quantity_exceeded). Stock below zero is refused unless the item allows it, and dates covered by a fixed stocktake are closed. Adjustments from a stocktake are created only by fixing it with save_inventory_stocktake. Retry with the same body and key.",
+    "Record one receipt, issue, transfer or adjustment only with explicit user intent. For issues against an order, check list_inventory_dispatches with include_order_lines first. Set order_line on each issue line (one-based) when the product occurs more than once. Direct issues share the limit with reservations. Movements cannot be amended or deleted; correct a mistake by recording the opposite movement. A receipt may refer to a received purchase and an issue to a confirmed order. When purchase lines name the item, one receipt cannot exceed the accepted quantity (inventory_purchase_quantity_exceeded). Stock below zero is refused unless the item allows it, and dates covered by a fixed stocktake are closed. Adjustments from a stocktake are created only by fixing it with save_inventory_stocktake. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: inventoryMovementInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -139,12 +139,13 @@ export function registerInventoryTools(server: McpServer) {
   )
   server.tool(
     "list_inventory_dispatches",
-    "List stock reservations and shipping instructions. Set history with an ID to read the dispatch history and the issue ID after shipment.",
+    "List stock reservations and shipping instructions. Use list_orders first, then pass order_id with include_order_lines=true for all order lines, reservations, issued quantities including direct issues, and remaining quantities regardless of page and status. Requires order read access. A null remaining quantity means an earlier entry cannot be assigned to a line. Stop and review it. Set history with an ID to read the dispatch history and the issue ID after shipment.",
     {
       id: z.uuid().lowercase().optional(),
       item_id: z.uuid().lowercase().optional(),
       location_id: z.uuid().lowercase().optional(),
       order_id: z.uuid().lowercase().optional(),
+      include_order_lines: z.boolean().optional(),
       status: z.enum(["reserved", "instructed", "released", "shipped"]).optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
@@ -155,7 +156,7 @@ export function registerInventoryTools(server: McpServer) {
   )
   server.tool(
     "save_inventory_dispatch",
-    "Reserve stock (reserved), instruct shipment (instructed), ship once (shipped), or release before shipment (released) only with explicit user intent. Keep the stock and order unchanged. Use a new movement_id only for shipment. Retry with the same key and body.",
+    "Reserve stock (reserved), instruct shipment (instructed), ship once (shipped), or release before shipment (released) only with explicit user intent. Check list_inventory_dispatches with include_order_lines first. Give stock.order_line (one-based) when the same product is on multiple lines. Keep the stock and order unchanged. Use a new movement_id only for shipment. Retry with the same key and body.",
     { idempotency_key: z.uuid().lowercase(), record: inventoryDispatchInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

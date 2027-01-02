@@ -123,3 +123,13 @@ test("データベースの失敗には原因から求めた区分だけを付�
     toReportedEvent(event, { originalException: new Error("Network connection lost") }).tags,
   ).toEqual({})
 })
+
+test("障害転送の例外名、符号、ファイル名、関数名からも個人番号の候補を外す", async () => {
+  const sample = "1234" + "5678" + "9018"
+  const error = new Error("failure_" + sample)
+  error.name = "Error_" + sample
+  error.stack = "Error\n    at " + sample + " (worker.js:1:2)"
+  const { sent } = await run({ SENTRY_DSN: DSN }, error)
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).not.toContain(sample)
+})

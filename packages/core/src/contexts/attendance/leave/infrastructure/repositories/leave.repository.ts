@@ -12,12 +12,19 @@ const storage = { table: leaveCatalogRevisions, target: "leave" }
 const rowSchema = z.strictObject({
   id: z.uuid().lowercase(),
   expected_revision: z.number().int().nonnegative(),
-  employee_id: z.uuid(),
+  employee_id: z.string().regex(/^\S{1,128}$/),
   business_date: z.iso.date(),
   time_zone: z.string(),
   command: z.strictObject({
     id: z.string(),
     expected_revision: z.number(),
+    retirement: z
+      .strictObject({
+        employment_id: z.string().regex(/^\S{1,128}$/),
+        terminated_employment_id: z.string().regex(/^\S{1,128}$/),
+        verified_on: z.iso.date(),
+      })
+      .optional(),
     reason: z.string(),
     action: z.enum(["notify", "reschedule", "take", "cancel", "correct"]),
     starts_at: z.string(),
@@ -53,10 +60,53 @@ export class LeaveRepository {
     )
   }
 
-  async load(id: string, key: string) {
+  /** 照合用。理由、根拠やアカウントの情報を含む原文を返さない。 */
+  async register(query: CatalogQuery, employeeId: string) {
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+      {
+        ...storage,
+        scope: sql`json_extract(snapshot_json,'$.employee_id')=${employeeId}`,
+        predicate: (search) =>
+          sql`json_extract(snapshot_json,'$.status')=${search} OR json_extract(snapshot_json,'$.command.category')=${search}`,
+      },
+      query,
+    )
+
+    return rows.map((row) => {
+      const leave = new LeaveEntity({
+        version: new LeaveChangeValue(row.command),
+        employeeId: row.employee_id,
+        timeZone: row.time_zone,
+      })
+
+      return {
+        id: leave.id,
+        revision: leave.revision,
+        employee_id: leave.employeeId,
+        status: leave.status,
+        business_date: leave.businessDate,
+        time_zone: leave.timeZone,
+        category: leave.version.category,
+        starts_at: leave.version.starts_at,
+        ends_at: leave.version.ends_at,
+        deduction: leave.version.deduction ?? null,
+        retirement: leave.version.retirement ?? null,
+        reconciliation:
+          leave.status !== "taken"
+            ? "not_taken"
+            : !leave.version.deduction
+              ? "unlinked"
+              : leave.quantityFits
+                ? "linked"
+                : "quantity_mismatch",
+      }
+    })
+  }
+
+  async load(id: string, key: string, employeeId: string) {
     const loaded = await this.c.var.revisions.loadEmployee(
       storage.table,
-      this.c.var.revisions.employeeId,
+      employeeId,
       id,
       key,
       (value) => this.restore(value),
@@ -66,10 +116,6 @@ export class LeaveRepository {
   }
 
   save(leave: LeaveEntity, key: string, references?: ReadonlyArray<D1PreparedStatement>) {
-    if (leave.employeeId !== this.c.var.revisions.employeeId) {
-      throw new Error("invalid_employee")
-    }
-
     return this.c.var.revisions.save(storage, { command: this.toRow(leave), key, references })
   }
 

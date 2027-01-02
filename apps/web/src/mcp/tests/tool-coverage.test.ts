@@ -88,7 +88,6 @@ const coveredElsewhere = new Map<string, string | null>([
   ["run_review_sheet_command", "/talent/reviews/sheets"],
   ["record_work_run", "/work/routines/runs"],
   ["list_work_definitions", "/work/routines/definitions"],
-  ["save_work_definition", "/work/routines/definitions"],
   ["delete_work_definition", "/work/routines/definitions"],
   ["delete_work_run", "/work/routines/runs"],
   ["list_work_runs", "/work/routines/runs"],
@@ -98,7 +97,10 @@ const coveredElsewhere = new Map<string, string | null>([
   ["save_counterparty", "/external/counterparties"],
   ["list_products", "/catalog/offerings"],
   ["save_products", "/catalog/offerings"],
+  ["get_my_workday", null],
   ["get_decision_url", null],
+  ["approve_work_item", null],
+  ["return_work_item", null],
   ["get_record_attachment_url", null],
 ])
 

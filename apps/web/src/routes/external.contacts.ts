@@ -1,3 +1,4 @@
+import { ReadPersonAffiliations } from "@open-base/core/external/affiliation/interface/queries/read-person-affiliations"
 import { contactInputSchema } from "@/api/http/external/contact-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
@@ -23,6 +24,7 @@ const querySchema = z
     /** メールアドレスか番号の完全一致。大文字と小文字、番号の記号の違いは無視する。 */
     value: z.string().trim().min(1).max(254).optional(),
     person_id: uuid,
+    usable_on: z.iso.date().optional(),
     affiliation_id: uuid,
     organization_id: uuid,
     department_id: uuid,
@@ -33,6 +35,7 @@ const querySchema = z
     offset: z.coerce.number().int().min(0).default(0),
     limit: z.coerce.number().int().min(1).max(100).default(50),
   })
+  .refine((query) => !query.usable_on || (!!query.person_id && !query.history))
   .refine((query) => !query.history || query.id !== undefined)
   .refine(
     (query) =>
@@ -110,6 +113,13 @@ export const GET = factory.createHandlers(
       offset: query.offset,
       limit: query.limit,
       owner: ownerOf(query),
+      applicable:
+        query.person_id && query.usable_on
+          ? {
+              on: query.usable_on,
+              affiliations: ReadPersonAffiliations.activeOf(query.person_id, query.usable_on),
+            }
+          : undefined,
     })
     return c.json({
       data,

@@ -7,6 +7,7 @@ type Props = Readonly<{
   employee_id: string
   assigned_on: string
   revoked_on: string | null
+  revocation_reference?: string
   reason?: string | undefined
 }>
 
@@ -21,12 +22,14 @@ export class LicenseAssignmentChangeValue {
       id: z.uuid().lowercase(),
       expected_revision: z.union([z.literal(0), z.literal(1)]),
       license_id: z.uuid().lowercase(),
-      employee_id: z.uuid().lowercase(),
+      employee_id: z.string().regex(/^\S{1,128}$/),
       assigned_on: LicenseAssignmentChangeValue.date,
       revoked_on: LicenseAssignmentChangeValue.date.nullable(),
+      revocation_reference: z.string().trim().min(1).max(300).optional(),
       /** 理由。省ける。書いたときは版に残す。 */
       reason: z.string().trim().min(1).max(1000).optional(),
     })
+    .refine((value) => !value.revocation_reference || value.revoked_on !== null)
     .refine(
       (value) => value.revoked_on === null || value.assigned_on <= value.revoked_on,
       "revoked before assigned",
@@ -37,6 +40,7 @@ export class LicenseAssignmentChangeValue {
   readonly license_id
   readonly employee_id
   readonly assigned_on
+  readonly revocation_reference?
   readonly revoked_on
   readonly reason?
 
@@ -48,6 +52,7 @@ export class LicenseAssignmentChangeValue {
     this.license_id = change.license_id
     this.employee_id = change.employee_id
     this.assigned_on = change.assigned_on
+    this.revocation_reference = change.revocation_reference
     this.revoked_on = change.revoked_on
     this.reason = change.reason
     Object.freeze(this)

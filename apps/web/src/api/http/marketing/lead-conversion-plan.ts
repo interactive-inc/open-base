@@ -451,7 +451,7 @@ export class LeadConversionPlan {
 
     if (channel.type === "email") {
       const consent = this.props.lead.marketing_email?.consent ?? null
-      const refusal = await leadRepository.latestEmailRefusal(channel.address)
+      const refusal = await leadRepository.latestEmailRefusal(channel.address, this.props.today)
 
       return {
         ...(refusal && { marketing_email: { consent, refusal } }),

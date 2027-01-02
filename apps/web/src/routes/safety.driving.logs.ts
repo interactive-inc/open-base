@@ -7,7 +7,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { IsVehicleRegistered } from "@open-base/core/asset/vehicle/interface/queries/is-vehicle-registered"
+import { ReadDrivingVehicle } from "@open-base/core/asset/vehicle/interface/queries/read-driving-vehicle"
 import { drivingLogInputSchema } from "@/api/http/safety/driving-log-input"
 import { RecordDrivingLog } from "@open-base/core/safety/driving/application/record-driving-log"
 import { IsDrivingManager } from "@open-base/core/safety/driving/interface/queries/is-driving-manager"
@@ -79,15 +79,18 @@ export const POST = factory.createHandlers(
     const recordDrivingLog = new RecordDrivingLog(context, {
       logsRepository: drivingLogRepository,
     })
+    const basis = await new ReadDrivingVehicle(context).execute({
+      id: command.vehicle_id,
+      on: c.var.businessDateOf(new Date(command.started_at).toISOString()),
+    })
     const result = await recordDrivingLog.execute({
       ...command,
       key: key.data,
       today,
       now: actor.now,
       isEmployeeRegistered: await c.var.employees.exists(command.driver_employee_id),
-      isVehicleRegistered: await new IsVehicleRegistered(context).execute({
-        id: command.vehicle_id,
-      }),
+      isVehicleRegistered: basis !== null,
+      vehicleBasis: basis,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

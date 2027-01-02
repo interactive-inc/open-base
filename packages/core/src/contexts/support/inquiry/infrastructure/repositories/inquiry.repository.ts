@@ -6,6 +6,8 @@ import {
   inquiryHarassmentRevisions as harassment,
   inquiryRevisions as inquiries,
 } from "@open-base/core/database/schema/support/inquiry"
+import { InquiryErasureEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-erasure.entity"
+import { calendarDate } from "@open-base/core/lib/utils"
 import { InquiryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -42,7 +44,7 @@ const recordSchema = z.strictObject({
     }),
     z.strictObject({ type: z.literal("organization"), organization_id: id }),
     z.strictObject({ type: z.literal("counterparty"), counterparty_id: id }),
-    z.strictObject({ type: z.literal("employee"), employee_id: id }),
+    z.strictObject({ type: z.literal("employee"), employee_id: z.string().regex(/^\S{1,128}$/) }),
     z.strictObject({
       type: z.literal("unknown"),
       name: z.string().nullable(),
@@ -75,6 +77,7 @@ type InquiryQuery = CatalogQuery &
     lead_id?: string
     opportunity_id?: string
     status?: InquiryEntity["status"]
+    retention_review?: boolean
   }>
 
 /** 書き込みと閲覧の前に読む、問い合わせの最新の版と、引き上げと消去の有無。 */
@@ -115,6 +118,10 @@ export class InquiryRepository {
           this.same("$.lead_id", query.lead_id),
           this.same("$.opportunity_id", query.opportunity_id),
           this.same("$.status", query.status),
+          query.retention_review
+            ? sql`json_extract(current.snapshot_json,'$.status')='closed'
+           AND NOT EXISTS(SELECT 1 FROM ${erasures} e WHERE e.inquiry_id=current.record_id)`
+            : undefined,
           canReadEscalated ? undefined : not(this.escalated),
         ),
       },
@@ -126,6 +133,33 @@ export class InquiryRepository {
         limit: query.limit,
       },
     )
+  }
+
+  /** 本文や相手を出さず、終了済みで消去前の版に消去と同じ日付の規則を当てる。 */
+  async retentionReview(
+    query: InquiryQuery,
+    canReadEscalated: boolean,
+    today: string,
+    timeZone: string,
+    days: number | null,
+  ) {
+    const rows = await this.list(
+      { ...query, retention_review: true, history: false },
+      canReadEscalated,
+    )
+
+    return rows.map((row) => {
+      const recorded_on = calendarDate(row.recorded_at, timeZone)
+      const due_on = days === null ? null : InquiryErasureEntity.addDays(recorded_on, days)
+
+      return {
+        id: row.record_id,
+        revision: row.revision,
+        recorded_on,
+        due_on,
+        next: !due_on ? "configure_retention" : today < due_on ? "retain" : "review_preservation",
+      }
+    })
   }
 
   async load(id: string, key: string) {

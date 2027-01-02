@@ -28,6 +28,29 @@ export interface PrivacyRecordOwners {
       actionId: string
     }>,
   ): Promise<PrivacyErasureOutcome | ApplicationError>
+  prepareHealthErasure(
+    props: Readonly<{
+      target: {
+        type: "health"
+        employee_id: string
+        preservation: "clear" | "held"
+        preservation_reference: string
+        application_number: number | null
+      }
+      requestId: string
+      actionId: string
+      preview: boolean
+    }>,
+  ): Promise<
+    | ApplicationError
+    | Readonly<{
+        counts: { erased: number; retained: number; retained_until: string | null }
+        statements?: readonly D1PreparedStatement[] | undefined
+        approval_payload?: Readonly<Record<string, string>> | undefined
+        procedure?: string | undefined
+        document_count?: number | undefined
+      }>
+  >
   requestEmployeeErasure(
     props: Readonly<{ employeeId: string; templateCode: string; actionId: string }>,
   ): Promise<PrivacyErasureOutcome | ApplicationError>

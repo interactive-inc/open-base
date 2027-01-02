@@ -66,6 +66,7 @@ export const GET = factory.createHandlers(
     const data = await paymentRequestRepository.list(
       { ...query, requested_by: canReadAll ? undefined : actor.accountId },
       isFeatureReadable(c, actor, "bank-account"),
+      isFeatureReadable(c, actor, "purchase"),
     )
     return c.json({
       data,

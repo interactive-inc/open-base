@@ -74,6 +74,10 @@ reviewed: 2026-12-26
 
 権限は、参照が `billing:read`、記録が `billing:write`。記録には、参照の権限と在籍も要る。予定を立てる版と直す版には、[[customers|取引先]]の機能と `counterparty:read` が要る（`counterparty_reference_forbidden`）。受注、案件、契約を指す最初の版には、その機能と参照の権限が要る（`billing_plan_basis_forbidden`）。
 
+## 請求待ちの回を調べる
+
+`list_billing_plans` で `view` に `unbilled` を指定すると、最新版から未請求の回だけを請求日順に一行ずつ返す。日付未定は最後に並べ、`billing_by` で期日を絞るときは除く。履歴とは併用できない。各行の `billing_plan` を請求書の下書きに使える。請求書の取消ではその請求書に結んだ回だけが戻る。別途発行した回は請求書の番号などを `reference` に記録して請求済みにする。
+
 ## 業務の規則
 
 - [[client-project|案件]]を元にしていて、その案件が担当者に限定されている場合は、現在の責任者と担当者だけがその予定の各版を読んだり更新したりできる。請求書の交付・取消で予定を動かす人も案件の担当に加えておく。

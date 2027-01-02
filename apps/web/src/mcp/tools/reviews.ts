@@ -66,22 +66,33 @@ export function registerReviewTools(server: McpServer) {
     "get_review_cycle",
     {
       description:
-        "Read a review period and the complete frozen goal and evaluation approval workflows, including return/reject policy.",
-      inputSchema: { cycle_id: uuid },
+        "Read a review period and the complete frozen goal and evaluation approval workflows, including return/reject policy. Set progress=true with review:manage to get aggregate progress only. Includes people without a sheet. Uses the fixed roster if set, otherwise employees active on the company date bounded by cycle start and end. Returned and rejected submissions require resubmission. No employee identities or reviews are returned in progress mode.",
+      inputSchema: { cycle_id: uuid, progress: z.boolean().optional() },
       annotations: read,
     },
-    async ({ cycle_id }) => result(await apiRequest(`/talent/reviews/cycles/${cycle_id}`)),
+    async ({ cycle_id, progress }) =>
+      result(
+        await apiRequest(`/talent/reviews/cycles/${cycle_id}`, {
+          query: progress ? { progress } : {},
+        }),
+      ),
   )
   server.registerTool(
     "create_review_cycle",
     {
       description:
-        "Create an immutable review period, evaluation sections/weights/score scale, and separate goal/evaluation approval workflows. Requires review:manage. Omitted workflows use the employee's current direct manager with return for corrections. Reuse the same idempotency_key when retrying the same request. Requires explicit user intent.",
+        "Create an immutable review period, evaluation sections/weights/score scale, and separate goal/evaluation approval workflows. Requires review:manage. Set target_employee_ids to freeze up to 500 currently active employees and limit sheets to them. Omit to allow any active employee. Omitted workflows use the employee's current direct manager with return for corrections. Reuse the same idempotency_key when retrying the same request. Requires explicit user intent.",
       inputSchema: {
         id: uuid,
         name: z.string().trim().min(1).max(200),
         starts_on: z.iso.date(),
         ends_on: z.iso.date(),
+        target_employee_ids: z
+          .array(z.string().regex(/^\S{1,128}$/))
+          .min(1)
+          .max(500)
+          .refine((ids) => new Set(ids).size === ids.length)
+          .optional(),
         evaluation_policy: z
           .strictObject({
             version: z.literal(1),

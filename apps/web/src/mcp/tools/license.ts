@@ -44,7 +44,10 @@ export function registerLicenseTools(server: McpServer) {
     {
       id: z.uuid().lowercase().optional(),
       license_id: z.uuid().lowercase().optional(),
-      employee_id: z.uuid().lowercase().optional(),
+      employee_id: z
+        .string()
+        .regex(/^\S{1,128}$/)
+        .optional(),
       active: z.boolean().optional(),
       as_of: z.iso.date().optional(),
       history: z.boolean().optional(),
@@ -56,7 +59,7 @@ export function registerLicenseTools(server: McpServer) {
   )
   server.tool(
     "save_license_assignment",
-    "Assign a seat of an active subscription to an active employee, or revoke an assignment, only with explicit user intent. Expected revision 0 assigns, with an assignment date not after today; expected revision 1 revokes with the revocation date, keeping the assignment unchanged. To remove a mistaken assignment entirely use delete_license_assignment. The reason is optional. Assignments beyond the seats or a second unrevoked assignment for the same employee are rejected. This tool never creates or disables accounts in the external service. Retry with the same body and key.",
+    "Assign a seat of an active subscription to an active employee, or revoke an assignment, only with explicit user intent. Expected revision 0 assigns, with an assignment date not after today; expected revision 1 revokes with the revocation date, keeping the assignment unchanged. For an external service verify it was disabled and include the ticket or confirmation ID in revocation_reference when revoking. To remove a mistaken assignment entirely use delete_license_assignment. The reason is optional. Assignments beyond the seats or a second unrevoked assignment for the same employee are rejected. This tool never creates or disables accounts in the external service. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: licenseAssignmentInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

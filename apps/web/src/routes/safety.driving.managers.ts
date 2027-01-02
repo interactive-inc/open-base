@@ -14,7 +14,10 @@ import { DrivingManagerRepository } from "@open-base/core/safety/driving/infrast
 const querySchema = z
   .strictObject({
     id: z.uuid().lowercase().optional(),
-    employee_id: z.uuid().lowercase().optional(),
+    employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .optional(),
     history: z
       .enum(["true", "false"])
       .default("false")

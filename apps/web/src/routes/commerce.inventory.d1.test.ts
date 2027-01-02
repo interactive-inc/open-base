@@ -529,7 +529,7 @@ test("指示した受注が取り消されたら出荷を拒み、引当を解�
     ["organization:read", "counterparty:read", "counterparty:write", "order:read"].map(grant),
   )
   const sales = await saleRecords(api)
-  const order = await sales.order(sales.party.id, offering.id)
+  const order = await sales.order(sales.party.id, offering.id, [3])
   const order_id = order.basis.id
   expect(await save(dispatches, { ...reservation, order_id })).toMatchObject({ status: 200 })
   expect(await save(dispatches, { ...instruction, order_id })).toMatchObject({ status: 200 })
@@ -625,7 +625,7 @@ test("引当を経ない出庫でも、確認後から保存までに受注が�
     ["organization:read", "counterparty:read", "counterparty:write", "order:read"].map(grant),
   )
   const sales = await saleRecords(api)
-  const order = await sales.order(sales.party.id, offering.id)
+  const order = await sales.order(sales.party.id, offering.id, [4])
   const direct = issue(4, { order_id: order.basis.id, lines: [line] })
   const commit = captureMethod(InventoryMovementRepository.prototype, "save")
   const race = vi
@@ -723,4 +723,60 @@ test("負の在庫を許した品目でも番号なしの不足とロットの�
       )
       .run(),
   ).rejects.toThrow("inventory_location_not_empty")
+})
+
+test("在庫10・受注3の引当と直接出庫が競合しても受注残を超えず、出荷時は一度だけ数える", async () => {
+  const api = await tracedStock()
+  const { db, grant, offering, line, issue, save, call, reservation, instruction, shipment } = api
+  await db.batch(["organization:read", "counterparty:read", "counterparty:write"].map(grant))
+  const sales = await saleRecords(api)
+  const order = await sales.order(sales.party.id, offering.id, [3, 1])
+  const order_id = order.basis.id
+  const path = dispatches + "?order_id=" + order_id + "&include_order_lines=true"
+  expect((await call(path)).status).toBe(403)
+  await grant("order:read").run()
+  expect(
+    await save(
+      movements,
+      api.receipt(6, 100, { lines: [{ ...line, quantity: 6, unit_cost_yen: 100 }] }),
+    ),
+  ).toMatchObject({ status: 200 })
+  const stock = { ...reservation.stock, order_line: 1, quantity: 2 }
+  const direct = (quantity: number, order_line?: number) =>
+    issue(quantity, { order_id, lines: [{ ...line, quantity, order_line }] })
+  for (const invalid of [direct(1), direct(1, 3), direct(2, 2)]) {
+    expect(await save(movements, invalid)).toMatchObject({
+      status: 409,
+      text: expect.stringContaining("inventory_order_line_unavailable"),
+    })
+  }
+  const reserve = () => save(dispatches, { ...reservation, stock, order_id })
+  const competing = await Promise.all([reserve(), save(movements, direct(2, 1))])
+  expect(competing.map((result) => result.status).sort((a, b) => a - b)).toEqual([200, 409])
+  const check = async (issued: number, reserved: number) => {
+    const response = await call(path)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      order_lines: [
+        { line_number: 1, issued, reserved, ordered: 3, remaining: 3 - issued - reserved },
+        { line_number: 2, remaining: 1 },
+      ],
+    })
+  }
+  if (competing[0].status === 200) {
+    await check(0, 2)
+    expect(await save(dispatches, { ...instruction, stock, order_id })).toMatchObject({
+      status: 200,
+    })
+    const key = crypto.randomUUID()
+    for (let i = 0; i < 2; i++) {
+      expect(await save(dispatches, { ...shipment, stock, order_id }, key)).toMatchObject({
+        status: 200,
+      })
+    }
+  }
+  await check(2, 0)
+  expect(await save(movements, direct(1, 1))).toMatchObject({ status: 200 })
+  expect(await save(movements, direct(1, 1))).toMatchObject({ status: 409 })
+  await check(3, 0)
 })

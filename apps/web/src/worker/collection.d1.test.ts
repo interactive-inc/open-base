@@ -1544,3 +1544,26 @@ test("取引先と商品の拡張を標準項目で絞り、未登録行を含�
     ).toMatchObject({ records: [{ recordId, revision: 2 }] })
   }
 })
+
+test("日々の確認はMCPの本人の資格を毎回使い、権限のない作業をゼロ件と答えない", async () => {
+  const { DB, member, role, invoke } = await setup()
+  const today = () => invoke(member.accountId, "get_my_workday", {})
+  const limited = await today()
+  expect(limited).toMatchObject({
+    applications: { status: "checked", total: 0, items: [] },
+    work: { status: "not_permitted" },
+    notifications: { status: "checked", unread_count: 0 },
+  })
+  await DB.prepare(
+    "INSERT INTO system_iam_role_permissions(role_id,permission_key) VALUES (?,'system:work:read')",
+  )
+    .bind(role)
+    .run()
+  expect(await today()).toMatchObject({ work: { status: "checked", items: [], next: null } })
+  await DB.prepare(
+    "DELETE FROM system_iam_role_permissions WHERE role_id=? AND permission_key='system:work:read'",
+  )
+    .bind(role)
+    .run()
+  expect(await today()).toEqual(limited)
+})

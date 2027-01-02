@@ -32,7 +32,7 @@ export class LicenseChangeValue {
       .refine((value) => value >= "1900-01-01", "date out of range")
       .nullable(),
     /** 契約の担当者の従業員。 */
-    owner_id: z.uuid().lowercase(),
+    owner_id: z.string().regex(/^\S{1,128}$/),
     /** 参照する契約の版。契約の台帳は取引先と版で照合するので、契約の相手の取引先も持つ。 */
     contract: z
       .strictObject({

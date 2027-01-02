@@ -25,6 +25,12 @@ const schema = z.strictObject({
   name: z.string().trim().min(1).max(200),
   startsOn: date,
   endsOn: date,
+  targetEmployeeIds: z
+    .array(z.string().regex(/^\S{1,128}$/))
+    .min(1)
+    .max(500)
+    .refine((ids) => new Set(ids).size === ids.length)
+    .optional(),
   evaluationPolicy: policySchema,
   goalsProcedureKey: z.string().min(1),
   evaluationProcedureKey: z.string().min(1),
@@ -41,6 +47,7 @@ export class ReviewCycleEntity {
   readonly id
   readonly name
   readonly startsOn
+  readonly targetEmployeeIds
   readonly endsOn
   readonly evaluationPolicy
   readonly goalsProcedureKey
@@ -53,6 +60,7 @@ export class ReviewCycleEntity {
     this.name = props.name
     this.startsOn = props.startsOn
     this.endsOn = props.endsOn
+    this.targetEmployeeIds = props.targetEmployeeIds && Object.freeze(props.targetEmployeeIds)
     this.evaluationPolicy = props.evaluationPolicy
     this.goalsProcedureKey = props.goalsProcedureKey
     this.evaluationProcedureKey = props.evaluationProcedureKey

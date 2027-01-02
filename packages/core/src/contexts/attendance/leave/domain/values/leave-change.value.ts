@@ -3,6 +3,11 @@ import { z } from "zod"
 type Props = Readonly<{
   id: string
   expected_revision: number
+  retirement?: Readonly<{
+    employment_id: string
+    terminated_employment_id: string
+    verified_on: string
+  }>
   reason: string
   action: "correct" | "cancel" | "notify" | "reschedule" | "take"
   starts_at: string
@@ -28,6 +33,13 @@ export class LeaveChangeValue {
     .strictObject({
       id: z.uuid().lowercase(),
       expected_revision: z.number().int().nonnegative().max(2147483646),
+      retirement: z
+        .strictObject({
+          employment_id: z.string().regex(/^\S{1,128}$/),
+          terminated_employment_id: z.string().regex(/^\S{1,128}$/),
+          verified_on: z.iso.date(),
+        })
+        .optional(),
       reason: z.string().trim().min(1).max(500),
       action: z.enum(["notify", "reschedule", "take", "cancel", "correct"]),
       starts_at: LeaveChangeValue.instant,
@@ -51,6 +63,7 @@ export class LeaveChangeValue {
 
   readonly id
   readonly expected_revision
+  readonly retirement?
   readonly reason
   readonly action
   readonly starts_at
@@ -64,6 +77,7 @@ export class LeaveChangeValue {
 
     this.id = change.id
     this.expected_revision = change.expected_revision
+    this.retirement = change.retirement
     this.reason = change.reason
     this.action = change.action
     this.starts_at = change.starts_at

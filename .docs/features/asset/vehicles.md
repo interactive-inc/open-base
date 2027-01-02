@@ -52,6 +52,7 @@ reviewed: 2026-12-21
 ## 使い方
 
 - APIは `/api/asset/vehicles`。`DELETE` は読んだ最新の版を `expected_revision` で受け取る。
+- 運転日誌の各版には、運転開始日の会社暦で効く車両の版を `vehicle_revision` に残す。運転後の保険更新や使用停止で過去の版は変わらない。最初の有効日より前なら `null`、旧日誌では項目なし。車両IDと `history=true` で当時の版を照合する。
 - MCPは `list_vehicles`、`save_vehicle`、`delete_vehicle`。
 
 ## 分類とcontextの名前

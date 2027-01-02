@@ -1,13 +1,12 @@
-import type { HonoEnv } from "@/bindings"
 import { SystemServiceBindingAccountChannel } from "@/api/http/system/system-service-binding-account-channel"
 import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
-import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 
 /** 判断の画面がある対象と、その画面の経路。 */
 const decisionPagePaths = {
   application: "/decisions/applications",
   review_sheet: "/decisions/reviews",
+  work_item: "/decisions/tasks",
 } as const
 
 type DecisionPageKind = keyof typeof decisionPagePaths
@@ -24,7 +23,7 @@ const DECISION_REQUIRES_BROWSER_CODE = "decision_requires_browser"
  * `Sec-Fetch-Site` はブラウザーだけが付け、画面のscriptから書き換えられないので、別のsiteからの要求も弾ける。
  */
 export function requireBrowserDecision(
-  c: Context<HonoEnv>,
+  c: Readonly<{ env: object; req: { url: string; header(name: string): string | undefined } }>,
   kind: DecisionPageKind,
   id: string,
 ): void {

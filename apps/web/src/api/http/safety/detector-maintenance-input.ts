@@ -17,7 +17,7 @@ export const detectorMaintenanceInputSchema = z.strictObject({
   expected_revision: revision,
   detector_id: id,
   performed_on: z.iso.date(),
-  performer_employee_id: id,
+  performer_employee_id: z.string().regex(/^\S{1,128}$/),
   kind: z.enum([
     "operation_check",
     "negative_check",

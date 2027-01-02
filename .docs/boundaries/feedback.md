@@ -23,5 +23,5 @@ status: 目標
 
 集約は `support/feedback` に分かれている。
 
-- 直接使う境界: 無い。
+- 直接使う境界: [[boundaries/company|人と組織]]、[[boundaries/access|認証と権限]]、[[boundaries/messaging|通知]]。
 - 直接使われる境界: 無い。

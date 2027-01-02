@@ -107,6 +107,7 @@ async function call(
       method,
       headers: {
         "content-type": "application/json",
+        ...(session ? { "sec-fetch-site": "same-origin" } : {}),
         ...(bearer === undefined ? {} : { authorization: `Bearer ${bearer}` }),
         ...options.headers,
       },

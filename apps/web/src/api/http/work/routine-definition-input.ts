@@ -1,3 +1,4 @@
+import { RoutineDefinitionValue } from "@open-base/core/work/routine/domain/values/routine-definition.value"
 import { z } from "zod"
 
 const workSlug = z
@@ -15,7 +16,7 @@ export const definitionInput = z
     description: z.string().trim().max(500),
     tags: z.array(label).max(20).default([]),
     agent_id: z.uuid().lowercase().nullable().default(null),
-    owner_employee_id: z.uuid().lowercase(),
+    owner_employee_id: z.string().regex(/^\S{1,128}$/),
     external_app_id: label.nullable().default(null),
     document_reference: z.string().trim().min(1).max(500).nullable().default(null),
     execution_note: z.string().trim().max(500).default(""),
@@ -24,3 +25,4 @@ export const definitionInput = z
   })
   .refine((value) => value.expected_revision !== 0 || value.status === "active")
   .refine((value) => value.external_app_id === null || value.agent_id !== null)
+  .refine(RoutineDefinitionValue.acceptsText, "individual_number_detected")

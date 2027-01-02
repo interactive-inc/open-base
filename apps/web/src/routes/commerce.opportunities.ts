@@ -1,3 +1,4 @@
+import { ReadOpportunityOrders } from "@open-base/core/commerce/order/interface/queries/read-opportunity-orders"
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -24,20 +25,23 @@ const workforceId = z
   .regex(/^\S{1,128}$/)
   .optional()
 
-const querySchema = catalogQuerySchema.safeExtend({
-  stage_id: z.uuid().lowercase().optional(),
-  from: z.iso.date().optional(),
-  to: z.iso.date().optional(),
-  owner_employee_id: workforceId,
-  organization_unit_id: workforceId,
-  lead_id: z.uuid().lowercase().optional(),
-  /** 下に置いたキャンペーンの商談も返す。キャンペーンの集計の数と一致する。 */
-  campaign_id: z.uuid().lowercase().optional(),
-  /** 省くと、識別子で一つを読むときのほかは、取り消した商談を返さない。 */
-  status: z.enum(["active", "cancelled"]).optional(),
-})
+const querySchema = catalogQuerySchema
+  .safeExtend({
+    stage_id: z.uuid().lowercase().optional(),
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+    owner_employee_id: workforceId,
+    organization_unit_id: workforceId,
+    lead_id: z.uuid().lowercase().optional(),
+    /** 下に置いたキャンペーンの商談も返す。キャンペーンの集計の数と一致する。 */
+    campaign_id: z.uuid().lowercase().optional(),
+    /** 省くと、識別子で一つを読むときのほかは、取り消した商談を返さない。 */
+    status: z.enum(["active", "cancelled"]).optional(),
+    reconcile: z.literal("orders").optional(),
+  })
+  .refine((query) => !query.history || !query.reconcile)
 
-// @authorization permission - 在籍と商談台帳の参照権限を検査し、キャンペーンで絞るときは、下のキャンペーンを読むのでその機能と参照権限も検査する
+// @authorization permission - 在籍と商談台帳の参照権限、照合時は受注の参照権限も検査し、キャンペーンで絞るときは、下のキャンペーンを読むのでその機能と参照権限も検査する
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
@@ -46,6 +50,9 @@ export const GET = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const repository = new OpportunityRepository(context)
     const query = c.req.valid("query")
+    if (query.reconcile) {
+      requireReadableFeature(c, actor, { key: "order", message: "order_reference_forbidden" })
+    }
     if (query.campaign_id !== undefined) {
       requireReadableFeature(c, actor, {
         key: "campaign",
@@ -60,8 +67,17 @@ export const GET = factory.createHandlers(
           ? undefined
           : campaignBranches.execute({ ids: [query.campaign_id] }),
     })
+    const comparisons =
+      query.reconcile && data.length
+        ? await new ReadOpportunityOrders(context).execute({ opportunities: data })
+        : null
+    if (comparisons && !(await repository.areCurrent(data))) {
+      throw new HTTPException(409, { message: "opportunity_revision_conflict" })
+    }
     return c.json({
-      data,
+      data: comparisons
+        ? data.map((item) => ({ ...item, order_review: comparisons.get(item.id) }))
+        : data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
     })
   },

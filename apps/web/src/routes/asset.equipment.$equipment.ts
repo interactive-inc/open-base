@@ -33,13 +33,15 @@ export const DELETE = factory.createHandlers(
     })
     const checkEquipmentRelease = new CheckEquipmentRelease(context)
     const release = await checkEquipmentRelease.execute({ id })
+    const proof = await new IsFacilityReferencedByBookings(context).execute({ facilityId: id })
     const result = await deleteAsset.execute({
+      bookingGuard: proof.guard,
       fixedAssetGuard: release.guard,
       id,
       expected_revision,
       isReferenced:
         release.referenced ||
-        (await new IsFacilityReferencedByBookings(context).execute({ facilityId: id })) ||
+        proof.referenced ||
         (await new IsReferencedByFiles(context).execute({ type: "equipment", id })),
     })
     if (result instanceof ApplicationError) {

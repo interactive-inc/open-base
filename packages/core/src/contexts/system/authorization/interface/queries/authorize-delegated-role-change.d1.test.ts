@@ -182,7 +182,30 @@ test.each([
       (error: unknown) => error,
     )
   expect(cause).toBeInstanceOf(Error)
-  if (change !== "委任取消") {
+  if (change === "委任取消") {
+    // 古い許可を再送されても、割当本体も監査も残さない。
+    await expect(
+      f.database.batch([
+        f.database
+          .prepare(
+            "INSERT INTO system_role_bindings (id, account_id, role_id, created_at) VALUES (?, ?, ?, ?)",
+          )
+          .bind(crypto.randomUUID(), member.id, props.role.id, now.getTime()),
+        ...proof.assertions,
+      ]),
+    ).rejects.toThrow()
+    expect(
+      await f.database
+        .prepare(
+          "SELECT count(*) AS total FROM system_role_bindings WHERE account_id=? AND role_id=?",
+        )
+        .bind(member.id, props.role.id)
+        .first("total"),
+    ).toBe(0)
+    expect(
+      await check.execute({ ...props, delegation: { ...props.delegation, revokedAt: now } }),
+    ).toBeInstanceOf(ForbiddenError)
+  } else {
     const rejection = new AuthorizationRecheckFailureValue({ cause })
     expect(rejection.rejects(change === "管理者の資格失効" ? "read" : "delegated")).toBe(true)
     expect(await check.execute(props)).toBeInstanceOf(ForbiddenError)

@@ -66,7 +66,7 @@ export const healthRecordInputSchema = z.discriminatedUnion("type", [
   z.strictObject({
     ...recordBase,
     type: z.literal("checkup"),
-    employee_id: id,
+    employee_id: z.string().regex(/^\S{1,128}$/),
     kind: z.enum([
       "hiring",
       "periodic",
@@ -89,14 +89,19 @@ export const healthRecordInputSchema = z.discriminatedUnion("type", [
   z.strictObject({
     ...recordBase,
     type: z.literal("interview"),
-    employee_id: id,
+    employee_id: z.string().regex(/^\S{1,128}$/),
     basis: z.enum(["long_hours", "research_development", "high_professional", "stress"]),
     requested_on: date.nullable(),
     working_time_notified_on: date.optional(),
     conducted_on: date,
     /** 判断に使った勤務の記録の識別子。時間は写さない。 */
     working_time: z
-      .strictObject({ period_from: date, period_to: date, record_ids: distinct(id, 1, 62) })
+      .strictObject({
+        period_from: date,
+        period_to: date,
+        record_ids: distinct(id, 1, 62),
+        record_revisions: z.array(z.number().int().positive()).min(1).max(62).optional(),
+      })
       .refine((value) => value.period_from <= value.period_to, {
         message: "period reversed",
         path: ["period_to"],
@@ -124,13 +129,21 @@ export const healthRecordInputSchema = z.discriminatedUnion("type", [
     ...recordBase,
     type: z.literal("stress_check_result"),
     round_id: id,
-    employee_id: id,
+    employee_id: z.string().regex(/^\S{1,128}$/),
     consent: z.strictObject({
       obtained_on: date,
       method: z.enum(["written", "electronic"]),
       evidence: document,
     }),
     received_on: date,
+    stress_timeline: z
+      .strictObject({
+        conducted_at: z.iso.datetime({ offset: true, precision: 3 }),
+        result_notified_at: z.iso.datetime({ offset: true, precision: 3 }),
+        obtained_at: z.iso.datetime({ offset: true, precision: 3 }),
+        received_at: z.iso.datetime({ offset: true, precision: 3 }),
+      })
+      .optional(),
     result: document,
   }),
 ])

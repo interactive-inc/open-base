@@ -36,7 +36,10 @@ export class AssetChangeValue {
       "restore",
       "retire",
     ]),
-    holder_id: z.uuid().lowercase().nullable(),
+    holder_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .nullable(),
     /** 返す日。貸し出していないか、返す日を決めずに貸し出すなら null。 */
     due_on: z.iso.date().nullable(),
     /** 点検で確かめた日と結果。`present` は現物があった、`damaged` は壊れていた、`missing` は無かった。 */

@@ -1,3 +1,4 @@
+import { deleteRecord } from "@tests/delete-record"
 import { expect, test } from "vitest"
 import { createAttachmentStorage } from "@tests/attachment-storage"
 import { employedApiFixture } from "@tests/employed-api"
@@ -47,7 +48,7 @@ async function setup() {
   const storage = createAttachmentStorage()
   const api = await employedApiFixture(
     "/",
-    "counterparty,organization,contract",
+    "counterparty,organization,contract,file",
     ["counterparty:read", "counterparty:write", "organization:read", "contract:write"],
     1,
     storage.env,
@@ -233,4 +234,31 @@ test.each([
   expect(response.status).toBe(status)
   expect(await response.text()).not.toContain(signed)
   expect(await reads()).toEqual([])
+})
+
+test("契約の原本を一般ファイルに転用できず、添付した資料を消しても契約各版の原本は読める", async () => {
+  const { call, db, open, upload, original, annex } = await setup()
+  const id = crypto.randomUUID()
+  const file = {
+    id,
+    expected_revision: 0,
+    name: "Proposal",
+    links: [{ type: "contract", id: contract.id }],
+  }
+  const resource = "knowledge/files"
+  const refused = await call(resource, { ...file, ...original })
+  expect(refused.status).toBe(409)
+  expect(await refused.json()).toMatchObject({ error: "file_attachment_invalid" })
+  const proposal = await upload("proposal.pdf", "%PDF-1.7 notes")
+  const saved = await call(resource, { ...file, ...proposal })
+  expect(saved.status, await saved.clone().text()).toBe(200)
+  expect((await deleteRecord(call, `${resource}/${id}`, 1)).status).toBe(200)
+  expect(
+    await db
+      .prepare("SELECT status FROM system_attachments WHERE id=?")
+      .bind(proposal.attachment_id)
+      .first("status"),
+  ).toBe("linked")
+  expect(await (await open(1, original.attachment_id)).text()).toBe(signed)
+  expect(await (await open(2, annex.attachment_id)).text()).toBe("%PDF-1.7 annex")
 })

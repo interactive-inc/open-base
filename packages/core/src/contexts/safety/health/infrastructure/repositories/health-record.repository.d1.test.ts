@@ -30,7 +30,7 @@ const keysOf = (...ids: number[]) =>
       ids.map((id) => [String(id), toBase64(crypto.getRandomValues(new Uint8Array(32)))]),
     ),
   )
-const SEALED = ["reason", "abnormal_finding", "opinion", "measure"]
+const SEALED = ["stress_timeline", "reason", "abnormal_finding", "opinion", "measure"]
 
 async function setup(keys = keysOf(1)) {
   const db = await createLocalD1Database()
@@ -175,6 +175,16 @@ test("同意を得た結果は取り消していない実施の記録を指し�
     code: "stress_check_round_not_found",
   })
   await record(roundOf())
+  expect(
+    await record(
+      resultOf({
+        stress_timeline: {
+          ...resultOf().stress_timeline!,
+          conducted_at: "2027-01-31T09:00:00.000+09:00",
+        },
+      }),
+    ),
+  ).toMatchObject({ code: "stress_check_round_not_found" })
   expect(await record(resultOf())).toEqual({ id: resultOf().id, revision: 1 })
   await record(roundOf({ expected_revision: 1, status: "voided", reason: "Entered by mistake." }))
   expect(await record(resultOf({ id: crypto.randomUUID() }))).toMatchObject({

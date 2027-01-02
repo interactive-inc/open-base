@@ -1,4 +1,4 @@
-import { ApplicationError, NotFoundError } from "@open-base/core/lib/errors"
+import { ApplicationError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import type { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
 import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
@@ -41,6 +41,13 @@ export class CreateReviewSheet {
 
     if (cycle === null) {
       return new NotFoundError("cycle_not_found")
+    }
+
+    if (
+      cycle.targetEmployeeIds &&
+      !cycle.targetEmployeeIds.includes(props.session.actor.employeeId)
+    ) {
+      return new ForbiddenError("outside_review_roster")
     }
 
     const sheet = ReviewSheetEntity.create(

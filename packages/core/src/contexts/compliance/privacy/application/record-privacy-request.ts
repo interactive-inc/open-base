@@ -49,6 +49,7 @@ type Props = Readonly<{
       | "employment"
       | "transaction"
       | "provision_record"
+      | "health"
     )[]
   }
   received_at: string

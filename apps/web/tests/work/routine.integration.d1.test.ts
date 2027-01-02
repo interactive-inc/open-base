@@ -81,6 +81,13 @@ test("records only assigned agent executions and retains idempotent history afte
     code: "work_execution_conflict",
   })
   const agent = accessFor(assigned.accountId)
+  for (const reporter of [agent, definitions]) {
+    const rejected = await repository.record(
+      reporter,
+      new RoutineRunValue({ ...run, summary: "１２３４－５６７８－９０１８" }),
+    )
+    expect(rejected).toMatchObject({ code: "individual_number_detected" })
+  }
   const [first, second] = await Promise.all([
     repository.record(agent, new RoutineRunValue(run)),
     repository.record(agent, new RoutineRunValue(run)),

@@ -66,10 +66,20 @@ const line = z
     "invalid line amount",
   )
 
+const freelanceParty = z
+  .strictObject({
+    form: z.enum(["individual", "corporation"]),
+    officers: z.number().int().nonnegative(),
+    uses_employees: z.boolean(),
+    evidence_revision: z.string().trim().min(1).max(200),
+  })
+  .refine((party) => (party.form === "individual" ? party.officers === 0 : party.officers >= 1))
+
 /** 取適法とフリーランス法の判定に使う規模。取引先の値は申告の日と方法とともに持つ。 */
 const scale = z
   .strictObject({
     self_capital_yen: money.nullable(),
+    freelance: z.strictObject({ self: freelanceParty, supplier: freelanceParty }).optional(),
     self_employees: count.nullable(),
     supplier_capital_yen: money.nullable(),
     supplier_employees: count.nullable(),
@@ -78,7 +88,9 @@ const scale = z
   })
   .refine(
     (value) =>
-      (value.supplier_capital_yen === null && value.supplier_employees === null) ||
+      (!value.freelance &&
+        value.supplier_capital_yen === null &&
+        value.supplier_employees === null) ||
       (value.supplier_declared_on !== null && value.supplier_declaration !== null),
     "supplier declaration required",
   )

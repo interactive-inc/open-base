@@ -1,3 +1,5 @@
+import { endEmployment } from "@tests/company/end-employment.test-support"
+import { grantPermissions } from "@tests/grant-permissions"
 import { expect, test } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
@@ -508,4 +510,43 @@ test("同時に送られた督促は一回分だけを確定し、無設定な�
   expect(await notified("announcement:reminded")).toHaveLength(1)
   expect((await call(url, { revision: 2 })).status).toBe(200)
   expect(await notified("announcement:reminded")).toHaveLength(2)
+})
+
+test("掲載後に加わった従業員を別の告知に指定し、元の対象者と確認数は変えない", async () => {
+  const { db, call, readers, today, as } = await setup()
+  const newcomer = readers[0]!
+  await endEmployment(db, newcomer.employeeId)
+  const publish = async (draft: ReturnType<typeof announcement>) => {
+    expect((await call(root, draft)).status).toBe(200)
+    expect(
+      (await call(root, { ...draft, expected_revision: 1, change: { type: "published" } })).status,
+    ).toBe(200)
+    return `${root}/${draft.id}/acknowledgments`
+  }
+  const original = await publish(announcement(today))
+  const before = await (await call(original)).json()
+  await endEmployment(db, newcomer.employeeId, "2099-01-01")
+  const compare = original + "?include_newcomers=true"
+  const manager = readers[1]!
+  await db
+    .prepare("DELETE FROM system_iam_role_permissions WHERE permission_key='employee:read'")
+    .run()
+  await grantPermissions(db, manager.accountId, ["announcement:write"])
+  expect((await as(manager, original)).status).toBe(200)
+  expect((await as(manager, compare)).status).toBe(403)
+  await grantPermissions(db, manager.accountId, ["employee:read"])
+  expect(await (await as(manager, compare)).json()).toMatchObject({
+    newcomer_employee_ids: [newcomer.employeeId],
+    as_of: today,
+  })
+  expect((await as(newcomer, original, { revision: 2 })).status).toBe(404)
+  const followUp = await publish(
+    announcement(today, { audience: { type: "employees", employee_ids: [newcomer.employeeId] } }),
+  )
+  expect((await as(newcomer, followUp, { revision: 2 })).status).toBe(200)
+  expect(await (await call(followUp)).json()).toMatchObject({
+    acknowledged_count: 1,
+    pending_count: 0,
+  })
+  expect(await (await call(original)).json()).toEqual(before)
 })

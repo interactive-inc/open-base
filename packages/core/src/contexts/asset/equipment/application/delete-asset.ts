@@ -12,6 +12,7 @@ type Props = Readonly<{
   expected_revision: number
   /** 予約か固定資産のどれかの版が指しているか、ファイルが付いているか。指す側は上の業務なので、入口が読んで渡す。 */
   isReferenced: boolean
+  bookingGuard?: Parameters<AssetRepository["delete"]>[2]
   fixedAssetGuard?: Parameters<AssetRepository["delete"]>[1]
 }>
 
@@ -48,7 +49,11 @@ export class DeleteAsset {
       return new ConflictError("asset_referenced")
     }
 
-    const result = await this.deps.assetRepository.delete(command, props.fixedAssetGuard)
+    const result = await this.deps.assetRepository.delete(
+      command,
+      props.fixedAssetGuard,
+      props.bookingGuard,
+    )
 
     if (result instanceof NotFoundError) {
       return new NotFoundError("asset_not_found", undefined, { cause: result })

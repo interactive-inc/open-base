@@ -15,7 +15,10 @@ import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/inte
 
 const querySchema = catalogQuerySchema
   .safeExtend({
-    employee_id: z.uuid().lowercase().optional(),
+    employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .optional(),
     paid_from: z.iso.date().optional(),
     paid_to: z.iso.date().optional(),
     status: z.enum(["recorded", "voided"]).optional(),

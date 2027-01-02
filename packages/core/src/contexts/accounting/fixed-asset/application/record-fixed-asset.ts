@@ -56,6 +56,7 @@ type Props = Readonly<{
     equipment?: { id: string; revision: number } | undefined
     location: { municipality: string; detail: string | null }
     opening: { on: string; accumulated_yen: number; revised_base_yen: number | null } | null
+    acquisition_fiscal_year?: { starts_on: string; ends_on: string } | undefined
     non_core_lending?: true | undefined
   } | null
   disposal: {
@@ -74,6 +75,7 @@ type Props = Readonly<{
     | { type: "disposed"; application_number: number }
     | { type: "withdrawn" }
   reason: string
+  acquisition_fiscal_year?: { starts_on: string; ends_on: string } | undefined
   non_core_lending?: true | undefined
   key: string
   accountId: string
@@ -135,6 +137,7 @@ export class RecordFixedAsset {
       disposal: props.disposal,
       change: props.change,
       reason: props.reason,
+      acquisition_fiscal_year: props.acquisition_fiscal_year,
       non_core_lending: props.non_core_lending,
     })
 

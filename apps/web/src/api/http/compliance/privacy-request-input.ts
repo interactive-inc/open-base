@@ -41,7 +41,7 @@ export const privacyRequestInputSchema = z.strictObject({
   ]),
   requester: z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("person"), person_id: id }),
-    z.strictObject({ type: z.literal("employee"), employee_id: id }),
+    z.strictObject({ type: z.literal("employee"), employee_id: z.string().regex(/^\S{1,128}$/) }),
     z.strictObject({
       type: z.literal("unknown"),
       name: asGiven(200),
@@ -70,9 +70,10 @@ export const privacyRequestInputSchema = z.strictObject({
         "inquiry",
         "transaction",
         "provision_record",
+        "health",
         "other",
       ]),
-      7,
+      8,
     ),
   }),
   received_at: z.iso.datetime({ offset: true }),

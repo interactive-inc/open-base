@@ -11,7 +11,10 @@ export const attendanceRecordsQuerySchema = catalogQuerySchema
       .enum(["true", "false"])
       .default("false")
       .transform((value) => value === "true"),
-    employee_id: z.uuid().lowercase().optional(),
+    employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .optional(),
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
   })

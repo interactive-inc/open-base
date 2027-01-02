@@ -21,14 +21,20 @@ export const GET = factory.createHandlers(
     catalogQuerySchema
       .safeExtend({
         response_due_by: z.iso.date().optional(),
+        handover: z.literal("true").optional(),
         handover_due_by: z.iso.date().optional(),
         disclosure_candidate_id: z.uuid().lowercase().optional(),
       })
       .refine(
         (q) =>
-          [q.response_due_by, q.handover_due_by, q.history, q.disclosure_candidate_id].filter(
-            Boolean,
-          ).length <= 1 &&
+          (!q.handover || !q.search) &&
+          [
+            q.handover,
+            q.response_due_by,
+            q.handover_due_by,
+            q.history,
+            q.disclosure_candidate_id,
+          ].filter(Boolean).length <= 1 &&
           (!q.disclosure_candidate_id || (!q.search && !q.id)),
       ),
   ),

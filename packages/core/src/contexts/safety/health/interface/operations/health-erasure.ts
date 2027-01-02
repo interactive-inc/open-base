@@ -1,4 +1,7 @@
+import type { ApplicationError } from "@open-base/core/lib/errors"
 import { z } from "zod"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { EraseExpiredHealthRecords } from "@open-base/core/safety/health/application/erase-expired-health-records"
 import { HealthErasureRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-erasure.repository"
@@ -7,7 +10,7 @@ const id = z.uuid().lowercase()
 
 /** 消去の引き渡しの依頼。個人情報の請求の対応の記録の識別子を根拠に持つ。 */
 const healthErasureCommandSchema = z.strictObject({
-  employee_id: id,
+  employee_id: z.string().regex(/^\S{1,128}$/),
   privacy_action_id: id,
 })
 type HealthErasureCommand = z.infer<typeof healthErasureCommandSchema>
@@ -31,7 +34,19 @@ export class HealthErasure {
 
   erase(
     command: HealthErasureCommand,
-    context: Readonly<{ today: string; decidedByHuman: boolean }>,
+    context: Readonly<{
+      today: string
+      decidedByHuman: boolean
+      request?: Readonly<{
+        requestId: string
+        preservationReference: string
+        contents: JsonSealer
+        procedure: string | undefined
+        submission: SubmissionEvidence | ApplicationError | null
+        applicationNumber: number | null
+        preview: boolean
+      }>
+    }>,
   ) {
     return this.operation.execute({ ...healthErasureCommandSchema.parse(command), context })
   }

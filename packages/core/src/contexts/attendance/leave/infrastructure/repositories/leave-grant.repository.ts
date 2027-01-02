@@ -17,7 +17,7 @@ const storage = { table: grants, target: "leave_grant" }
 const rowSchema = z.object({
   id: z.uuid().lowercase(),
   expected_revision: z.number().int().min(0).max(2147483646),
-  employee_id: z.uuid().lowercase(),
+  employee_id: z.string().regex(/^\S{1,128}$/),
   category: z.enum(["annual", "special", "other"]),
   unit: z.enum(["day", "hour"]),
   amount: z.number().multipleOf(0.5).min(0).max(100000),
@@ -29,6 +29,19 @@ const rowSchema = z.object({
       expires_on: z.iso.date(),
     })
     .nullable(),
+  annual_basis: z
+    .strictObject({
+      kind: z.enum(["statutory", "additional"]),
+      base_date: z.iso.date(),
+      hourly: z
+        .strictObject({
+          hours_per_day: z.number().int().positive().max(24),
+          allocated_hours: z.number().int().positive().max(120),
+          agreement: z.string().trim().min(1).max(200),
+        })
+        .optional(),
+    })
+    .optional(),
   policy_version: z.string().trim().min(1).max(100),
   reference: z.string().trim().min(1).max(200),
   time_zone: z.string(),
@@ -52,14 +65,17 @@ export class LeaveGrantRepository {
       return rows
     }
 
-    // 消化を読むバッチで一覧の各付与が今も最新かを確認する。残高が正でも、別の版の実績は混ぜない。
+    // 新しい付与への振替もある。消化と同じバッチで、同じ条件のページを識別子と版の組で照合する。
     const versions = JSON.stringify(rows.map((row) => [row.id, row.revision]))
 
     const changed = toD1Statement(
       this.c.env.DB,
-      sql`SELECT 1 FROM json_each(${versions}) expected
-      WHERE (SELECT max(revision) FROM ${grants} WHERE record_id=json_extract(expected.value,'$[0]'))
-        IS NOT json_extract(expected.value,'$[1]') LIMIT 1`,
+      sql`SELECT 1 WHERE (SELECT json_group_array(json_array(record_id, revision)) FROM (
+        SELECT record_id, max(revision) AS revision FROM ${grants}
+        WHERE json_extract(snapshot_json, '$.employee_id')=${query.employeeId}
+        ${query.id ? sql`AND record_id=${query.id}` : sql``}
+        GROUP BY record_id ORDER BY record_id LIMIT ${query.limit} OFFSET ${query.offset}
+      )) <> ${versions}`,
     )
 
     const charges = groupBy(
@@ -70,6 +86,13 @@ export class LeaveGrantRepository {
       (charge) => charge.grant_id,
     )
 
+    const evidence = [...charges.values()].flat().filter((charge) => charge.current)
+
+    await this.c.var.revisions.access.disclose(
+      "leave",
+      evidence.map((charge) => ({ id: charge.record_id, revision: charge.revision })),
+    )
+
     return rows.map((row) => {
       const grant = new LeaveGrantEntity(
         rowSchema.parse({ ...row, expected_revision: row.revision - 1 }),
@@ -78,16 +101,25 @@ export class LeaveGrantRepository {
       const on =
         query.on ?? calendarDate(this.c.var.revisions.access.now.toISOString(), grant.time_zone)
 
-      const balance = grant.balance(
-        on,
-        (charges.get(row.id) ?? []).filter((charge) => charge.current),
-      )
+      const uses = (charges.get(row.id) ?? []).filter((charge) => charge.current)
+      const balance = grant.balance(on, uses)
 
       if (!balance) {
         throw new ConflictError("leave_grant_changed")
       }
 
-      return { ...row, balance }
+      const deductions = uses.map((use) => ({
+        id: use.record_id,
+        revision: use.revision,
+        grant_revision: use.grant_revision,
+        starts_at: use.starts_at,
+        ends_at: use.ends_at,
+        unit: use.unit,
+        amount: use.amount,
+        included: calendarDate(use.starts_at, grant.time_zone) <= on,
+      }))
+
+      return { ...row, balance, deductions }
     })
   }
 
@@ -146,7 +178,12 @@ export class LeaveGrantRepository {
 
     const balance = grant.balance(grant.expires_on, [
       ...uses,
-      { starts_at: leave.version.starts_at, ends_at: leave.version.ends_at, amount: use.amount },
+      {
+        starts_at: leave.version.starts_at,
+        ends_at: leave.version.ends_at,
+        unit: use.unit,
+        amount: use.amount,
+      },
     ])
 
     return balance ? this.unchanged(grant.id, grant.revision, charges.length) : null
@@ -155,20 +192,25 @@ export class LeaveGrantRepository {
   /** 全ての消化の版を索引でまとめて取り、残高には現在も有効なものだけを使う。理由や根拠の本文は読まない。 */
   private async deductions(ids: ReadonlyArray<string>, changed?: D1PreparedStatement) {
     const result = await this.c.env.DB.batch<{
+      revision: number
+      grant_revision: number
       record_id: string
       grant_id: string
       current: number
       starts_at: string
       ends_at: string
+      unit: "day" | "hour"
       amount: number
     }>([
       toD1Statement(
         this.c.env.DB,
-        sql`SELECT charge.record_id,
+        sql`SELECT charge.record_id, charge.revision,
+        json_extract(charge.snapshot_json,'$.command.deduction.grant_revision') AS grant_revision,
         json_extract(charge.snapshot_json,'$.command.deduction.grant_id') AS grant_id,
         charge.revision = (SELECT max(newer.revision) FROM ${leaves} newer WHERE newer.record_id=charge.record_id) AS current,
         json_extract(charge.snapshot_json,'$.starts_at') AS starts_at,
         json_extract(charge.snapshot_json,'$.ends_at') AS ends_at,
+        json_extract(charge.snapshot_json,'$.command.deduction.unit') AS unit,
         json_extract(charge.snapshot_json,'$.command.deduction.amount') AS amount
         FROM ${leaves} charge INDEXED BY leave_deductions
         WHERE json_extract(charge.snapshot_json,'$.command.deduction.grant_id') IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,

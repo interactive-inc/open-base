@@ -111,6 +111,7 @@ export const POST = factory.createHandlers(
         number: "application_number" in command.change ? command.change.application_number : null,
         procedure: c.env.EXPENSE_APPROVAL_PROCEDURE,
       }),
+      taxPeriodMonths: c.env.EXPENSE_TAX_PERIOD_MONTHS,
       taxPeriodStart: parseExpenseTaxPeriodStart(c.env.EXPENSE_TAX_PERIOD_START),
       isSupplierActive:
         supplier !== null &&

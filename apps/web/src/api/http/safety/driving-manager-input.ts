@@ -17,7 +17,7 @@ export const drivingManagerInputSchema = z
     id,
     expected_revision: revision,
     role: z.enum(["manager", "deputy"]),
-    employee_id: id,
+    employee_id: z.string().regex(/^\S{1,128}$/),
     home_base: text(200),
     starts_on: z.iso.date(),
     ends_on: z.iso.date().nullable(),

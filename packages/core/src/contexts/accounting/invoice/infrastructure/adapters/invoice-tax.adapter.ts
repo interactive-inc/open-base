@@ -16,11 +16,18 @@ export class InvoiceTaxAdapter {
   }
 
   async execute(props: Props) {
-    const issuer = await new TaxRegistrations(this.c).issuerOn(props.invoice.issued_on)
+    const issuer = await new TaxRegistrations(this.c).issuerOn(
+      props.invoice.issued_on,
+      props.invoice.lines.map((line) => line.tax.taxed_on),
+    )
 
     // 免税で登録の履歴もない場合だけ、番号のない請求書を作る。失効や登録開始前は従来どおり断る。
     if (!issuer || (!issuer.registration_number && !issuer.exemptWithoutRegistrations)) {
       return new ConflictError("invoice_issuer_unregistered")
+    }
+
+    if (!issuer.coversTransactions) {
+      return new ConflictError("invoice_issuer_registration_period_mismatch")
     }
 
     if (issuer.invoice_rounding === null) {

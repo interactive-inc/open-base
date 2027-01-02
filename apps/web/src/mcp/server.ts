@@ -1,3 +1,4 @@
+import { registerWorkingTimeNotices } from "@/mcp/tools/working-time-notices"
 import { registerToolAliases } from "@/mcp/lib/register-tool-aliases"
 import { resourceHistoryPath } from "@/api/http/company/resource-history-path"
 import { registerReviewTools } from "@/mcp/tools/reviews"
@@ -14,6 +15,7 @@ import { registerAuditTools } from "@/mcp/tools/audit"
 import { registerCompanyAdminTools } from "@/mcp/tools/company-admin"
 import { registerCompanyCalendarTools } from "@/mcp/tools/company-calendar"
 import { registerCompanyRecordTools } from "@/mcp/tools/company-records"
+import { registerWorkdayTool } from "@/mcp/tools/workday"
 import { registerCompanySelfTools } from "@/mcp/tools/company-self"
 import { registerCompanyUnitTools } from "@/mcp/tools/company-units"
 import { registerConnectorTools } from "@/mcp/tools/connectors"
@@ -62,6 +64,7 @@ import { registerPrivacyTools } from "@/mcp/tools/privacy"
 import { registerIncidentTools } from "@/mcp/tools/incident"
 import { registerShareholderTools } from "@/mcp/tools/shareholder"
 import { registerResolutionTools } from "@/mcp/tools/resolution"
+import { registerAttendanceTotals } from "@/mcp/tools/attendance-totals"
 import { registerPlanTools } from "@/mcp/tools/plan"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
@@ -81,6 +84,7 @@ const featureTools = [
   ["opportunity", registerOpportunityStageTools],
   ["activity", registerActivityTools],
   ["recruitment", registerRecruitmentTools],
+  ["shift", registerWorkingTimeNotices],
   ["tax", registerTaxTools],
   ["journal", registerJournalTools],
   ["invoice", registerInvoiceTools],
@@ -235,6 +239,9 @@ function registerTools(server: McpServer, props: Props) {
   )
 
   registerCatalogTools(server, props.disabledFeatures)
+  if (!props.disabledFeatures.has("shift") && !props.disabledFeatures.has("schedule")) {
+    registerAttendanceTotals(server)
+  }
   for (const [feature, register] of featureTools) {
     if (!props.disabledFeatures.has(feature)) {
       register(server)
@@ -245,6 +252,7 @@ function registerTools(server: McpServer, props: Props) {
   registerIamTools(server)
   registerCompanyRecordTools(server)
   registerCompanySelfTools(server)
+  registerWorkdayTool(server)
   registerCompanyUnitTools(server)
   registerCompanyCalendarTools(server)
   registerCompanyAdminTools(server)

@@ -69,8 +69,12 @@ export function registerApplicationTools(server: McpServer) {
     name: "list_inbox_applications",
     description: `List application requests waiting for my approval. ${decisionNote}`,
     annotations: toolAnnotations.readOnly,
-    input: {},
-    request: () => ({ path: "/company/application-requests/inbox" }),
+    input: {
+      sort: z.enum(["created_at_asc", "created_at_desc"]).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+      offset: z.number().int().min(0).max(2147483647).optional(),
+    },
+    request: (query) => ({ path: "/company/application-requests/inbox", query }),
   })
   registerApiTool(server, {
     name: "get_application",

@@ -1,3 +1,4 @@
+import { deleteRecord } from "@tests/delete-record"
 import { RecordOrder } from "@open-base/core/commerce/order/application/record-order"
 import { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -357,7 +358,7 @@ const reviewed = "quotation_review@1:JPY"
 async function prepareSale(settings: { ORDER_APPROVAL_WAIVED_AT_LIST_PRICE?: string } = {}) {
   const api = await employedApiFixture(
     "/",
-    "opportunity,activity,quotation,order,counterparty,organization,offering,person",
+    "opportunity,activity,quotation,order,counterparty,organization,offering,person,contract",
     permissions,
     0,
     settings,
@@ -464,6 +465,118 @@ async function approveQuotation(sale: Sale, quotation: Sale["quotation"]) {
 
   return application.id
 }
+
+test("商談と確定受注との差を見つけ、金額を訂正し、取消後は受注を合計から外す", async () => {
+  const sale = await prepareSale()
+  const quotation = {
+    ...sale.quotation,
+    lines: [{ ...sale.quotation.lines[0]!, quantity: 1, unit_minor: 800000, discount_minor: 0 }],
+    total_minor: 800000,
+  }
+  const url = "commerce/opportunities?id=" + sale.deal.id + "&reconcile=orders"
+  const read = async () => (await sale.call(url)).json()
+  await sale.save("commerce/opportunities", {
+    ...sale.deal,
+    amount_yen: 1000000,
+    expected_revision: 1,
+  })
+  const order = sale.orderOf(quotation.id, await approveQuotation(sale, quotation))
+  expect((await sale.take(order)).status).toBe(200)
+  expect(await read()).toMatchObject({
+    data: [
+      {
+        revision: 2,
+        order_review: {
+          status: "review",
+          difference_yen: 200000,
+          ordered_yen: 800000,
+          orders: [{ id: order.id, revision: 1 }],
+        },
+      },
+    ],
+  })
+  expect(
+    (await sale.call(url, undefined, undefined, "opportunity,activity,counterparty,organization"))
+      .status,
+  ).toBe(403)
+  expect((await sale.call(url + "&history=true")).status).toBe(400)
+  await sale.save("commerce/opportunities", {
+    ...sale.deal,
+    amount_yen: 800000,
+    expected_revision: 2,
+    reason: "Confirmed amount",
+  })
+  expect(await read()).toMatchObject({
+    data: [{ revision: 3, order_review: { status: "matched", difference_yen: 0 } }],
+  })
+  expect(
+    (await sale.take({ ...order, status: "cancelled", expected_revision: 1, reason: "Withdrawn" }))
+      .status,
+  ).toBe(200)
+  expect(await read()).toMatchObject({
+    data: [
+      {
+        order_review: {
+          status: "review",
+          ordered_yen: 0,
+          orders: [{ id: order.id, status: "cancelled", revision: 2 }],
+        },
+      },
+    ],
+  })
+})
+
+test("商品と特約を改定し打合せを削除した後も、提出見積と受注から提示条件と合意の根拠を復元できる", async () => {
+  const sale = await prepareSale()
+  await sale.grant("activity:read").run()
+  await sale.grant("activity:write").run()
+  const terms =
+    "Delivery in two weeks. Terms v2 announced 2026-01-01 effective 2026-02-01. Returns v1 within 14 days."
+  const activity = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Terms",
+    channel: "meeting",
+    status: "done",
+    outcome: null,
+    owner_employee_id: null,
+    activity_on: "2026-03-01",
+    starts_at: null,
+    ends_at: null,
+    location: null,
+    references: [{ type: "opportunity", id: sale.deal.id }],
+    notes: terms,
+  }
+  await sale.save("commerce/activities", activity)
+  await sale.save("catalog/offerings", {
+    ...sale.product,
+    expected_revision: 1,
+    description: terms,
+  })
+  const quotation = {
+    ...sale.quotation,
+    terms: activity.notes,
+    lines: [{ ...sale.quotation.lines[0]!, offering_revision: 2 }],
+  }
+  const order = sale.orderOf(quotation.id, await approveQuotation(sale, quotation))
+  expect((await sale.take(order)).status).toBe(200)
+  await sale.save("catalog/offerings", {
+    ...sale.product,
+    name: "Changed",
+    expected_revision: 2,
+    description: "Returns v2 within 30 days.",
+  })
+  expect((await deleteRecord(sale.call, "commerce/activities/" + activity.id, 1)).status).toBe(200)
+  const agreement = { terms, lines: [{ offering_name: sale.product.name, offering_revision: 2 }] }
+  expect(await (await sale.call("commerce/quotations?id=" + quotation.id)).json()).toMatchObject({
+    data: [{ revision: 2, ...agreement }],
+  })
+  expect(await (await sale.call("commerce/orders?id=" + order.id)).json()).toMatchObject({
+    data: [
+      { quotation_revision: 2, agreement, confirmation_reference: order.confirmation_reference },
+    ],
+  })
+})
 
 test("価格や取引先の情報を後で直しても、出した見積から受注でき、やめた商品と取引先と失注した商談は断る", async () => {
   const sale = await prepareSale()
@@ -759,5 +872,110 @@ test("承認を省く設定があっても、値引きのある見積は承認�
   expect((await sale.take(order)).status).toBe(200)
   expect(await (await sale.call(`commerce/orders?id=${order.id}`)).json()).toMatchObject({
     data: [{ application_number: order.application_number }],
+  })
+})
+
+test("100万円の上限に60万円の受注を二つ同時に確定せず、契約版をまたいで取消後に再判定する", async () => {
+  const sale = await prepareSale()
+  await sale.db.batch(["contract:read", "contract:write"].map(sale.grant))
+  const contract = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Supply",
+    reference: null,
+    counterparty_id: sale.party.id,
+    counterparty_revision: 1,
+    counterparty_name: sale.party.name,
+    counterparty_role: "customer",
+    owner_employee_id: null,
+    kind: "sale",
+    consumer: false,
+    formation: "electronic",
+    concluded_on: "2026-03-20",
+    starts_on: "2026-04-01",
+    ends_on: "2099-03-31",
+    renewal: { type: "none" },
+    termination_notice_days: null,
+    pricing: { method: "fixed", currency: "JPY", amount_minor: 1000000, limit_orders: true },
+    pricing_note: null,
+    obligations: [],
+    terms: "Maximum",
+    documents: [],
+    status: "active",
+    termination: null,
+    change: { type: "concluded" },
+    reason: "Signed",
+  }
+  await sale.save("commerce/contracts", contract)
+  const prepare = async () => {
+    const quotation = {
+      ...sale.quotation,
+      id: crypto.randomUUID(),
+      lines: [{ ...sale.quotation.lines[0]!, unit_minor: 300000, discount_minor: 0 }],
+      total_minor: 600000,
+    }
+    const approved = await approveQuotation(sale, quotation)
+    return { ...sale.orderOf(quotation.id, approved), contract: { id: contract.id, revision: 1 } }
+  }
+  const orders = [await prepare(), await prepare()]
+  const attempts = await Promise.all(orders.map(sale.take))
+  expect(attempts.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
+  const winner = attempts.findIndex((response) => response.status === 200)
+  expect(await attempts[1 - winner]!.text()).toContain("order_contract_limit")
+  await sale.save("commerce/contracts", {
+    ...contract,
+    pricing: { method: "fixed", currency: "JPY", amount_minor: 1000000 },
+    expected_revision: 1,
+    name: "Supply revised",
+    change: { type: "corrected" },
+  })
+  const second = { ...orders[1 - winner]!, contract: { id: contract.id, revision: 2 } }
+  const retry = await sale.take(second)
+  expect(retry.status).toBe(409)
+  expect(await retry.text()).toContain("order_contract_limit")
+  expect(
+    (await sale.take({ ...orders[winner]!, expected_revision: 1, status: "cancelled" })).status,
+  ).toBe(200)
+  expect((await sale.take(second)).status).toBe(200)
+  const history = await sale.call("commerce/orders?contract_id=" + contract.id)
+  expect(
+    ((await history.json()) as { data: { status: string }[] }).data.map((row) => row.status).sort(),
+  ).toEqual(["cancelled", "confirmed"])
+})
+
+test("再提示の旧版と新版を見積日・顧客・金額から復元し、新しい版だけを受注する", async () => {
+  const sale = await prepareSale()
+  const first = { ...sale.quotation, issued_on: "2026-04-01" }
+  const old = sale.orderOf(first.id, await approveQuotation(sale, first))
+  const amended = {
+    ...first,
+    issued_on: "2026-04-02",
+    lines: [{ ...first.lines[0]!, unit_minor: 110 }],
+    total_minor: 210,
+  }
+  await sale.save("commerce/quotations", { ...amended, expected_revision: 2 })
+  await sale.save("commerce/quotations", { ...amended, expected_revision: 3, status: "submitted" })
+  expect((await sale.take(old)).status).toBe(409)
+  const path = `commerce/quotations?id=${first.id}&history=true&status=submitted&customer_id=${sale.party.id}&customer_name=buyer`
+  const result = (await (await sale.call(path)).json()) as {
+    data: { approval_payload: Record<string, unknown> }[]
+  }
+  expect(result).toMatchObject({
+    data: [
+      { revision: 4, total_minor: 210 },
+      { revision: 2, total_minor: 190 },
+    ],
+  })
+  const range =
+    path + "&currency=JPY&max_amount_minor=190&issued_from=2026-04-01&issued_to=2026-04-01"
+  expect(await (await sale.call(range)).json()).toMatchObject({ data: [{ revision: 2 }] })
+  expect((await sale.call(path + "&min_amount_minor=1")).status).toBe(400)
+  const request = await sale.review.submit(result.data[0]!.approval_payload)
+  await sale.review.approve(request, 1)
+  await sale.review.approve(request, 2)
+  const order = { ...sale.orderOf(first.id, request.id), quotation_revision: 4 }
+  expect((await sale.take(order)).status).toBe(200)
+  expect(await (await sale.call("commerce/orders?id=" + order.id)).json()).toMatchObject({
+    data: [{ quotation_revision: 4, agreement: { total_minor: 210 } }],
   })
 })

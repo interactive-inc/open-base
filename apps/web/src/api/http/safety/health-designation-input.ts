@@ -20,7 +20,7 @@ const distinct = <T extends z.ZodType>(item: T, min: number, max: number) =>
 export const healthDesignationInputSchema = z.strictObject({
   id,
   expected_revision: revision,
-  employee_id: id,
+  employee_id: z.string().regex(/^\S{1,128}$/),
   role: z.enum(["occupational_physician", "health_supervisor", "personnel_staff", "other_staff"]),
   /** 受け持つ記録の範囲。 */
   scopes: distinct(z.enum(["checkup", "interview", "stress_check"]), 1, 3),

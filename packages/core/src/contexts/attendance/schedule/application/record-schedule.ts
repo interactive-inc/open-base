@@ -60,9 +60,14 @@ export class RecordSchedule {
       return new ConflictError("stale_schedule_revision")
     }
 
+    const correction = loaded.latest?.correctionPayload(command, props.now)
+
+    if (correction && !props.application_number) {
+      return new ConflictError("schedule_correction_approval_required")
+    }
+
     const approval =
-      props.action === "apply" &&
-      loaded.latest?.approvalPayload &&
+      (correction || (props.action === "apply" && loaded.latest?.approvalPayload)) &&
       loaded.recordedAt &&
       props.application_number
         ? ApprovedSubmission.verify({

@@ -568,6 +568,22 @@ describe("公開Assignmentと業務の所属期間", () => {
         resource.readText("managerEmployeeId"),
       ),
     ).toEqual([f.people[1]!.employeeId])
+    const decisionMakers = async (day: string) => {
+      const resolution = await new ReadOrganizationalAuthorityCandidates(f.context).execute({
+        subjectEmployeeId: f.people[0]!.employeeId,
+        criteria: [{ kind: "direct_manager" }],
+        resolvedAt: day + "T00:00:00Z",
+        targetDepartmentCode: null,
+      })
+      if (resolution instanceof Error) {
+        throw resolution
+      }
+      return resolution.candidates.map((candidate) => candidate.employeeId).toSorted()
+    }
+    expect(await decisionMakers("2030-04-30")).toEqual(
+      [f.people[1]!.employeeId, f.people[2]!.employeeId].toSorted(),
+    )
+    expect(await decisionMakers("2030-05-01")).toEqual([f.people[1]!.employeeId])
   })
 
   test("公開APIでも上長だけを所属期間外へ残せず、所属と上長の同時終了は確定できる", async () => {

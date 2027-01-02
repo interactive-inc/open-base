@@ -275,10 +275,22 @@ export const commerceCases: ToolCase[] = [
   },
   {
     tool: "list_quotations",
-    args: { opportunity_id: opportunity.id, number: quotation.number },
+    args: {
+      opportunity_id: opportunity.id,
+      number: quotation.number,
+      status: "submitted",
+      currency: "JPY",
+      min_amount_minor: 0,
+    },
     method: "GET",
     path: "/commerce/quotations",
-    query: { opportunity_id: opportunity.id, number: quotation.number },
+    query: {
+      opportunity_id: opportunity.id,
+      number: quotation.number,
+      status: "submitted",
+      currency: "JPY",
+      min_amount_minor: "0",
+    },
   },
   {
     tool: "list_sales_activities",

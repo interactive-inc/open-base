@@ -31,7 +31,10 @@ export const incidentInputSchema = z.strictObject({
     z.strictObject({ type: z.literal("text"), description: asGiven(500) }),
   ]),
   /** 期限を知らせる担当者の従業員。未定なら null。 */
-  assignee_employee_id: id.nullable(),
+  assignee_employee_id: z
+    .string()
+    .regex(/^\S{1,128}$/)
+    .nullable(),
   /** 持ち主の種類（`external/person` のような分類とcontextの名前）、識別子、版。 */
   affected_records: z
     .array(

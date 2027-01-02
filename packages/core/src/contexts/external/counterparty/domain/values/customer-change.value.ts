@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { sameJson } from "@open-base/core/lib/utils"
+import { hasTwelveDigits, sameJson } from "@open-base/core/lib/utils"
 
 type Props = Readonly<{
   id: string
@@ -180,5 +180,10 @@ export class CustomerChangeValue {
       customer.party_type === undefined ||
       (customer.party_type === "individual") === (customer.subject.type === "person")
     )
+  }
+
+  /** 保存する自由記述を検査する。過去の版は読み出して訂正・消去できるよう、復元時には適用しない。 */
+  static acceptsText(this: void, props: Props) {
+    return !hasTwelveDigits(props.name, props.reason, props.code, ...props.aliases)
   }
 }

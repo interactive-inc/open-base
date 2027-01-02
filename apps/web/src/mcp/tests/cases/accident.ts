@@ -2,7 +2,7 @@ import type { ToolCase } from "@/mcp/tests/support/tool-cases"
 
 const id = crypto.randomUUID()
 const key = crypto.randomUUID()
-const employee = crypto.randomUUID()
+const employee = "EMP/1:社員"
 const accident = {
   id,
   expected_revision: 0,

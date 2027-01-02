@@ -2,7 +2,7 @@
 
 独立したオープンソースのライブラリとして開発する。SystemとCompanyを共通基盤とし、独立した業務contextを追加できるTypeScriptモノレポ。社内外の特定の業務製品から独立させる。
 
-設計・実装の着手時は [.docs/index.md](.docs/index.md) と [.docs/architecture.md](.docs/architecture.md) を確認する。機能を足す、外す、範囲を話すときは、提案の前に [.docs/scope/index.md](.docs/scope/index.md) を読む。決めた項目は、見直す条件に当たる新しい事実があるときだけ議論し、決定を変えるのは保守者か、保守者が範囲を示して任せた者だけにする。新しいデータや機能は、そこにある四つの問い（残すか、共通か、正本はどこか、無いと困るか）に順に答えてから提案する。危険度と代替のしやすさを、外す理由にしない。決めたが未実装のものは [.docs/plan.md](.docs/plan.md) にあり、着手の条件がそろうまでコードを変えない。機能の範囲、危険度、関係する法令は [.docs/features/index.md](.docs/features/index.md) の各機能の Front Matter、法令の要点と改正の予定は [.docs/references/laws/index.md](.docs/references/laws/index.md) を使う。主体・権限・監査の変更は [.docs/features/system/ai-authority.md](.docs/features/system/ai-authority.md)、台帳・参照・検索の変更は [.docs/features/app/connected-apps.md](.docs/features/app/connected-apps.md) の受入条件を使う。目標設計を実装済みとみなさない。
+設計・実装の着手時は [.docs/index.md](.docs/index.md) と [.docs/architecture.md](.docs/architecture.md) を確認する。機能を足す、外す、範囲を話すときは、提案の前に [.docs/scope/index.md](.docs/scope/index.md) を読む。決めた項目は、見直す条件に当たる新しい事実があるときだけ議論し、決定を変えるのは保守者か、保守者が範囲を示して任せた者だけにする。新しいデータや機能は、そこにある四つの問い（残すか、共通か、正本はどこか、無いと困るか）に順に答えてから提案する。危険度と代替のしやすさを、外す理由にしない。決めたが未実装のものは [.docs/plan.md](.docs/plan.md) にあり、そこに書いた順に進める。機能の範囲、危険度、関係する法令は [.docs/features/index.md](.docs/features/index.md) の各機能の Front Matter、法令の要点と改正の予定は [.docs/references/laws/index.md](.docs/references/laws/index.md) を使う。主体・権限・監査の変更は [.docs/features/system/ai-authority.md](.docs/features/system/ai-authority.md)、台帳・参照・検索の変更は [.docs/features/app/connected-apps.md](.docs/features/app/connected-apps.md) の受入条件を使う。目標設計を実装済みとみなさない。
 
 ## 公開リポジトリの絶対規範
 

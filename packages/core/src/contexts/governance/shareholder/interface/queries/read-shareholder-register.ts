@@ -50,6 +50,7 @@ export class ReadShareholderRegister {
 
     return {
       as_of: register.as_of,
+      balanced: register.balanced,
       classes: register.classes,
       shareholders: register.entries.map((entry) => ({
         ...entry.shareholder.disclosedTo({ personal: props.personal }),

@@ -501,3 +501,44 @@ test("登録していない部署の名前を残し、知らない利用側の�
   expect(await status(root, { ...unaware, expected_revision: 2, department_name: null })).toBe(200)
   expect(await latest()).toMatchObject({ department_name: null, revision: 3 })
 })
+
+test("異動した日には新所属だけを連絡先の候補とし、旧所属を指定すれば当時の連絡先も読める", async () => {
+  const { call } = await employedApiFixture("/external/", features + ",contact", [
+    ...everything,
+    "contact:read",
+    "contact:write",
+  ])
+  const status = async (path: string, body?: unknown) => (await call(path, body)).status
+  const { person, organization } = await seed(status)
+  const next = affiliationOf(person.id, organization.id, { starts_on: "2026-10-01" })
+  const previous = affiliationOf(person.id, organization.id, {
+    ends_on: "2026-10-01",
+    ending: { type: "transferred", next_id: next.id },
+  })
+  for (const entry of [next, previous]) {
+    expect(await status(root, entry)).toBe(200)
+    expect(
+      await status("contacts", {
+        id: crypto.randomUUID(),
+        expected_revision: 0,
+        owner: { type: "affiliation", affiliation_id: entry.id },
+        channel: { type: "email", address: entry === next ? "new@example.com" : "old@example.com" },
+        purpose: "work",
+        valid_from: null,
+        valid_until: null,
+        marketing_email: null,
+        status: "active",
+        reason: "New contact",
+      }),
+    ).toBe(200)
+  }
+  const contacts = async (query: string) => (await call("contacts?" + query)).json()
+  const forPerson = `person_id=${person.id}&usable_on=`
+  const old = { data: [{ owner: { affiliation_id: previous.id } }] }
+  expect(await contacts(forPerson + "2026-09-30")).toMatchObject(old)
+  expect(await contacts(forPerson + "2026-10-01")).toMatchObject({
+    data: [{ owner: { affiliation_id: next.id } }],
+  })
+  expect(await contacts("affiliation_id=" + previous.id)).toMatchObject(old)
+  expect(await status("contacts?usable_on=2026-10-01")).toBe(400)
+})

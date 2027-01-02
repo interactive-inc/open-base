@@ -17,7 +17,14 @@ const line = z.strictObject({
   transitional: z
     .discriminatedUnion("type", [
       z.strictObject({ type: z.literal("subscription"), concluded_on: date, received_on: date }),
-      z.strictObject({ type: z.literal("mail_order"), presented_on: date, applied_on: date }),
+      z.strictObject({
+        type: z.literal("mail_order"),
+        prepared_on: date.optional(),
+        preparation_evidence: z.string().trim().min(1).max(40).optional(),
+        presented_on: date,
+        presentation_evidence: z.string().trim().min(1).max(40).optional(),
+        applied_on: date,
+      }),
     ])
     .nullable(),
 })

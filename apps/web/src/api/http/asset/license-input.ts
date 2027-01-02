@@ -2,7 +2,7 @@ import { z } from "zod"
 
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 
-const employee = z.uuid().lowercase()
+const employee = z.string().regex(/^\S{1,128}$/)
 
 /** 一つの契約で数える席数の上限。 */
 const MAX_LICENSE_SEATS = 100000

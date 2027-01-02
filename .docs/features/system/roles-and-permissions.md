@@ -33,7 +33,6 @@ permissions:
   - iam:read
   - iam:write
   - system:admin
-  - system:operator
 settings: []
 laws:
   - AI推進法

@@ -153,3 +153,7 @@ reviewed: 2026-12-19
 ## 対象外
 
 - 上長、責任者、役職のような会社上の資格を誰が持つかの判定。[[organization|組織と判断資格]]が持ち、この機能はその答えから段階の承認者を決める。理由は[[scope/other-feature|ほかの機能が持つもの]]。
+
+## 判断待ちの確認
+
+`list_inbox_applications` は申請の古い順に `sort=created_at_asc` で並べ、`limit` と `offset` で続きが読める。判断すると未処理一覧から外れるので、更新後は先頭から読み直す。`get_inbox_counts` が実際に数える種類は `counted` の中の `applications`。以前の利用者向けに残した業務別のゼロで、経費・休暇・勤務の台帳に未処理がないと判断しない。本人の作業と通知を合わせるには `get_my_workday` を使う。

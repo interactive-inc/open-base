@@ -10,7 +10,14 @@ type Props = Readonly<{
   date_basis: "delivery" | "service_completion" | "original_sale"
   transitional:
     | { type: "subscription"; concluded_on: string; received_on: string }
-    | { type: "mail_order"; presented_on: string; applied_on: string }
+    | {
+        type: "mail_order"
+        prepared_on?: string
+        preparation_evidence?: string
+        presented_on: string
+        presentation_evidence?: string
+        applied_on: string
+      }
     | null
 }>
 
@@ -46,7 +53,10 @@ export class TaxLineValue {
         }),
         z.strictObject({
           type: z.literal("mail_order"),
+          prepared_on: TaxLineValue.date.optional(),
+          preparation_evidence: z.string().trim().min(1).max(40).optional(),
           presented_on: TaxLineValue.date,
+          presentation_evidence: z.string().trim().min(1).max(40).optional(),
           applied_on: TaxLineValue.date,
         }),
       ])

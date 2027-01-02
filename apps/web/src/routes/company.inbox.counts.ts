@@ -44,7 +44,9 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
 
   return c.json(
     {
+      counted: ["applications"],
       applications: applicationInbox.total,
+      // 以前の応答を読む利用者向け。個別業務の未処理件数には使わない。
       expenses: 0,
       expenses_has_more: false,
       leaves: 0,

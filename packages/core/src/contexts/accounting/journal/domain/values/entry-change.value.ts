@@ -231,6 +231,27 @@ export class EntryChangeValue {
     return new EntryChangeValue(parsed.data)
   }
 
+  /** 元の記録を取り消すとき、未計上の明細と証拠をそのまま残して下書きを破棄する。 */
+  discardedDraft(revision: number) {
+    return new EntryChangeValue({
+      id: this.id,
+      expected_revision: revision,
+      fiscal_transfer: this.fiscal_transfer,
+      organization_id: this.organization_id,
+      entry_date: this.entry_date,
+      description: this.description,
+      counterparty: this.counterparty,
+      lines: this.lines,
+      tax: this.tax,
+      source: this.source,
+      corrects: this.corrects,
+      evidence: this.evidence,
+      status: "discarded",
+      change: { type: "discarded" },
+      reason: "元の計上の取消",
+    })
+  }
+
   /** 元の記録の取消に伴う逆仕訳。計上した時の明細から組み立て、再承認前には計上しない。 */
   reversalDraft(id: string, source: NonNullable<Props["source"]>) {
     return new EntryChangeValue({

@@ -22,6 +22,7 @@ type Props = Readonly<{
   now: Date
   /** 施設があり、予約を受けられる状態か。予約中の版だけに使う。 */
   isFacilityAvailable: boolean
+  facilityGuard?: Parameters<BookingRepository["save"]>[2]
 }>
 
 /**
@@ -68,6 +69,10 @@ export class RecordBooking {
       return new ConflictError("booking_facility_unavailable")
     }
 
-    return this.deps.bookingRepository.save(booking, props.key)
+    return this.deps.bookingRepository.save(
+      booking,
+      props.key,
+      props.status === "reserved" ? props.facilityGuard : undefined,
+    )
   }
 }

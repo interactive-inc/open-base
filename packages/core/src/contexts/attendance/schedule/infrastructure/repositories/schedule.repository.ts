@@ -13,7 +13,7 @@ const storage = { table: scheduleCatalogRevisions, target: "schedule" }
 const rowSchema = z.strictObject({
   id: z.uuid().lowercase(),
   expected_revision: z.number().int().nonnegative(),
-  employee_id: z.uuid(),
+  employee_id: z.string().regex(/^\S{1,128}$/),
   business_date: z.iso.date(),
   time_zone: z.string(),
   approval_payload: z.strictObject({ attendance_record: z.string() }).nullable(),

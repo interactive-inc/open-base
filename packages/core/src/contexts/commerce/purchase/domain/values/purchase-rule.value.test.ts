@@ -4,6 +4,7 @@ import { PurchaseChangeValue } from "@open-base/core/commerce/purchase/domain/va
 import { PurchaseRuleValue } from "@open-base/core/commerce/purchase/domain/values/purchase-rule.value"
 import {
   notice,
+  ordered,
   requested,
 } from "@open-base/core/commerce/purchase/test/purchase-command.test-support"
 
@@ -54,4 +55,46 @@ test("再受領しても初回受領日を含めて数え、上限当日まで�
   expect(rule.paymentLimitOn(purchase)).toBe("2027-05-31")
   expect(rule.check(purchase)).toEqual(new ConflictError("purchase_payment_due_exceeds_limit"))
   expect(rule.check(order("2027-04-01", "2027-05-31"))).toBeNull()
+})
+
+test("従業員のいない発注法人の役員数と受注者の形態で明示と支払期限を分ける", () => {
+  const individual = {
+    form: "individual" as const,
+    officers: 0,
+    uses_employees: false,
+    evidence_revision: "v1",
+  }
+  const company = { ...individual, form: "corporation" as const, officers: 2 }
+  const solo = { ...company, officers: 1 }
+  const purchase = (freelance?: PurchaseChangeValue["scale"]["freelance"]) =>
+    new PurchaseChangeValue({
+      ...ordered(),
+      kind: "service",
+      scale: {
+        ...requested.scale,
+        self_capital_yen: 1_000_000,
+        self_employees: 0,
+        supplier_capital_yen: null,
+        supplier_employees: 0,
+        freelance,
+      },
+      notice: { ...notice, payment_due_on: "2026-09-30" },
+    })
+
+  for (const command of [
+    purchase(),
+    purchase({ self: company, supplier: individual }),
+    purchase({ self: company, supplier: solo }),
+  ]) {
+    expect(PurchaseRuleValue.determine(command)?.check(command)).toEqual(
+      new ConflictError("purchase_payment_due_exceeds_limit"),
+    )
+  }
+
+  expect(PurchaseRuleValue.determine(purchase({ self: solo, supplier: individual }))).toMatchObject(
+    { freelance_act: true, payment_limit_days: null },
+  )
+  expect(PurchaseRuleValue.determine(purchase({ self: company, supplier: company }))).toMatchObject(
+    { freelance_act: false, payment_limit_days: null },
+  )
 })

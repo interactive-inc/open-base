@@ -156,6 +156,11 @@ test("合計は、同じ日の勤務をまとめて8時間を超えた分を数�
     month: "2099-01",
     days: 2,
     worked_ms: 17.5 * 3600000,
+    health_complete: false,
+    health_excess_ms: null,
+    health_over_80h: null,
+    health_recorded: { worked_ms: 17.5 * 3600000 },
+    health_closed: { worked_ms: 8 * 3600000 },
     over_ms: 1.5 * 3600000,
     // 6日の2回はどちらも締めていないが、日で数える。
     unclosed_count: 1,
@@ -163,22 +168,26 @@ test("合計は、同じ日の勤務をまとめて8時間を超えた分を数�
     overtime_approved_ms: 1.5 * 3600000,
     overtime_waiting_count: 1,
   }
-  expect(await read(totals, "2099-01-10T03:00:00.000Z")).toEqual({ data: [row], next_offset: null })
-  // 退勤しないまま次の日になると、打刻の漏れになる。
-  expect(await read(totals, "2099-01-11T03:00:00.000Z")).toEqual({
-    data: [{ ...row, missing_count: 1 }],
-    next_offset: null,
+  expect(await read(totals, "2099-01-10T03:00:00.000Z")).toMatchObject({
+    data: [row],
+    next_cursor: null,
   })
-  expect(await read(`${totals}&limit=1`, "2099-01-10T03:00:00.000Z")).toEqual({
+  // 退勤しないまま次の日になると、打刻の漏れになる。
+  expect(await read(totals, "2099-01-11T03:00:00.000Z")).toMatchObject({
+    data: [{ ...row, missing_count: 1 }],
+    next_cursor: null,
+  })
+  expect(await read(`${totals}&limit=1`, "2099-01-10T03:00:00.000Z")).toMatchObject({
     data: [row],
     next_offset: 1,
+    next_cursor: null,
   })
   expect(
     await read(`${totals}&employee_id=${crypto.randomUUID()}`, "2099-01-10T03:00:00.000Z"),
-  ).toEqual({ data: [], next_offset: null })
+  ).toMatchObject({ data: [], next_cursor: null })
   expect(
     await read("attendance/totals?from=2098-02&to=2098-12", "2099-01-10T03:00:00.000Z"),
-  ).toEqual({ data: [], next_offset: null })
+  ).toMatchObject({ data: [], next_cursor: null })
   for (const range of [
     "from=2099-01",
     "from=2099-02&to=2099-01",
@@ -188,4 +197,215 @@ test("合計は、同じ日の勤務をまとめて8時間を超えた分を数�
     expect((await call(`attendance/totals?${range}`)).status, range).toBe(400)
   }
   expect((await call(totals, undefined, undefined, "shift")).status).toBe(404)
+})
+
+test("予定だけで無打刻の日を残し、先頭の月を取り消しても続きが欠けない", async () => {
+  const { call, record, other } = await company(readers)
+  const url = "attendance/totals?from=2099-01&to=2099-02"
+  const now = "2099-02-03T00:00:00.000Z"
+  const read = async (suffix = "") => {
+    const response = await call(
+      url + suffix,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      now,
+    )
+    expect(response.status, await response.clone().text()).toBe(200)
+    return response.json()
+  }
+  const plan = {
+    id: crypto.randomUUID(),
+    action: "plan",
+    starts_at: "2099-01-07T00:00:00.000Z",
+    ends_at: "2099-01-07T08:00:00.000Z",
+  }
+  const overtime = {
+    id: crypto.randomUUID(),
+    action: "overtime",
+    starts_at: "2099-02-01T09:00:00.000Z",
+    ends_at: "2099-02-01T10:00:00.000Z",
+  }
+  const route = "attendance/schedules"
+  await record(route, plan, "2099-01-06T00:00:00.000Z")
+  await record(route, overtime, "2099-01-06T00:00:00.000Z")
+  const cursor = encodeURIComponent(`${other.employeeId}:2099-02`)
+  expect(await read("&limit=1")).toMatchObject({
+    data: [{ month: "2099-02", overtime_waiting_count: 1 }],
+    next_cursor: decodeURIComponent(cursor),
+    next_offset: 1,
+  })
+  expect((await call(url + "&offset=1&cursor=" + cursor)).status).toBe(400)
+  const next = await read("&limit=1&cursor=" + cursor)
+  expect(next).toMatchObject({
+    data: [
+      {
+        month: "2099-01",
+        missing_dates: ["2099-01-07"],
+        missing_count: 1,
+        health_complete: false,
+        health_over_80h: null,
+        health_excess_ms: null,
+        health_issues: ["no_shifts", "missing_schedule_punch"],
+        schedules: [{ id: plan.id, revision: 1 }],
+      },
+    ],
+    next_cursor: null,
+  })
+  const cancel = { ...overtime, expected_revision: 1, action: "cancel" }
+  await record(route, cancel, "2099-01-07T00:00:00.000Z")
+  expect(await read("&limit=1&cursor=" + cursor)).toEqual(next)
+  expect(await read()).toEqual(next)
+})
+
+test("通常制の週超過を月初に識別し、休暇の全期間照合は許可されたときだけ行う", async () => {
+  const { call, work, grant, other } = await company([...readers, "leave:read", "leave:write"])
+  const url = "attendance/totals?from=2099-08&to=2099-08&week_start=1&statutory_holiday=0"
+  const now = "2099-08-12T00:00:00.000Z"
+  const enabled = "shift,schedule,leave"
+  const monday = Date.parse("2099-07-27")
+  for (let i = 0; i < 6; i++) {
+    const start = monday + i * 86400000
+    await work(new Date(start).toISOString(), new Date(start + 28800000).toISOString())
+  }
+  const plan = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    reason: "Plan",
+    action: "plan",
+    starts_at: "2099-08-10T00:00:00.000Z",
+    ends_at: "2099-08-10T08:00:00.000Z",
+  }
+  const notice = {
+    ...plan,
+    id: crypto.randomUUID(),
+    reason: "Private",
+    category: "special",
+    action: "notify",
+  }
+  const save = async (route: string, body: object, at: string) => {
+    const response = await call(route, body, undefined, enabled, undefined, other, at)
+    expect(response.status, await response.clone().text()).toBe(200)
+  }
+  await save("attendance/schedules", plan, "2099-08-01T00:00:00.000Z")
+  await save("attendance/leave", notice, "2099-08-01T00:00:00.000Z")
+  const read = (suffix: string, features = enabled) =>
+    call(url + suffix, undefined, undefined, features, undefined, undefined, now)
+  const agreements = "&include_agreement=true"
+  expect((await read(agreements, enabled + ",regulation")).status).toBe(403)
+  await grant("regulation:read").run()
+  expect((await read(agreements)).status).toBe(403)
+  expect(await (await read(agreements, enabled + ",regulation")).json()).toMatchObject({
+    data: [
+      {
+        agreement_coverage: expect.arrayContaining([
+          {
+            business_date: "2099-08-10",
+            status: "review",
+            next: "check_effective_dates",
+            candidates: [],
+          },
+        ]),
+      },
+    ],
+  })
+  const include = "&include_leave=true"
+  expect((await read(include)).status).toBe(403)
+  await grant("org:manage").run()
+  expect((await read(include, "shift,schedule")).status).toBe(403)
+  expect(await (await read(include)).json()).toMatchObject({
+    data: [
+      {
+        missing_count: 1,
+        leave_coverage: [],
+        overtime_approved_ms: 0,
+        standard_week: { weekly_excess_ms: 28800000, daily_excess_ms: 0, holiday_ms: 0 },
+      },
+    ],
+  })
+  await save(
+    "attendance/leave",
+    { ...notice, expected_revision: 1, action: "take", reference: "report" },
+    now,
+  )
+  expect(await (await read("")).json()).toMatchObject({
+    data: [{ missing_count: 1, leave_coverage: null }],
+  })
+  const result = await (await read(include)).json()
+  expect(result).toMatchObject({
+    data: [
+      {
+        missing_count: 0,
+        leave_coverage: [{ schedule_id: plan.id, leaves: [{ id: notice.id, revision: 2 }] }],
+      },
+    ],
+  })
+  expect(JSON.stringify(result)).not.toContain("Private")
+  expect((await call(totals + "&week_start=1")).status).toBe(400)
+})
+
+test("八十時間を超えたら締め前から警告し、締め後も無打刻があれば確定扱いにしない", async () => {
+  const { work, settle, record, call } = await company(readers)
+  const now = "2099-02-01T03:00:00.000Z"
+  const read = async () => {
+    const result = await call(totals, undefined, undefined, undefined, undefined, undefined, now)
+    expect(result.status, await result.clone().text()).toBe(200)
+    return result.json()
+  }
+  const hour = 3600000
+  const excess = ((264 * 7 - 31 * 40) * hour) / 7
+  let last = ""
+  for (let day = 1; day <= 22; day++) {
+    const date = "2099-01-" + String(day).padStart(2, "0")
+    last = await work(date + "T00:00:00.000Z", date + "T12:00:00.000Z")
+    if (day < 22) {
+      await settle("shift", last, "closed")
+    }
+  }
+  expect(await read()).toMatchObject({
+    data: [
+      {
+        health_complete: false,
+        health_over_80h: true,
+        health_excess_ms: null,
+        health_closed: { worked_ms: 252 * hour, health_over_80h: false },
+        health_recorded: { worked_ms: 264 * hour, health_over_80h: true, health_excess_ms: excess },
+        health_issues: ["unclosed"],
+      },
+    ],
+  })
+  await settle("shift", last, "closed")
+  expect(await read()).toMatchObject({
+    data: [
+      {
+        health_complete: true,
+        health_over_80h: true,
+        health_excess_ms: excess,
+        health_issues: [],
+      },
+    ],
+  })
+  await record(
+    "attendance/schedules",
+    {
+      id: crypto.randomUUID(),
+      action: "plan",
+      starts_at: "2099-01-24T00:00:00.000Z",
+      ends_at: "2099-01-24T08:00:00.000Z",
+    } as { id: string },
+    "2099-01-23T00:00:00.000Z",
+  )
+  expect(await read()).toMatchObject({
+    data: [
+      {
+        health_complete: false,
+        health_over_80h: true,
+        health_excess_ms: null,
+        health_closed: { health_over_80h: true, health_excess_ms: excess },
+        health_issues: ["missing_schedule_punch"],
+      },
+    ],
+  })
 })

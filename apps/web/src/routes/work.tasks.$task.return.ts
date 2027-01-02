@@ -1,3 +1,4 @@
+import { requireBrowserDecision } from "@/api/http/auth/require-browser-decision"
 import { taskReviewInputSchema } from "@/api/http/work/task-review-input"
 import { ReturnSystemWorkResult } from "@open-base/core/work/task/application/return-system-work-result"
 import { requireWorkAccess } from "@/api/http/work/require-work-access"
@@ -14,6 +15,10 @@ import { z } from "zod"
 export const POST = systemFactory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("param", z.object({ task: z.uuid().lowercase() })),
+  async (c, next) => {
+    requireBrowserDecision(c, "work_item", c.req.valid("param").task)
+    await next()
+  },
   requireSystemStepUp,
   zValidator("header", z.object({ "x-system-step-up": z.string().regex(/^[0-9a-f]{64}$/) })),
   zValidator("json", taskReviewInputSchema),

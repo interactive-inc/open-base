@@ -14,6 +14,7 @@ type FeatureKey =
   | "inventory"
   | "journal"
   | "lead"
+  | "leave"
   | "tax"
   | "counterparty"
   | "equipment"
@@ -27,6 +28,7 @@ type FeatureKey =
   | "project"
   | "purchase"
   | "quotation"
+  | "regulation"
   | "shareholder"
   | "vehicle"
 

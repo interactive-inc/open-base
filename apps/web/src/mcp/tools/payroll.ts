@@ -15,7 +15,10 @@ export function registerPayrollTools(server: McpServer) {
     "List payroll results received from the system that calculated them: one record per employee, kind (salary, bonus or other), pay period and pay day, with attendance, earnings, deductions, employer_costs, gross_yen, deductions_yen and net_yen. Without payroll:read you see only your own. paid_from and paid_to (both included) filter by pay day, and search matches the reference number of the source system exactly. Reads record the IDs and revisions in the audit, never amounts.",
     {
       id: z.uuid().lowercase().optional(),
-      employee_id: z.uuid().lowercase().optional(),
+      employee_id: z
+        .string()
+        .regex(/^\S{1,128}$/)
+        .optional(),
       paid_from: z.iso.date().optional(),
       paid_to: z.iso.date().optional(),
       status: z.enum(["recorded", "voided"]).optional(),

@@ -24,8 +24,8 @@ leak: 3
 audit: 3
 upkeep: 2
 source: 1
-tables: 3
-operations: 9
+tables: 4
+operations: 10
 enablement: required
 feature_key: null
 permissions:
@@ -103,6 +103,10 @@ reviewed: 2026-12-19
 - `employment` は会社の今日の在籍状態。`recovery` は照会時の回収状況。残っていれば `pending`、残りがなくてもアカウントを照合できないか、備品かライセンスを使っていなければ `unchecked`、両方を含む全点検項目が空なら `clear`。退職の発効も、社外を含む引き継ぎ完了も表さない。
 - `accounts` は対応を先に外した人を見落とさないよう、対応の履歴に載った全候補を数える。訂正前や将来の対応も含むため、停止前に本人との対応を必ず確認する。ロックだけなら要回収。`roles` は直接とグループ経由、`delegations` は任せた分と任された分を分け、未開始で未取消の委任も数える。相手や申請内容は返さない。
 - `equipment` と `license_assignments` は未返却の備品と未回収の割当の識別子と版。無効な台帳は `null`。回収を各台帳で記録して再照会する。点検自体は権限、委任、貸与を変更しない。処理中の変更は再照会して確認する。
+- 雇用終了後に返る `recovery_target` は最後の雇用の識別子と版、雇用の終了境界（その日から在籍しない）で、再雇用中や終了した雇用を特定できない場合は `null`。`recovery_revision` は従業員ごとの確認の最新版で、初回は0。照合した対象の現在の確認を `manual_review` に、再雇用前を含む履歴を `recovery_history` に返す。続きは `next_history_before` を `history_before` に渡す。
+- `employee:lifecycle:apply` も持つ人が同じURLへのPOSTまたは `save_employee_offboarding` で、`recovery_target` を `target` に、`recovery_revision` を `expected_revision` に写し、従業員、在籍中の回収責任者、理由、確認を保存する。担当者の交代や再点検でも全項目を送り、再送は同じ本文と冪等キーにする。
+- 確認は外部利用停止（`external_access`）、現物（`property`）、引継ぎ（`handover`）、その他（`other`）。未対応は `pending` で完了日を空にし、完了（`done`）や対象外（`not_applicable`）は確認日と根拠の参照または対象外の理由を添える。外部サービスの操作は行わない。
+- `offboarding_complete` は退職対象が現在の雇用履歴と一致し、全項目を確認済みで、照会時の `recovery` が `clear` のときだけ真。前回の確認は別の退職に使わない。確認後に入力を訂正した場合や外部で変更した場合は再点検する。
 - 退職前に[[client-project|案件の責任者]]、未決の申請、代理を引き継ぐ。退職発効後に残った精算は担当者が行う。本人への証明、外部の資格の喪失、端末の現物、外部アカウントの停止は[[operational-acceptance|別の確認項目]]として扱う。
 
 ## 法令と保守

@@ -4,18 +4,21 @@ import type { DevelopmentChangeValue } from "@open-base/core/talent/development/
 type Props = Readonly<{
   version: DevelopmentChangeValue
   employeeId: string
+  enrolledOn?: string | null
   status: "recorded" | "enrolled" | "completed" | "withdrawn"
 }>
 
 /** 本人の技能、資格、研修の記録の版。受講中の研修は修了の証拠が付いて完了になる。 */
 export class DevelopmentEntity {
   readonly version
+  readonly enrolledOn
   readonly employeeId
   readonly status
 
   constructor(props: Props) {
     this.version = props.version
     this.employeeId = props.employeeId
+    this.enrolledOn = props.status === "enrolled" ? props.version.on : (props.enrolledOn ?? null)
     this.status = props.status
     Object.freeze(this)
   }
@@ -65,6 +68,14 @@ export class DevelopmentEntity {
       return new ConflictError("invalid_development_transition")
     }
 
+    if (
+      this.status === "completed" &&
+      command.action === "amend" &&
+      (!this.enrolledOn || command.on < this.enrolledOn)
+    ) {
+      return new ConflictError("invalid_development_transition")
+    }
+
     if (command.action === "withdraw" && !command.hasSameContent(this.version)) {
       return new ConflictError("invalid_development_transition")
     }
@@ -76,7 +87,12 @@ export class DevelopmentEntity {
           ? "completed"
           : this.status
 
-    return new DevelopmentEntity({ version: command, employeeId, status }).checked(today)
+    return new DevelopmentEntity({
+      version: command,
+      employeeId,
+      status,
+      enrolledOn: this.enrolledOn,
+    }).checked(today)
   }
 
   /** 修了には証拠が要り、済んだ記録の日付は未来にできない。 */

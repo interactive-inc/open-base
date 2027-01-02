@@ -10,7 +10,7 @@ const phase = {
   kind: "phase",
   name: "Design",
   description: "",
-  assignee_id: crypto.randomUUID(),
+  assignee_id: "EMP-002",
   starts_on: "2027-04-01",
   ends_on: "2027-04-30",
   depends_on: [],
@@ -55,10 +55,10 @@ export const planCases: ToolCase[] = [
   },
   {
     tool: "list_daily_work_reports",
-    args: { phase_id: phaseId, from: "2027-04-01" },
+    args: { phase_id: phaseId, reporter_id: "EMP-002", from: "2027-04-01" },
     method: "GET",
     path: "/work/plans/reports",
-    query: { phase_id: phaseId, from: "2027-04-01" },
+    query: { phase_id: phaseId, reporter_id: "EMP-002", from: "2027-04-01" },
   },
   {
     tool: "save_daily_work_report",

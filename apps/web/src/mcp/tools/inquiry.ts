@@ -32,14 +32,18 @@ export function registerInquiryTools(server: McpServer) {
   )
   server.tool(
     "list_inquiries",
-    "List inquiries in the order they were received: oldest first when filtered by a status other than closed, so the next one to handle comes first, and newest first otherwise. Each has a subject, body (empty when nothing was written), channel, received time, requester (an external person with an optional contact channel, organization, counterparty, employee, or an unknown requester whose name, company, title, email, phone and address are kept as given; a field missing from an older record means null), consumer or business, assignee principal, the lead and opportunity that came out of it (lead_id, opportunity_id) and status (new, in_progress, waiting_on_customer, resolved, closed, reopened). Filter by requester, assignee, lead, opportunity or status; search matches the subject and the unknown requester's name, company, email or phone, ignoring symbols in phone numbers. Inquiries with an escalated harassment case are hidden unless you hold inquiry:escalated:read. Reads record the inquiry IDs and revisions in the audit.",
+    "List inquiries in the order they were received: oldest first when filtered by a status other than closed, so the next one to handle comes first, and newest first otherwise. Each has a subject, body (empty when nothing was written), channel, received time, requester (an external person with an optional contact channel, organization, counterparty, employee, or an unknown requester whose name, company, title, email, phone and address are kept as given; a field missing from an older record means null), consumer or business, assignee principal, the lead and opportunity that came out of it (lead_id, opportunity_id) and status (new, in_progress, waiting_on_customer, resolved, closed, reopened). Filter by requester, assignee, lead, opportunity or status; search matches the subject and the unknown requester's name, company, email or phone, ignoring symbols in phone numbers. Inquiries with an escalated harassment case are hidden unless you hold inquiry:escalated:read. Reads record the inquiry IDs and revisions in the audit. Set retention_review=true with erase permission for closed cases pending erasure, dates and next steps only. Check preservation before erasing. Follow next_offset through all pages before acting.",
     {
       ...page,
+      retention_review: z.boolean().optional(),
       search: z.string().trim().min(1).max(200).optional(),
       person_id: z.uuid().lowercase().optional(),
       organization_id: z.uuid().lowercase().optional(),
       counterparty_id: z.uuid().lowercase().optional(),
-      employee_id: z.uuid().lowercase().optional(),
+      employee_id: z
+        .string()
+        .regex(/^\S{1,128}$/)
+        .optional(),
       assignee_id: z.uuid().lowercase().optional(),
       lead_id: z.uuid().lowercase().optional(),
       opportunity_id: z.uuid().lowercase().optional(),

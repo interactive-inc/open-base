@@ -1,3 +1,4 @@
+import { MeetingChangeValue } from "@open-base/core/talent/meeting/domain/values/meeting-change.value"
 import { z } from "zod"
 
 const label = z.string().trim().min(1).max(200)
@@ -10,7 +11,7 @@ export const meetingInputSchema = z
     /** 理由。省ける。書いたときは版に残す。 */
     reason: z.string().trim().min(1).max(500).optional(),
     name: label,
-    partner_id: z.uuid().lowercase(),
+    partner_id: z.string().regex(/^\S{1,128}$/),
     action: z.enum(["schedule", "reschedule", "record", "amend", "cancel"]),
     starts_at: z.iso.datetime({ precision: 3 }),
     ends_at: z.iso.datetime({ precision: 3 }),
@@ -22,3 +23,4 @@ export const meetingInputSchema = z
       c.starts_at < c.ends_at &&
       (["record", "amend"].includes(c.action) ? !!c.notes : !c.notes && !c.follow_up),
   )
+  .refine(MeetingChangeValue.acceptsText, "individual_number_detected")

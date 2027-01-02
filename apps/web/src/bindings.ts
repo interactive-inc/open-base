@@ -98,6 +98,7 @@ export type Bindings = {
   PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT?: string
   RECRUITMENT_OFFER_PROCEDURE?: string
   RECRUITMENT_ERASURE_PROCEDURE?: string
+  HEALTH_ERASURE_PROCEDURE?: string
   // 与信の限度額を判断する申請の手続き（`<key>@<revision>`）。未設定なら承認を記録しない。
   CREDIT_LIMIT_APPROVAL_PROCEDURE?: string
   // 仕訳の計上、締め、締めの解除を判断する申請の手続き（`<key>@<revision>`）。未設定なら確定しない。
@@ -152,6 +153,7 @@ export type Bindings = {
   // 請求と入金から仕訳の下書きを作るときの勘定科目（例: "receivable=130,revenue=400,tax=240,cash=100"）。
   // 未設定なら下書きを作らない。`journal` の機能が無効でも作らない。
   INVOICE_JOURNAL_ACCOUNTS?: string
+  REVENUE_JOURNAL_ACCOUNTS?: string
   // 経費の承認と、承認した経費の取消を判断する申請の手続き（`<key>@<revision>`）。未設定なら承認も取消もしない。
   EXPENSE_APPROVAL_PROCEDURE?: string
   // 経費から仕訳の下書きを作るときの勘定科目（例: "expense=600,payable=210,cash=100"）。
@@ -160,9 +162,11 @@ export type Bindings = {
   // 購買の検収と支払から仕訳の下書きを作るときの勘定科目（例: "expense=600,inventory=150,payable=200,cash=100"）。
   // 未設定なら下書きを作らない。`journal` の機能が無効でも作らない。
   PURCHASE_JOURNAL_ACCOUNTS?: string
-  // 登録の無い相手からの仕入の上限を数える課税期間の初日の月日（例: "04-01"）。
+  // 登録の無い相手からの仕入の上限を数える年または事業年度の初日の月日（例: "04-01"）。
   // 未設定なら、登録の無い相手からの課税の仕入の経費を下書きにしない。
   EXPENSE_TAX_PERIOD_START?: string
+  // 課税期間の月数。通常は12、短縮時は1または3。
+  EXPENSE_TAX_PERIOD_MONTHS?: string
   // 支払依頼の承認と、承認した依頼の取り消しを判断する申請の手続き（`<key>@<revision>`）。未設定なら承認も取り消しもしない。
   PAYMENT_REQUEST_APPROVAL_PROCEDURE?: string
   // 有効化する opt-in App 機能。"all" か機能キーのカンマ区切り（例: "thanks,one-on-ones"）。

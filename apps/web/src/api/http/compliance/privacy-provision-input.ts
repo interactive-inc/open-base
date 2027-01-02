@@ -48,7 +48,7 @@ export const privacyProvisionInputSchema = z.strictObject({
   subjects: distinct(
     z.discriminatedUnion("type", [
       z.strictObject({ type: z.literal("person"), person_id: id }),
-      z.strictObject({ type: z.literal("employee"), employee_id: id }),
+      z.strictObject({ type: z.literal("employee"), employee_id: z.string().regex(/^\S{1,128}$/) }),
       z.strictObject({ type: z.literal("text"), description: asGiven(500) }),
     ]),
     100,

@@ -1,7 +1,14 @@
+import { readFileSync, readdirSync } from "node:fs"
+import { join } from "node:path"
+import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
+import { addMigratedEmployee } from "@tests/company/add-migrated-employee.test-support"
 import { expect, test } from "vitest"
 import { attachFile } from "@tests/attach-file"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
+import { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 
 type Json = Record<string, unknown>
@@ -23,13 +30,16 @@ const accessEvents = "safety/health/access-events"
 const recordKeys = () =>
   JSON.stringify({ "1": btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))) })
 
-async function setup(keys: string | undefined = recordKeys()) {
+async function setup(keys: string | undefined = recordKeys(), database?: D1Database) {
   const api = await employedApiFixture(
     "/",
-    "health,shift,schedule,leave",
+    "health,shift,schedule,leave,privacy",
     ["health:designation:read", "health:designation:write"],
     0,
-    keys === undefined ? {} : { HEALTH_RECORD_KEYS: keys },
+    {
+      ...(database ? { DB: database } : {}),
+      ...(keys === undefined ? {} : { HEALTH_RECORD_KEYS: keys }),
+    },
   )
   const { call, db, fixture } = api
   const now = new Date(fixture.context.env.NOW)
@@ -79,8 +89,8 @@ async function setup(keys: string | undefined = recordKeys()) {
     reason: "Designated as a handler.",
   })
   /** 案、承認、指定、本人の受諾を経て担当者を指定する。 */
-  const designate = async (scopes: string[]) => {
-    const proposed = proposal(scopes)
+  const designate = async (scopes: string[], employee_id = designee.employeeId) => {
+    const proposed = { ...proposal(scopes), employee_id }
     expect(await send(designations, proposed)).toMatchObject({ status: 200 })
     const listed = (await send(`${designations}?id=${proposed.id}`)).json.data as Json[]
     const application = await review.submit(listed[0]!.approval_payload as Json)
@@ -216,21 +226,36 @@ test("承認と本人の受諾を経た担当者だけが、受け持つ範囲�
 })
 
 test("受け持たない範囲の記録は書けず、面接指導が指す勤務は本人のものだけにする", async () => {
-  const { send, designate, designee, proposer, checkup, today, call, grant, file } = await setup()
+  const { send, designate, designee, proposer, checkup, today, db, file } = await setup()
   const { acknowledged } = await designate(["interview"])
   expect((await send(designations, acknowledged, { as: designee })).status).toBe(200)
   // 受け持たない範囲の記録は、無い記録と同じに見せる。
   expect((await send(records, checkup(proposer.employeeId), { as: designee })).status).toBe(404)
 
-  await grant("shift:read").run()
-  await grant("shift:write").run()
+  // 取り込んだ過去勤務を二版置き、後で取消を追加する。
   const shift = {
     id: crypto.randomUUID(),
-    expected_revision: 0,
-    action: "clock_in",
-    reason: "Start",
+    employee_id: proposer.employeeId,
+    business_date: "2024-03-04",
+    starts_at: "2024-03-04T00:00:00.000Z",
+    ends_at: "2024-03-04T09:00:00.000Z",
+    worked_ms: 32400000,
+    pending: null,
   }
-  expect((await call("attendance/shifts", shift)).status).toBe(200)
+  const version = async (revision: number, status: string) =>
+    db
+      .prepare("INSERT INTO shift_catalog_revisions VALUES(?,?,?,'test',?,?,?)")
+      .bind(
+        shift.id,
+        revision,
+        proposer.accountId,
+        crypto.randomUUID(),
+        shift.ends_at,
+        JSON.stringify({ ...shift, status, expected_revision: revision - 1 }),
+      )
+      .run()
+  await version(1, "recorded")
+  await version(2, "closed")
   const interview = {
     type: "interview",
     id: crypto.randomUUID(),
@@ -247,6 +272,7 @@ test("受け持たない範囲の記録は書けず、面接指導が指す勤�
       period_from: "2024-03-01",
       period_to: "2024-03-31",
       record_ids: [shift.id],
+      record_revisions: [2],
     },
     result: file,
     opinion: null,
@@ -265,9 +291,44 @@ test("受け持たない範囲の記録は書けず、面接指導が指す勤�
       )
     ).status,
   ).toBe(409)
+  for (const patch of [{ period_from: "2024-03-05" }, { record_revisions: [1] }]) {
+    expect(
+      (
+        await send(
+          records,
+          {
+            ...interview,
+            employee_id: proposer.employeeId,
+            working_time: { ...interview.working_time, ...patch },
+          },
+          { as: designee },
+        )
+      ).status,
+    ).toBe(404)
+  }
   expect(
     await send(records, { ...interview, employee_id: proposer.employeeId }, { as: designee }),
   ).toMatchObject({ status: 200 })
+  await version(3, "void")
+  expect(
+    (
+      await send(
+        records,
+        {
+          ...interview,
+          id: crypto.randomUUID(),
+          employee_id: proposer.employeeId,
+          working_time: { ...interview.working_time, record_revisions: [3] },
+        },
+        { as: designee },
+      )
+    ).status,
+  ).toBe(404)
+  expect(
+    (await send(records + "/" + interview.id, undefined, { as: designee })).json,
+  ).toMatchObject({
+    versions: [{ working_time: { record_ids: [shift.id], record_revisions: [2] } }],
+  })
 })
 
 test("記録には再認証を求め、解除した担当者を直ちに拒み、鍵が無ければ書かない", async () => {
@@ -288,6 +349,21 @@ test("記録には再認証を求め、解除した担当者を直ちに拒み�
   }
   expect(await send(designations, released)).toMatchObject({ status: 200 })
   expect((await send(records, record, { as: designee })).status).toBe(403)
+})
+
+test("移行した従業員の担当者指定も承認後の本人の受諾を要する", async () => {
+  const api = await setup()
+  const handler = await addMigratedEmployee(api)
+  const { acknowledged } = await api.designate(["checkup"], handler.employeeId)
+  const options = { as: handler }
+  const url = records + "?type=checkup"
+  expect((await api.send(url, undefined, options)).status).toBe(403)
+  expect((await api.send(designations, acknowledged, options)).status).toBe(200)
+  expect((await api.send(url, undefined, options)).status).toBe(200)
+  expect(await api.send(designations + "?mine=true", undefined, options)).toMatchObject({
+    status: 200,
+    json: { data: [{ employee_id: handler.employeeId }] },
+  })
 })
 
 test("指定は承認の無い申請と手続きの未設定を拒み、案の取り下げと権限の無い人の案を扱う", async () => {
@@ -320,3 +396,228 @@ test("指定は承認の無い申請と手続きの未設定を拒み、案の�
   }
   expect((await send(designations, withdrawn)).status).toBe(200)
 })
+
+test.each([false, true])(
+  "本人確認後の健康記録消去は保全と承認を確認し、保存期間内の記録を残す（移行ID=%s）",
+  async (migrated) => {
+    const files = readdirSync(CORE_MIGRATIONS_DIRECTORY)
+      .filter((name) => name.endsWith(".sql"))
+      .sort()
+    const target = "0170_health_employees.sql"
+    const sql = (name: string) => readFileSync(join(CORE_MIGRATIONS_DIRECTORY, name), "utf8")
+    const database = migrated
+      ? undefined
+      : await createLocalD1Database({
+          schema: files
+            .filter((name) => name < target)
+            .map(sql)
+            .join("\n"),
+        })
+
+    const keys = recordKeys()
+    const api = await setup(keys, database)
+    const { send, db, call, fixture, grant, role, designee, proposer, designate, checkup } = api
+    const { acknowledged } = await designate(["checkup", "interview", "stress_check"])
+    const as = { as: designee }
+    expect(await send(designations, acknowledged, as)).toMatchObject({ status: 200 })
+    await db.batch(
+      ["privacy:read", "privacy:write", "privacy:erase", "personal_data:erase"].map(grant),
+    )
+    await db
+      .prepare("INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES(?,?,?,0)")
+      .bind(crypto.randomUUID(), designee.accountId, role)
+      .run()
+    const employee_id = migrated ? (await addMigratedEmployee(api)).employeeId : proposer.employeeId
+    const current = checkup(employee_id)
+    expect((await send(records, { ...current, employee_id: "invalid id" }, as)).status).toBe(400)
+    expect(await send(records, current, as)).toMatchObject({ status: 200 })
+    const id = crypto.randomUUID()
+    const file = await attachFile(db, { accountId: designee.accountId, at: fixture.at })
+    const old = {
+      ...current,
+      id,
+      recorded_on: "2010-01-02",
+      examined_on: "2010-01-01",
+      result: file,
+    }
+    const sealed = await JsonSealer.fromEnv(keys, "HEALTH_RECORD_KEYS").sealRecord(
+      old,
+      Object.keys(old).filter(
+        (name) => !["reason", "abnormal_finding", "opinion", "measure"].includes(name),
+      ),
+      { table: "health_record_revisions", id, revision: 1 },
+    )
+    if (sealed instanceof Error) {
+      throw sealed
+    }
+    await db.batch([
+      db
+        .prepare("UPDATE system_attachments SET status='linked',linked_at=? WHERE id=?")
+        .bind(fixture.at.getTime(), file.attachment_id),
+      db
+        .prepare(
+          "INSERT INTO health_record_revisions(record_id,revision,actor_account_id,request_id,idempotency_key,recorded_at,snapshot_json) VALUES(?,1,?,?,?,'2010-01-02T00:00:00.000Z',?)",
+        )
+        .bind(
+          id,
+          designee.accountId,
+          crypto.randomUUID(),
+          crypto.randomUUID(),
+          JSON.stringify(sealed),
+        ),
+    ])
+    const request = crypto.randomUUID()
+    const root = "compliance/privacy-requests"
+    const date = new Date(fixture.at.getTime() - 3600000).toISOString()
+    expect(
+      await send(
+        root,
+        {
+          id: request,
+          expected_revision: 0,
+          kind: "erasure",
+          requester: { type: "employee", employee_id },
+          agent: null,
+          scope: { description: "Expired records", categories: ["health"] },
+          received_at: date,
+          due_on: null,
+          status: "received",
+          proposal: null,
+          response: null,
+          reason: "Received",
+        },
+        as,
+      ),
+    ).toMatchObject({ status: 200 })
+    const path = root + "/" + request + "/health-erasures"
+    const command = {
+      id: crypto.randomUUID(),
+      employee_id,
+      preservation: "clear",
+      preservation_reference: crypto.randomUUID(),
+    }
+    const options = { ...as, procedure: "health_erasure@1" }
+    const preview = { ...command, prepare_approval: true }
+    expect((await send(path, preview, options)).status).toBe(409)
+    expect(
+      await send(
+        root + "/" + request + "/verifications",
+        {
+          id: crypto.randomUUID(),
+          expected_revision: 0,
+          request_id: request,
+          subject: "requester",
+          method: "mailed_document",
+          result: "verified",
+          verified_at: date,
+          note: null,
+        },
+        as,
+      ),
+    ).toMatchObject({ status: 200 })
+    expect((await send(path, preview, { ...options, stepUp: false })).status).not.toBe(200)
+    expect(
+      (await send(path, { ...preview, employee_id: designee.employeeId }, options)).status,
+    ).toBe(409)
+    expect(
+      await send(path, { ...command, id: crypto.randomUUID(), preservation: "held" }, options),
+    ).toMatchObject({
+      status: 200,
+      json: { outcome: { type: "blocked", reason_kind: "legal_hold" } },
+    })
+    const candidate = await send(path, preview, options)
+    expect(candidate).toMatchObject({
+      status: 200,
+      json: { counts: { erased: 1, retained: 1 }, document_count: 1 },
+    })
+    expect(candidate.text).not.toContain(id)
+    expect(candidate.text).not.toContain(file.attachment_id)
+    const review = await prepareReview(
+      fixture,
+      (path, body, key, enabled, procedure, person) =>
+        call(path, body, key, enabled, procedure, person ?? designee),
+      "health_erasure",
+    )
+    const approval = await review.submit(candidate.json.approval_payload as Json)
+    const execute = { ...command, application_number: approval.id }
+    expect((await send(path, execute, options)).status).toBe(409)
+    await review.approve(approval, 1)
+    await review.approve(approval, 2)
+    const confirmed = { ...options, key: crypto.randomUUID() }
+    const saved = await send(path, execute, confirmed)
+    expect(saved).toMatchObject({ status: 200, json: { counts: { erased: 1, retained: 1 } } })
+    expect((await send(path, execute, confirmed)).json).toEqual(saved.json)
+    expect(saved.text).not.toContain(id)
+    const query = "?type=checkup&employee_id=" + encodeURIComponent(employee_id)
+    if (database) {
+      const snapshot = async () => {
+        const tables = [
+          "health_record_revisions",
+          "health_designation_revisions",
+          "health_access_events",
+          "health_erasures",
+        ]
+        const rows = []
+        for (const table of tables) {
+          const content = await db.prepare("SELECT * FROM " + table + " ORDER BY 1,2").all()
+          expect(content.results.length).toBeGreaterThan(0)
+          rows.push(content.results)
+        }
+        const schema = await db
+          .prepare(
+            "SELECT type,name,sql FROM sqlite_master WHERE tbl_name LIKE 'health_%' AND type IN ('trigger','index') ORDER BY name",
+          )
+          .all()
+        return { rows, schema: schema.results }
+      }
+      const before = await snapshot()
+      const write = () =>
+        db
+          .prepare(
+            "INSERT INTO health_access_events(id,actor_account_id,request_id,occurred_at,action,outcome,subject_employee_id,records_json) VALUES(?,?,?,?,'read','denied',?,'[]')",
+          )
+          .bind(crypto.randomUUID(), designee.accountId, crypto.randomUUID(), date, "EMP/1:社員")
+          .run()
+      await expect(write()).rejects.toThrow()
+      await execSql(db, sql(target))
+      expect(await snapshot()).toEqual(before)
+      expect((await db.prepare("PRAGMA foreign_key_check").all()).results).toEqual([])
+      await write()
+      await expect(db.prepare("DELETE FROM health_record_revisions").run()).rejects.toThrow()
+      await expect(db.prepare("DELETE FROM health_access_events").run()).rejects.toThrow()
+      await expect(
+        db.prepare("UPDATE health_designation_revisions SET recorded_at='x'").run(),
+      ).rejects.toThrow()
+      await expect(db.prepare("DELETE FROM health_erasures").run()).rejects.toThrow()
+      expect((await send(records + query)).status).toBe(403)
+      expect((await send(path, execute, confirmed)).json).toEqual(saved.json)
+    }
+    expect(await send(records + query, undefined, as)).toMatchObject({
+      status: 200,
+      json: { data: [{ id: current.id, employee_id }] },
+    })
+    expect(await send(records + "/" + String(current.id), undefined, as)).toMatchObject({
+      status: 200,
+      json: { versions: [{ abnormal_finding: true }] },
+    })
+    expect(
+      await send(accessEvents + "?employee_id=" + encodeURIComponent(employee_id), undefined, as),
+    ).toMatchObject({
+      status: 200,
+      json: { data: expect.arrayContaining([expect.objectContaining({ action: "read" })]) },
+    })
+    expect(
+      await db
+        .prepare("SELECT employee_id FROM health_erasures WHERE record_id=?")
+        .bind(id)
+        .first("employee_id"),
+    ).toBe(employee_id)
+    expect(await db.prepare("SELECT count(*) AS n FROM health_record_revisions").first("n")).toBe(1)
+    expect(
+      await db
+        .prepare("SELECT status FROM system_attachments WHERE id=?")
+        .bind(file.attachment_id)
+        .first("status"),
+    ).toBe("erased")
+  },
+)

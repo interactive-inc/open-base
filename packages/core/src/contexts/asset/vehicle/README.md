@@ -14,6 +14,7 @@ HTTPは `/api/asset/vehicles`、MCPは `list_vehicles`、`save_vehicle`、`delet
 - 種類は最初の版から変えず、手放した車両には版を足さない。社用車は危険度の低い記録なので、どの版も理由を省ける（`.docs/decisions/013-low-value-records-are-loose.md`）。
 - 車両は全ての版ごと消せる。読んだ最新の版を前提にする。酒気帯びの確認と運転の日誌のどれかの版が車両を指していれば、消さない（`vehicle_referenced`）。入口が `safety/driving` の `interface/queries/is-vehicle-referenced-by-driving` で読む。版の更新はtriggerが拒否する。
 - 満了の日が過ぎているかで使用を止めず、検査や保険が有効かを判定しない。
+- 運転日誌の各版には、運転開始日の会社暦で効く車両の版を `vehicle_revision` に残す。運転後の保険更新や使用停止で過去の版は変わらない。最初の有効日より前なら `null`、旧日誌では項目なし。車両IDと `history=true` で当時の版を照合する。
 - 他のcontextへは `interface/queries/is-vehicle-registered` で、車両が台帳にあるかの真偽だけを渡す。
 - 保存、閲覧、削除のログは残さない（`.docs/decisions/015-work-records-leave-no-log.md`）。
 

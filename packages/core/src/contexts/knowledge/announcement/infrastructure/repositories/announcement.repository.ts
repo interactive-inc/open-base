@@ -59,7 +59,12 @@ const rowSchema = z.strictObject({
   published_on: z.iso.date().nullable(),
   content_revision: z.number().int().positive().nullable(),
   recipients: z
-    .array(z.strictObject({ employee_id: z.uuid(), account_id: z.uuid().nullable() }))
+    .array(
+      z.strictObject({
+        employee_id: z.string().regex(/^\S{1,128}$/),
+        account_id: z.uuid().nullable(),
+      }),
+    )
     .nullable(),
   reason: z.string().optional(),
 })

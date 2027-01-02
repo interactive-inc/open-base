@@ -83,6 +83,7 @@ async function setup(
     permissions?: string[]
     accounts?: string
     period?: string | null
+    months?: string
   } = {},
 ) {
   const api = await employedApiFixture(
@@ -92,6 +93,7 @@ async function setup(
     0,
     {
       ...(options.accounts === undefined ? {} : { EXPENSE_JOURNAL_ACCOUNTS: options.accounts }),
+      ...(options.months ? { EXPENSE_TAX_PERIOD_MONTHS: options.months } : {}),
       ...(options.period === null ? {} : { EXPENSE_TAX_PERIOD_START: options.period ?? "04-01" }),
     },
   )
@@ -102,11 +104,11 @@ async function setup(
   }) as string
   const hash = () => crypto.randomUUID().replaceAll("-", "").padEnd(64, "0")
   /** 立て替えた本人の添付を一つ作る。同じハッシュを渡すと、同じ内容の証憑を別に読み込んだものになる。 */
-  const upload = async (sha256 = hash(), extra: Json = {}) => {
+  const upload = async (sha256 = hash(), extra: Json = {}, owner = person) => {
     const id = crypto.randomUUID()
     await insertPendingAttachment(db, {
       id,
-      ownerAccountId: person.accountId,
+      ownerAccountId: owner.accountId,
       fileName: "receipt.pdf",
       plaintextSha256: sha256,
       at: fixture.at,
@@ -411,6 +413,9 @@ test("登録の無い相手からの仕入は支払った日の版で控除の�
     reason: "Register",
   }
   expect((await call("accounting/taxes/profiles", profile)).status).toBe(200)
+  const absent = await send(await unregistered("2028-07-01", { payee }))
+  expect(absent.status).toBe(409)
+  expect(await absent.text()).toContain("expense_registration_mismatch")
   const mismatch = await send(
     await unregistered("2028-07-01", {
       payee: { ...payee, registration_number: "T1234567890123" },
@@ -436,6 +441,103 @@ test("登録の無い相手からの仕入は支払った日の版で控除の�
   )
   expect(missing.status).toBe(503)
   expect(await missing.text()).toContain("expense_tax_period_unavailable")
+})
+
+test("登録先・非課税・前年度の金額を除き、短縮課税期間をまたぐ消費税の上限は年間で照合する", async () => {
+  const { send, listed, upload, approving, next, claim, settler, decide, read } = await setup({
+    months: "3",
+  })
+  const payee = { name: counterparty.name, registration_number: null, counterparty }
+  const draft = async (spent_on: string, lines: Json[], extra: Json = {}) =>
+    expense([await upload()], { spent_on, payee, lines, ...extra })
+  const full = [
+    { portions: [{ inclusive_minor: 10000, ratio: { numerator: 70, denominator: 100 } }] },
+  ]
+
+  for (const entry of [
+    await draft("2027-03-31", [line(100000000, null)]),
+    await draft("2027-04-01", [line(100000000, null, { category: "exempt" })]),
+    await draft("2027-05-01", [line(100000000, null)], {
+      payee: { ...payee, registration_number: "T1234567890123" },
+    }),
+  ]) {
+    const result = await send(entry)
+    expect(result.status, await result.clone().text()).toBe(200)
+  }
+
+  const later = await draft("2027-07-01", [line(10000, null)])
+  expect((await send(later)).status).toBe(200)
+  expect(await listed(later.id)).toMatchObject({
+    tax_period: { year_starts_on: "2027-04-01", starts_on: "2027-07-01", prior_inclusive_minor: 0 },
+    deductions: full,
+    deduction_review: { state: "current", deductions: full },
+  })
+  const approval = await approving(later)
+
+  const backdated = await draft("2027-06-30", [
+    line(99995000, null),
+    line(30000, null, { category: "exempt" }),
+  ])
+  await claim(backdated)
+  const split = [
+    {
+      portions: [
+        { inclusive_minor: 5000, ratio: { numerator: 70 } },
+        { inclusive_minor: 5000, ratio: { numerator: 0 } },
+      ],
+    },
+  ]
+  expect(await listed(later.id)).toMatchObject({
+    deductions: full,
+    approval_payload: null,
+    deduction_review: { state: "changed", deductions: split },
+  })
+  const stale = await send(approval)
+  expect(stale.status, await stale.clone().text()).toBe(409)
+  expect(await stale.text()).toContain("expense_tax_period_conflict")
+  expect((await send(await next(later, { type: "revised" }))).status).toBe(200)
+  expect((await send(await approving(later))).status).toBe(200)
+  expect(await listed(later.id)).toMatchObject({
+    tax_period: { prior_inclusive_minor: 99995000 },
+    deductions: split,
+  })
+  const number = await decide((await listed(backdated.id, settler)).approval_payload!, settler)
+  const voided = await send(await next(backdated, { type: "voided", application_number: number }), {
+    as: settler,
+  })
+  expect(voided.status, await voided.clone().text()).toBe(200)
+  expect(await listed(later.id)).toMatchObject({
+    status: "approved",
+    deductions: split,
+    deduction_review: { state: "changed", deductions: full },
+  })
+  expect(await read("?id=" + later.id + "&history=true")).toMatchObject([
+    { revision: 3, deductions: split, deduction_review: null },
+    { revision: 2, deductions: split, deduction_review: null },
+    { revision: 1, deductions: full, deduction_review: null },
+  ])
+})
+
+test("他の従業員の経費を含む累計と上限の内訳は精算担当者だけが照合できる", async () => {
+  const { send, listed, upload, settler, read } = await setup()
+  const payee = { name: counterparty.name, registration_number: null, counterparty }
+  const earlier = expense([await upload(undefined, {}, settler)], {
+    payee,
+    spent_on: "2027-04-01",
+    lines: [line(99999500, null)],
+  })
+  expect((await send(earlier, { as: settler })).status).toBe(200)
+  const own = expense([await upload()], { payee })
+  expect((await send(own)).status).toBe(200)
+  expect(await listed(own.id, settler)).toMatchObject({
+    tax_period: { prior_inclusive_minor: 99999500 },
+  })
+  const masked = { tax_period: { prior_inclusive_minor: null }, deductions: [] }
+  expect(await listed(own.id)).toMatchObject({
+    ...masked,
+    deduction_review: { state: "restricted", deductions: null },
+  })
+  expect(await read("?id=" + own.id + "&history=true")).toMatchObject([masked])
 })
 
 test("申請した後に直した下書きは古い申請では承認できず、承認した経費は直せない", async () => {

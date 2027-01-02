@@ -123,6 +123,20 @@ test("営業日を期間で返し、暦の無い年が入れば断る", async ()
     status: 404,
     error: "calendar_not_found",
   })
+  expect(
+    (
+      await save(
+        calendarOf({
+          year: 2026,
+          days: [{ date: "2026-12-31", kind: "closed", name: "Last day" }],
+        }),
+      )
+    ).status,
+  ).toBe(200)
+  expect(await businessDays("2026-12-30", "2027-01-04")).toEqual({
+    status: 200,
+    data: ["2026-12-30", "2027-01-04"],
+  })
   expect(await businessDays("2027-01-06", "2027-01-05")).toMatchObject({ status: 400 })
   expect(await businessDays("2027-02-29", "2027-03-01")).toMatchObject({ status: 400 })
 })

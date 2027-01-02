@@ -572,6 +572,44 @@ test("除却と売却は承認を受けて記録し、除却の月までの償�
   expect(await listed(desk.id)).toMatchObject({ status: "in_service", pending: null })
 })
 
+test("旧年度の照合結果と賦課期日当日の除却を申告資料の確認対象に分ける", async () => {
+  const { send, read, listed, register, dispose } = await setup()
+  await register()
+  const old = asset({
+    acquired_on: "1998-05-01",
+    service_started_on: "1998-05-01",
+    acquisition_cost_yen: 90000,
+    method: "immediate",
+    useful_life_years: null,
+  })
+  const missing = await send(assets, old)
+  expect(missing.status).toBe(409)
+  expect(await missing.text()).toContain("fixed_asset_acquisition_fiscal_year_required")
+  const year = { starts_on: "1998-04-01", ends_on: "1999-03-31" }
+  expect((await send(assets, { ...old, acquisition_fiscal_year: year })).status).toBe(200)
+  expect(await listed(old.id)).toMatchObject({
+    acquisition_fiscal_year: year,
+    rule_review: "historical_rule_unconfirmed",
+  })
+  const rack = asset()
+  expect((await send(assets, rack)).status).toBe(200)
+  const response = await dispose(rack, {
+    kind: "disposed",
+    on: "2028-01-01",
+    fiscal_year: fiscal2027,
+    proceeds_yen: 0,
+    reason: "Broken",
+  })
+  expect(response.status, await response.clone().text()).toBe(200)
+  expect(await read(`${assets}/property-tax?year=2028`)).toMatchObject({
+    review_required: [
+      { id: rack.id, reason: "disposed_on_assessment_date", disposed_on: "2028-01-01" },
+    ],
+    municipalities: [],
+    excluded: { immediate: 1, lump_sum: 0 },
+  })
+})
+
 test("償却資産の申告の材料は1月1日に持っていた資産を市町村ごとに並べ、読んだ版を監査に残す", async () => {
   const { send, read, register, dispose, db } = await setup()
   await register()

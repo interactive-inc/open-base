@@ -41,6 +41,9 @@ features:
   - privacy-requests
   - external-people
   - files
+  - external-affiliations
+  - contracts
+  - purchasing
 next_change: 2027-12-02
 reviewed: 2026-12-19
 ---

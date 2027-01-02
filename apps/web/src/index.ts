@@ -1,6 +1,7 @@
 import { measure } from "@/lib/telemetry"
 import { gateway } from "./worker/gateway"
 import type { Environment } from "./worker/environment"
+import { runCreditLimitReviewNotice } from "@/api/scheduled/run-credit-limit-review-notice"
 import { runScheduledAttachmentPurge } from "@/api/scheduled/run-attachment-purge"
 import { runScheduledAttachmentReconciliation } from "@/api/scheduled/run-attachment-reconciliation"
 import { measureDatabaseSize } from "@/api/scheduled/measure-database-size"
@@ -120,6 +121,7 @@ async function scheduled(controller: ScheduledController, env: Environment) {
     const [purged, noticed] = await Promise.all([
       runScheduledAttachmentPurge({ env, clock }),
       runScheduledWhistleblowingIntakeNotice({ env, clock }),
+      runCreditLimitReviewNotice({ env, clock }),
     ])
     if (purged instanceof Error) {
       throw purged

@@ -17,10 +17,20 @@ export class IncidentDirectoryAdapter {
     return principal !== null
   }
   async recipientOf(employeeId: string, today: string): Promise<string | null | Error> {
+    const result = await this.recipients([employeeId], today)
+
+    return result instanceof Error ? result : (result.get(employeeId) ?? null)
+  }
+
+  async recipients(employeeIds: string[], today: string): Promise<Map<string, string> | Error> {
+    if (!employeeIds.length) {
+      return new Map<string, string>()
+    }
+
     const directory = new CompanyEmployeeDirectory(this.c)
 
     const employees = await directory.findForEmployeeIds(
-      [WorkforceIdValue.restore("employee", employeeId)],
+      employeeIds.map((id) => WorkforceIdValue.restore("employee", id)),
       CalendarDateValue.restore(today),
     )
 
@@ -28,16 +38,18 @@ export class IncidentDirectoryAdapter {
       return employees
     }
 
-    if (
-      !employees.some((entry) => entry.id === employeeId && entry.employment?.status === "ACTIVE")
-    ) {
-      return null
+    const active = employees
+      .filter((entry) => entry.employment?.status === "ACTIVE")
+      .map((entry) => String(entry.id))
+
+    if (!active.length) {
+      return new Map<string, string>()
     }
 
     const accounts = new ReadCompanyAccountEmployeeLinks(this.c)
 
     const links = await accounts.findMany({
-      employeeIds: [employeeId],
+      employeeIds: active,
       asOf: CalendarDateValue.restore(today),
     })
 
@@ -45,6 +57,6 @@ export class IncidentDirectoryAdapter {
       return links
     }
 
-    return links.find((link) => link.employeeId === employeeId)?.accountId ?? null
+    return new Map(links.map((link) => [String(link.employeeId), String(link.accountId)]))
   }
 }

@@ -121,3 +121,39 @@ test("称賛の変更権限が無い人は消せない", async () => {
   )
   expect(response.status).toBe(403)
 })
+
+test("日本時間の月初9時に枠が替わり、前月の取消は当月の残りを増やさない", async () => {
+  const { fixture, call } = await employedApiFixture(
+    "/",
+    "recognition",
+    ["recognition:read", "recognition:write"],
+    0,
+  )
+  const path = "talent/recognition"
+  const send = (now: string, body?: unknown) =>
+    call(path, body, undefined, undefined, undefined, undefined, now)
+  const gift = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    status: "given",
+    recipient_id: fixture.people[1]!.employeeId,
+    message: "Thanks",
+    points: 100,
+  }
+  const before = "2030-01-31T23:59:59.999Z",
+    after = "2030-02-01T00:00:00.000Z"
+  expect((await send(before, gift)).status).toBe(200)
+  expect(await (await send(before)).json()).toMatchObject({
+    allowance: { month: "2030-01", remaining: 0 },
+  })
+  expect(await (await send(after)).json()).toMatchObject({
+    allowance: { month: "2030-02", remaining: 100 },
+  })
+  expect((await send(after, { ...gift, id: crypto.randomUUID(), points: 30 })).status).toBe(200)
+  expect((await send(after, { ...gift, expected_revision: 1, status: "cancelled" })).status).toBe(
+    200,
+  )
+  expect(await (await send(after)).json()).toMatchObject({
+    allowance: { month: "2030-02", remaining: 70 },
+  })
+})

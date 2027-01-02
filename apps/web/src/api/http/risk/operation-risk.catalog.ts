@@ -147,9 +147,19 @@ export const operationRiskCatalog = {
   "POST /attendance/schedules": {
     feature: "attendance-schedules",
     level: "medium",
-    variants: [{ match: { action: ["apply"] }, level: "high", approval: true }],
+    variants: [
+      { match: { action: ["apply"] }, level: "high", approval: true },
+      {
+        match: { action: ["plan", "cancel"] },
+        present: "application_number",
+        level: "high",
+        approval: true,
+      },
+    ],
   },
   "GET /attendance/totals": { feature: "attendance-shifts", level: "medium" },
+  "GET /attendance/shifts/notices": { feature: "attendance-shifts", level: "medium" },
+  "POST /attendance/shifts/notices": { feature: "attendance-shifts", level: "medium" },
   "GET /attendance/shifts": { feature: "attendance-shifts", level: "medium" },
   "POST /attendance/shifts": {
     feature: "attendance-shifts",
@@ -318,6 +328,7 @@ export const operationRiskCatalog = {
   "GET /company/employee-directory": { feature: "workforce", level: "medium" },
   "GET /company/employee-directory/:code": { feature: "workforce", level: "medium" },
   "PUT /company/employee-directory/:code": { feature: "workforce", level: "high" },
+  "POST /company/employee-lifecycle/offboarding": { feature: "personnel", level: "medium" },
   "GET /company/employee-lifecycle/offboarding": { feature: "personnel", level: "medium" },
   "GET /company/employee-lifecycle/:code/events": { feature: "personnel", level: "medium" },
   "GET /company/employee-lifecycle/:code/state": { feature: "personnel", level: "medium" },
@@ -505,6 +516,10 @@ export const operationRiskCatalog = {
     feature: "corporate-meetings",
     level: "high",
   },
+  "GET /governance/meetings/:meeting/revisions/:revision/documents/:attachmentId": {
+    feature: "corporate-meetings",
+    level: "medium",
+  },
   "POST /governance/meetings/:meeting/signatures": {
     feature: "corporate-meetings",
     level: "medium",
@@ -640,6 +655,12 @@ export const operationRiskCatalog = {
   "POST /compliance/privacy-requests/:privacyRequest/disclosures": {
     feature: "privacy-requests",
     level: "high",
+  },
+  "POST /compliance/privacy-requests/:privacyRequest/health-erasures": {
+    feature: "privacy-requests",
+    level: "critical",
+    humanOnly: true,
+    stepUp: true,
   },
   "POST /compliance/privacy-requests/:privacyRequest/erasures": {
     feature: "privacy-requests",
@@ -1007,7 +1028,12 @@ export const operationRiskCatalog = {
   "GET /work/tasks/:task": { feature: "tasks", level: "low" },
   "DELETE /work/tasks/:task": { feature: "tasks", level: "low" },
   "POST /work/tasks/:task/accept": { feature: "tasks", level: "low" },
-  "POST /work/tasks/:task/approve": { feature: "tasks", level: "low", stepUp: true },
+  "POST /work/tasks/:task/approve": {
+    feature: "tasks",
+    level: "low",
+    stepUp: true,
+    decision: true,
+  },
   "POST /work/tasks/:task/cancel": { feature: "tasks", level: "low", stepUp: true },
   "GET /work/tasks/:task/evidence/:attachmentId": { feature: "tasks", level: "low" },
   "POST /work/tasks/:task/handovers": { feature: "tasks", level: "low", stepUp: true },
@@ -1015,5 +1041,5 @@ export const operationRiskCatalog = {
   "POST /work/tasks/:task/handovers/decline": { feature: "tasks", level: "low", stepUp: true },
   "GET /work/tasks/:task/history": { feature: "tasks", level: "low" },
   "POST /work/tasks/:task/results": { feature: "tasks", level: "low" },
-  "POST /work/tasks/:task/return": { feature: "tasks", level: "low", stepUp: true },
+  "POST /work/tasks/:task/return": { feature: "tasks", level: "low", stepUp: true, decision: true },
 } as const satisfies Record<keyof typeof routeOperations, OperationRiskEntry>

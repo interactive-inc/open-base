@@ -52,6 +52,7 @@ export const POST = factory.createHandlers(
     const recordAsset = new RecordAsset(context, {
       assetRepository: repository,
     })
+    const proof = await new IsFacilityBooked(context).execute({ id: command.id, now: actor.now })
     const result = await recordAsset.execute({
       ...command,
       key: key.data,
@@ -60,10 +61,8 @@ export const POST = factory.createHandlers(
       today: c.var.businessDateOf(actor.now.toISOString()),
       isHolderActive:
         command.holder_id !== null && (await c.var.employees.active([command.holder_id])),
-      isFacilityBooked: await new IsFacilityBooked(context).execute({
-        id: command.id,
-        now: actor.now,
-      }),
+      isFacilityBooked: proof.booked,
+      bookingGuard: proof.guard,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

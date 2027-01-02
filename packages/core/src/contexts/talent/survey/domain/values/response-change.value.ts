@@ -1,4 +1,4 @@
-import { sameJson } from "@open-base/core/lib/utils"
+import { hasTwelveDigits, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -55,5 +55,10 @@ export class ResponseChangeValue {
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
   equals(other: ResponseChangeValue) {
     return sameJson(this, other)
+  }
+
+  /** 保存する自由記述を検査する。過去の版は読み出して訂正・消去できるよう、復元時には適用しない。 */
+  static acceptsText(this: void, props: Props) {
+    return !hasTwelveDigits(props.reason, ...props.answers)
   }
 }

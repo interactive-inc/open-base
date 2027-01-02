@@ -50,7 +50,7 @@ type Props = Readonly<{
   termination_notice_days: number | null
   pricing:
     | { method: "none" }
-    | { method: "fixed"; currency: string; amount_minor: number }
+    | { method: "fixed"; currency: string; amount_minor: number; limit_orders?: boolean }
     | {
         method: "recurring"
         currency: string

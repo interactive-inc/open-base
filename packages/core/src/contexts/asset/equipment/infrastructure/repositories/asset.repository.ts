@@ -22,8 +22,15 @@ const rowSchema = z.strictObject({
   holder_id: z.string().nullable(),
   due_on: z.string().nullable(),
   status: z.enum(["available", "lent", "repair", "retired"]),
-  performed_by: z.uuid(),
+  performed_by: z.string().regex(/^\S{1,128}$/),
   inspected_at: z.iso.datetime().nullable(),
+  recorded_inspection: z
+    .strictObject({
+      on: z.string(),
+      result: z.enum(["present", "damaged", "missing"]),
+      note: z.string().nullable(),
+    })
+    .optional(),
   inspection: z
     .strictObject({
       on: z.string(),
@@ -65,7 +72,12 @@ export class AssetRepository {
       query,
     )
 
-    return rows.map((row) => ({ ...row, inspection: row.inspection ?? null }))
+    return rows.map((row) => ({
+      ...row,
+      inspection: row.inspection ?? null,
+      recorded_inspection:
+        row.recorded_inspection ?? (row.action === "inspect" ? row.inspection : null),
+    }))
   }
 
   async load(id: string, key: string) {
@@ -88,16 +100,27 @@ export class AssetRepository {
     return rows[0]?.revision ?? null
   }
 
-  save(asset: AssetEntity, key: string) {
-    return this.c.var.revisions.save(storage, { command: this.toRow(asset), key })
+  save(asset: AssetEntity, key: string, guard?: D1PreparedStatement) {
+    return this.c.var.revisions.save(storage, {
+      command: this.toRow(asset),
+      key,
+      references: guard ? [guard] : [],
+    })
   }
 
   /** 備品か施設を全ての版ごと消す。 */
-  delete(command: RevisionToDelete, fixedAssetGuard?: D1PreparedStatement) {
+  delete(
+    command: RevisionToDelete,
+    fixedAssetGuard?: D1PreparedStatement,
+    bookingGuard?: D1PreparedStatement,
+  ) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      references: fixedAssetGuard ? [fixedAssetGuard] : [],
+      references: [
+        ...(fixedAssetGuard ? [fixedAssetGuard] : []),
+        ...(bookingGuard ? [bookingGuard] : []),
+      ],
     })
   }
 
@@ -116,6 +139,7 @@ export class AssetRepository {
       performed_by: asset.performedBy,
       inspected_at: asset.inspectedAt,
       inspection: asset.inspection,
+      recorded_inspection: asset.version.inspection,
       reason: asset.version.reason,
     }
   }
@@ -125,8 +149,16 @@ export class AssetRepository {
 
     return new AssetEntity({
       version: new AssetChangeValue({
-        ...omitKeys(row, ["status", "performed_by", "inspected_at", "inspection"]),
-        inspection: row.action === "inspect" && row.inspection ? row.inspection : undefined,
+        ...omitKeys(row, [
+          "status",
+          "performed_by",
+          "inspected_at",
+          "inspection",
+          "recorded_inspection",
+        ]),
+        inspection:
+          row.recorded_inspection ??
+          (row.action === "inspect" && row.inspection ? row.inspection : undefined),
       }),
       status: row.status,
       performedBy: row.performed_by,

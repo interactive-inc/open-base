@@ -16,6 +16,7 @@ type Props = Readonly<{
   employee_id: string
   assigned_on: string
   revoked_on: string | null
+  revocation_reference?: string
   reason?: string | undefined
   key: string
   /** 会社の暦日。 */
@@ -46,6 +47,7 @@ export class RecordLicenseAssignment {
       employee_id: props.employee_id,
       assigned_on: props.assigned_on,
       revoked_on: props.revoked_on,
+      revocation_reference: props.revocation_reference,
       reason: props.reason,
     })
 

@@ -57,8 +57,8 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,ord
 ### 人事と勤怠
 
 - 採用時の内定には `RECRUITMENT_OFFER_PROCEDURE` で承認手続きを指定します。応募書類を受け付ける場合は、消去の承認手続き `RECRUITMENT_ERASURE_PROCEDURE` も先に設定します。
-- 勤務日の基準は `COMPANY_TIME_ZONE` です。勤務の締めと訂正には `SHIFT_APPROVAL_PROCEDURE`、残業申請には `SCHEDULE_APPROVAL_PROCEDURE` を使います。
-- 健康情報の担当者の指定には `HEALTH_DESIGNATION_APPROVAL_PROCEDURE` を使います。
+- 勤務日の基準は `COMPANY_TIME_ZONE` です。勤務の締めと訂正には `SHIFT_APPROVAL_PROCEDURE`、残業申請と開始済みの勤務予定の変更・取消には `SCHEDULE_APPROVAL_PROCEDURE` を使います。
+- 健康情報の担当者の指定には `HEALTH_DESIGNATION_APPROVAL_PROCEDURE` を使います。個人情報の請求に基づき保存期間を過ぎた健康記録を消去するときは、別に `HEALTH_ERASURE_PROCEDURE` を設定します。[本人確認、保全と承認の条件](features/compliance/privacy-requests.md)を確認してください。
 
 ### 取引と会計
 
@@ -66,9 +66,10 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,ord
 - 購買の検収と支払から仕訳案を作る会社は `PURCHASE_JOURNAL_ACCOUNTS` に科目を `expense=600,inventory=150,payable=200,cash=100` の形で指定します。指定しなければ仕訳案は作りません。
 - 仕訳の計上と締めには `JOURNAL_APPROVAL_PROCEDURE`、予算の確定には `BUDGET_APPROVAL_PROCEDURE` を使います。
 - 固定資産の登録・訂正・除却・売却には `FIXED_ASSET_APPROVAL_PROCEDURE` を使います。承認が必要な取得価額の基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN`、償却・除却の仕訳案に使う科目は `FIXED_ASSET_JOURNAL_ACCOUNTS` で指定します。
+- 売上の月別計上で仕訳案を作る場合は `REVENUE_JOURNAL_ACCOUNTS` に `offset=130,revenue=400` の形で相手科目と売上科目を指定します。交付時の自動起票と併用すると売上が重複するため、両方の科目設定を同時には使えません。
 - 請求書の交付と取消には `INVOICE_APPROVAL_PROCEDURE`、仕訳案の科目には `INVOICE_JOURNAL_ACCOUNTS` を使います。
 - 支払依頼の承認と取消には `PAYMENT_REQUEST_APPROVAL_PROCEDURE` を使います。
-- 経費の承認と取消には `EXPENSE_APPROVAL_PROCEDURE`、仕訳案の科目には `EXPENSE_JOURNAL_ACCOUNTS` を使います。未登録の相手からの仕入れの上限を集計する課税期間の初日は `EXPENSE_TAX_PERIOD_START` で指定します。
+- 経費の承認と取消には `EXPENSE_APPROVAL_PROCEDURE`、仕訳案の科目には `EXPENSE_JOURNAL_ACCOUNTS` を使います。未登録の相手からの仕入れの上限を集計する年または事業年度の初日は `EXPENSE_TAX_PERIOD_START`、課税期間の月数は `EXPENSE_TAX_PERIOD_MONTHS`（省略時は12、通年短縮は1か3）で指定します。
 
 ### 問い合わせと社内手続き
 

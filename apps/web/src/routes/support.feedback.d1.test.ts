@@ -330,3 +330,57 @@ test("有効にしなければ、権限があっても使えない", async () =>
   expect((await answer(root)).status).toBe(404)
   expect((await answer(root, reportOf())).status).toBe(404)
 })
+
+test("返信と終了・再開は報告者だけに一度ずつ通知し、題と本文は含めない", async () => {
+  const { db, person, manager, reported, answer, change } = await setup()
+  const report = await reported({ title: "Private subject" })
+  const reply = { id: crypto.randomUUID(), body: "Private answer" }
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect(await answer(`${root}/${report.id}/replies`, reply, manager, key)).toMatchObject({
+      status: 200,
+    })
+  }
+  for (const [index, status] of ["closed", "open", "open"].entries()) {
+    const request = crypto.randomUUID()
+    for (let i = 0; i < 2; i++) {
+      expect(
+        await change(report.id, { expected_revision: index + 1, status }, manager, request),
+      ).toMatchObject({ status: 200 })
+    }
+  }
+  const results = await db
+    .prepare(
+      "SELECT m.kind,m.title,m.body,d.recipient_account_id FROM system_notification_messages m JOIN system_notification_deliveries d ON d.message_id=m.id WHERE m.kind LIKE 'feedback:%' ORDER BY m.rowid",
+    )
+    .all()
+  expect(results.results.map((row) => row.kind)).toEqual([
+    "feedback:replied",
+    "feedback:closed",
+    "feedback:reopened",
+  ])
+  for (const row of results.results) {
+    expect(row.recipient_account_id).toBe(person.accountId)
+  }
+  expect(JSON.stringify(results.results)).not.toContain("Private")
+})
+
+test("報告者が参照の資格を失っても対応を残し、新しい通知を発行しない", async () => {
+  const { db, role, manager, reported, change, reply } = await setup()
+  const report = await reported()
+  await db
+    .prepare(
+      "DELETE FROM system_iam_role_permissions WHERE role_id=? AND permission_key='feedback:read'",
+    )
+    .bind(role)
+    .run()
+  expect(await reply(report.id, "Checked", manager)).toMatchObject({ status: 200 })
+  expect(await change(report.id, { expected_revision: 1, status: "closed" })).toMatchObject({
+    status: 200,
+  })
+  expect(
+    await db
+      .prepare("SELECT count(*) FROM system_notification_messages WHERE kind LIKE 'feedback:%'")
+      .first("count(*)"),
+  ).toBe(0)
+})

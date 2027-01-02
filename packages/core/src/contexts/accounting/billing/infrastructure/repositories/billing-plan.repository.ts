@@ -1,4 +1,7 @@
 import { HiddenProjectIdsSql } from "@open-base/core/work/project/interface/queries/hidden-project-ids-sql"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
+import { alias } from "drizzle-orm/sqlite-core"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -118,6 +121,70 @@ export class BillingPlanRepository {
         billed_minor: plan.billedMinor,
         unscheduled_minor: plan.unscheduledMinor,
         fully_billed: plan.isFullyBilled,
+      }
+    })
+  }
+
+  /** 予定ごとにまとめず、未請求の回を請求日順にページ分けする。日付未定は末尾。 */
+  async unbilled(query: BillingPlanQuery) {
+    const current = alias(plans, "current")
+    const date = sql`json_extract(line.value,'$.billing_on')`
+
+    const filter = and(
+      isLatestCatalogRevision(storage, current),
+      this.visible(sql`current.snapshot_json`),
+      sql`json_extract(line.value,'$.status')='planned'`,
+      query.id ? sql`current.record_id=${query.id}` : undefined,
+      query.search
+        ? sql`(instr(lower(${this.at("$.name")}),lower(${query.search}))>0 OR instr(lower(${this.at("$.counterparty.name")}),lower(${query.search}))>0)`
+        : undefined,
+      query.basis_id ? sql`${this.at("$.basis.id")}=${query.basis_id}` : undefined,
+      query.counterparty_id
+        ? sql`${this.at("$.counterparty.id")}=${query.counterparty_id}`
+        : undefined,
+      query.billing_by ? sql`${date}<=${query.billing_by}` : undefined,
+    )
+
+    const batch = await this.c.env.DB.batch<{
+      id: string
+      revision: number
+      snapshot: string
+      line: string
+    }>([
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT current.record_id AS id,current.revision,current.snapshot_json AS snapshot,line.value AS line
+        FROM ${plans} current,json_each(current.snapshot_json,'$.lines') line WHERE ${filter}
+        ORDER BY ${date} IS NULL,${date},current.record_id,json_extract(line.value,'$.number')
+        LIMIT ${query.limit} OFFSET ${query.offset}`,
+      ),
+      ...this.c.var.revisions.access.guards,
+    ])
+
+    const rows = batch[0]?.results ?? []
+    const versions = new Map(rows.map((row) => [row.id, row.revision]))
+
+    if (versions.size) {
+      await this.c.var.revisions.access.disclose(
+        storage.target,
+        [...versions].map((pair) => ({ id: pair[0], revision: pair[1] })),
+      )
+    }
+
+    return rows.map((row) => {
+      const plan = rowSchema.parse(JSON.parse(row.snapshot))
+      const line = rowSchema.shape.lines.element.parse(JSON.parse(row.line))
+
+      return {
+        id: row.id,
+        revision: row.revision,
+        name: plan.name,
+        counterparty: plan.counterparty,
+        basis: plan.basis,
+        currency: plan.currency,
+        price_basis: plan.price_basis,
+        ...line,
+        billing_plan: { id: row.id, revision: row.revision, line: line.number },
       }
     })
   }

@@ -6,7 +6,7 @@
 
 - 目標。この地図の37。保守者が2027年1月2日に分け方を決めた。[[decisions/054-bounded-contexts|決めた理由と、ほかの案]]
 - 今。コードは19の分類と85のcontextに分かれ、フォルダもimportの検査もその単位で動く。[[contexts|今のコードの分け方]]
-- 間。今のcontextは、目標の境界の中の集約になる。コードは[[plan|計画]]の着手の条件がそろうまで動かさない。
+- 間。今のcontextは、目標の境界の中の集約になる。コードは[[plan|計画]]の順に直す。
 
 新しい機能を考えるときは、先にこの地図で境界を選び、今のコードの規則に従って置く。どの境界にも入らないなら、[[scope/index|範囲の判断]]に候補として足す。
 
@@ -112,8 +112,9 @@ flowchart LR
 | [[boundaries/privacy\|個人情報の請求]]       | 株主と決議                                                       |
 | [[boundaries/whistleblowing\|通報]]          | 人と組織                                                         |
 | [[boundaries/knowledge\|文書と告知]]         | 人と組織、案件                                                   |
+| [[boundaries/feedback\|使う人の声]]          | 人と組織                                                         |
 
-- 境界をまたぐimportの向きは75。輪は無い。
+- 境界をまたぐimportの向きは78。輪は無い。
 - 識別子の参照には、輪が一つある。[[boundaries/inventory|在庫]]と[[boundaries/procurement|購買]]が互いを指す。
 - 表、ビュー、トリガーの依存は[[decisions/045-sql-dependencies|保存先の依存]]で別に検査する。
 

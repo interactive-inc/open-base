@@ -1,4 +1,4 @@
-import { sameJson } from "@open-base/core/lib/utils"
+import { hasTwelveDigits, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -23,7 +23,10 @@ const schema = z
     name: label,
     action: z.enum(["draft", "open", "close", "cancel"]),
     questions: z.array(label).min(1).max(20),
-    participants: z.array(z.uuid().lowercase()).min(1).max(90),
+    participants: z
+      .array(z.string().regex(/^\S{1,128}$/))
+      .min(1)
+      .max(90),
     deadline: z.iso.datetime({ precision: 3 }),
   })
   .refine(
@@ -84,5 +87,10 @@ export class SurveyChangeValue {
       sameJson(this.questions, other.questions) &&
       sameJson(this.participants, other.participants)
     )
+  }
+
+  /** 保存する自由記述を検査する。過去の版は読み出して訂正・消去できるよう、復元時には適用しない。 */
+  static acceptsText(this: void, props: Props) {
+    return !hasTwelveDigits(props.name, props.reason, ...props.questions)
   }
 }

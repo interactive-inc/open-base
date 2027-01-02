@@ -1,3 +1,4 @@
+import { hasTwelveDigits } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -71,5 +72,18 @@ export class RoutineRunValue {
     this.ai_assisted = value.ai_assisted
     this.tool_label = value.tool_label
     Object.freeze(this)
+  }
+
+  /** 保存する自由記述を検査する。過去の版は読み出して訂正・消去できるよう、復元時には適用しない。 */
+  static acceptsText(this: void, props: Props) {
+    return !hasTwelveDigits(
+      props.slug,
+      props.summary,
+      props.tool_label,
+      ...props.references.flatMap((ref) => [
+        ref.kind,
+        z.uuid().safeParse(ref.id).success ? null : ref.id,
+      ]),
+    )
   }
 }

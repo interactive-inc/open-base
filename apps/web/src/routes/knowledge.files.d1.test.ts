@@ -1,3 +1,6 @@
+import { billingPlanOf } from "@open-base/core/accounting/billing/test/billing-plan.test-support"
+import { revenueScheduleOf } from "@open-base/core/accounting/revenue/test/revenue-schedule.test-support"
+import { saleRecords } from "@tests/accounting/sale-records"
 import { expect, test, vi } from "vitest"
 import { captureMethod } from "@tests/capture-method"
 import { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
@@ -826,4 +829,90 @@ test("限定案件に付けたファイルは、ほかの付け先が読めて�
   expect(await remove(file.id, 1, reader)).toMatchObject({ status: 404 })
   const publicFile = await saved([org])
   expect(await linkTo("PUT", publicFile.id, link, options)).toMatchObject({ status: 404 })
+})
+
+test("限定案件の担当を替えると工程、請求、売上、添付の過去版の閲覧者が一緒に入れ替わる", async () => {
+  const read = ["project:read", "plan:read", "billing:read", "revenue:read"]
+  const api = await setup([
+    ...read,
+    "counterparty:read",
+    "counterparty:write",
+    "organization:read",
+    "plan:write",
+    "project:write",
+    "billing:write",
+    "revenue:write",
+  ])
+  const former = await api.colleague(2, read)
+  const next = await api.colleague(3, read)
+  const { party } = await saleRecords(api)
+  const command = {
+    kind: "project",
+    name: "Project",
+    customer_id: party.id,
+    owner_employee_id: api.person.employeeId,
+    description: "",
+    status: "active",
+    starts_on: null,
+    due_on: null,
+    planned_minutes: null,
+    remaining_minutes: null,
+    work_items: [],
+    member_employee_ids: [former.employeeId],
+  }
+  const id = await api.register("work/projects", command)
+  const basis = { type: "project", id } as const
+  const counterparty = { id: party.id, revision: 1, name: party.name }
+  const phase = await api.register("work/plans/phases", {
+    project_id: id,
+    parent_id: null,
+    kind: "phase",
+    name: "Design",
+    description: "",
+    assignee_id: null,
+    starts_on: "2020-04-01",
+    ends_on: "2020-04-30",
+    depends_on: [],
+    progress: "not_started",
+    action: "register",
+    reason: "Plan",
+  })
+  const billing = billingPlanOf({ basis, counterparty })
+  const revenue = revenueScheduleOf({ basis, counterparty })
+  expect(await api.answer("accounting/billing-plans", billing)).toMatchObject({ status: 200 })
+  expect(await api.answer("accounting/revenue-schedules", revenue)).toMatchObject({ status: 200 })
+  const file = await api.saved([basis])
+  const check = async (as: typeof former, visible: boolean) => {
+    for (const path of [
+      "work/plans/phases?id=" + phase,
+      "accounting/billing-plans?id=" + billing.id,
+      "accounting/revenue-schedules?id=" + revenue.id,
+    ]) {
+      const page = await api.answer(path + "&history=true", undefined, { as })
+      expect(page.status, path).toBe(200)
+      expect(page, path).toHaveProperty("data.length", visible ? 1 : 0)
+    }
+    const original = await api.call(
+      root + "/" + file.id + "/revisions/1/attachments/" + file.attachment_id,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      as,
+    )
+    expect(original.status).toBe(visible ? 200 : 404)
+    expect((await original.text()).includes("Proposal")).toBe(visible)
+  }
+  await check(former, true)
+  await check(next, false)
+  expect(
+    await api.answer("work/projects", {
+      ...command,
+      id,
+      expected_revision: 1,
+      member_employee_ids: [next.employeeId],
+    }),
+  ).toMatchObject({ status: 200 })
+  await check(former, false)
+  await check(next, true)
 })

@@ -1,3 +1,4 @@
+import { runCreditLimitReviewNotice } from "@/api/scheduled/run-credit-limit-review-notice"
 import { expect, test } from "vitest"
 import { creditLimitOf } from "@open-base/core/external/credit-limit/test/credit-limit.test-support"
 import { deleteRecord } from "@tests/delete-record"
@@ -110,6 +111,7 @@ async function setup() {
     deleteRecord(api.call, `external/counterparties/${party.id}`, 1, people.reader)
   return {
     db,
+    people,
     party,
     call,
     save,
@@ -189,6 +191,62 @@ test("申請だけの人は自分の申請だけを読め、効いている額�
     await save({ ...own, expected_revision: 1, status: "withdrawn" }, { as: "manager" }),
   ).toMatchObject({ status: 200, revision: 2 })
   expect(await list()).toMatchObject([{ id: own.id, status: "withdrawn", approval_payload: null }])
+})
+
+test("現決定の見直し前日に担当者へ一度だけ通知し、見直し後も次の決定の発効まで元の限度額を保つ", async () => {
+  const { db, save, submit, approve, list, effective, call, limitOf, people } = await setup()
+  const first = limitOf({ review_on: "2027-04-03" })
+  const next = limitOf({ effective_on: "2027-04-10", review_on: null, limit_minor: 0 })
+  for (const request of [first, next]) {
+    expect(await save(request)).toMatchObject({ status: 200 })
+    expect(
+      await save(
+        {
+          ...request,
+          expected_revision: 1,
+          status: "approved",
+          application_number: await approve(await submit(request.id)),
+        },
+        { as: "manager" },
+      ),
+    ).toMatchObject({ status: 200 })
+  }
+  const run = (date: string, enabled = features) =>
+    runCreditLimitReviewNotice({
+      env: { DB: db, COMPANY_TIME_ZONE: "Asia/Tokyo", ENABLED_OPT_IN_APPS: enabled },
+      clock: () => new Date(date),
+    })
+  const rows = async () =>
+    (
+      await db
+        .prepare(
+          "SELECT m.title,m.body,m.source_id,d.recipient_account_id FROM system_notification_messages m JOIN system_notification_deliveries d ON d.message_id=m.id WHERE m.kind='credit_limit:review'",
+        )
+        .all()
+    ).results
+  await run("2027-04-01T14:59:59Z")
+  await run("2027-04-01T15:00:00Z", "counterparty,organization")
+  expect(await rows()).toEqual([])
+  const now = "2027-04-01T15:00:00Z"
+  await run(now)
+  expect(await rows()).toMatchObject([
+    { recipient_account_id: people.manager.accountId, source_id: null },
+  ])
+  expect(JSON.stringify(await rows())).not.toContain(first.counterparty_name)
+  expect(JSON.stringify(await rows())).not.toContain(String(first.limit_minor))
+  await run(now)
+  await run("2027-04-04T00:00:00Z")
+  expect(await rows()).toHaveLength(1)
+  expect((await call(root + "?review_by=2027-04-03")).status).toBe(403)
+  expect(await list("review_by=2027-04-03", { as: "manager", now })).toMatchObject([
+    { id: first.id },
+  ])
+  expect(
+    await list("review_by=2027-04-03", { as: "manager", now: "2027-04-10T00:00:00Z" }),
+  ).toEqual([])
+  expect((await effective("&on=2027-04-04")).data).toMatchObject([
+    { id: first.id, limit_minor: first.limit_minor },
+  ])
 })
 
 test("申請した人以外が承認した申請だけを限度額にし、日を渡すとその日の額を返す", async () => {

@@ -5,6 +5,7 @@ import {
   whistleblowingReports as reports,
 } from "@open-base/core/database/schema/compliance/whistleblowing"
 import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /**
@@ -14,6 +15,19 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
  */
 export class WhistleblowingIntakeNoticeAdapter {
   constructor(private readonly c: Context) {}
+
+  /** 宛先を決めた後で除外された場合にも、公開前に対象の日を再確認する。 */
+  requireDates(employeeId: string, kinds: readonly string[], dates: readonly string[]) {
+    return batchGuard(
+      this.c.env.DB,
+      sql`(SELECT count(DISTINCT event.occurred_on) FROM ${events} event
+      JOIN ${reports} report ON report.id=event.report_id
+      WHERE event.actor='reporter' AND event.action IN ('submitted','message_added')
+        AND event.occurred_on IN (SELECT value FROM json_each(${JSON.stringify(dates)}))
+        AND json_extract(report.content_json,'$.kind') IN (SELECT value FROM json_each(${JSON.stringify(kinds)}))
+        AND report.id NOT IN (${WhistleblowingExclusionReadAdapter.excludedReportIds(employeeId)}))=${dates.length}`,
+    )
+  }
 
   /** `from` から `before` の前日までで、知らせる日。 */
   async datesFor(

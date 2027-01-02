@@ -29,6 +29,19 @@ test("定義の置き換えは業務定義の管理の権限を求め、移し�
   await grant("routine:manage").run()
   expect((await send("definitions", define("example-old"))).status).toBe(200)
   expect((await send("definitions", define("example-new"))).status).toBe(200)
+  const sample = "１２３４－５６７８－９０１８"
+  const rejected = await send("runs", {
+    id: crypto.randomUUID(),
+    slug: "example-old",
+    definition_revision: 1,
+    started_at: "2026-11-04T00:00:00.000Z",
+    finished_at: "2026-11-04T00:01:00.000Z",
+    outcome: "succeeded",
+    summary: sample,
+  })
+  expect(rejected.status).toBe(400)
+  expect(JSON.stringify(rejected.body)).not.toContain(sample)
+  expect((await send("runs")).body.data).toEqual([])
   expect(
     (
       await send("runs", {

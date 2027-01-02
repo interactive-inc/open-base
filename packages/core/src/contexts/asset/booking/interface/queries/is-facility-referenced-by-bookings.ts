@@ -1,3 +1,4 @@
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { bookingCatalogRevisions as bookings } from "@open-base/core/database/schema/asset/booking"
@@ -12,11 +13,13 @@ export class IsFacilityReferencedByBookings {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  async execute(props: Props): Promise<boolean> {
-    return checkCondition(
-      this.c.env.DB,
-      sql`EXISTS (SELECT 1 FROM ${bookings}
-      WHERE json_extract(${bookings.snapshotJson}, '$.facility_id') = ${props.facilityId})`,
-    )
+  async execute(props: Props) {
+    const condition = sql`EXISTS (SELECT 1 FROM ${bookings}
+      WHERE json_extract(${bookings.snapshotJson}, '$.facility_id') = ${props.facilityId})`
+
+    return {
+      referenced: await checkCondition(this.c.env.DB, condition),
+      guard: batchGuard(this.c.env.DB, sql`NOT (${condition})`),
+    }
   }
 }

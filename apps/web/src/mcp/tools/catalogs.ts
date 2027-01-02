@@ -50,7 +50,7 @@ const catalogs = [
     list: "list_quotations",
     save: "save_quotation",
     description:
-      "sales quotations with versioned items. Start in draft. Submit the identical terms for review or withdraw them. This tool cannot approve a quote. Leave out an optional term that does not apply. number is the number your company gives the quotation: no two quotations share one, a later draft may add it, and it never changes once set. recipient_person_id is the external person the quotation is addressed to. A line may name the plan_id of its offering and copy the price in force today as list_unit_minor, so that a reviewer can compare it with the offered unit_minor; it is refused when it differs. price_list_id says which of the price lists those prices come from; without it they are the standard prices. discount_reason tells the reviewer why the price was lowered. issued_on is the date written on the quotation, never after valid_through; it may be in the future. term_months is the length in months of the contract being quoted. Both are part of the terms sent for review.",
+      "sales quotations with versioned items. Keep the actual agreement, notice and effective dates, applicable return terms and supporting references in terms before submitting; activity notes can be deleted. Find sent terms with status submitted, issued_from and issued_to, customer_name and a currency for amount bounds. Use id and history to include older submitted versions. Start in draft. Submit the identical terms for review or withdraw them. This tool cannot approve a quote. Leave out an optional term that does not apply. number is the number your company gives the quotation: no two quotations share one, a later draft may add it, and it never changes once set. recipient_person_id is the external person the quotation is addressed to. A line may name the plan_id of its offering and copy the price in force today as list_unit_minor, so that a reviewer can compare it with the offered unit_minor; it is refused when it differs. price_list_id says which of the price lists those prices come from; without it they are the standard prices. discount_reason tells the reviewer why the price was lowered. issued_on is the date written on the quotation, never after valid_through; it may be in the future. term_months is the length in months of the contract being quoted. Both are part of the terms sent for review.",
   },
   {
     catalog: "order",
@@ -60,7 +60,7 @@ const catalogs = [
     list: "list_orders",
     save: "save_order",
     description:
-      "sales orders backed by an approved quotation and a customer confirmation reference. Confirm or cancel an order without modifying its accepted terms. application_number is the approved application of the quotation. Send null only when your company takes orders at list price without an approval: no line may be discounted or offered below its list_unit_minor, and every line must carry one; otherwise it is refused.",
+      "sales orders backed by an approved quotation and a customer confirmation reference. Confirm or cancel an order without modifying its accepted terms. Use list_contracts to find the customer contract and pass its current id and revision as contract. If order_contract_limit is returned, use list_orders with contract_id to review confirmed orders on that contract, then retry after cancellations or an agreed amendment. application_number is the approved application of the quotation. Send null only when your company takes orders at list price without an approval: no line may be discounted or offered below its list_unit_minor, and every line must carry one; otherwise it is refused.",
   },
   {
     catalog: "contract",
@@ -70,7 +70,7 @@ const catalogs = [
     list: "list_contracts",
     save: "save_contract",
     description:
-      "contracts with counterparties. Each change is a new version: draft it while it is still being agreed, conclude once, then amend, renew, correct, terminate or void. Drafting is optional; a contract already signed starts concluded. A draft has concluded_on null, may be redrafted freely except for the counterparty, and is refused by purchases, invoices and licenses. Concluding needs concluded_on. If approval is configured, request prepare_approval=true to preview approval_payload without saving. Submit its exact fields for review, then send the same contract with application_number and omit prepare_approval. terms may be null in any version when an attached original has the wording; a version with neither is refused. Renewals are never created automatically. owner_employee_id is the employee in charge, to be told when a renewal or end decision is near; always send it, null when nobody is, and any version may change it. A new one must be active today. counterparty_person_id is the external person in charge on the other side: omit it to keep the current one, or send null to clear it. Attach originals you uploaded as unused attachments: every version keeps the earlier ones and appends new ones. A correction may change only one of the two people in charge, or only append originals. get_record_attachment_url gives the URL that saves an original.",
+      "contracts with counterparties. For a fixed customer contract set pricing.limit_orders=true to cap cumulative orders linked to it at amount_minor across versions, excluding cancellations. Omit to keep the existing setting on fixed pricing. Each change is a new version: draft it while it is still being agreed, conclude once, then amend, renew, correct, terminate or void. Drafting is optional; a contract already signed starts concluded. A draft has concluded_on null, may be redrafted freely except for the counterparty, and is refused by purchases, invoices and licenses. Concluding needs concluded_on. If approval is configured, request prepare_approval=true to preview approval_payload without saving. Submit its exact fields for review, then send the same contract with application_number and omit prepare_approval. terms may be null in any version when an attached original has the wording; a version with neither is refused. Renewals are never created automatically. owner_employee_id is the employee in charge, to be told when a renewal or end decision is near; always send it, null when nobody is, and any version may change it. A new one must be active today. counterparty_person_id is the external person in charge on the other side: omit it to keep the current one, or send null to clear it. Attach originals you uploaded as unused attachments: every version keeps the earlier ones and appends new ones. A correction may change only one of the two people in charge, or only append originals. get_record_attachment_url gives the URL that saves an original.",
   },
   {
     catalog: "purchase",
@@ -90,7 +90,7 @@ const catalogs = [
     list: "list_peer_recognitions",
     save: "save_peer_recognition",
     description:
-      "peer recognition points. Give up to 100 points per UTC month to other active employees. Only sender and recipient see messages. Sender may cancel.",
+      "peer recognition points. Give up to 100 points per UTC month to other active employees. The list includes your current allowance, used and remaining points. The month turns at 00:00 UTC. Cancellation restores only the original month. Only sender and recipient see messages. Sender may cancel.",
     deletion: {
       name: "delete_peer_recognition",
       description:
@@ -120,7 +120,7 @@ const catalogs = [
     list: "list_equipment",
     save: "save_equipment",
     description:
-      "equipment and facilities. Register available units, record stock checks, loans, returns and retirement. location is null when the place is not fixed or not known. A loan names the borrower in holder_id and the day to return it in due_on, today or later, or null when nobody set a day, as for a computer used for as long as the person works here. For a stock check use action inspect and send inspection: on is the day the unit was checked (never after today), result is present, damaged, or missing when it was not there, and note is a note or null. Omit inspection for every other action. Records show the inspection that was recorded last, or null, and a check does not change the status. The reason is optional",
+      "equipment and facilities. Register available units, record stock checks, loans, returns and retirement. location is null when the place is not fixed or not known. A loan names the borrower in holder_id and the day to return it in due_on, today or later, or null when nobody set a day, as for a computer used for as long as the person works here. For a stock check use action inspect and send inspection: on is the day the unit was checked (never after today), result is present, damaged, or missing when it was not there, and note is a note or null. Omit inspection for every other action. inspection shows the latest inspection by date. An older check stays in recorded_inspection on that revision. Missing equipment cannot be lent until checked again. The reason is optional",
     deletion: {
       name: "delete_equipment",
       description:
@@ -135,7 +135,7 @@ const catalogs = [
     list: "list_shifts",
     save: "save_shift",
     description:
-      "your shifts with server clock punches, breaks and exact corrections. Close or correct using a separately approved request.",
+      "your shifts with server clock punches, breaks and exact corrections. Punch in on a new business date with a new ID even if an earlier shift still lacks a clock-out. The new punches are held out of totals until the overlap is resolved. Close or correct using a separately approved request.",
   },
   {
     catalog: "schedule",
@@ -145,7 +145,7 @@ const catalogs = [
     list: "list_work_schedules",
     save: "save_work_schedule",
     description:
-      "your planned shifts and overtime requests. Approval never replaces actual punches.",
+      "your planned shifts and overtime requests. To move or cancel a started or previously corrected plan, or move one into the past, use list_work_schedules for the current revision. Set preview_correction=true with the proposed times and reason. No version is saved. Submit the returned approval_payload via submit_application. After independent approval, omit preview_correction and repeat the same change with application_number and a fresh key. Approval never replaces actual punches.",
   },
   {
     catalog: "leave",
@@ -155,7 +155,7 @@ const catalogs = [
     list: "list_leave_records",
     save: "save_leave_record",
     description:
-      "your leave notices, rescheduling, actual use and cancellation. For take or correct, deduction can identify one leave grant and its latest revision, unit and amount. Repeat it on a correction. Cancellation releases the amount. Other records do not affect a grant.",
+      "your leave notices, rescheduling, actual use and cancellation. For take or correct, deduction can identify one leave grant and its latest revision, unit and amount. Repeat it on a correction. Cancellation releases the amount. For reconciliation set register=true. Search by category or status. Providing employee_id returns a register without reasons or references and requires organization and leave management for another employee. Only these managers can set retired_employee_id on an existing notice after retirement for take, correct or cancel with a reason and reference.",
   },
   {
     catalog: "document",
@@ -296,6 +296,15 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
         id: z.uuid().lowercase().optional(),
         search: z.string().trim().min(1).max(200).optional(),
         history: z.boolean().optional(),
+        ...(catalog === "leave"
+          ? {
+              register: z.boolean().optional(),
+              employee_id: z
+                .string()
+                .regex(/^\S{1,128}$/)
+                .optional(),
+            }
+          : {}),
         ...(catalog === "counterparty" || catalog === "offering"
           ? { ids: z.array(z.uuid().lowercase()).min(1).optional() }
           : {}),
@@ -307,8 +316,20 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
               as_of: z.iso.date().optional(),
             }
           : {}),
+        ...(catalog === "order" ? { contract_id: z.uuid().lowercase().optional() } : {}),
         ...(catalog === "quotation"
           ? {
+              customer_id: z.uuid().lowercase().optional(),
+              customer_name: z.string().trim().min(1).max(200).optional(),
+              issued_from: z.iso.date().optional(),
+              issued_to: z.iso.date().optional(),
+              currency: z
+                .string()
+                .regex(/^[A-Z]{3}$/)
+                .optional(),
+              min_amount_minor: z.number().int().nonnegative().optional(),
+              max_amount_minor: z.number().int().nonnegative().optional(),
+              status: z.enum(["submitted", "withdrawn", "draft"]).optional(),
               opportunity_id: z
                 .uuid()
                 .lowercase()
@@ -388,6 +409,12 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
           ? {
               from: z.iso.date().optional(),
               to: z.iso.date().optional(),
+              reconcile: z
+                .literal("orders")
+                .optional()
+                .describe(
+                  "With order:read and history off, compare amount_yen with confirmed orders. order_review.difference_yen is the forecast minus ordered yen. Review cancelled orders, partial wins and foreign currency separately.",
+                ),
               stage_id: z
                 .uuid()
                 .lowercase()

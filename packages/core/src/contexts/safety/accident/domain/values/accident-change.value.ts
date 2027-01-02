@@ -37,7 +37,7 @@ const schema = z
   .strictObject({
     id,
     expected_revision: revision,
-    employee_id: id,
+    employee_id: z.string().regex(/^\S{1,128}$/),
     occurred_at: z.iso.datetime({ offset: true }),
     place: text(500),
     circumstances: text(5000),

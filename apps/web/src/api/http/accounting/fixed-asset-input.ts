@@ -33,6 +33,7 @@ const content = z.strictObject({
       revised_base_yen: yen.positive().nullable(),
     })
     .nullable(),
+  acquisition_fiscal_year: z.strictObject({ starts_on: date, ends_on: date }).optional(),
   non_core_lending: z.literal(true).optional(),
 })
 

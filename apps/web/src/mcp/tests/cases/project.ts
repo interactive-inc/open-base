@@ -9,8 +9,8 @@ const project = {
   customer_id: crypto.randomUUID(),
   offering_id: null,
   opportunity_id: crypto.randomUUID(),
-  owner_employee_id: crypto.randomUUID(),
-  member_employee_ids: [crypto.randomUUID()],
+  owner_employee_id: "EMP-001",
+  member_employee_ids: ["EMP-002"],
   description: "",
   status: "completed",
   starts_on: "2027-01-01",
@@ -25,7 +25,7 @@ const handover = {
   id,
   expected_revision: 1,
   owner_employee_id: project.owner_employee_id,
-  successor_employee_id: crypto.randomUUID(),
+  successor_employee_id: "EMP-003",
   reason: "New project owner",
 }
 export const projectCases: ToolCase[] = [

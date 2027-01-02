@@ -2,6 +2,7 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { RevenueScheduleRepository } from "@open-base/core/accounting/revenue/infrastructure/repositories/revenue-schedule.repository"
 import { RevenueScheduleChangeValue } from "@open-base/core/accounting/revenue/domain/values/revenue-schedule-change.value"
+import { RevenueJournal } from "@open-base/core/accounting/revenue/domain/services/revenue-journal.service"
 import { RevenueScheduleEntity } from "@open-base/core/accounting/revenue/domain/entities/revenue-schedule.entity"
 
 type Deps = Readonly<{
@@ -30,6 +31,7 @@ type Props = Readonly<{
   reason: string
   key: string
   today: string
+  journal?: { offset: string; revenue: string } | "reopen" | null
   /** 最初の版と、相手の名前か版を替える版で、取引先の名前と版が最新か。 */
   isCounterpartyCurrent: boolean
   /** 最初の版で、元の記録が、同じ相手への売上の元にできるものか。元の記録の無い計上では真。 */
@@ -109,6 +111,12 @@ export class RecordRevenueSchedule {
       return new ConflictError("revenue_schedule_sale_taken")
     }
 
-    return this.deps.revenueScheduleRepository.save(schedule, props.key, sameSales)
+    const journal = new RevenueJournal().changes(schedule, loaded.latest, props.journal ?? null)
+
+    if (journal instanceof ApplicationError) {
+      return journal
+    }
+
+    return this.deps.revenueScheduleRepository.save(schedule, props.key, sameSales, journal)
   }
 }

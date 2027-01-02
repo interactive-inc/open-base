@@ -1,3 +1,4 @@
+import { parseInquiryRetentionDays } from "@/api/http/support/inquiry-retention-days"
 import { inquiryInputSchema } from "@/api/http/support/inquiry-input"
 import { readInquiryAssignee } from "@/api/http/support/read-inquiry-assignee"
 import { ApplicationError } from "@open-base/core/lib/errors"
@@ -21,28 +22,57 @@ import { RecordInquiry } from "@open-base/core/support/inquiry/application/recor
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 
 const uuid = z.uuid().lowercase().optional()
-const querySchema = catalogQuerySchema.safeExtend({
-  person_id: uuid,
-  organization_id: uuid,
-  counterparty_id: uuid,
-  employee_id: uuid,
-  assignee_id: uuid,
-  lead_id: uuid,
-  opportunity_id: uuid,
-  status: z
-    .enum(["new", "in_progress", "waiting_on_customer", "resolved", "closed", "reopened"])
-    .optional(),
-})
+const querySchema = catalogQuerySchema
+  .safeExtend({
+    retention_review: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
+    person_id: uuid,
+    organization_id: uuid,
+    counterparty_id: uuid,
+    employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .optional(),
+    assignee_id: uuid,
+    lead_id: uuid,
+    opportunity_id: uuid,
+    status: z
+      .enum(["new", "in_progress", "waiting_on_customer", "resolved", "closed", "reopened"])
+      .optional(),
+  })
+  .refine((q) => !q.retention_review || (!q.history && (!q.status || q.status === "closed")))
 
-// @authorization permission - 在籍と問い合わせの参照権限を検査し、引き上げた事案は引き上げた事案の参照権限が無ければ返さず、読んだ識別子と版だけを監査に残す
+// @authorization permission - 在籍と問い合わせの参照権限を検査し、保存期間の点検には消去権限を求め、引き上げた事案は引き上げた事案の参照権限が無ければ返さず、読んだ識別子と版だけを監査に残す
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await c.var.requireEmployedActor("inquiry:read")
-    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
+    const actor = query.retention_review
+      ? await c.var.requireEmployedActor("inquiry:read", "inquiry:erase")
+      : await c.var.requireEmployedActor("inquiry:read")
+    const context = withRevisionAccess(c, actor)
     const inquiryRepository = new InquiryRepository(context)
+    if (query.retention_review) {
+      if (!c.env.COMPANY_TIME_ZONE) {
+        throw new HTTPException(503, { message: "company_time_zone_unavailable" })
+      }
+      const retention_days = parseInquiryRetentionDays(c.env.INQUIRY_RETENTION_DAYS)
+      const data = await inquiryRepository.retentionReview(
+        query,
+        actor.permissionKeys.has("inquiry:escalated:read"),
+        c.var.businessDateOf(actor.now.toISOString()),
+        c.env.COMPANY_TIME_ZONE,
+        retention_days,
+      )
+      return c.json({
+        data,
+        retention_days,
+        next_offset: data.length === query.limit ? query.offset + query.limit : null,
+      })
+    }
     const data = await inquiryRepository.list(
       query,
       actor.permissionKeys.has("inquiry:escalated:read"),

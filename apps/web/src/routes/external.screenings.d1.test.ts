@@ -109,6 +109,40 @@ async function setup() {
   return { db, api, call, save, list, remove, organization, person }
 }
 
+test("最新の確認が失効したときと同日に懸念があったときは一覧のページに関わらず再確認に回す", async () => {
+  const { organization, save, call } = await setup()
+  const query = root + "?limit=1&organization_id=" + organization.id
+  const read = async (now = afterCheck) => (await call("checker", query, undefined, { now })).json()
+  const first = screeningOf({ ...cleared, subject: organization })
+  const latest = screeningOf({
+    ...cleared,
+    subject: organization,
+    checked_on: "2027-04-09",
+    valid_until: "2027-04-10",
+  })
+  for (const check of [first, latest]) {
+    expect(await save("checker", check)).toMatchObject({ status: 200 })
+  }
+  expect(await read()).toMatchObject({
+    clearance: {
+      status: "clear",
+      valid_until: "2027-04-10",
+      sources: [{ id: latest.id, revision: 1 }],
+    },
+  })
+  expect(await read("2027-04-11T00:00:00Z")).toMatchObject({ clearance: { status: "review" } })
+  expect(
+    await save("checker", {
+      ...latest,
+      id: crypto.randomUUID(),
+      result: "concern",
+      note: "Check again",
+    }),
+  ).toMatchObject({ status: 200 })
+  expect(await read()).toMatchObject({ clearance: { status: "review" } })
+  expect((await call("reader", query)).status).toBe(403)
+})
+
 test("相手と取引先を読めて変えられる人にも、確認の有無も結果も見せない", async () => {
   const { call, save, remove, organization, person } = await setup()
   const checks = [organization, person].map((subject) =>
@@ -315,11 +349,13 @@ test("監査には識別子と版だけを残し、残せなければ結果を�
   ).results
   expect(events.map((event) => event.action)).toEqual([
     "screening.record.saved",
-    "screening.records.read",
+    "screening.records.read", // 一覧のページ外を含む判定の根拠
+    "screening.records.read", // 一覧のページ
     "screening.record.saved",
     "screening.record.deleted",
   ])
   expect(events[1]!.detail).toContain(check.id)
+  expect(events[2]!.detail).toContain(check.id)
   const details = events.map((event) => event.detail).join()
   expect(details).not.toContain(person.id)
   expect(details).not.toMatch(/clear|concern|zebra|grounds|2027-04-01|alex/i)
@@ -329,7 +365,7 @@ test("監査には識別子と版だけを残し、残せなければ結果を�
       "CREATE TRIGGER block_screening_audit BEFORE INSERT ON system_audit_events WHEN NEW.action LIKE 'screening.%' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END",
     )
     .run()
-  const unread = await call("checker", root)
+  const unread = await call("checker", `${root}?person_id=${person.id}`)
   expect(unread.status).toBe(503)
   expect(await unread.text()).not.toMatch(/clear|zebra|grounds/i)
   expect((await save("requester", request)).status).not.toBe(200)

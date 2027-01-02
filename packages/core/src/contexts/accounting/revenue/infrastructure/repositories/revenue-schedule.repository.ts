@@ -1,4 +1,7 @@
 import { HiddenProjectIdsSql } from "@open-base/core/work/project/interface/queries/hidden-project-ids-sql"
+import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
+import type { RevenueJournal } from "@open-base/core/accounting/revenue/domain/services/revenue-journal.service"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, sql, type SQL } from "drizzle-orm"
@@ -36,6 +39,9 @@ const rowSchema = z.strictObject({
   ),
   change: z.strictObject({ type: z.enum(["planned", "revised", "recorded", "reopened"]) }),
   reason: z.string(),
+  journal_links: z
+    .array(z.strictObject({ month: z.string(), revision: z.number(), entry_id: z.uuid() }))
+    .optional(),
 })
 
 const storage = { table: schedules, target: "revenue_schedule" }
@@ -124,7 +130,7 @@ export class RevenueScheduleRepository {
       })
 
       return {
-        ...row,
+        ...omitKeys(row, ["journal_links"]),
         recorded_minor: schedule.recordedMinor,
         unscheduled_minor: schedule.unscheduledMinor,
       }
@@ -166,9 +172,53 @@ export class RevenueScheduleRepository {
    * 版を一つ足す。`sameSales` は、この版から持つ売上を指す、ほかの元の記録。そこに売上を持つ計上が無いことを、同じバッチで確かめる。
    * 元の記録が違うので、受注の明細と案件に同時に届くと、一意索引では断れない。
    */
-  save(schedule: RevenueScheduleEntity, key: string, sameSales: Bases) {
+  async save(
+    schedule: RevenueScheduleEntity,
+    key: string,
+    sameSales: Bases,
+    journal?: Exclude<ReturnType<RevenueJournal["changes"]>, ApplicationError>,
+  ) {
+    const statements: D1PreparedStatement[] = []
+    const drafts = new JournalDrafts(this.c)
+    const links = new Map(journal?.links)
+
+    for (const change of journal?.changes ?? []) {
+      if (change.kind === "cancel") {
+        const result = await drafts.cancelLinked(change, this.c.var.uuid())
+
+        if (result instanceof ApplicationError) {
+          return result
+        }
+
+        statements.push(...(result?.statements ?? []))
+
+        continue
+      }
+
+      if (change.old && (await drafts.awaitsReversal(change.old))) {
+        return new ConflictError("revenue_journal_reversal_pending")
+      }
+
+      const id = this.c.var.uuid()
+      const draft = await drafts.prepare({ ...change.draft, id }, this.c.var.uuid())
+
+      if (draft instanceof ApplicationError) {
+        return draft
+      }
+
+      statements.push(...draft.statements)
+      links.set(change.month, { month: change.month, revision: schedule.revision, entry_id: id })
+    }
+
+    const row = this.toRow(schedule)
+
+    if (links.size) {
+      row.journal_links = [...links.values()]
+    }
+
     return this.c.var.revisions.save(storage, {
-      command: this.toRow(schedule),
+      command: row,
+      after: statements,
       key,
       references: [
         ...this.projectGuards(schedule),
@@ -226,6 +276,9 @@ export class RevenueScheduleRepository {
   }
 
   private toEntity(row: z.infer<typeof rowSchema>) {
-    return new RevenueScheduleEntity({ version: new RevenueScheduleChangeValue(row) })
+    return new RevenueScheduleEntity({
+      version: new RevenueScheduleChangeValue(omitKeys(row, ["journal_links"])),
+      journalLinks: row.journal_links,
+    })
   }
 }

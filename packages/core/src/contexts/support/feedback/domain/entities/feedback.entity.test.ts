@@ -19,12 +19,18 @@ test("変更は送った項目だけを替え、終了した報告を再開で�
   const change = (revision: number, extra: object) =>
     new FeedbackChangeValue({ id: first.id, expected_revision: revision, ...extra })
   const closed = first.change(change(1, { status: "closed" })) as FeedbackEntity
-  expect(closed).toMatchObject({ ...first, revision: 2, status: "closed" })
+  expect(first.statusChanged).toBe(false)
+  expect(closed).toMatchObject({ ...first, revision: 2, status: "closed", statusChanged: true })
+  expect(closed.change(change(2, { status: "closed", type: "request" }))).toMatchObject({
+    statusChanged: false,
+  })
+  expect(closed.change(change(2, { label_ids: [] }))).toMatchObject({ statusChanged: false })
   expect(
     closed.change(change(2, { status: "open", type: "request", label_ids: [] })),
   ).toMatchObject({
     revision: 3,
     status: "open",
+    statusChanged: true,
     type: "request",
     labelIds: [],
     title: first.title,

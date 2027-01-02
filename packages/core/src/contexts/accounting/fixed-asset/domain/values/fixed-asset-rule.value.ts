@@ -99,6 +99,20 @@ export class FixedAssetRuleValue {
       return new ConflictError("fixed_asset_rule_unavailable")
     }
 
+    if (
+      SmallAssetRuleVersionValue.needsFiscalYear(content.acquired_on) &&
+      !content.acquisition_fiscal_year
+    ) {
+      return new ConflictError("fixed_asset_acquisition_fiscal_year_required")
+    }
+
+    if (
+      content.acquisition_fiscal_year &&
+      content.acquisition_fiscal_year.starts_on < "1998-04-01"
+    ) {
+      return new ConflictError("fixed_asset_rule_unavailable")
+    }
+
     const below =
       content.method === "immediate" ? version.immediate_below_yen : version.lump_sum_below_yen
 

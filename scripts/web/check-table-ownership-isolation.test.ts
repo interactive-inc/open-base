@@ -48,6 +48,9 @@ test("割当を守る参照だけを許し、参照先を欠く構成や守り�
   using database = new DatabaseSync(":memory:")
   database.exec(`
     CREATE TABLE order_catalog_revisions (id INTEGER);
+    CREATE TABLE contract_catalog_revisions (id INTEGER);
+    CREATE TRIGGER order_contract_limit BEFORE INSERT ON order_catalog_revisions
+      BEGIN SELECT id FROM contract_catalog_revisions; END;
     CREATE TABLE project_revisions (id INTEGER);
     CREATE TRIGGER project_order_confirmed BEFORE INSERT ON project_revisions
       BEGIN SELECT id FROM order_catalog_revisions; END;
@@ -56,6 +59,7 @@ test("割当を守る参照だけを許し、参照先を欠く構成や守り�
       BEGIN SELECT id FROM project_current; END;`)
   const tables = new Map([
     ["order_catalog_revisions", "commerce/order"],
+    ["contract_catalog_revisions", "commerce/contract"],
     ["project_revisions", "work/project"],
     ["project_current", "work/project"],
   ])

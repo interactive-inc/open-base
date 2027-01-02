@@ -1,3 +1,4 @@
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { taxProfileRevisions as profiles } from "@open-base/core/database/schema/accounting/tax"
@@ -11,12 +12,17 @@ export class IsTaxProfileVersionCurrent {
     Object.freeze(this)
   }
   async execute(props: Props): Promise<boolean> {
-    return checkCondition(
-      this.c.env.DB,
-      sql`(
+    return checkCondition(this.c.env.DB, this.condition(props))
+  }
+
+  guard(props: Props) {
+    return batchGuard(this.c.env.DB, this.condition(props))
+  }
+
+  private condition(props: Props) {
+    return sql`(
       SELECT revision = ${props.revision} AND json_extract(snapshot_json, '$.status') = 'active'
       FROM ${profiles} WHERE record_id = ${props.id} ORDER BY revision DESC LIMIT 1
-    ) IS 1`,
-    )
+    ) IS 1`
   }
 }

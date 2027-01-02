@@ -83,6 +83,8 @@ reviewed: 2026-12-20
 
 - `GET availability`（`get_inventory_availability`）で、ロットや個体ごとの実在庫 `quantity`、引当数 `reserved`、新たに引き当てられる数 `available` を読む。実在庫がゼロの行は省く。履歴は `GET movements`（`list_inventory_movements`）の `item_id`、`lot_number`、`serial_number` で絞る。
 - `POST dispatches`（`save_inventory_dispatch`）で一件ずつ記録する。引当は新しい識別子と `expected_revision: 0`、`status: "reserved"` で始める。指示は `instructed`、出荷は `shipped` とし、直前の版を指定する。出荷時だけ新しい出庫の識別子を `movement_id` に渡す。指示の前後に `released` を送ると、実在庫を減らさずに解除する。すべての書き込みに UUID の `Idempotency-Key` を付け、再送では同じ本文と鍵を使う。
+- `list_inventory_dispatches` に `order_id` と `include_order_lines=true` を指定すると、受注の参照権限も確認して、受注全体の `order_lines` に受注数、引当数、直接出庫も含む出庫数、残数を返す。一覧の絞り込みとページは集計に影響しない。
+- 同じ商品を複数行で受注した場合は、受注明細の先頭を1として引当では `stock.order_line`、直接出庫では各行の `order_line` を指定する。一行だけなら自動で選ぶ。商品が一致しない、単位が混在する、引当と出庫が受注数量を超えるときは `inventory_order_line_unavailable` で断る。過去の出庫の行が特定できなければ残数は `null` で追加の引当・出庫を保留する。受注を指定しない出庫と在庫の調整は出荷数の集計に含めない。
 - `GET dispatches`（`list_inventory_dispatches`）で直近の状態を読む。`id` と `history=true` で一つの引当の全履歴を確認できる。`order_id` で受注ごとに絞れる。
 
 引当の例。ロットの在庫が四個なら、引当後の実在庫は四個、引当数は三個、追加で引き当てられる数は一個になる。出荷すると同じ処理で三個が出庫され、実在庫は一個、引当数はゼロになる。

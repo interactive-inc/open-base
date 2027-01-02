@@ -122,3 +122,25 @@ test("単発払いで購買の記録が完了していれば、金額の不足�
     }),
   ).toMatchObject({ status: "settled", remaining_minor: 0 })
 })
+
+test("月初の支払予定を月末の別発注に重ねて充当せず、同じ期日の発注をまとめる", () => {
+  const draft = paymentRequestEntityOf({
+    ...approved,
+    status: "draft",
+    application_number: null,
+  }).version
+  const orders = new Map([
+    [first, { ...base, payments: [] }],
+    [second, { ...other, payments: [] }],
+  ])
+  expect(service.plan(draft, orders)).toMatchObject({
+    status: "covered",
+    deadlines: [{ shortfall_minor: 0 }, { shortfall_minor: 0 }],
+  })
+  orders.get(second)!.due_on = base.due_on
+  expect(service.plan(draft, orders)).toMatchObject({
+    status: "review",
+    deadlines: [{ required_minor: 110000, scheduled_minor: 60000, shortfall_minor: 50000 }],
+  })
+  expect(service.plan(draft, new Map())).toMatchObject({ reason: "purchase_unavailable" })
+})

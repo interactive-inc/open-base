@@ -1,3 +1,5 @@
+import { EmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/employee-directory"
+import { chunksOf } from "@open-base/core/lib/utils"
 import { ApplicationError, ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
 import type { BatchStatement } from "@open-base/core/lib/database/batch-statement"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -14,6 +16,7 @@ const rowSchema = z.strictObject({
   name: z.string(),
   starts_on: z.string(),
   ends_on: z.string(),
+  target_employee_ids: z.array(z.string()).optional(),
   evaluation_policy: z.unknown().optional(),
   goals_procedure_key: z.string(),
   evaluation_procedure_key: z.string(),
@@ -97,6 +100,16 @@ export class ReviewCycleRepository {
       return this.toEntity(prior.snapshotJson)
     }
 
+    if (cycle.targetEmployeeIds) {
+      const directory = new EmployeeDirectory(this.c)
+
+      for (const ids of chunksOf(cycle.targetEmployeeIds, 80)) {
+        if (!(await directory.active(ids))) {
+          return new ConflictError("inactive_review_target")
+        }
+      }
+    }
+
     try {
       await db.batch([
         ...guards,
@@ -141,6 +154,7 @@ export class ReviewCycleRepository {
       name: row.data.name,
       startsOn: row.data.starts_on,
       endsOn: row.data.ends_on,
+      targetEmployeeIds: row.data.target_employee_ids,
       evaluationPolicy: row.data.evaluation_policy,
       goalsProcedureKey: row.data.goals_procedure_key,
       evaluationProcedureKey: row.data.evaluation_procedure_key,
@@ -155,6 +169,7 @@ export class ReviewCycleRepository {
       name: cycle.name,
       starts_on: cycle.startsOn,
       ends_on: cycle.endsOn,
+      target_employee_ids: cycle.targetEmployeeIds?.slice(),
       evaluation_policy: cycle.evaluationPolicy,
       goals_procedure_key: cycle.goalsProcedureKey,
       evaluation_procedure_key: cycle.evaluationProcedureKey,

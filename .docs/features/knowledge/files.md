@@ -59,7 +59,7 @@ reviewed: 2027-01-01
 - 一つの記録に付いたファイルを、新しく付けた順に一覧する。一つのファイルの全ての版を一覧する。どちらも、付いている記録と、付けた人と時刻を返す。
 - 付けられる記録は、[[activities|活動]]、[[external-organizations|組織]]、[[external-people|人物]]、[[leads|リード]]、[[sales-pipeline|商談]]、[[quotations|見積]]、[[contracts|契約]]、[[purchasing|購買]]、[[client-project|案件]]、[[campaigns|キャンペーン]]、[[assets|備品と施設]]、[[screenings|取引前の確認]]。
 - APIは `GET`・`POST /api/knowledge/files`、`DELETE /api/knowledge/files/:file`、付ける `PUT` と外す `DELETE /api/knowledge/files/:file/links/:type/:record`、本体の `GET /api/knowledge/files/:file/revisions/:revision/attachments/:attachmentId`。
-- MCPは `list_files`、`save_file`、`link_file`、`unlink_file`、`delete_file`。本体は会話に返さず、`get_record_attachment_url` が取り出すURLを示す。
+- MCPは `list_files`、`save_file`、`link_file`、`unlink_file`、`delete_file`。契約版に保管した原本を一般ファイルに使い回せない。契約に付けた一般資料を消しても、原本と覚書は契約の各版から取り出せる。本体は会話に返さず、`get_record_attachment_url` が取り出すURLを示す。
 
 ## ファイルを探す
 

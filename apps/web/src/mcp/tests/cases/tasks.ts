@@ -3,7 +3,6 @@ import { stepUp, type ToolCase } from "@/mcp/tests/support/tool-cases"
 
 const item = `/work/tasks/${ids.a}`
 const command = { commandId: ids.b, expectedRevision: 2, reason: "Proceed" }
-const reviewed = { ...command, resultId: ids.c, resultDigest: ids.digest }
 
 export const workItemCases: ReadonlyArray<ToolCase> = [
   {
@@ -70,22 +69,6 @@ export const workItemCases: ReadonlyArray<ToolCase> = [
     method: "POST",
     path: `${item}/results`,
     body: { ...command, result: { summary: "Done", evidence: [] } },
-  },
-  {
-    tool: "approve_work_item",
-    args: { id: ids.a, ...reviewed, step_up_token: stepUp },
-    method: "POST",
-    path: `${item}/approve`,
-    headers: { "x-system-step-up": stepUp },
-    body: reviewed,
-  },
-  {
-    tool: "return_work_item",
-    args: { id: ids.a, ...reviewed, step_up_token: stepUp },
-    method: "POST",
-    path: `${item}/return`,
-    headers: { "x-system-step-up": stepUp },
-    body: reviewed,
   },
   {
     tool: "request_work_item_handover",

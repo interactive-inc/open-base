@@ -57,6 +57,7 @@ const privacyRequestRecordSchema = z.strictObject({
         "inquiry",
         "transaction",
         "provision_record",
+        "health",
         "other",
       ]),
     ),
