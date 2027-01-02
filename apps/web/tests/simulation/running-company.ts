@@ -191,6 +191,47 @@ export async function startCompany(options: Options) {
     return payment
   }
 
+  /**
+   * 税込の仕入のうち、仮払消費税へ分ける額。分けない会社では0。登録の無い仕入先からの仕入は、2030年9月まで税額の
+   * 5割、その後の一年は3割だけを控除できる。
+   */
+  const inputTax = (amount: number, registered: boolean) => {
+    if (!company.settings.PURCHASE_JOURNAL_ACCOUNTS?.includes("tax=")) {
+      return 0
+    }
+    const tax = Math.floor((amount * 10) / 110)
+    const tenths = company.today() < "2030-10-01" ? 5 : 3
+
+    return registered ? tax : Math.floor((tax * tenths) / 10)
+  }
+
+  const registeredSuppliers = new Set<string>()
+
+  /** 仕入先が適格請求書発行事業者になった。この日から、税額の全てを控除できる。 */
+  const registerSupplier = async (party: Party) => {
+    await company.ask(office, "accounting/taxes/profiles", {
+      id: desk.uuid(),
+      expected_revision: 0,
+      name: party.name,
+      subject: {
+        type: "counterparty",
+        counterparty_id: party.id,
+        counterparty_revision: 1,
+        counterparty_name: party.name,
+      },
+      taxable: "taxable",
+      registrations: [
+        { number: "T1234567890123", effective_on: company.today(), expires_on: null },
+      ],
+      confirmation: { checked_on: company.today(), source: "public_registry", note: null },
+      invoice_rounding: null,
+      status: "active",
+      change: { type: "registered" },
+      reason: "公表サイトで登録を確かめた",
+    })
+    registeredSuppliers.add(party.id)
+  }
+
   /** 検収した分を負債にする。在庫の品目を指す行だけを商品へ、ほかを経費へ置く。 */
   const accept = async (member: Member, purchase: Json, quantities?: readonly number[]) => {
     const receivedLines: Json[] = purchase.lines
@@ -205,7 +246,14 @@ export async function startCompany(options: Options) {
         stock += amount
       }
     })
-    expected.add(company.today(), { "150": stock, "600": cost, "200": -(stock + cost) })
+    // 税を分ける会社は、在庫の品目を仕入れない。
+    const separated = inputTax(cost, registeredSuppliers.has(purchase.counterparty_id))
+    expected.add(company.today(), {
+      "150": stock,
+      "180": separated,
+      "600": cost - separated,
+      "200": -(stock + cost),
+    })
     reached("purchase.accept")
 
     return accepted
@@ -225,7 +273,12 @@ export async function startCompany(options: Options) {
     cost: Parameters<typeof trade.spend>[2],
   ) => {
     const expense = await trade.spend(member, approver, cost)
-    expected.add(company.today(), { "600": cost.amount, "210": -cost.amount })
+    const separated = inputTax(cost.amount, true)
+    expected.add(company.today(), {
+      "180": separated,
+      "600": cost.amount - separated,
+      "210": -cost.amount,
+    })
     reached("expense.draft", "expense.approve")
 
     return { expense, amount: cost.amount }
@@ -432,6 +485,7 @@ export async function startCompany(options: Options) {
     credit,
     collect,
     accept,
+    registerSupplier,
     settle,
     spend,
     reimburse,

@@ -157,9 +157,11 @@ export type Bindings = {
   // 経費の承認と、承認した経費の取消を判断する申請の手続き（`<key>@<revision>`）。未設定なら承認も取消もしない。
   EXPENSE_APPROVAL_PROCEDURE?: string
   // 経費から仕訳の下書きを作るときの勘定科目（例: "expense=600,payable=210,cash=100"）。
+  // `tax=180` を足すと、控除できる消費税を仮払消費税の科目へ分ける。
   // 未設定なら下書きを作らない。`journal` の機能が無効でも作らない。
   EXPENSE_JOURNAL_ACCOUNTS?: string
   // 購買の検収と支払から仕訳の下書きを作るときの勘定科目（例: "expense=600,inventory=150,payable=200,cash=100"）。
+  // `tax=180` を足すと、控除できる消費税を仮払消費税の科目へ分ける。
   // 未設定なら下書きを作らない。`journal` の機能が無効でも作らない。
   PURCHASE_JOURNAL_ACCOUNTS?: string
   // 登録の無い相手からの仕入の上限を数える年または事業年度の初日の月日（例: "04-01"）。

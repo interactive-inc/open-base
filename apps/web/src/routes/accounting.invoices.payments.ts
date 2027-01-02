@@ -67,7 +67,10 @@ export const POST = factory.createHandlers(
         message: "counterparty_reference_forbidden",
       })
     }
-    const context = withRevisionAccess(c, actor)
+    const context = withRevisionAccess(c, {
+      ...actor,
+      today: c.var.businessDateOf(actor.now.toISOString()),
+    })
     const invoicePaymentRepository = new InvoicePaymentRepository(context)
     const invoiceReceivableAdapter = new InvoiceReceivableAdapter(context)
     const recordInvoicePayment = new RecordInvoicePayment(context, {

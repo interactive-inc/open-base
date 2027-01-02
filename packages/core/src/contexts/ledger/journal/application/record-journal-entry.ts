@@ -70,7 +70,7 @@ type Props = Readonly<{
   isCounterpartyCurrent: boolean
   /** 仕訳と行が指す部門が、どれも仕訳の日付で有効か。部門を指す下書きと訂正の版で使う。 */
   areOrganizationsActive: boolean
-  /** 行が指す案件が、全て記録されていて見られるか。案件を指す下書きと訂正の版で使う。 */
+  /** 行が指す案件が、全て記録されていて見られるか。前の版に無い案件を指す下書きと訂正の版で使う。 */
   areProjectsKnown: boolean
   sourceGuard?: Parameters<JournalEntryRepository["save"]>[2]
 }>
@@ -140,6 +140,15 @@ export class RecordJournalEntry {
     }
 
     if (approval instanceof ApplicationError) {
+      // 元の記録から起きた下書きは、記録した人の版になる。経理が自分の版にせずに申請すると、ここで断る。
+      if (
+        props.submission !== null &&
+        !(props.submission instanceof ApplicationError) &&
+        props.submission.proposal.createdByAccountId !== loaded.latest?.preparedBy
+      ) {
+        return new ConflictError("journal_applicant_not_preparer", undefined, { cause: approval })
+      }
+
       return new ConflictError("journal_approval_invalid", undefined, { cause: approval })
     }
 
@@ -147,7 +156,11 @@ export class RecordJournalEntry {
       return new ConflictError("journal_organization_unavailable")
     }
 
-    if (command.isDraft && command.hasProjects && !props.areProjectsKnown) {
+    if (
+      command.isDraft &&
+      command.addsProjectTo(loaded.latest?.version ?? null) &&
+      !props.areProjectsKnown
+    ) {
       return new ConflictError("journal_project_unavailable")
     }
 

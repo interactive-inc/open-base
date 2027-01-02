@@ -12,6 +12,13 @@ type Props = Readonly<{
     total_minor: number
     recorded_minor: number
   }>[]
+  /** 案件か、引き受けた明細の、交付した請求書の行（円）。どの行の返還かを特定できなければ、返した額は null。 */
+  invoices: readonly Readonly<{
+    basis_type: "project" | "order"
+    price_basis: "exclusive" | "inclusive"
+    amount_minor: number
+    returned_minor: number | null
+  }>[]
   purchases: readonly Readonly<{
     currency: string
     requested_minor: number
@@ -25,7 +32,8 @@ type Props = Readonly<{
 
 /**
  * 案件の採算（円）。見込みの利益は、受注した額（無ければ売上の計上の総額）から、発注した購買、承認した経費、これまでの工数の
- * 原価を引く。実績の利益は、計上済みの売上から、検収した購買、承認した経費、工数の原価を引く。共通費は配らない。足りない
+ * 原価を引く。実績の利益は、計上済みの売上から、検収した購買、承認した経費、工数の原価を引く。売上の計上を
+ * 作っていない案件では、請求書の仕訳が交付の日に売上になるので、交付した請求書の額を実績の売上にする。共通費は配らない。足りない
  * 事実があれば、利益を推測せずに null にして理由を返す。
  */
 export class ProjectProfitService {
@@ -38,6 +46,16 @@ export class ProjectProfitService {
     const expenses = props.expenses?.approved_minor ?? 0
     const labor = this.labor(props)
     const expected = revenue.contracted_minor ?? revenue.scheduled_minor
+
+    // 総額が0の計上は、売上を持たない。計上があれば、請求した額と二重に数えないように計上だけを使う。
+    const source = props.revenues.some((item) => item.total_minor !== 0)
+      ? ("schedule" as const)
+      : props.invoices.length > 0
+        ? ("invoice" as const)
+        : null
+
+    const actual = source === "invoice" ? revenue.invoiced_minor : revenue.recorded_minor
+    const sold = source === "invoice" ? props.invoices : props.revenues
 
     const missing = [
       ...(labor.amount_minor === null ? ["labor_rate_missing"] : []),
@@ -56,18 +74,22 @@ export class ProjectProfitService {
         : this.total([income, -spent, -expenses, -labor.amount_minor])
 
     return {
-      revenue,
+      revenue: { ...revenue, actual_source: source },
       costs: {
         purchases: { requested_minor: requested, ordered_minor: ordered, accepted_minor: accepted },
         expenses: { approved_minor: expenses, draft_minor: props.expenses?.draft_minor ?? 0 },
         labor,
       },
       forecast_profit_minor: profit(expected, ordered),
-      actual_profit_minor: profit(revenue.recorded_minor, accepted),
-      unavailable: [...missing, ...(expected === null ? ["revenue_missing"] : [])],
+      actual_profit_minor: profit(actual, accepted),
+      unavailable: [
+        ...missing,
+        ...(expected === null ? ["revenue_missing"] : []),
+        ...(expected !== null && source === null ? ["actual_revenue_missing"] : []),
+        ...(source === "invoice" && actual === null ? ["invoice_return_unallocated"] : []),
+      ],
       // 経費は税込なので、税抜の売上から引くと消費税の分だけ利益が小さく見える。
-      mixes_price_basis:
-        props.revenues.some((item) => item.price_basis === "exclusive") && expenses > 0,
+      mixes_price_basis: sold.some((item) => item.price_basis === "exclusive") && expenses > 0,
     }
   }
 
@@ -94,7 +116,26 @@ export class ProjectProfitService {
       contracted_minor: line?.currency === "JPY" ? share(line.amount_minor) : null,
       scheduled_minor: sum((item) => item.total_minor),
       recorded_minor: sum((item) => item.recorded_minor),
+      invoiced_minor: this.invoiced(props, share),
     }
+  }
+
+  /** 請求した額から返還を引く。特定できない返還があれば、額を推測しない。 */
+  private invoiced(props: Props, share: (amount: number) => number) {
+    const amounts = props.invoices.flatMap((item) =>
+      item.returned_minor === null
+        ? []
+        : [{ basis: item.basis_type, amount: item.amount_minor - item.returned_minor }],
+    )
+
+    if (props.invoices.length === 0 || amounts.length < props.invoices.length) {
+      return null
+    }
+
+    const of = (basis: "project" | "order") =>
+      this.total(amounts.filter((item) => item.basis === basis).map((item) => item.amount))
+
+    return of("project") + share(of("order"))
   }
 
   /** 工数の原価。作業日に効く単価を、案件の単価、会社に共通の単価の順に選ぶ。円未満は合計に一度だけ切り捨てる。 */

@@ -64,7 +64,7 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,ord
 ### 取引と会計
 
 - 与信限度額の承認には `CREDIT_LIMIT_APPROVAL_PROCEDURE`、購買と外注の発注には `PURCHASE_REQUEST_PROCEDURE` を使います。仕入先との契約の総額または周期の額まで累計で承認を省く会社だけ、`PURCHASE_APPROVAL_WAIVED_UNDER_CONTRACT=true` を設定します。
-- 購買の検収と支払から仕訳案を作る会社は `PURCHASE_JOURNAL_ACCOUNTS` に科目を `expense=600,inventory=150,payable=200,cash=100` の形で指定します。指定しなければ仕訳案は作りません。
+- 購買の検収と支払から仕訳案を作る会社は `PURCHASE_JOURNAL_ACCOUNTS` に科目を `expense=600,inventory=150,payable=200,cash=100` の形で指定します。指定しなければ仕訳案は作りません。仕入税額を仮払消費税に分ける（税抜経理の）会社は、ここと `EXPENSE_JOURNAL_ACCOUNTS` に `tax=180` を足します。
 - 仕訳の計上と締めには `JOURNAL_APPROVAL_PROCEDURE`、予算の確定には `BUDGET_APPROVAL_PROCEDURE` を使います。
 - 固定資産の登録・訂正・除却・売却には `FIXED_ASSET_APPROVAL_PROCEDURE` を使います。承認が必要な取得価額の基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN`、償却・除却の仕訳案に使う科目は `FIXED_ASSET_JOURNAL_ACCOUNTS` で指定します。
 - 売上の月別計上で仕訳案を作る場合は `REVENUE_JOURNAL_ACCOUNTS` に `offset=130,revenue=400` の形で相手科目と売上科目を指定します。交付時の自動起票と併用すると売上が重複するため、両方の科目設定を同時には使えません。

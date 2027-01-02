@@ -1,3 +1,4 @@
+import { expect } from "vitest"
 import type { Json, Member, SimulatedCompany } from "@tests/simulation/simulated-company"
 import type { Desk } from "@tests/simulation/company-desk"
 
@@ -11,6 +12,7 @@ const CHART = [
   ["150", "商品", "asset"],
   ["160", "工具器具備品", "asset"],
   ["169", "減価償却累計額", "liability"],
+  ["180", "仮払消費税", "asset"],
   ["200", "買掛金", "liability"],
   ["210", "未払金", "liability"],
   ["220", "前受金", "liability"],
@@ -34,6 +36,12 @@ export const journalAccounts = {
   EXPENSE_JOURNAL_ACCOUNTS: "expense=600,payable=210,cash=100",
   FIXED_ASSET_JOURNAL_ACCOUNTS:
     "depreciation=650,accumulated=169,asset=160,proceeds=100,gain=710,loss=750",
+}
+
+/** 控除できる消費税を、仮払消費税へ分ける会社の科目の設定。 */
+export const separatedTaxAccounts = {
+  PURCHASE_JOURNAL_ACCOUNTS: journalAccounts.PURCHASE_JOURNAL_ACCOUNTS + ",tax=180",
+  EXPENSE_JOURNAL_ACCOUNTS: journalAccounts.EXPENSE_JOURNAL_ACCOUNTS + ",tax=180",
 }
 
 /** 帳簿と口座の仕事。下書きを計上し、月と年度を締め、残高を読む。 */
@@ -164,19 +172,10 @@ export function openBooks(company: SimulatedCompany, desk: Desk) {
     )
   }
 
-  /** 元の記録が取り消された下書きを捨てる。取り消した記録の下書きは残り、計上だけが断られる。 */
-  const discard = async (member: Member, sourceId: string) => {
-    const entry = (await drafts(member)).find((draft) => draft.source?.record_id === sourceId)
-    if (entry === undefined) {
-      throw new Error("捨てる下書きがありません " + sourceId)
-    }
-    await ask(member, entries, {
-      ...bodyOf(entry),
-      expected_revision: entry.revision,
-      status: "discarded",
-      change: { type: "discarded" },
-      reason: "元の記録が取り消された",
-    })
+  /** 記録を取り消すと、まだ計上していない下書きも一緒に取り消される。 */
+  const noDraftOf = async (member: Member, sourceId: string) => {
+    const left = (await drafts(member)).filter((draft) => draft.source?.record_id === sourceId)
+    expect(left, "取り消した記録の下書き").toEqual([])
   }
 
   /** 溜まった下書きを日付の順に全て計上し、件数を返す。 */
@@ -190,23 +189,13 @@ export function openBooks(company: SimulatedCompany, desk: Desk) {
     return waiting.length
   }
 
-  /** 取り消した記録の逆仕訳の下書きを、日付を今日に直して計上する。元の日の月はもう締めてある。 */
+  /** 取り消した記録の逆仕訳を計上する。元の日の月はもう締めてあるので、下書きの日付は今日になっている。 */
   const postReversalToday = async (member: Member, approver: Member, sourceId: string) => {
-    const find = async () =>
-      (await drafts(member)).find((draft) => draft.source?.record_id?.startsWith(sourceId))
-    const entry = await find()
-    if (entry === undefined) {
-      throw new Error("逆仕訳の下書きがありません " + sourceId)
-    }
-    await ask(member, entries, {
-      ...bodyOf(entry),
-      entry_date: today(),
-      expected_revision: entry.revision,
-      status: "draft",
-      change: { type: "revised" },
-      reason: "元の月は締めたので、今日の日付で取り消す",
-    })
-    await post(member, approver, (await find())!)
+    const entry = (await drafts(member)).find((draft) =>
+      draft.source?.record_id?.startsWith(sourceId),
+    )
+    expect(entry).toMatchObject({ entry_date: today(), corrects: { kind: "reversal" } })
+    await post(member, approver, entry!)
   }
 
   const changePeriod = async (
@@ -330,7 +319,7 @@ export function openBooks(company: SimulatedCompany, desk: Desk) {
     draft,
     drafts,
     post,
-    discard,
+    noDraftOf,
     postAll,
     postReversalToday,
     closeMonth,

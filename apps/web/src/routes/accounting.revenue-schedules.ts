@@ -101,7 +101,10 @@ export const POST = factory.createHandlers(
       }
       journal = parsed.data
     }
-    const context = withRevisionAccess(c, actor)
+    const context = withRevisionAccess(c, {
+      ...actor,
+      today: c.var.businessDateOf(actor.now.toISOString()),
+    })
     const revenueScheduleRepository = new RevenueScheduleRepository(context)
     const recordRevenueSchedule = new RecordRevenueSchedule(context, { revenueScheduleRepository })
     const result = await recordRevenueSchedule.execute({

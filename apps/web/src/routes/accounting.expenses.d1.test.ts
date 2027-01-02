@@ -750,7 +750,12 @@ test("承認した経費は締めた期間の日付でも仕訳の下書きを�
   expect(cancelled.status, await cancelled.clone().text()).toBe(200)
   const stale = await ledger("entries", attempt)
   expect(stale.status).toBe(409)
-  expect(await stale.text()).toContain("journal_source_voided")
+  expect(await stale.text()).toContain("journal_entry_revision_conflict")
+  // 計上していない下書きは、経費と一緒に取り消す。
+  expect(await drafts(waiting.id, "expense")).toMatchObject([
+    { status: "draft" },
+    { status: "discarded", reason: "元の計上の取消" },
+  ])
   expect(await drafts(waiting.id, "expense_void")).toEqual([])
   const [entry] = await drafts(approved.id, "expense")
   expect(entry).toMatchObject({

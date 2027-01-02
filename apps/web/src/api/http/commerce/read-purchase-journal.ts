@@ -10,11 +10,12 @@ const accountsSchema = z.strictObject({
   inventory: code,
   payable: code,
   cash: code,
+  tax: code.optional(),
 })
 
 /**
  * `PURCHASE_JOURNAL_ACCOUNTS` の勘定科目。`expense=600,inventory=150,payable=200,cash=100` の形で、費用、在庫の品目を
- * 指す明細の棚卸資産、買掛金か未払金、支払に使う科目を指定する。未設定ならnull、形が違えば例外。
+ * 指す明細の棚卸資産、買掛金か未払金、支払に使う科目を指定する。`tax=180` を足すと、控除できる消費税を仮払消費税の科目へ分ける。未設定ならnull、形が違えば例外。
  */
 function parsePurchaseJournalAccounts(value: string | undefined) {
   if (value === undefined || value.trim() === "") {

@@ -252,14 +252,14 @@ export class EntryChangeValue {
     })
   }
 
-  /** 元の記録の取消に伴う逆仕訳。計上した時の明細から組み立て、再承認前には計上しない。 */
-  reversalDraft(id: string, source: NonNullable<Props["source"]>) {
+  /** 元の記録の取消に伴う逆仕訳。計上した時の明細から組み立て、再承認前には計上しない。`date` は逆仕訳の日付。 */
+  reversalDraft(id: string, source: NonNullable<Props["source"]>, date: string) {
     return new EntryChangeValue({
       id,
       expected_revision: 0,
       fiscal_transfer: this.fiscal_transfer,
       organization_id: this.organization_id,
-      entry_date: this.entry_date,
+      entry_date: date,
       description: "元の記録の取消",
       counterparty: this.counterparty,
       lines: this.lines.map((item) => ({
@@ -319,8 +319,10 @@ export class EntryChangeValue {
   }
 
   /** 行が案件を指しているか。 */
-  get hasProjects() {
-    return this.lines.some((line) => line.project_id !== undefined)
+  addsProjectTo(previous: EntryChangeValue | null) {
+    const known = new Set(previous?.lines.map((line) => line.project_id))
+
+    return this.lines.some((line) => line.project_id !== undefined && !known.has(line.project_id))
   }
 
   /** 一つの版の中で成り立つ、貸借の一致の他の規則。税の設定と明細が食い違わない。 */

@@ -1,7 +1,12 @@
 import { groupBy } from "@open-base/core/lib/utils"
 import type { ExpenseEntity } from "@open-base/core/expense/expense/domain/entities/expense.entity"
 
-type ExpenseJournalAccounts = Readonly<{ expense: string; payable: string; cash: string }>
+type ExpenseJournalAccounts = Readonly<{
+  expense: string
+  payable: string
+  cash: string
+  tax?: string | undefined
+}>
 const line = (
   side: "debit" | "credit",
   account: string,
@@ -28,7 +33,7 @@ const line = (
 })
 
 /**
- * 承認した経費の仕訳の下書き。税込経理で、税率の組ごとに経費の科目を借方に、立て替えた従業員への未払金を
+ * 承認した経費の仕訳の下書き。明細は税込のまま渡し、仮払消費税の科目があれば仕訳の側が控除できる税額を分ける。税率の組ごとに経費の科目を借方に、立て替えた従業員への未払金を
  * 貸方に置く。組の行には組の明細の区分と支払った日を写すので、仕訳の側が同じ端数処理で計算し直した税額と
  * 一致する。証憑は経費に結んだ添付をそのまま結ぶ。
  */

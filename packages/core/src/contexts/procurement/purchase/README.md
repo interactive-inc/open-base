@@ -11,6 +11,8 @@
 
 `domain/services/purchase-journal.service` が、検収に合格した分と今回払った分を、案件と部門ごとの行に分ける。`PurchaseRepository.save` が `ledger/journal` の `journal-drafts` で、版の追記と同じバッチに並べる。科目は入口が `PURCHASE_JOURNAL_ACCOUNTS` から読んで渡し、設定が無ければ作らない。
 
+科目の設定に仮払消費税があれば、`ledger/journal` の `journal-drafts` が控除できる税額を分ける。税の計算は台帳に任せ、購買は税の公開操作を呼ばない。
+
 元の記録は、検収が `purchase`、支払が `purchase_payment`。一つの元の記録から作れる仕訳は一つなので、分けた検収と支払は識別子に回の番号を付ける。
 
 ## 集計用の表

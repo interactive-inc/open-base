@@ -5,11 +5,17 @@ import type { HonoEnv } from "@/bindings"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 
 const code = z.string().regex(/^[0-9A-Za-z][0-9A-Za-z_.-]{0,19}$/)
-const accountsSchema = z.strictObject({ expense: code, payable: code, cash: code })
+const accountsSchema = z.strictObject({
+  expense: code,
+  payable: code,
+  cash: code,
+  tax: code.optional(),
+})
 
 /**
  * `EXPENSE_JOURNAL_ACCOUNTS` の勘定科目。`expense=600,payable=210,cash=100` の形で、経費の科目の既定、
- * 立て替えた従業員への未払金、払い戻しに使う科目を指定する。未設定ならnull、形が違えば例外。
+ * 立て替えた従業員への未払金、払い戻しに使う科目を指定する。
+ * `tax=180` を足すと、控除できる消費税を仮払消費税の科目へ分ける。未設定ならnull、形が違えば例外。
  */
 function parseExpenseJournalAccounts(value: string | undefined) {
   if (value === undefined || value.trim() === "") {
