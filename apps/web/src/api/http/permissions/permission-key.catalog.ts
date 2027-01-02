@@ -55,6 +55,7 @@ import { WHISTLEBLOWING_PERMISSION_KEYS } from "@open-base/core/compliance/whist
 import { INVOICE_PERMISSION_KEYS } from "@open-base/core/accounting/invoice/permissions"
 import { BILLING_PERMISSION_KEYS } from "@open-base/core/accounting/billing/permissions"
 import { PROFITABILITY_PERMISSION_KEYS } from "@open-base/core/accounting/profitability/permissions"
+import { CASH_PERMISSION_KEYS } from "@open-base/core/accounting/cash/permissions"
 import { PAYROLL_PERMISSION_KEYS } from "@open-base/core/accounting/payroll/permissions"
 import { REVENUE_PERMISSION_KEYS } from "@open-base/core/accounting/revenue/permissions"
 import { PAYMENT_REQUEST_PERMISSION_KEYS } from "@open-base/core/accounting/payment-request/permissions"
@@ -129,6 +130,7 @@ const PERMISSION_KEYS = [
   ...BILLING_PERMISSION_KEYS,
   ...REVENUE_PERMISSION_KEYS,
   ...PROFITABILITY_PERMISSION_KEYS,
+  ...CASH_PERMISSION_KEYS,
   ...PAYROLL_PERMISSION_KEYS,
   ...PAYMENT_REQUEST_PERMISSION_KEYS,
   ...EXPENSE_PERMISSION_KEYS,

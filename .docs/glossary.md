@@ -478,6 +478,24 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 外の仕組みが計算した、一人の一回の支払の支給、控除、差引の額と、労働日数と時間。基盤は計算しない。`accounting/payroll`。[[features/accounting/payroll-results|給与の結果]]
 
+## 資金
+
+### 自社の口座 - CashAccountEntity
+
+自社がお金を置く所。銀行の口座のほか、手元の現金と電子マネーを含む。番号は下4桁だけを持つ。取引先の口座（BankAccountEntity）とは別の記録。`accounting/cash`。[[features/accounting/own-accounts|自社の口座と資金の見通し]]
+
+### 残高 - CashBalanceEntity
+
+人が、ある口座の、ある日の終わりの額を確かめた事実。今の銀行の残高でも、帳簿の預金の残高でもない。`accounting/cash`。[[features/accounting/own-accounts|自社の口座と資金の見通し]]
+
+### 入出金 - CashMovementEntity
+
+口座のお金が動いた事実。送金を頼むものではない。請求書への入金の消し込み（InvoicePaymentEntity）と、購買の支払の記録とは別に、口座の側から見て書く。`accounting/cash`。[[features/accounting/own-accounts|自社の口座と資金の見通し]]
+
+### 見通し - ForecastCashService
+
+最後の残高に、請求と支払依頼の期日と額を足し引きした計算。読むたびに求め、保存しない。`accounting/cash`。[[features/accounting/own-accounts|自社の口座と資金の見通し]]
+
 ## 採算
 
 ### 採算 - ProjectProfitService、OfferingProfitService

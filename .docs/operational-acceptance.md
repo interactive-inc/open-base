@@ -92,6 +92,12 @@
 
 [cost-allocations](../apps/web/tests/accounting/cost-allocations.d1.test.ts) · [profitability](../apps/web/tests/accounting/profitability.d1.test.ts) · [accounting.payroll](../apps/web/src/routes/accounting.payroll.d1.test.ts)
 
+### 資金の確認
+
+残高の差から書き漏れの額が分かる。払った支払依頼は見通しから消え、同じ依頼に承認した額を超えて書けない。残高が無ければ額を出さず、数えていないものを必ず返す。
+
+[accounting.cash](../apps/web/src/routes/accounting.cash.d1.test.ts)
+
 ### 利用者の支援
 
 問い合わせと社内の改善報告を分ける。担当者、相手、返信、開示可能な記録の範囲を確認する。

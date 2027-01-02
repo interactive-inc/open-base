@@ -9,7 +9,7 @@ Open Base はライブラリとして公開する。Web と CLI は組み合わ�
 - タスク管理は常に使えます。ほかの業務は、挙げるまで無効です。
 - 業務は `ENABLED_OPT_IN_APPS` に機能キーをカンマ区切りで指定します。前提となる機能のキーも含めます。たとえば、受注には見積が、見積には商談が必要です。
 - 機能を有効にしても操作権限は付きません。利用者には操作する業務と参照先の両方で必要な権限を付けます。
-- `all` は、漏れたら取り消せない記録を持つ業務を除く全てを有効にします。除かれるのは、安全衛生（`health`、`committee`、`accident`）、給与の結果（`payroll`）、取引先の口座（`bank-account`）、取引前の確認（`screening`）、通報（`whistleblowing`）です。使うときは `all,health` のように名前を並べます。
+- `all` は、漏れたら取り消せない記録を持つ業務を除く全てを有効にします。除かれるのは、安全衛生（`health`、`committee`、`accident`）、給与の結果（`payroll`）、自社の口座（`cash`）、取引先の口座（`bank-account`）、取引前の確認（`screening`）、通報（`whistleblowing`）です。使うときは `all,health` のように名前を並べます。
 
 [[features/index|各機能の仕様]]の冒頭に、機能キー（`feature_key`）、権限（`permissions`）、設定項目（`settings`）があります。キーの登録先は `apps/web/src/api/http/features/feature-route-registry.ts`、前提の組み合わせは同じディレクトリの `feature-prerequisites.ts` です。
 

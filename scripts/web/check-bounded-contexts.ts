@@ -1,5 +1,5 @@
 /**
- * 37の境界（`.docs/boundaries`）の間の依存を確かめる。境界の中の集約どうしは check-domain-boundaries.ts が見る。
+ * 38の境界（`.docs/boundaries`）の間の依存を確かめる。境界の中の集約どうしは check-domain-boundaries.ts が見る。
  *
  * - 全ての集約は、一つの境界だけに属する。
  * - 境界の外から使えるのは、相手の公開の操作と照会（interface）、公開の言葉（domain/values）、操作が返す
@@ -35,6 +35,7 @@ export const boundaries: Readonly<Record<string, readonly string[]>> = {
   delivery: [],
   knowledge: ["attachment", "company", "messaging"],
   payroll: [],
+  cash: [],
   people: [],
   privacy: ["approval", "governance"],
   billing: ["approval", "tax", "ledger", "delivery"],

@@ -129,6 +129,7 @@ const dependencies: Record<string, readonly string[]> = {
     "accounting/revenue",
   ],
   "accounting/payroll": [],
+  "accounting/cash": [],
   "accounting/payment-request": [
     "system/attachment",
     "system/workflow",

@@ -13,6 +13,8 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 type InvoiceReceivableQuery = Readonly<{
   counterparty_id?: string
   overdue_on?: string
+  /** この日までが支払期日の請求書だけを返す。 */
+  due_through?: string
   as_of?: string
   recorded_through?: string
   offset: number
@@ -120,6 +122,7 @@ export class InvoiceReceivableAdapter {
       ) receivable
       WHERE total_minor - returned_minor - allocated_minor != 0
         ${query.overdue_on === undefined ? sql`` : sql`AND due_on < ${query.overdue_on} AND total_minor - returned_minor - allocated_minor > 0`}
+        ${query.due_through === undefined ? sql`` : sql`AND due_on <= ${query.due_through}`}
       ORDER BY due_on, number LIMIT ${query.limit} OFFSET ${query.offset}`,
     )
 
