@@ -1,6 +1,6 @@
 import { runCreditLimitReviewNotice } from "@/api/scheduled/run-credit-limit-review-notice"
 import { expect, test } from "vitest"
-import { creditLimitOf } from "@open-base/core/external/credit-limit/test/credit-limit.test-support"
+import { creditLimitOf } from "@open-base/core/party/credit-limit/test/credit-limit.test-support"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"

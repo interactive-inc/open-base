@@ -7,8 +7,8 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { feedbackLabelInputSchema } from "@/api/http/support/feedback-label-input"
-import { RecordFeedbackLabel } from "@open-base/core/support/feedback/application/record-feedback-label"
-import { FeedbackLabelRepository } from "@open-base/core/support/feedback/infrastructure/repositories/feedback-label.repository"
+import { RecordFeedbackLabel } from "@open-base/core/feedback/feedback/application/record-feedback-label"
+import { FeedbackLabelRepository } from "@open-base/core/feedback/feedback/infrastructure/repositories/feedback-label.repository"
 
 const querySchema = z.strictObject({
   offset: z.coerce.number().int().min(0).default(0),

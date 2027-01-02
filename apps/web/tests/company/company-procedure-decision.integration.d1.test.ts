@@ -9,10 +9,10 @@ import { createGovernanceTaskTestContext } from "@tests/company/governance-task.
 import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-governance-task.adapter"
 import { PrepareProcedureDecision } from "@open-base/core/company/procedure/interface/operations/prepare-procedure-decision"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
-import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
-import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
-import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
-import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+import { ProcedureDefinitionEntity } from "@open-base/core/approval/workflow/domain/entities/procedure-definition.entity"
+import { SystemProcedureRepository } from "@open-base/core/approval/workflow/infrastructure/repositories/system-procedure.repository"
+import { SaveWorkflowCase } from "@open-base/core/approval/workflow/interface/operations/save-workflow-case"
+import { SystemProposals } from "@open-base/core/approval/workflow/interface/queries/system-proposals"
 import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
 
 async function fixture(requiredParticipants = 2) {

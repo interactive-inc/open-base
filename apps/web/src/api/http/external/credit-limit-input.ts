@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { CreditLimitChangeValue } from "@open-base/core/external/credit-limit/domain/values/credit-limit-change.value"
+import { CreditLimitChangeValue } from "@open-base/core/party/credit-limit/domain/values/credit-limit-change.value"
 
 const id = z.uuid().lowercase()
 

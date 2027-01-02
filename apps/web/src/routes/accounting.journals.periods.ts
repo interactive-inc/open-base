@@ -9,8 +9,8 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { journalPeriodInputSchema } from "@/api/http/accounting/journal-period-input"
-import { RecordJournalPeriod } from "@open-base/core/accounting/journal/application/record-journal-period"
-import { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
+import { RecordJournalPeriod } from "@open-base/core/ledger/journal/application/record-journal-period"
+import { JournalPeriodRepository } from "@open-base/core/ledger/journal/infrastructure/repositories/journal-period.repository"
 
 // @authorization permission - 在籍と仕訳の参照権限を検査し、読んだ版を監査に残す
 export const GET = factory.createHandlers(

@@ -8,8 +8,8 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireWhistleblowingHandler } from "@/api/http/compliance/require-whistleblowing-handler"
-import { ChangeWhistleblowingReport } from "@open-base/core/compliance/whistleblowing/application/change-whistleblowing-report"
-import { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
+import { ChangeWhistleblowingReport } from "@open-base/core/whistleblowing/whistleblowing/application/change-whistleblowing-report"
+import { WhistleblowingReportRevisionRepository } from "@open-base/core/whistleblowing/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 
 // @authorization owner - 受諾した担当者の指定を持つ在籍の人の本人だけが受け持つ種類の通報の状態の版を足し、読んだ版を同じバッチで確かめ、識別子と版を通報の監査に残す
 export const POST = factory.createHandlers(

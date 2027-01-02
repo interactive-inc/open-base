@@ -2,7 +2,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/tax-calculator"
+import { TaxCalculator } from "@open-base/core/tax/tax/interface/operations/tax-calculator"
 
 // @authorization permission - 在籍と消費税の参照権限を検査する。規則の版は導入先の記録を含まない
 export const GET = factory.createHandlers(

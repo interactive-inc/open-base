@@ -7,7 +7,7 @@ aliases:
   - 支払伺い
   - 請求書の支払の承認
 layer: business
-context: accounting/payment-request
+context: procurement/payment-request
 status: 実装済
 decision: 決定
 risk: 高

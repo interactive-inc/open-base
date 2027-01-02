@@ -1,4 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { createExternalIdentityImportTestContext } from "@tests/company/external-identity-import.test-support"

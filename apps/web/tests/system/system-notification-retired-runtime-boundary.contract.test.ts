@@ -1,8 +1,8 @@
 import { productionSources, sourceText } from "@tests/sources"
 import { describe, expect, test } from "vitest"
-import { systemNotificationEmails } from "@open-base/core/database/schema/system/notification/email"
+import { systemNotificationEmails } from "@open-base/core/database/schema/messaging/notification/email"
 import { getTableConfig } from "drizzle-orm/sqlite-core"
-import * as notificationSchema from "@open-base/core/database/schema/system/notification"
+import * as notificationSchema from "@open-base/core/database/schema/messaging/notification"
 
 describe("System notification boundary", () => {
   test("旧 Notification / NotificationRead schemaを公開しない", () => {

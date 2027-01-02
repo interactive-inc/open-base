@@ -3,7 +3,7 @@ import { ReadEmploymentMovements } from "@open-base/core/company/personnel/inter
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
 import { UnexpectedError } from "@open-base/core/lib/errors"
-import { CountPendingSystemCasesAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/count-pending-system-cases.adapter"
+import { CountPendingSystemCasesAdapter } from "@open-base/core/approval/workflow/infrastructure/adapters/count-pending-system-cases.adapter"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /**

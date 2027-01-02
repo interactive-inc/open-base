@@ -7,9 +7,9 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { feedbackReplyInputSchema } from "@/api/http/support/feedback-reply-input"
-import { ReplyToFeedback } from "@open-base/core/support/feedback/application/reply-to-feedback"
-import { FeedbackRepository } from "@open-base/core/support/feedback/infrastructure/repositories/feedback.repository"
-import { FeedbackReplyRepository } from "@open-base/core/support/feedback/infrastructure/repositories/feedback-reply.repository"
+import { ReplyToFeedback } from "@open-base/core/feedback/feedback/application/reply-to-feedback"
+import { FeedbackRepository } from "@open-base/core/feedback/feedback/infrastructure/repositories/feedback.repository"
+import { FeedbackReplyRepository } from "@open-base/core/feedback/feedback/infrastructure/repositories/feedback-reply.repository"
 
 const params = z.strictObject({ feedback: z.uuid().lowercase() })
 const querySchema = z.strictObject({

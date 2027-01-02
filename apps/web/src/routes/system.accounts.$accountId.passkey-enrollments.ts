@@ -1,4 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import {
   SystemAccountNotFoundError,
   SystemForbiddenError,
@@ -6,8 +6,8 @@ import {
 } from "@/api/http/system/errors"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
-import { IssuePasskeyEnrollment } from "@open-base/core/system/identity/application/issue-passkey-enrollment"
-import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
+import { IssuePasskeyEnrollment } from "@open-base/core/access/identity/application/issue-passkey-enrollment"
+import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/access/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
 import { ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
 import { systemFactory } from "@/api/http/system/system-factory"
 

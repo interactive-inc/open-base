@@ -8,7 +8,7 @@ aliases:
   - 異動
   - 決裁者
 layer: business
-context: external/affiliation
+context: party/affiliation
 status: 実装済
 decision: 決定
 risk: 低

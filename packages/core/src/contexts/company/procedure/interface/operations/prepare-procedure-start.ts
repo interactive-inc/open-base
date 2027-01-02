@@ -14,16 +14,16 @@ import {
   UnexpectedError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import {
   type InvalidProcedurePayloadError,
   InvalidSystemProposalError,
   InvalidSystemWorkflowError,
-} from "@open-base/core/system/workflow/domain/errors"
-import { ProcedureInputSchemaValue } from "@open-base/core/system/workflow/domain/values/procedure-input-schema.value"
-import { PrepareWorkflowStart } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-start"
-import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
-import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
+} from "@open-base/core/approval/workflow/domain/errors"
+import { ProcedureInputSchemaValue } from "@open-base/core/approval/workflow/domain/values/procedure-input-schema.value"
+import { PrepareWorkflowStart } from "@open-base/core/approval/workflow/interface/operations/prepare-workflow-start"
+import { FindWorkflowCase } from "@open-base/core/approval/workflow/interface/queries/find-workflow-case"
+import { ReadSystemProcedure } from "@open-base/core/approval/workflow/interface/queries/read-system-procedure"
 
 type Props = Readonly<{
   procedureKey: string

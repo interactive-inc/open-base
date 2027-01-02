@@ -10,9 +10,9 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { RecordCampaignMember } from "@open-base/core/marketing/campaign/application/record-campaign-member"
-import { CampaignChannelValue } from "@open-base/core/marketing/campaign/domain/values/campaign-channel.value"
-import { CampaignMemberRepository } from "@open-base/core/marketing/campaign/infrastructure/repositories/campaign-member.repository"
+import { RecordCampaignMember } from "@open-base/core/sales/campaign/application/record-campaign-member"
+import { CampaignChannelValue } from "@open-base/core/sales/campaign/domain/values/campaign-channel.value"
+import { CampaignMemberRepository } from "@open-base/core/sales/campaign/infrastructure/repositories/campaign-member.repository"
 
 const querySchema = z
   .strictObject({

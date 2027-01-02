@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
 import { requireIssuedSystemSession } from "@tests/system/require-issued-system-session.test-support"

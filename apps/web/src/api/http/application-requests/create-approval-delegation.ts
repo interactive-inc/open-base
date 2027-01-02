@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { CreateDelegation } from "@open-base/core/system/workflow/application/create-delegation"
-import { DelegationRepository } from "@open-base/core/system/workflow/infrastructure/repositories/delegation.repository"
+import { CreateDelegation } from "@open-base/core/approval/workflow/application/create-delegation"
+import { DelegationRepository } from "@open-base/core/approval/workflow/infrastructure/repositories/delegation.repository"
 import { InternalError } from "@/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 

@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { PaymentRequestChangeValue } from "@open-base/core/accounting/payment-request/domain/values/payment-request-change.value"
+import { PaymentRequestChangeValue } from "@open-base/core/procurement/payment-request/domain/values/payment-request-change.value"
 
 const id = z.uuid().lowercase()
 const text = z.string().trim().min(1).max(200)

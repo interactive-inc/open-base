@@ -1,8 +1,8 @@
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
-import { SystemStepUpGrantRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-step-up-grant.repository"
-import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
+import { SystemStepUpGrantRepository } from "@open-base/core/access/identity/infrastructure/repositories/system-step-up-grant.repository"
+import { SystemSecretValue } from "@open-base/core/access/identity/domain/values/system-secret.value"
 import {
   SystemPrincipalUnavailableError,
   SystemStepUpRequiredError,

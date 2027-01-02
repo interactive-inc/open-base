@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
+import { PostingChangeValue } from "@open-base/core/recruitment/recruitment/domain/values/posting-change.value"
 import { workingConditionsInputSchema } from "@/api/http/talent/working-conditions-input"
 
 const changeSchema = z.discriminatedUnion("type", [

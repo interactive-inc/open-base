@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { PrepareChangeAudit } from "@open-base/core/system/audit/interface/operations/prepare-change-audit"
+import { PrepareChangeAudit } from "@open-base/core/audit/audit/interface/operations/prepare-change-audit"
 
 type Props = Readonly<{
   accountId: string

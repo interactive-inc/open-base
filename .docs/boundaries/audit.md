@@ -2,7 +2,7 @@
 name: 監査
 slug: audit
 kind: 汎用
-contexts: system/audit
+contexts: audit/audit
 status: 目標
 ---
 
@@ -21,9 +21,9 @@ status: 目標
 - [[features/system/audit|監査と証跡]]（必須）
 - [[risk-levels|危険度]]（必須）
 
-## 今のコード
+## コード
 
-集約は `system/audit` に分かれている。
+集約は `audit/audit` の一つ。
 
 - 直接使う境界: 無い。
 - 直接使われる境界: 全ての境界から使ってよい。今は5の境界が使う。

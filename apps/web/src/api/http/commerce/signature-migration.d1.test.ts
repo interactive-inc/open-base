@@ -5,7 +5,7 @@ import {
   completedAfter,
   sentAfter,
   signatureOf,
-} from "@open-base/core/commerce/signature/test/signature.test-support"
+} from "@open-base/core/contract/signature/test/signature.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"

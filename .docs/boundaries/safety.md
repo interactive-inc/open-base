@@ -19,9 +19,9 @@ status: 目標
 
 - [[occupational-health|労働安全衛生の記録]]（必須）
 
-## 今のコード
+## コード
 
-集約は `safety/health`、`safety/committee`、`safety/accident` に分かれている。
+集約は `safety/health`、`safety/committee`、`safety/accident`。
 
 - 直接使う境界: [[boundaries/approval|承認]]、[[boundaries/attachment|添付]]。
 - 直接使われる境界: 無い。

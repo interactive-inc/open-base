@@ -8,7 +8,7 @@ aliases:
   - メール配信の企画
   - 名簿
 layer: business
-context: marketing/campaign
+context: sales/campaign
 status: 実装済
 decision: 決定
 risk: 低

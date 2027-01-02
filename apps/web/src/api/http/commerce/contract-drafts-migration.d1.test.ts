@@ -6,7 +6,7 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { ContractRepository } from "@open-base/core/commerce/contract/infrastructure/repositories/contract.repository"
+import { ContractRepository } from "@open-base/core/contract/contract/infrastructure/repositories/contract.repository"
 
 const names = readdirSync(CORE_MIGRATIONS_DIRECTORY)
   .filter((name) => name.endsWith(".sql"))

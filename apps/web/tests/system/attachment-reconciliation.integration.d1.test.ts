@@ -1,5 +1,5 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { ReconcileAttachments } from "@open-base/core/system/attachment/interface/queries/reconcile-attachments"
+import { ReconcileAttachments } from "@open-base/core/attachment/attachment/interface/queries/reconcile-attachments"
 import { runScheduledAttachmentReconciliation } from "@/api/scheduled/run-attachment-reconciliation"
 import { describe, expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"

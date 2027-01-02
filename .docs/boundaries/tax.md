@@ -2,7 +2,7 @@
 name: 消費税
 slug: tax
 kind: 支援
-contexts: accounting/tax
+contexts: tax/tax
 status: 目標
 ---
 
@@ -23,9 +23,9 @@ status: 目標
 
 - [[consumption-tax|消費税]]（必須）
 
-## 今のコード
+## コード
 
-集約は `accounting/tax` に分かれている。
+集約は `tax/tax` の一つ。
 
 - 直接使う境界: 無い。
 - 直接使われる境界: [[boundaries/billing|請求と売上]]、[[boundaries/expense|経費]]、[[boundaries/ledger|帳簿]]。

@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
+import { ApplicationChangeValue } from "@open-base/core/recruitment/recruitment/domain/values/application-change.value"
 import { RECRUITMENT_FREE_TEXT_GUIDANCE } from "@/api/http/talent/recruitment-free-text-guidance"
 import { workingConditionsInputSchema } from "@/api/http/talent/working-conditions-input"
 

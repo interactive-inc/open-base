@@ -1,7 +1,7 @@
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { RevenueReconciliationValue } from "@open-base/core/accounting/revenue/domain/values/revenue-reconciliation.value"
-import { ReadMonthlyIncome } from "@open-base/core/accounting/journal/interface/queries/read-monthly-income"
-import { ReadRevenueVersion } from "@open-base/core/accounting/revenue/interface/queries/read-revenue-version"
+import { RevenueReconciliationValue } from "@open-base/core/billing/revenue/domain/values/revenue-reconciliation.value"
+import { ReadMonthlyIncome } from "@open-base/core/ledger/journal/interface/queries/read-monthly-income"
+import { ReadRevenueVersion } from "@open-base/core/billing/revenue/interface/queries/read-revenue-version"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -9,7 +9,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ReadRevenueTotals } from "@open-base/core/accounting/revenue/interface/queries/read-revenue-totals"
+import { ReadRevenueTotals } from "@open-base/core/billing/revenue/interface/queries/read-revenue-totals"
 
 const month = z.string().regex(/^(19|2\d)\d{2}-(0[1-9]|1[0-2])$/)
 

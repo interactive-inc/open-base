@@ -3,7 +3,7 @@ import { z } from "zod"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { ListAssignablePrincipals } from "@open-base/core/system/identity/interface/queries/list-assignable-principals"
+import { ListAssignablePrincipals } from "@open-base/core/access/identity/interface/queries/list-assignable-principals"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { UnavailableError } from "@open-base/core/lib/errors"
 

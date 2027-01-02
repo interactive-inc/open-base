@@ -1,8 +1,8 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import { afterEach, expect, test, vi } from "vitest"
 import { AuthorizeRoutine } from "@open-base/core/work/routine/interface/queries/authorize-routine"
-import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
+import { AuthorizeSystemRead } from "@open-base/core/access/authorization/interface/queries/authorize-system-read"
 import {
   createUnitContext,
   fakeWriteEffect,

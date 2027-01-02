@@ -5,8 +5,8 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { DeleteTargetSnapshot } from "@open-base/core/commerce/target/application/delete-target-snapshot"
-import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
+import { DeleteTargetSnapshot } from "@open-base/core/sales/target/application/delete-target-snapshot"
+import { TargetSnapshotRepository } from "@open-base/core/sales/target/infrastructure/repositories/target-snapshot.repository"
 
 const params = z.strictObject({ snapshot: z.uuid().lowercase() })
 const query = z.strictObject({

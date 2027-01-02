@@ -7,7 +7,7 @@ aliases:
   - 賃金台帳
   - 人件費
 layer: business
-context: accounting/payroll
+context: payroll/payroll
 status: 実装済
 decision: 決定
 risk: 中

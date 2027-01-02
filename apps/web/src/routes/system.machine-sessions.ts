@@ -1,13 +1,13 @@
 import { machineSessionFactory } from "@/api/http/system/machine-session-factory"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/login-rate-limit.adapter"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-machine-credential.repository"
-import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
-import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
+import { SystemAuditEventValue } from "@open-base/core/audit/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/audit/audit/domain/values/system-audit-action.value"
+import { StableSystemAuditJsonValue } from "@open-base/core/audit/audit/domain/values/stable-system-audit-json.value"
+import { LoginRateLimitAdapter } from "@open-base/core/access/identity/infrastructure/adapters/login-rate-limit.adapter"
+import { SystemAuditWriter } from "@open-base/core/audit/audit/interface/operations/system-audit-writer"
+import { SystemMachineCredentialRepository } from "@open-base/core/access/identity/infrastructure/repositories/system-machine-credential.repository"
+import { SystemAccessTokenAdapter } from "@open-base/core/access/identity/infrastructure/adapters/system-access-token.adapter"
+import { SystemSecretValue } from "@open-base/core/access/identity/domain/values/system-secret.value"
 import {
   SystemAuthenticationRateLimitedError,
   SystemCredentialsInvalidError,

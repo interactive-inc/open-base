@@ -1,4 +1,14 @@
-import { coreRoot, webRoot, owners, routeOwner, composed, httpOwner, httpTopics } from "./ownership"
+import {
+  coreRoot,
+  webRoot,
+  owners,
+  routeOwner,
+  composed,
+  httpOwner,
+  httpTopics,
+  isPlatform,
+  isCompany,
+} from "./ownership"
 import { isCorePackageSpecifier, toCoreSourceSpecifier } from "./core-specifier"
 import { readModuleReferences } from "./module-references"
 import { globSync } from "node:fs"
@@ -172,16 +182,7 @@ export function inspectLibPath(file: string, path: string): ContextBoundaryViola
 }
 
 function canUse(source: string, target: string) {
-  if (source === target || target.startsWith("system/") || target === "system") {
-    return true
-  }
-  if (source.startsWith("system/") || source === "system") {
-    return false
-  }
-  if (target.startsWith("company/") || target === "company") {
-    return true
-  }
-  return false
+  return source === target || isPlatform(target) || (isCompany(target) && !isPlatform(source))
 }
 
 /**
@@ -190,7 +191,8 @@ function canUse(source: string, target: string) {
  */
 function isComposedByRoute(source: string, module: string) {
   return (
-    !/^(?:system|company)(?:\/|$)/.test(source) &&
+    !isPlatform(source) &&
+    !isCompany(source) &&
     /^[^/]+\/[^/]+\/interface\/(?:queries|operations)\//.test(module)
   )
 }
@@ -230,7 +232,7 @@ export function inspectImports(file: string, text: string, owner: string | null)
     if (owner === null && /^@\/(?:api|routes|bindings)(?:\/|$)/.test(path)) {
       deny("共通処理からHTTPへの依存: " + ref)
     }
-    if (owner?.startsWith("system") && path === "@/bindings") {
+    if (owner && isPlatform(owner) && path === "@/bindings") {
       deny("Systemから製品全体の実行環境への依存: " + ref)
     }
     if (owner !== null && owner !== "api" && category === "api" && name !== "http") {

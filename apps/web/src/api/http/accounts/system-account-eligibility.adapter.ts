@@ -1,7 +1,7 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import type { SystemAccountId } from "@open-base/core/company/kernel/domain/values/system-account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { IsAccountActive } from "@open-base/core/system/identity/interface/queries/is-account-active"
+import { IsAccountActive } from "@open-base/core/access/identity/interface/queries/is-account-active"
 
 type EligibilityResult =
   | Readonly<{ ok: true; eligible: boolean }>

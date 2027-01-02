@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest"
-import { campaignOf } from "@open-base/core/marketing/campaign/test/campaign.test-support"
-import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
+import { campaignOf } from "@open-base/core/sales/campaign/test/campaign.test-support"
+import { leadOf } from "@open-base/core/sales/lead/test/lead.test-support"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { registerOpportunityStage } from "@tests/register-opportunity-stage"

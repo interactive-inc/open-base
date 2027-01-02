@@ -1,4 +1,4 @@
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import type { EmploymentStatus } from "@open-base/core/company/employment/domain/values/employment-status.value"
 

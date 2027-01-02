@@ -2,9 +2,9 @@ import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
-import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
-import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
-import { REVIEW_PERMISSION_KEYS } from "@open-base/core/talent/review/permissions"
+import { AuthorizeHumanOperation } from "@open-base/core/access/authorization/interface/queries/authorize-human-operation"
+import type { ReviewSession } from "@open-base/core/review/review/domain/values/review-session.value"
+import { REVIEW_PERMISSION_KEYS } from "@open-base/core/review/review/permissions"
 
 /**
  * 評価を読み書きする人。在籍している従業員で、操作の権限か `system:admin` を持つ人に限る。判断は人の記録として残るので、

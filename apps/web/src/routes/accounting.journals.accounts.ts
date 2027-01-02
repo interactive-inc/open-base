@@ -8,8 +8,8 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { journalAccountInputSchema } from "@/api/http/accounting/journal-account-input"
-import { RecordJournalAccount } from "@open-base/core/accounting/journal/application/record-journal-account"
-import { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
+import { RecordJournalAccount } from "@open-base/core/ledger/journal/application/record-journal-account"
+import { JournalAccountRepository } from "@open-base/core/ledger/journal/infrastructure/repositories/journal-account.repository"
 
 // @authorization permission - 在籍と仕訳の参照権限を検査し、読んだ版を監査に残す
 export const GET = factory.createHandlers(

@@ -3,7 +3,7 @@ import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ForbiddenError, UnauthorizedError } from "@/lib/errors"
 import { SystemIAMUnavailableError } from "@/api/http/system/errors"
-import { ListUsableApplicationPermissions } from "@open-base/core/system/authorization/interface/queries/list-usable-application-permissions"
+import { ListUsableApplicationPermissions } from "@open-base/core/access/authorization/interface/queries/list-usable-application-permissions"
 import { z } from "zod"
 
 /** 権限カタログ 1 件のレスポンス。 */

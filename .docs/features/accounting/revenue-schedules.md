@@ -7,7 +7,7 @@ aliases:
   - 月割りの売上
   - 前受けの管理
 layer: business
-context: accounting/revenue
+context: billing/revenue
 status: 実装済
 decision: 決定
 risk: 中

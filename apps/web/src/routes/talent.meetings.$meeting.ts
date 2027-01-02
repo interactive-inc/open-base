@@ -5,8 +5,8 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { DeleteMeeting } from "@open-base/core/talent/meeting/application/delete-meeting"
-import { MeetingRepository } from "@open-base/core/talent/meeting/infrastructure/repositories/meeting.repository"
+import { DeleteMeeting } from "@open-base/core/people/meeting/application/delete-meeting"
+import { MeetingRepository } from "@open-base/core/people/meeting/infrastructure/repositories/meeting.repository"
 
 const params = z.strictObject({ meeting: z.uuid().lowercase() })
 const query = z.strictObject({

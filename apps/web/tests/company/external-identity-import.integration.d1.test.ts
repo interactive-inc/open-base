@@ -1,5 +1,5 @@
 import { interceptWriteBatch } from "@tests/system/intercept-write-batch.test-support"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
@@ -10,7 +10,7 @@ import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { ApplyExternalIdentities } from "@open-base/core/company/profile/application/apply-external-identities"
 import { ExternalIdentityImportRepository } from "@open-base/core/company/profile/infrastructure/repositories/external-identity-import.repository"
-import { AuthorizeIdentityAttachment } from "@open-base/core/system/identity/interface/queries/authorize-identity-attachment"
+import { AuthorizeIdentityAttachment } from "@open-base/core/access/identity/interface/queries/authorize-identity-attachment"
 
 type ExternalIdentityImportInput = Omit<
   Parameters<ApplyExternalIdentities["execute"]>[0],

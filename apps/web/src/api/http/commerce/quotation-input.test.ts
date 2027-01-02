@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import { quotationInputSchema } from "@/api/http/commerce/quotation-input"
-import { QuotationChangeValue } from "@open-base/core/commerce/quotation/domain/values/quotation-change.value"
-import { OrderAgreementValue } from "@open-base/core/commerce/order/domain/values/order-agreement.value"
+import { QuotationChangeValue } from "@open-base/core/sales/quotation/domain/values/quotation-change.value"
+import { OrderAgreementValue } from "@open-base/core/sales/order/domain/values/order-agreement.value"
 
 const line = {
   offering_id: "00000000-0000-4000-8000-000000000001",

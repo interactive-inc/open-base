@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ExpenseChangeValue } from "@open-base/core/accounting/expense/domain/values/expense-change.value"
+import { ExpenseChangeValue } from "@open-base/core/expense/expense/domain/values/expense-change.value"
 
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 const text = z.string().trim().min(1).max(200)

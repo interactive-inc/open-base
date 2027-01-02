@@ -8,11 +8,11 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
+import { InventoryEntryAdapter } from "@open-base/core/inventory/inventory/infrastructure/adapters/inventory-entry.adapter"
 import { IsProductRevisionRegistered } from "@open-base/core/catalog/offering/interface/queries/is-product-revision-registered"
 import { inventoryItemInputSchema } from "@/api/http/commerce/inventory-item-input"
-import { RecordInventoryItem } from "@open-base/core/commerce/inventory/application/record-inventory-item"
-import { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
+import { RecordInventoryItem } from "@open-base/core/inventory/inventory/application/record-inventory-item"
+import { InventoryItemRepository } from "@open-base/core/inventory/inventory/infrastructure/repositories/inventory-item.repository"
 
 // @authorization permission - 在籍と在庫の参照権限を検査し、品目の版を返す前に読んだ識別子と版を監査に残す
 export const GET = factory.createHandlers(

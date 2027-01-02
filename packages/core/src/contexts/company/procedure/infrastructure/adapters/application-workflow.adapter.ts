@@ -9,13 +9,13 @@ import { isUniqueConstraintError } from "@open-base/core/lib/d1/is-unique-constr
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import { ApplicationError, ConflictError, UnexpectedError } from "@open-base/core/lib/errors"
-import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
-import { PrepareWorkflowCancellation } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-cancellation"
-import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
-import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
-import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+import { AuthorizationRecheckFailureValue } from "@open-base/core/access/authorization/domain/values/authorization-recheck-failure.value"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import type { SystemProposalView } from "@open-base/core/approval/workflow/domain/values/system-proposal-view.value"
+import { PrepareWorkflowCancellation } from "@open-base/core/approval/workflow/interface/operations/prepare-workflow-cancellation"
+import { SaveWorkflowCase } from "@open-base/core/approval/workflow/interface/operations/save-workflow-case"
+import { FindWorkflowCase } from "@open-base/core/approval/workflow/interface/queries/find-workflow-case"
+import { SystemProposals } from "@open-base/core/approval/workflow/interface/queries/system-proposals"
 
 type Person = Readonly<{ accountId: AccountIdValue["value"]; employeeId: EmployeeId }>
 

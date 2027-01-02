@@ -2,9 +2,9 @@ import { zValidator } from "@hono/zod-validator"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { ChangeTeamMember } from "@open-base/core/company/organization/application/change-team-member"
 import { DeleteTeamMember } from "@open-base/core/company/organization/application/delete-team-member"
-import { ReadGroupRoleBindings } from "@open-base/core/system/authorization/interface/queries/read-group-role-bindings"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
+import { ReadGroupRoleBindings } from "@open-base/core/access/authorization/interface/queries/read-group-role-bindings"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import { SystemAccountDirectory } from "@open-base/core/access/identity/interface/queries/system-account-directory"
 import { z } from "zod"
 import {
   CompanyBodyInvalidError,

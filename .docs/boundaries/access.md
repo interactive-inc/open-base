@@ -2,7 +2,7 @@
 name: 認証と権限
 slug: access
 kind: 汎用
-contexts: system/identity, system/authorization, system/integration
+contexts: access/identity, access/authorization, access/integration
 status: 目標
 ---
 
@@ -23,9 +23,9 @@ status: 目標
 - [[risk-levels|危険度]]（必須）
 - [[roles-and-permissions|ロールと権限]]（必須）
 
-## 今のコード
+## コード
 
-集約は `system/identity`、`system/authorization`、`system/integration` に分かれている。
+集約は `access/identity`、`access/authorization`、`access/integration`。
 
 - 直接使う境界: [[boundaries/audit|監査]]。
 - 直接使われる境界: 全ての境界から使ってよい。今は9の境界が使う。

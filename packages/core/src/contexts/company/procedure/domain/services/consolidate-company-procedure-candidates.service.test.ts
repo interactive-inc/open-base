@@ -1,4 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { expect, test } from "vitest"
 import { ConsolidateCompanyProcedureCandidatesService } from "@open-base/core/company/procedure/domain/services/consolidate-company-procedure-candidates.service"
 import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/procedure/domain/values/workflow-step-candidate-snapshot.value"

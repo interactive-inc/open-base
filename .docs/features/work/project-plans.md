@@ -8,7 +8,7 @@ aliases:
   - ガント
   - 日報
 layer: business
-context: work/plan
+context: delivery/plan
 status: 実装済
 decision: 要相談
 risk: 低

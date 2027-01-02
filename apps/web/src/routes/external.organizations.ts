@@ -10,11 +10,11 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { linkedCatalogQuerySchema } from "@/api/http/linked-catalog-query.schema"
 import { toQueriedLink } from "@/api/http/external/to-queried-link"
-import { CounterpartyOrganizationIdsSql } from "@open-base/core/external/counterparty/interface/queries/counterparty-organization-ids-sql"
-import { OpenLeadOrganizationIdsSql } from "@open-base/core/marketing/lead/interface/queries/open-lead-organization-ids-sql"
-import { RecordOrganization } from "@open-base/core/external/organization/application/record-organization"
-import { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
-import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
+import { CounterpartyOrganizationIdsSql } from "@open-base/core/party/counterparty/interface/queries/counterparty-organization-ids-sql"
+import { OpenLeadOrganizationIdsSql } from "@open-base/core/sales/lead/interface/queries/open-lead-organization-ids-sql"
+import { RecordOrganization } from "@open-base/core/party/organization/application/record-organization"
+import { OrganizationRegistrationRepository } from "@open-base/core/party/organization/infrastructure/repositories/organization-registration.repository"
+import { OrganizationRepository } from "@open-base/core/party/organization/infrastructure/repositories/organization.repository"
 
 const text = z.string().trim().min(1).optional()
 const count = z.coerce.number().int().min(0).optional()

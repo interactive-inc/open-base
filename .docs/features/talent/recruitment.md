@@ -9,7 +9,7 @@ aliases:
   - 選考
   - 内定
 layer: business
-context: talent/recruitment
+context: recruitment/recruitment
 status: 実装済
 decision: 決定
 risk: 高

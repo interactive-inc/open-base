@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
+import { SystemAttachmentLinks } from "@open-base/core/attachment/attachment/interface/operations/system-attachment-links"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"

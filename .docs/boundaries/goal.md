@@ -23,9 +23,9 @@ status: 目標
 
 - [[company-goals|会社目標と指標]]（必須）
 
-## 今のコード
+## コード
 
-集約は `goal/objective` に分かれている。
+集約は `goal/objective` の一つ。
 
 - 直接使う境界: 無い。
 - 直接使われる境界: 無い。

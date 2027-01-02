@@ -1,4 +1,4 @@
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import type { CompanyAccountParticipant } from "@/api/http/accounts/company-account-participant"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { Context } from "@open-base/core/lib/database/execution-context"

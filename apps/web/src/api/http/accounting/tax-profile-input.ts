@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { TaxProfileChangeValue } from "@open-base/core/accounting/tax/domain/values/tax-profile-change.value"
+import { TaxProfileChangeValue } from "@open-base/core/tax/tax/domain/values/tax-profile-change.value"
 
 const text = z.string().trim().min(1).max(200)
 

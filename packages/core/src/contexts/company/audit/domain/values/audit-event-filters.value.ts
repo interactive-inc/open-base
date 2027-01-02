@@ -1,4 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { InvalidAuditQueryError } from "@open-base/core/company/audit/domain/errors"
 import { bytesToBase64Url } from "@open-base/core/lib/utils"
 import { z } from "zod"

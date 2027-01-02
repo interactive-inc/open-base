@@ -1,7 +1,7 @@
 import { ApplicationEntity } from "@open-base/core/company/procedure/domain/entities/application.entity"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import { ProposalDigestValue } from "@open-base/core/approval/workflow/domain/values/proposal-digest.value"
+import { SystemCaseIdValue } from "@open-base/core/approval/workflow/domain/values/system-case-id.value"
 import { expect, test } from "vitest"
 
 const at = new Date(0)

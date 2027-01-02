@@ -1,4 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"

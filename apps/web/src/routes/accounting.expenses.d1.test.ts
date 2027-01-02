@@ -1,6 +1,6 @@
 import { withOrganizationSubject } from "@tests/external-subject"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
-import { RecordExpense } from "@open-base/core/accounting/expense/application/record-expense"
+import { RecordExpense } from "@open-base/core/expense/expense/application/record-expense"
 import { concurrentRetry } from "@tests/accounting/concurrent-retry.test-support"
 import { endEmployment } from "@tests/company/end-employment.test-support"
 import { expect, test } from "vitest"

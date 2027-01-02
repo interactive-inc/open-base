@@ -5,8 +5,8 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { DeleteAffiliationNote } from "@open-base/core/external/affiliation/application/delete-affiliation-note"
-import { AffiliationNoteRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-note.repository"
+import { DeleteAffiliationNote } from "@open-base/core/party/affiliation/application/delete-affiliation-note"
+import { AffiliationNoteRepository } from "@open-base/core/party/affiliation/infrastructure/repositories/affiliation-note.repository"
 
 const params = z.strictObject({ affiliation: z.uuid().lowercase(), note: z.uuid().lowercase() })
 const query = z.strictObject({

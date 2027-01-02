@@ -49,7 +49,7 @@ portless
 - [`apps/web`](apps/web/src) は Hono で HTTP API、リモート MCP、認証と承認の画面を提供します。
 - [`apps/cli`](apps/cli) の `base` コマンドで初期化、サインイン、アカウントと従業員の管理を行います。
 
-[設計](.docs/architecture.md) · [境界の地図](.docs/boundaries/index.md) · [今のコードの分け方](.docs/contexts.md) · [開発規約](AGENTS.md)
+[設計](.docs/architecture.md) · [境界の地図](.docs/boundaries/index.md) · [コードの分け方](.docs/contexts.md) · [開発規約](AGENTS.md)
 
 変更後は次の順に実行します。テストにはローカル D1 を使った受入試験も含まれます。
 

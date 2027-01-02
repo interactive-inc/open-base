@@ -6,7 +6,7 @@ import defineAuth from "@/auth"
 import { schema } from "@/db/auth-schema"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { bootstrapSystemRoot } from "@tests/system/bootstrap-system-root.test-support"
-import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
+import { PasswordHashValue } from "@open-base/core/access/identity/domain/values/password-hash.value"
 
 const origin = "https://auth.example.test"
 const pepper = "test-only-password-pepper-not-for-deployment"

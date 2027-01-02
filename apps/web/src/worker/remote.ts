@@ -7,7 +7,7 @@ import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled
 import { buildRequest } from "@/mcp/lib/build-request"
 import { clients } from "@/mcp/lib/tool-clients"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { ResolveBearerPrincipal } from "@open-base/core/system/authorization/interface/queries/resolve-bearer-principal"
+import { ResolveBearerPrincipal } from "@open-base/core/access/authorization/interface/queries/resolve-bearer-principal"
 import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
 import type { Environment } from "./environment"
 import { withSession } from "./session"

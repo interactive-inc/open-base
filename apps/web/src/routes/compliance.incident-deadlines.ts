@@ -6,8 +6,8 @@ import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { incidentCalendar } from "@/api/http/compliance/incident-calendar"
-import { ListDueIncidentDeadlines } from "@open-base/core/compliance/incident/interface/queries/list-due-incident-deadlines"
-import { IncidentDeadlinesValue } from "@open-base/core/compliance/incident/domain/values/incident-deadlines.value"
+import { ListDueIncidentDeadlines } from "@open-base/core/incident/incident/interface/queries/list-due-incident-deadlines"
+import { IncidentDeadlinesValue } from "@open-base/core/incident/incident/domain/values/incident-deadlines.value"
 
 const querySchema = z.strictObject({
   needs_assignment: z

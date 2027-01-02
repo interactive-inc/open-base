@@ -1,5 +1,5 @@
-import { ResolveApplicationAccess } from "@open-base/core/system/authorization/interface/queries/resolve-application-access"
-import { BearerAuthorizationService } from "@open-base/core/system/authorization/domain/services/bearer-authorization.service"
+import { ResolveApplicationAccess } from "@open-base/core/access/authorization/interface/queries/resolve-application-access"
+import { BearerAuthorizationService } from "@open-base/core/access/authorization/domain/services/bearer-authorization.service"
 import { SystemCredentialsInvalidError, SystemIAMUnavailableError } from "@/api/http/system/errors"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { z } from "zod"

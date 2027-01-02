@@ -9,9 +9,9 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { HandOverClientProject } from "@open-base/core/work/project/application/hand-over-client-project"
-import { ReadProjectHandovers } from "@open-base/core/work/project/interface/queries/read-project-handovers"
-import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
+import { HandOverClientProject } from "@open-base/core/delivery/project/application/hand-over-client-project"
+import { ReadProjectHandovers } from "@open-base/core/delivery/project/interface/queries/read-project-handovers"
+import { ClientProjectRepository } from "@open-base/core/delivery/project/infrastructure/repositories/client-project.repository"
 
 // @authorization permission - 案件を管理できる再認証した管理者本人に限り、退職した責任者の限定案件の識別子と版を監査付きで照会し、後任へ引き継ぐ
 export const POST = factory.createHandlers(

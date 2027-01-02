@@ -66,7 +66,7 @@ export function cliBrowserSignIn(options: Options) {
 
           const { createContext } = await import("@open-base/core/lib/database/create-context")
           const { ReadOidcSignInAccount } =
-            await import("@open-base/core/system/identity/interface/queries/read-oidc-sign-in-account")
+            await import("@open-base/core/access/identity/interface/queries/read-oidc-sign-in-account")
           const account = await new ReadOidcSignInAccount(
             createContext(options.database()),
           ).execute({ subject })

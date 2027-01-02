@@ -8,8 +8,8 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { opportunityStageInputSchema } from "@/api/http/commerce/opportunity-stage-input"
-import { RecordOpportunityStage } from "@open-base/core/commerce/opportunity/application/record-opportunity-stage"
-import { OpportunityStageRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity-stage.repository"
+import { RecordOpportunityStage } from "@open-base/core/sales/opportunity/application/record-opportunity-stage"
+import { OpportunityStageRepository } from "@open-base/core/sales/opportunity/infrastructure/repositories/opportunity-stage.repository"
 
 // @authorization permission - 在籍と商談台帳の参照権限を検査し、商談の段階を並び順に返す
 export const GET = factory.createHandlers(

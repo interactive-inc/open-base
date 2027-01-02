@@ -148,7 +148,7 @@ test("監査に残さない台帳と、今の行だけを書き換える表は�
     "database.insert(rows).values({ updatedByAccountId: access.accountId })",
   ]
   const low = "asset/booking/infrastructure/repositories/booking.repository.ts"
-  const medium = "accounting/invoice/infrastructure/repositories/invoice.repository.ts"
+  const medium = "billing/invoice/infrastructure/repositories/invoice.repository.ts"
   const inspect = (file: string, source: string) =>
     inspectUnloggedStorages(new Map([[file, source]]), new Set(["asset/booking"]))
 

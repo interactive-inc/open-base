@@ -8,7 +8,7 @@ aliases:
   - 領収書
   - 証憑
 layer: business
-context: accounting/expense
+context: expense/expense
 status: 実装済
 decision: 決定
 risk: 高

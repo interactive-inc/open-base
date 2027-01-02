@@ -3,7 +3,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-receivable.adapter"
+import { InvoiceReceivableAdapter } from "@open-base/core/billing/invoice/infrastructure/adapters/invoice-receivable.adapter"
 
 const querySchema = z.strictObject({
   counterparty_id: z.uuid().lowercase().optional(),

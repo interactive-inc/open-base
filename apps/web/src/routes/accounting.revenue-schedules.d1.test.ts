@@ -1,11 +1,11 @@
 import { prepareReview } from "@tests/prepare-review"
-import { ReadMonthlyIncome } from "@open-base/core/accounting/journal/interface/queries/read-monthly-income"
+import { ReadMonthlyIncome } from "@open-base/core/ledger/journal/interface/queries/read-monthly-income"
 import { expect, test, vi } from "vitest"
 import {
   recorded,
   revenueLineOf,
   revenueScheduleOf,
-} from "@open-base/core/accounting/revenue/test/revenue-schedule.test-support"
+} from "@open-base/core/billing/revenue/test/revenue-schedule.test-support"
 import { saleRecords } from "@tests/accounting/sale-records"
 import { employedApiFixture } from "@tests/employed-api"
 import { grantPermissions } from "@tests/grant-permissions"

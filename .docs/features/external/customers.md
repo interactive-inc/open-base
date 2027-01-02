@@ -10,7 +10,7 @@ aliases:
   - 取引先の番号
   - 取引先コード
 layer: business
-context: external/counterparty
+context: party/counterparty
 status: 実装済
 decision: 決定
 risk: 中

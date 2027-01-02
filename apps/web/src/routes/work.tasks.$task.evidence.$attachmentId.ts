@@ -1,4 +1,4 @@
-import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import { SystemAuditActionValue } from "@open-base/core/audit/audit/domain/values/system-audit-action.value"
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { systemFactory } from "@/api/http/system/system-factory"
@@ -8,8 +8,8 @@ import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructu
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemAttachmentReadError } from "@/api/http/system/errors"
 import { SystemWorkItemHttpError } from "@/api/http/work/errors"
-import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
-import { AttachmentDisclosureAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-disclosure.adapter"
+import { AttachmentRepository } from "@open-base/core/attachment/attachment/infrastructure/repositories/attachment.repository"
+import { AttachmentDisclosureAdapter } from "@open-base/core/attachment/attachment/infrastructure/adapters/attachment-disclosure.adapter"
 import { SystemWorkEvidenceGuardAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-evidence-guard.adapter"
 import { toAttachmentResponse } from "@/api/http/system/to-attachment-response"
 

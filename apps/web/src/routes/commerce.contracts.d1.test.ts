@@ -8,7 +8,7 @@ import { prepareReview } from "@tests/prepare-review"
 import { employedApiFixture } from "@tests/employed-api"
 import { insertPendingAttachment } from "@tests/system/insert-pending-attachment.test-support"
 import { insertPendingAttachments } from "@tests/system/insert-pending-attachments.test-support"
-import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
+import { AttachmentRepository } from "@open-base/core/attachment/attachment/infrastructure/repositories/attachment.repository"
 
 async function setup(personIndex = 1) {
   const api = await employedApiFixture(

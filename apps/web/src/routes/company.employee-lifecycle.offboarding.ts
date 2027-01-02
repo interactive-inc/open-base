@@ -16,9 +16,9 @@ import { toHttpException as toCompanyHttpException } from "@/api/http/company/to
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { ReadEmployeeLifecycleState } from "@open-base/core/company/personnel/interface/queries/read-employee-lifecycle-state"
 import { ListLinkedAccountIds } from "@open-base/core/company/revision/interface/queries/list-linked-account-ids"
-import { CountOpenAccounts } from "@open-base/core/system/identity/interface/queries/count-open-accounts"
-import { CountRemainingRoles } from "@open-base/core/system/authorization/interface/queries/count-remaining-roles"
-import { CountRemainingDelegations } from "@open-base/core/system/workflow/interface/queries/count-remaining-delegations"
+import { CountOpenAccounts } from "@open-base/core/access/identity/interface/queries/count-open-accounts"
+import { CountRemainingRoles } from "@open-base/core/access/authorization/interface/queries/count-remaining-roles"
+import { CountRemainingDelegations } from "@open-base/core/approval/workflow/interface/queries/count-remaining-delegations"
 import { ListLentEquipment } from "@open-base/core/asset/equipment/interface/queries/list-lent-equipment"
 import { ListHeldAssignments } from "@open-base/core/asset/license/interface/queries/list-held-assignments"
 

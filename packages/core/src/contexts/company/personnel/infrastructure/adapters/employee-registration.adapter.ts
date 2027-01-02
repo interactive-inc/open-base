@@ -1,5 +1,5 @@
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import type { IamRoleIdValue } from "@open-base/core/access/authorization/domain/values/iam-role-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   type ApplicationError,
@@ -11,9 +11,9 @@ import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domai
 import { ReadOrganizationLifecycleRevision } from "@open-base/core/company/organization/interface/queries/read-organization-lifecycle-revision"
 import { InitialAccountProfile } from "@open-base/core/company/profile/interface/operations/initial-account-profile"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { SystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/system-account-provisioning"
-import { ReadSystemRoles } from "@open-base/core/system/authorization/interface/queries/read-system-roles"
-import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
+import { SystemAccountProvisioning } from "@open-base/core/access/authorization/interface/operations/system-account-provisioning"
+import { ReadSystemRoles } from "@open-base/core/access/authorization/interface/queries/read-system-roles"
+import { SystemPasskeyEnrollment } from "@open-base/core/access/identity/interface/operations/system-passkey-enrollment"
 import { PersonnelWriteFailureAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-write-failure.adapter"
 
 type AccountProps = Readonly<{

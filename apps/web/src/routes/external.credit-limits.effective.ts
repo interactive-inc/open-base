@@ -2,7 +2,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ReadEffectiveCreditLimits } from "@open-base/core/external/credit-limit/interface/queries/read-effective-credit-limits"
+import { ReadEffectiveCreditLimits } from "@open-base/core/party/credit-limit/interface/queries/read-effective-credit-limits"
 
 const querySchema = z.strictObject({
   counterparty_id: z.uuid().lowercase(),

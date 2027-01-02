@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { IsAccountActive } from "@open-base/core/system/identity/interface/queries/is-account-active"
-import { ReadSystemPrincipal } from "@open-base/core/system/identity/interface/queries/read-system-principal"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import { IsAccountActive } from "@open-base/core/access/identity/interface/queries/is-account-active"
+import { ReadSystemPrincipal } from "@open-base/core/access/identity/interface/queries/read-system-principal"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkActorValue } from "@open-base/core/work/task/domain/values/system-work-actor.value"
 

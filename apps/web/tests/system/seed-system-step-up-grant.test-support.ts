@@ -1,5 +1,5 @@
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import { SystemSecretValue } from "@open-base/core/access/identity/domain/values/system-secret.value"
 import type { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 
 /** HTTP testで明示的なstep-up境界を通すための短命grantをseedする。 */

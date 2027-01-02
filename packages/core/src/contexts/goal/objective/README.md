@@ -1,6 +1,6 @@
 # 会社目標と指標
 
-会社と組織の期間ごとの目標、その達成を測る指標の定義と目標値、実績値の版と、目標の閲覧の範囲を所有する。個人の目標は `talent/review`、予算と会計上の実績は持たない。
+会社と組織の期間ごとの目標、その達成を測る指標の定義と目標値、実績値の版と、目標の閲覧の範囲を所有する。個人の目標は `review/review`、予算と会計上の実績は持たない。
 
 ## 版と記録
 
@@ -23,8 +23,8 @@
 目標の記録はCompanyの組織と従業員の公開操作を利用する。主務の組織は対象日の所属から取得し、閲覧範囲は目標のドメインで判定する。
 
 - 担当の組織はCompanyの `read-organization-units` で今日の期間にあるか、責任者と新しく加えた閲覧者は `company-employee-directory` で今日在籍しているかを読む。読む人の主務の組織も同じ名簿で読む（`company/workforce/interface/operations/employee-directory.ts`）。
-- 目標を消すときは、`work/project` と `commerce/target` の `interface/queries/is-objective-referenced-by-projects` と `interface/queries/is-objective-referenced-by-targets` で入口のrouteが読み、どれかの版が目標を指していれば `objective_referenced` で断る。
-- 他のcontextが上位の目標を参照するときは、`interface/queries/is-objective-visible` を保存の前に呼ぶ。指定の版があり、最新の版が有効で、参照する人が閲覧の範囲に入るかを答える。いまは `work/project` と `commerce/target` が使う。
+- 目標を消すときは、`delivery/project` と `sales/target` の `interface/queries/is-objective-referenced-by-projects` と `interface/queries/is-objective-referenced-by-targets` で入口のrouteが読み、どれかの版が目標を指していれば `objective_referenced` で断る。
+- 他のcontextが上位の目標を参照するときは、`interface/queries/is-objective-visible` を保存の前に呼ぶ。指定の版があり、最新の版が有効で、参照する人が閲覧の範囲に入るかを答える。いまは `delivery/project` と `sales/target` が使う。
 
 ## 検証
 

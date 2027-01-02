@@ -1,10 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test } from "vitest"
-import {
-  cleared,
-  screeningOf,
-} from "@open-base/core/external/screening/test/screening.test-support"
+import { cleared, screeningOf } from "@open-base/core/party/screening/test/screening.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"

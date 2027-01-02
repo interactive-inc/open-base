@@ -2,7 +2,7 @@
 name: 採算
 slug: profitability
 kind: 支援
-contexts: accounting/profitability
+contexts: profitability/profitability
 status: 目標
 ---
 
@@ -19,9 +19,9 @@ status: 目標
 
 - [[project-profits|案件と商品の採算]]（任意）
 
-## 今のコード
+## コード
 
-集約は `accounting/profitability` に分かれている。
+集約は `profitability/profitability` の一つ。
 
 - 直接使う境界: [[boundaries/billing|請求と売上]]、[[boundaries/catalog|商品]]、[[boundaries/delivery|案件]]、[[boundaries/expense|経費]]、[[boundaries/inventory|在庫]]、[[boundaries/ledger|帳簿]]、[[boundaries/procurement|購買と支払の依頼]]、[[boundaries/sales|営業]]。
 - 直接使われる境界: 無い。

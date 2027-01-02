@@ -6,8 +6,8 @@ import { factory } from "@/api/http/factory"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { collectionAuthorization } from "@/api/http/app/collection-authorization"
 import { appInputSchema } from "@/api/http/app/app-input"
-import { AppRepository } from "@open-base/core/app/collection/infrastructure/repositories/app.repository"
-import { ChangeApp } from "@open-base/core/app/collection/application/change-app"
+import { AppRepository } from "@open-base/core/collection/collection/infrastructure/repositories/app.repository"
+import { ChangeApp } from "@open-base/core/collection/collection/application/change-app"
 
 // @authorization permission - 設計、公開、記録の資格と会社の在籍を検証し、本人の操作範囲を適用する
 export const POST = factory.createHandlers(

@@ -12,7 +12,7 @@ aliases:
   - FAXの拒否
   - 届かないメール
 layer: business
-context: external/contact
+context: party/contact
 status: 実装済
 decision: 決定
 risk: 中

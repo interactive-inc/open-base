@@ -6,7 +6,9 @@
 
 ## 参照のしかた
 
-アプリとscriptsはcoreをpackage名で参照する。`package.json` の exports はsrcの構造を写し、`@open-base/core/<分類>/...` は `src/contexts/<分類>/...`、`@open-base/core/lib/...` は `src/lib/...`、`@open-base/core/database/...` は `src/database/...` のファイルを指す。exports が `.ts` を補うため拡張子は書かない。ディレクトリの `index.ts` には解決しないため、ファイルまでの経路を書く。
+アプリとscriptsはcoreをpackage名で参照する。`package.json` の exports はsrcの構造を写し、`@open-base/core/<境界>/...` は `src/contexts/<境界>/...`、`@open-base/core/lib/...` は `src/lib/...`、`@open-base/core/database/...` は `src/database/...` のファイルを指す。exports が `.ts` を補うため拡張子は書かない。ディレクトリの `index.ts` には解決しないため、ファイルまでの経路を書く。
+
+2027年1月2日より前の経路（`@open-base/core/accounting/invoice/...`、`@open-base/core/system/identity/...` など）は、`exports` が新しい場所へ向けるので今も使える。同じファイルに解決するので、前の経路と新しい経路を混ぜてもクラスは一つになる。新しく書くコードでは使わない。消すときは変更履歴で先に知らせる。
 
 core内もpackage名で自分のファイルを参照する。配布する型定義に別名が残らず、利用側でも同じ名前で解決できる。`@/` と `@tests/*` はcoreのテストがwebのテスト補助を使うときだけに使う。`tsconfig.build.json` は別名を持たないため、テスト以外のコードに別名が入ると型検査が失敗する。`lib` は `ES2023` に固定し、テスト以外のコードにES2024以降の標準の機能が入ったときも失敗させる。利用側が `ES2023` の設定のまま使えるようにするため。
 
@@ -17,7 +19,7 @@ webとscriptsの `@/` はwebのsrcだけを指す。webの型定義を作る `ap
 大きな添付を分けて送る場合は、最初に決めた全体のバイト数と分割サイズを再開時にも使います。番号は 1 から、位置は 0 から始まります。
 
 ```ts
-import { AttachmentPartsValue } from "@open-base/core/system/attachment/domain/values/attachment-parts.value"
+import { AttachmentPartsValue } from "@open-base/core/attachment/attachment/domain/values/attachment-parts.value"
 
 const parts = new AttachmentPartsValue({ byteSize: 15, partByteSize: 4 })
 const receipts = [{ partNumber: 1 }, { partNumber: 3 }, { partNumber: 4 }]
@@ -33,13 +35,13 @@ for (const number of parts.missing(receipts)) {
 
 ### 操作した人と代理実行を区別する
 
-`@open-base/core/system/authorization/domain/values/operation-principal.value` の `OperationPrincipalValue` に認証済みの情報を渡します。通常は `accountKind`（`human`、`ai`、未認証なら `null`）と `delegated`（代理実行か）です。`kind` は人の本人のときだけ `human` になります。人の代理は `delegated_agent`、AI のアカウントは `autonomous_agent`、未認証は `anonymous` です。
+`@open-base/core/access/authorization/domain/values/operation-principal.value` の `OperationPrincipalValue` に認証済みの情報を渡します。通常は `accountKind`（`human`、`ai`、未認証なら `null`）と `delegated`（代理実行か）です。`kind` は人の本人のときだけ `human` になります。人の代理は `delegated_agent`、AI のアカウントは `autonomous_agent`、未認証は `anonymous` です。
 
 機械用の資格情報であれば、関連するアカウントがあっても `machineKind` を指定します。`service` と `connector` は `service`、`agent` と種類が不明な `null` は `autonomous_agent` です。資格情報を検証する処理、代理実行かを判別する入口、操作の可否を決める処理は利用側に置きます。
 
 ### 端末とエージェントの稼働を調べる
 
-`@open-base/core/system/identity/domain/values/agent-heartbeat-policy.value` の `AgentHeartbeatPolicyValue` に、予定からの猶予 `scheduledGraceMs`、最短の有効期間 `minimumWindowMs`、報告間隔の何回分を待つかを示す `intervals`、その追加の猶予 `heartbeatGraceMs` を渡します。時刻は同じ時計に合わせた ISO 形式の文字列を使います。
+`@open-base/core/access/identity/domain/values/agent-heartbeat-policy.value` の `AgentHeartbeatPolicyValue` に、予定からの猶予 `scheduledGraceMs`、最短の有効期間 `minimumWindowMs`、報告間隔の何回分を待つかを示す `intervals`、その追加の猶予 `heartbeatGraceMs` を渡します。時刻は同じ時計に合わせた ISO 形式の文字列を使います。
 
 `evaluate(report, now)` は期限 `aliveUntil` と、その時点で応答があるとみなすかを示す `isAlive` を返します。次の予定 `nextReportAt` があれば予定を優先し、ない場合は `null` と最終時刻 `lastHeartbeatAt`、報告間隔 `heartbeatIntervalSeconds`（不明なら `null`）を渡します。停止記録 `stoppedAt` がある場合と期限に達した場合は応答なしです。`maximumWindowMs` には受け付ける予定と間隔の上限を渡して、一覧で読む期間を決めます。
 
@@ -53,13 +55,13 @@ for (const number of parts.missing(receipts)) {
 
 ### 受信したレポートを検査する
 
-`@open-base/core/system/notification/domain/values/inbound-report-policy.value` の `InboundReportPolicyValue` に、受信するドメイン、アドレスの長さ、メールのバイト数、添付数と合計バイト数、件名の文字数の上限を渡す。`recipient` が返した封筒宛先は、受け取りを許可した登録簿と必ず照合する。`acceptsSize` で転送量を確かめてから MIME を復号し、`read` に渡す。本文と件名は表示用の文字列、HTML は本文の代わりに存在だけを返す。
+`@open-base/core/messaging/notification/domain/values/inbound-report-policy.value` の `InboundReportPolicyValue` に、受信するドメイン、アドレスの長さ、メールのバイト数、添付数と合計バイト数、件名の文字数の上限を渡す。`recipient` が返した封筒宛先は、受け取りを許可した登録簿と必ず照合する。`acceptsSize` で転送量を確かめてから MIME を復号し、`read` に渡す。本文と件名は表示用の文字列、HTML は本文の代わりに存在だけを返す。
 
 PDF と CSV の添付に対象を絞り、未対応の添付も上限に数える。戻り値の `skipped` は保存しなかった数。形式の簡易検査で内容の安全性は保証できない。バイト列は元の領域を参照することがあるので、呼び出し側で書き換えずに扱う。送信者の認証や重複の検査、保存は呼び出す側で行う。
 
 ### 受注から入金までを照合する
 
-`@open-base/core/commerce/order/domain/values/order-progress.value` の `OrderProgressValue` は、同じ対象と基準日時で読んだ累計を通貨の最小単位で受け取る。`currency` は英大文字 3 文字、`taxBasis` は `exclusive`（税抜）か `inclusive`（税込）。対象や通貨、税の扱いが異なるときは分けて集計する。
+`@open-base/core/sales/order/domain/values/order-progress.value` の `OrderProgressValue` は、同じ対象と基準日時で読んだ累計を通貨の最小単位で受け取る。`currency` は英大文字 3 文字、`taxBasis` は `exclusive`（税抜）か `inclusive`（税込）。対象や通貨、税の扱いが異なるときは分けて集計する。
 
 | 累計              | 対象                                                       |
 | ----------------- | ---------------------------------------------------------- |
@@ -74,9 +76,9 @@ PDF と CSV の添付に対象を絞り、未対応の添付も上限に数え�
 
 ### 請求の回数と案件の配分を決める
 
-`@open-base/core/accounting/billing/domain/values/installment-schedule.value` の `InstallmentScheduleValue` に `{ totalMinor: 100, count: 3, intervalMonths: 1, firstBillingOn: "2028-01-31", firstDueOn: null }` を渡すと、`installments` は 1 月末、2 月末、3 月末に 33、33、34 を請求する予定を返す。期日はそれぞれ翌月末。初回の期日を指定すれば、その日を起点にする。単発なら回数を 1、間隔を `null` にする。日付、回数、間隔、額が不正なら結果は `null`。
+`@open-base/core/billing/billing/domain/values/installment-schedule.value` の `InstallmentScheduleValue` に `{ totalMinor: 100, count: 3, intervalMonths: 1, firstBillingOn: "2028-01-31", firstDueOn: null }` を渡すと、`installments` は 1 月末、2 月末、3 月末に 33、33、34 を請求する予定を返す。期日はそれぞれ翌月末。初回の期日を指定すれば、その日を起点にする。単発なら回数を 1、間隔を `null` にする。日付、回数、間隔、額が不正なら結果は `null`。
 
-`@open-base/core/accounting/revenue/domain/values/revenue-allocation.value` の `RevenueAllocationValue` には、値引き後の `line`（`amountMinor` と全数量 `quantity`）、今回の数量 `quantity`、切り捨て単位 `stepMinor`、同じ明細に対するほかの案件 `others`（数量 `quantity` と計上済みかを表す `isPosted`）を渡す。`amountMinor` が今回の計上額となる。正の数量、同じ通貨と税の扱い、同じ単位での計上を前提とし、取り消した案件を含めない。数量がそろい、ほかの全件を計上済みのときだけ、差額を今回に含める。
+`@open-base/core/billing/revenue/domain/values/revenue-allocation.value` の `RevenueAllocationValue` には、値引き後の `line`（`amountMinor` と全数量 `quantity`）、今回の数量 `quantity`、切り捨て単位 `stepMinor`、同じ明細に対するほかの案件 `others`（数量 `quantity` と計上済みかを表す `isPosted`）を渡す。`amountMinor` が今回の計上額となる。正の数量、同じ通貨と税の扱い、同じ単位での計上を前提とし、取り消した案件を含めない。数量がそろい、ほかの全件を計上済みのときだけ、差額を今回に含める。
 
 どちらも保存や送金は行わない。保存時には利用側で同じ明細の同時更新を検査する。
 
@@ -98,19 +100,19 @@ PDF と CSV の添付に対象を絞り、未対応の添付も上限に数え�
 
 ### 目標ごとの配点と得点を集計する
 
-`@open-base/core/talent/review/domain/values/review-weighting.value` の `ReviewWeightingValue` は、検査済みの区分と尺度を受け取ります。通常は各区分の目標を合計100にし、区分の重みを掛けます。`weight_mode: "overall"` の場合は、全体で合計100にして各目標の重みをそのまま使います。`requires_score: false` の区分は提出時の配点に含めますが、採点しません。
+`@open-base/core/review/review/domain/values/review-weighting.value` の `ReviewWeightingValue` は、検査済みの区分と尺度を受け取ります。通常は各区分の目標を合計100にし、区分の重みを掛けます。`weight_mode: "overall"` の場合は、全体で合計100にして各目標の重みをそのまま使います。`requires_score: false` の区分は提出時の配点に含めますが、採点しません。
 
 `goalError(goals, true)` が `null` で、点が尺度に含まれることを確かめます。`scoresByGoal(goals, assessments)` は採点対象の不足、重複、対象外の点があれば `null` を返します。そろった場合はその戻り値を `summarize(goals, scores)` に渡します。たとえば全体配点で、配点60の目標が4点、配点20が2点、残り20が記述のみなら、得点は (60×4 + 20×2) ÷ 80 で 3.5 点です。
 
 ### 原本と複製の照合を分ける
 
-`@open-base/core/system/attachment/domain/services/attachment-integrity.service` の `AttachmentIntegrityService` を使う。`matchesRepresentation` は、同一の原本と確認した後で、保存時の圧縮方式、長さ、ダイジェストが同じかを調べる。`originalVerified` では、無変換（`identity`）の場合に限り、保存した内容全体の照合（`stored_verified`）を原本の証拠に使える。変換した場合は、元に戻して照合した日時を渡す。
+`@open-base/core/attachment/attachment/domain/services/attachment-integrity.service` の `AttachmentIntegrityService` を使う。`matchesRepresentation` は、同一の原本と確認した後で、保存時の圧縮方式、長さ、ダイジェストが同じかを調べる。`originalVerified` では、無変換（`identity`）の場合に限り、保存した内容全体の照合（`stored_verified`）を原本の証拠に使える。変換した場合は、元に戻して照合した日時を渡す。
 
 `copyEvidence` には保存した内容のバイト数と SHA-256（小文字の 16 進表記）、複製先の情報を渡す。`check_generation` が返った場合だけ、期待する SHA-256 に対応した照合記録を読み、照合時の世代か記録なしの `null` を第 3 引数にして再び呼ぶ。照合記録は全体の検査後に限り作る。世代の識別子だけで内容の正しさを判断しない。
 
 ### 日次と週次のバックアップを点検する
 
-`@open-base/core/system/audit/domain/values/backup-policy.value` の `BackupPolicyValue` に固定の時差（分）、現地の午前 0 時から締切までの分数、週次の曜日（日曜を 0 とする）を指定する。夏時間で時差が変化する地域には使えない。`dueDates` は現在時刻をミリ秒で受け取り、現地の今日と直近の締切を過ぎた日次・週次の対象日を返す。
+`@open-base/core/audit/audit/domain/values/backup-policy.value` の `BackupPolicyValue` に固定の時差（分）、現地の午前 0 時から締切までの分数、週次の曜日（日曜を 0 とする）を指定する。夏時間で時差が変化する地域には使えない。`dueDates` は現在時刻をミリ秒で受け取り、現地の今日と直近の締切を過ぎた日次・週次の対象日を返す。
 
 `capturedOn` で実際の取得時刻を対象日と照合する。`covers` には取得時点で必要だった対象の集合、その時点に存在した対象の集合、対象ごとのページ一覧を渡す。これで確認できるのは対象の網羅性まで。各ページの内容、ファイルの照合、実際の復元は別途検査する。
 
@@ -156,7 +158,7 @@ pnpm add -D @cloudflare/workers-types typescript
 TypeScript は `moduleResolution` を `Bundler` にし、実行環境の型を指定する。使うファイルを拡張子なしで直接参照する。次の例は検証済みの資格で動く機械の種別だけを判定する。DB への接続や権限の付与は行わない。
 
 ```ts
-import { OperationPrincipalValue } from "@open-base/core/system/authorization/domain/values/operation-principal.value"
+import { OperationPrincipalValue } from "@open-base/core/access/authorization/domain/values/operation-principal.value"
 
 const principal = new OperationPrincipalValue({ machineKind: "agent" })
 console.log(principal.kind) // autonomous_agent
@@ -183,28 +185,28 @@ migrationの正本はpackageの `migrations` にある。番号順のSQLで、�
 
 wranglerはDBごとに一つの `migrations_dir` しか読まない。すべての移行を採用し、アプリが自分の表も持つ場合は、coreのSQLを名前と内容を変えずにアプリのmigrationの場所へ写し、アプリのmigrationは別の名前で同じ場所に置く。coreを更新したときは増えたSQLだけを写す。一つのファイルは一つのtransactionで当てる（wranglerはそうする）。外部キーの確認を終わりまで遅らせて表を作り直すSQLがあり、文ごとに確定すると途中で止まる。適用済みのSQLは書き換えない。
 
-### contextを使う
+### 境界の部品を使う
 
-公開の入口は分類ごとの経路で、`@open-base/core/<分類>/<context>/<層>/...` は `src/contexts` の同じ経路のファイルを指す。`lib` と `database` は `@open-base/core/lib/...` と `@open-base/core/database/...` で参照する。
+公開の入口は境界ごとの経路で、`@open-base/core/<境界>/<集約>/<層>/...` は `src/contexts` の同じ経路のファイルを指す。境界と集約の一覧は[コードの分け方](../../.docs/contexts.md)にある。`lib` と `database` は `@open-base/core/lib/...` と `@open-base/core/database/...` で参照する。
 
 - domainの値、schema、純粋な関数はそのまま呼べる。
 - Application と Infrastructure は `@open-base/core/lib/database/execution-context` の `Context` を共有し、再定義しない。Infrastructure は `constructor(private readonly c: Context)` だけを使う。Application で追加の依存を受け取る場合だけ、同じファイルに非公開の `type Deps` を定義し、第2引数を `private readonly deps: Deps` にする。
 - 共通の技術部品はリクエスト開始時に `c.var` に用意し、同じ実行環境を渡す。台帳の操作には認可済みの主体と監査を設定した `c.var.revisions` を使う。設定する項目は `lib/d1/revision-access` の `RevisionAccess` で、`withRevisionAccess` に渡す。
-- 監査をどの表に残すかは、`audit` を渡す側が決める。業務は、対象の種類とID、版、操作の名前を一つのまとまりで渡し、返された文を書き込みと同じバッチに並べる。変更の前後（`before`、`after`）、補足（`metadata`）、理由の符号（`reasonCode`）、記録のID（`eventId`、対象が自分の行に持つとき）は、業務が要るときだけ渡す。版を持たない対象は `revision` を省く。渡されたものは必ず残す。Systemの監査に残すなら、`system/audit` の `PrepareChangeAudit` が文にする。`audit` は書き込みと、監査を残すと決めた閲覧（添付の取り出し）のときだけ呼ばれるので、一緒に確定したいほかの文も返してよい。監査を残さない台帳（`target` が `null`）からは呼ばれない。
+- 監査をどの表に残すかは、`audit` を渡す側が決める。業務は、対象の種類とID、版、操作の名前を一つのまとまりで渡し、返された文を書き込みと同じバッチに並べる。変更の前後（`before`、`after`）、補足（`metadata`）、理由の符号（`reasonCode`）、記録のID（`eventId`、対象が自分の行に持つとき）は、業務が要るときだけ渡す。版を持たない対象は `revision` を省く。渡されたものは必ず残す。Systemの監査に残すなら、`audit/audit` の `PrepareChangeAudit` が文にする。`audit` は書き込みと、監査を残すと決めた閲覧（添付の取り出し）のときだけ呼ばれるので、一緒に確定したいほかの文も返してよい。監査を残さない台帳（`target` が `null`）からは呼ばれない。
 - 権限と在籍は、入口が先に確かめ、同じ条件を `guards` の文でも渡す。`guards` は読み書きと同じバッチに並び、条件が外れるとバッチごと止まる。D1の誤りは文しか持たないので、止める文は `SELECT CASE WHEN <条件> THEN 1 ELSE json_extract('{}', '<理由>') END` の形にし、理由の名前を誤りの文に残す。`batchGuard` の文は業務の検査と同じ誤り（`malformed JSON`）になり、理由を読めないので、利用側が作る `guards` には使わない。Coreが返す照合の文には、会社の資格の照合（`CompanyAuthoritySnapshotGuard`）のように理由の名前を持たないものがある。`c.var.revisions` の操作は、`guards` が止めた誤りをそのまま投げる。自分でバッチを組む Repository は、返す失敗の `cause` に残すことがある。利用側は、この二か所から理由を読む処理を一つ持つ。
 - 会社の台帳、人事発令、人事変更の申請の保存も、この `guards` と `audit` を使う（`.docs/decisions/024-save-company-changes-with-actor-and-audit.md`）。主体を渡していない実行環境からは保存できない。`guards` が断った失敗には、ほかの保存の失敗と同じ符号が付くので、利用側は `cause` の理由を読んで403にするか、一度だけ実行し直して入口の確かめに断らせる。
 - 添付も、この `guards` と `audit` を使う（`.docs/decisions/025-keep-attachments-in-their-own-tables.md`）。預ける、取り出す、保全する、消去する操作は、入口が権限を確かめて主体を渡す。業務の証拠として紐付ける `SystemAttachmentEvidence` は、返す文を業務の書き込みと同じバッチに並べる。紐付けた後は `ReadLinkedAttachment` で開く。Systemは業務の認可を知らないので、記録を読める人かと、版が指す添付かは、呼ぶ業務が確かめる（`.docs/decisions/039-return-linked-files-through-their-record.md`）。表は `system_attachments` と `system_attachment_preservations` の二つで、保全を使わなくても両方要る。承認した案件で消去する操作（`AttachmentErasureRequestAdapter` と `ExecuteAttachmentErasureAdapter`）を使うなら、案件と承認の表も要る。検査をしない配備は、`ATTACHMENT_SCAN_NOT_CONFIGURED` を `true` にして `StoreAttachment` の `storage.env` に渡す。
 - 添付の本体は、預ける時も返す時も流れで渡す（`.docs/decisions/036-seal-attachments-in-chunks-and-stream-them.md`）。預ける流れは、要求の本体や `Blob` のようなバイトの流れに限り、大きさを先に渡す。返す流れは途中で失敗することがある。応答にする時は `FixedLengthStream` に通し、足りないことを受け取る側に伝える。どちらもWorkersだけが持つ部品（`FixedLengthStream`、`DigestStream`、`readAtLeast`）を使うので、Nodeで動かす試験には代わりを足す。
 - 添付の掃除は `PurgeUnlinkedAttachments`、本体の照合は `ReconcileAttachments` を定期に呼ぶ。照合は欠損と次の位置を返すだけなので、位置を覚えることと知らせることは利用側が書く。
 - 作業の依頼（`work/task`）は、入口が確かめた操作する人を `SystemWorkAuthorization` で受け取る。直前の本人確認を求めるかは入口が決め、`isReauthenticated` で渡す。求めない入口は常に `true` を渡し、版の再認証の印（`stepUpGrantId`）は `null` のままでよい。担当者と引き継ぎ先（`recipient`）も入口が読み、エージェントを担当者にできるかを決める。`audit` に渡る `eventId` は版の `audit_event_id` にも残るので、同じIDで監査を残す。
-- 評価（`talent/review`）は、入口が確かめた操作する人を `ReviewSession` で受け取る。`permissions` には、`talent/review` の `permissions.ts` の名前で、その人が今持つ権限を渡す。操作の権限（`review:manage`、`review:write`、`review:decide`）は入口が確かめ、シートを読む権限（`review:read` と `review:read:all`）は評価が確かめる。版の履歴には、`c.var.revisions.access` の `requestId` が残る。
+- 評価（`review/review`）は、入口が確かめた操作する人を `ReviewSession` で受け取る。`permissions` には、`review/review` の `permissions.ts` の名前で、その人が今持つ権限を渡す。操作の権限（`review:manage`、`review:write`、`review:decide`）は入口が確かめ、シートを読む権限（`review:read` と `review:read:all`）は評価が確かめる。版の履歴には、`c.var.revisions.access` の `requestId` が残る。
 - `createContext` には、Workerの束縛（`env.DB`）か、`withSession` が返すsessionを渡す。Coreが使う操作は `prepare` と `batch` だけにしてある（`lib/d1/d1-connection` の `D1Connection`）。利用側の問い合わせがsessionを使うなら、同じsessionを渡す。別の接続で書いた変更は、そのsessionの次の読み取りに見えないことがある。
-- 別のcontextへは各contextの `interface` が公開する操作を使う。
+- 別の境界へは、その `interface` が公開する操作を使う。
 - 書込みは各所有者が返す文を一つの `db.batch` に並べて原子的に実行する。`BatchStatement` で返る文（通知と承認）は、D1のバッチに並べる前に `toD1Statement` で変える。止まった理由は `isAbortedByGuard(error, "<理由>")` で見分ける。この形にした訳は `.docs/decisions/005-drizzle-built-d1-statements.md` にある。
 
 ### 承認を業務の書込みと一緒に保存する
 
-承認の操作は、案件を読み、変化を文にし、業務の文と同じバッチで保存する、の三つに分かれる。部品は `contexts/system/workflow` の `interface` にある。
+承認の操作は、案件を読み、変化を文にし、業務の文と同じバッチで保存する、の三つに分かれる。部品は `contexts/approval/workflow` の `interface` にある。
 
 ```ts
 const workflowCase = await new FindWorkflowCase(c).execute({ caseId })
@@ -227,7 +229,7 @@ const saved = await new SaveWorkflowCase(c).execute({
 
 ### MCP Events を配備する
 
-`@open-base/core/system/notification/interface/operations/mcp-event-service` の
+`@open-base/core/messaging/notification/interface/operations/mcp-event-service` の
 `McpEventService` を認証済みの HTTP MCP 入口と定期実行に組み込む。配備側から
 公開 HTTPS の許可 origin、暗号化鍵一覧、許可先限定の transport、現在の認証を照合する操作、イベントの定義を渡す。
 `handle` でイベントの JSON-RPC メソッドを扱い、通常の initialize の結果に

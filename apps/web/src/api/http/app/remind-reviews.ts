@@ -1,10 +1,10 @@
-import { AuditNoticeAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-notice.adapter"
+import { AuditNoticeAdapter } from "@open-base/core/collection/collection/infrastructure/adapters/audit-notice.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import type { Bindings } from "@/bindings"
 import {
   collectionExceptionActions,
   collectionHistoryExceptions,
-} from "@open-base/core/database/schema/app/collection"
+} from "@open-base/core/database/schema/collection/collection"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 

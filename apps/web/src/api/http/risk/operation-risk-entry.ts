@@ -1,4 +1,4 @@
-import type { RiskLevelValue } from "@open-base/core/system/authorization/domain/values/risk-level.value"
+import type { RiskLevelValue } from "@open-base/core/access/authorization/domain/values/risk-level.value"
 import type { featureSlugs } from "@/api/http/risk/feature-slugs"
 
 /** 検証済みの本文の値で段階を上げる条件。キーは `.` で区切った項目の経路、値は一致を許す値の一覧。 */

@@ -1,6 +1,6 @@
 import { z } from "zod"
-import { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
-import { FixedAssetYearValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-year.value"
+import { FixedAssetChangeValue } from "@open-base/core/ledger/fixed-asset/domain/values/fixed-asset-change.value"
+import { FixedAssetYearValue } from "@open-base/core/ledger/fixed-asset/domain/values/fixed-asset-year.value"
 
 const id = z.uuid().lowercase()
 

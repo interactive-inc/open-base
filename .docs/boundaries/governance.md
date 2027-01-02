@@ -20,9 +20,9 @@ status: 目標
 - [[corporate-meetings|株主総会、取締役会、監査役会]]（必須）
 - [[shareholder-register|株主名簿]]（必須）
 
-## 今のコード
+## コード
 
-集約は `governance/shareholder`、`governance/resolution` に分かれている。
+集約は `governance/shareholder`、`governance/resolution`。
 
 - 直接使う境界: [[boundaries/company|人と組織]]、[[boundaries/attachment|添付]]。
 - 直接使われる境界: [[boundaries/privacy|個人情報の請求]]。

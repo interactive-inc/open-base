@@ -1,5 +1,5 @@
 import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
+import { ProposalDigestValue } from "@open-base/core/approval/workflow/domain/values/proposal-digest.value"
 import { expect, test } from "vitest"
 
 const proposal = {

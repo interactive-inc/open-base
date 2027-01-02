@@ -2,7 +2,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
+import { RequireSystemCaseAccess } from "@open-base/core/approval/workflow/interface/queries/require-system-case-access"
 
 const at = new Date("2035-01-01T00:00:00Z")
 

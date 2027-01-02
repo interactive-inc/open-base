@@ -1,4 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { InvalidAuditCursorError } from "@open-base/core/company/audit/domain/errors"
 import type { AuditCursorValue } from "@open-base/core/company/audit/domain/values/audit-cursor.value"
 import type { AuditEventFiltersValue } from "@open-base/core/company/audit/domain/values/audit-event-filters.value"

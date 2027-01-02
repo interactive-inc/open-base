@@ -8,8 +8,8 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { RecordCampaign } from "@open-base/core/marketing/campaign/application/record-campaign"
-import { CampaignRepository } from "@open-base/core/marketing/campaign/infrastructure/repositories/campaign.repository"
+import { RecordCampaign } from "@open-base/core/sales/campaign/application/record-campaign"
+import { CampaignRepository } from "@open-base/core/sales/campaign/infrastructure/repositories/campaign.repository"
 
 const querySchema = catalogQuerySchema.safeExtend({
   status: z.enum(["planned", "active", "finished", "cancelled"]).optional(),

@@ -1,4 +1,4 @@
-import type { VerifiedExternalAccount } from "@open-base/core/system/identity/domain/values/verified-external-account.value"
+import type { VerifiedExternalAccount } from "@open-base/core/access/identity/domain/values/verified-external-account.value"
 
 /**
  * Service Binding RPCが検証済みの主体をHTTP appへ渡す表。

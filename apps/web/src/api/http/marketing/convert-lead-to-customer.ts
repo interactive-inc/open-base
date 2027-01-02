@@ -5,12 +5,12 @@ import { requireReadableFeature } from "@/api/http/features/require-readable-fea
 import type { leadConversionSchema } from "@/api/http/marketing/lead-conversion-input"
 import { LeadConversionPlan } from "@/api/http/marketing/lead-conversion-plan"
 import { toHttpException } from "@/lib/to-http-exception"
-import { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
-import { ReadCancelledOpportunityIds } from "@open-base/core/commerce/opportunity/interface/queries/read-cancelled-opportunity-ids"
-import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
-import { ReadCounterpartyOfSubject } from "@open-base/core/external/counterparty/interface/queries/read-counterparty-of-subject"
-import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
-import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
+import { OpportunityChangeValue } from "@open-base/core/sales/opportunity/domain/values/opportunity-change.value"
+import { ReadCancelledOpportunityIds } from "@open-base/core/sales/opportunity/interface/queries/read-cancelled-opportunity-ids"
+import { OpportunityRepository } from "@open-base/core/sales/opportunity/infrastructure/repositories/opportunity.repository"
+import { ReadCounterpartyOfSubject } from "@open-base/core/party/counterparty/interface/queries/read-counterparty-of-subject"
+import { OrganizationRepository } from "@open-base/core/party/organization/infrastructure/repositories/organization.repository"
+import { PersonRepository } from "@open-base/core/party/person/infrastructure/repositories/person.repository"
 import { toDerivedUuid } from "@open-base/core/lib/crypto/to-derived-uuid"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -21,8 +21,8 @@ import {
   UnexpectedError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
-import { LeadRepository } from "@open-base/core/marketing/lead/infrastructure/repositories/lead.repository"
-import { ReadLastConvertedRevision } from "@open-base/core/marketing/lead/interface/queries/read-last-converted-revision"
+import { LeadRepository } from "@open-base/core/sales/lead/infrastructure/repositories/lead.repository"
+import { ReadLastConvertedRevision } from "@open-base/core/sales/lead/interface/queries/read-last-converted-revision"
 
 type Props = Readonly<{
   id: string

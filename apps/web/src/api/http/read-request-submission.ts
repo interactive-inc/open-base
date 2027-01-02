@@ -1,7 +1,7 @@
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { ReadSystemApprovalEvidence } from "@open-base/core/system/workflow/interface/queries/read-system-approval-evidence"
+import { ReadSystemApprovalEvidence } from "@open-base/core/approval/workflow/interface/queries/read-system-approval-evidence"
 import { requestControls } from "@/lib/request-controls"
 
 type Props = Readonly<{

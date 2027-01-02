@@ -4,8 +4,8 @@ import { ApplicationError, NotFoundError, UnexpectedError } from "@open-base/cor
 import { ReadAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/read-account-employee-link"
 import { ResolveAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/resolve-account-employee-link"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { PublishSystemNotification } from "@open-base/core/system/notification/application/publish-system-notification"
-import { NotificationMessageRepository } from "@open-base/core/system/notification/infrastructure/repositories/notification-message.repository"
+import { PublishSystemNotification } from "@open-base/core/messaging/notification/application/publish-system-notification"
+import { NotificationMessageRepository } from "@open-base/core/messaging/notification/infrastructure/repositories/notification-message.repository"
 import { SystemAccountEligibilityAdapter } from "@/api/http/accounts/system-account-eligibility.adapter"
 
 type Command = Readonly<{

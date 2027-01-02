@@ -5,13 +5,13 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { IsReferencedByActivities } from "@open-base/core/commerce/activity/interface/queries/is-referenced-by-activities"
-import { IsReferencedByOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/is-referenced-by-opportunities"
-import { IsCampaignMember } from "@open-base/core/marketing/campaign/interface/queries/is-campaign-member"
+import { IsReferencedByActivities } from "@open-base/core/sales/activity/interface/queries/is-referenced-by-activities"
+import { IsReferencedByOpportunities } from "@open-base/core/sales/opportunity/interface/queries/is-referenced-by-opportunities"
+import { IsCampaignMember } from "@open-base/core/sales/campaign/interface/queries/is-campaign-member"
 import { IsReferencedByInquiries } from "@open-base/core/support/inquiry/interface/queries/is-referenced-by-inquiries"
 import { IsReferencedByFiles } from "@open-base/core/knowledge/file/interface/queries/is-referenced-by-files"
-import { DeleteLead } from "@open-base/core/marketing/lead/application/delete-lead"
-import { LeadRepository } from "@open-base/core/marketing/lead/infrastructure/repositories/lead.repository"
+import { DeleteLead } from "@open-base/core/sales/lead/application/delete-lead"
+import { LeadRepository } from "@open-base/core/sales/lead/infrastructure/repositories/lead.repository"
 
 const params = z.strictObject({ lead: z.uuid().lowercase() })
 const query = z.strictObject({

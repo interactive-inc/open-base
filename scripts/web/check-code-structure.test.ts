@@ -172,21 +172,21 @@ test("Coreのinterfaceの直下に入力の形を置かない", () => {
 
 test("業務の間にportsを挟まず、SystemとCompanyの接続点は許す", () => {
   const port = (path: string) => inspectBusinessPorts([`/contexts/${path}`])
-  expect(port("commerce/order/interface/ports/order-references.ts")).toHaveLength(1)
-  expect(port("system/attachment/interface/ports/scanner.ts")).toEqual([])
+  expect(port("sales/order/interface/ports/order-references.ts")).toHaveLength(1)
+  expect(port("attachment/attachment/interface/ports/scanner.ts")).toEqual([])
   expect(port("company/workforce/interface/ports/read.ts")).toEqual([])
-  expect(port("commerce/order/interface/queries/read-order.ts")).toEqual([])
+  expect(port("sales/order/interface/queries/read-order.ts")).toEqual([])
 })
 
 test("interface で別の層のクラスに名前を付け直すだけの公開を断る", () => {
-  const file = "/contexts/system/workflow/interface/operations/a.ts"
+  const file = "/contexts/approval/workflow/interface/operations/a.ts"
   expect(inspectRelays(file, "export const OpenA = A")).toHaveLength(1)
   expect(
     inspectRelays(file, "export const OpenA: new (c: Context) => { find: A['find'] } = A"),
   ).toHaveLength(1)
   expect(inspectRelays(file, 'export { A } from "./b"')).toHaveLength(1)
   expect(inspectRelays(file, "export class A {}\nexport const LIMIT = 1")).toEqual([])
-  expect(inspectRelays("/contexts/system/workflow/lib/a.ts", "export const B = A")).toEqual([])
+  expect(inspectRelays("/contexts/approval/workflow/lib/a.ts", "export const B = A")).toEqual([])
 })
 
 test("一つの符号を違う型で返すことと、型に合わない符号の終わり方を断る", () => {

@@ -10,10 +10,10 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { recordIdsSchema } from "@/api/http/record-ids.schema"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
-import { RecordLead } from "@open-base/core/marketing/lead/application/record-lead"
-import { LeadRepository } from "@open-base/core/marketing/lead/infrastructure/repositories/lead.repository"
+import { IsKnownOrganization } from "@open-base/core/party/organization/interface/queries/read-known-organization"
+import { IsKnownPerson } from "@open-base/core/party/person/interface/queries/read-known-person"
+import { RecordLead } from "@open-base/core/sales/lead/application/record-lead"
+import { LeadRepository } from "@open-base/core/sales/lead/infrastructure/repositories/lead.repository"
 
 const text = z.string().trim().min(1).optional()
 const count = z.coerce.number().int().min(0).optional()

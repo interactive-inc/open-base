@@ -1,5 +1,5 @@
 import { httpFailureStatus } from "@/lib/http-failure-status"
-import { AgentWriteScopesValue } from "@open-base/core/system/authorization/domain/values/agent-write-scopes.value"
+import { AgentWriteScopesValue } from "@open-base/core/access/authorization/domain/values/agent-write-scopes.value"
 import type { Context, Next } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
@@ -10,8 +10,8 @@ import { rerunAfterConflict } from "@/api/http/middlewares/rerun-after-conflict"
 import { resolveOperationRisk } from "@/api/http/risk/resolve-operation-risk"
 import { requestControls } from "@/lib/request-controls"
 import { verifySystemStepUp } from "@/api/http/system/verify-system-step-up"
-import type { SystemOperationControlRecord } from "@open-base/core/system/audit/domain/values/operation-control.value"
-import { AppendSystemOperationControl } from "@open-base/core/system/audit/interface/operations/append-system-operation-control"
+import type { SystemOperationControlRecord } from "@open-base/core/audit/audit/domain/values/operation-control.value"
+import { AppendSystemOperationControl } from "@open-base/core/audit/audit/interface/operations/append-system-operation-control"
 
 type Handler = (c: Context<HonoEnv>, next: Next) => unknown
 

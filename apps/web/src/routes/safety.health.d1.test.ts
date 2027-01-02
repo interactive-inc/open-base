@@ -9,7 +9,7 @@ import { attachFile } from "@tests/attach-file"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
-import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
+import { SystemSecretValue } from "@open-base/core/access/identity/domain/values/system-secret.value"
 
 type Json = Record<string, unknown>
 type Person = Awaited<ReturnType<typeof employedApiFixture>>["fixture"]["people"][number]

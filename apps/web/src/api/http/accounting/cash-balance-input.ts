@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { CashBalanceChangeValue } from "@open-base/core/accounting/cash/domain/values/cash-balance-change.value"
+import { CashBalanceChangeValue } from "@open-base/core/cash/cash/domain/values/cash-balance-change.value"
 import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 
 /** 確かめた残高の一つの版。 */

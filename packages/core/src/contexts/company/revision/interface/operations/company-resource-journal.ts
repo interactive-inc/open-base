@@ -6,8 +6,8 @@ import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kerne
 import { CompanyTodayAdapter } from "@open-base/core/company/revision/infrastructure/adapters/company-today.adapter"
 import { CompanyChangeConsistencyAdapter } from "@open-base/core/company/revision/infrastructure/adapters/company-change-consistency.adapter"
 import { CompareCompanyResourcePersistenceService } from "@open-base/core/company/revision/domain/services/compare-company-resource-persistence.service"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/approval/workflow/domain/values/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/approval/workflow/domain/values/proposal-digest.value"
 import type {
   CompanyConflictError,
   CompanyResourceValidationError,

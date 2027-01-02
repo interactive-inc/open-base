@@ -1,6 +1,6 @@
 # 006: 社外の組織、人物、所属、連絡先、取引先を分類externalで別々に持つ
 
-状態は採用。
+状態は採用。コードの置き場所だけは、2027年1月2日に `external` から[[boundaries/party|社外の相手]]の境界 `party` に変わった（[[decisions/054-bounded-contexts|054]]）。HTTPの経路の先頭は `external` のまま。下の経路は当時のもの。
 
 ## 状況
 

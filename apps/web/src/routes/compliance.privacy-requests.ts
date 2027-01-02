@@ -9,9 +9,9 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { readRequestSubmission } from "@/api/http/read-request-submission"
-import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
-import { RecordPrivacyRequest } from "@open-base/core/compliance/privacy/application/record-privacy-request"
-import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
+import { IsKnownPerson } from "@open-base/core/party/person/interface/queries/read-known-person"
+import { RecordPrivacyRequest } from "@open-base/core/privacy/privacy/application/record-privacy-request"
+import { PrivacyRequestRepository } from "@open-base/core/privacy/privacy/infrastructure/repositories/privacy-request.repository"
 
 const uuid = z.uuid().lowercase().optional()
 const querySchema = z

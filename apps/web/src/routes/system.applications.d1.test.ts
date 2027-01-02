@@ -1,7 +1,7 @@
 import { GET as GET_ACCESS } from "@/routes/system.applications.$application.access"
 import { createSystemExternalAccessToken } from "@tests/system/create-system-external-access-token.test-support"
 import { createSystemIdentityTestKey } from "@tests/system/create-system-identity-test-key.test-support"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"

@@ -1,0 +1,25 @@
+import { AccountEntity } from "@open-base/core/access/identity/domain/entities/account.entity"
+
+export class ChangeAccountAccessService {
+  apply(
+    current: Parameters<typeof AccountEntity.create>[0],
+    status: AccountEntity["status"],
+    now: Date,
+  ) {
+    const account = AccountEntity.create(current)
+
+    if (account instanceof Error) {
+      return account
+    }
+
+    const changed = account.changeStatus(status, now)
+
+    return changed instanceof Error
+      ? changed
+      : Object.freeze({
+          status: changed.status,
+          tokenVersion: changed.tokenVersion,
+          updatedAt: changed.updatedAt,
+        })
+  }
+}

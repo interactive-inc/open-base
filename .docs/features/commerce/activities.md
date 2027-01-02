@@ -8,7 +8,7 @@ aliases:
   - コール
   - 訪問記録
 layer: business
-context: commerce/activity
+context: sales/activity
 status: 実装済
 decision: 決定
 risk: 低

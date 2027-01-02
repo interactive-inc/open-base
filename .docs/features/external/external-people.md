@@ -7,7 +7,7 @@ aliases:
   - 名刺の相手
   - 外部リンク
 layer: business
-context: external/person
+context: party/person
 status: 実装済
 decision: 決定
 risk: 低

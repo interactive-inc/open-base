@@ -2,7 +2,7 @@
 name: 規程
 slug: regulation
 kind: 支援
-contexts: governance/regulation
+contexts: regulation/regulation
 status: 目標
 ---
 
@@ -23,9 +23,9 @@ status: 目標
 
 - [[regulations|規程と労使協定]]（必須）
 
-## 今のコード
+## コード
 
-集約は `governance/regulation` に分かれている。
+集約は `regulation/regulation` の一つ。
 
 - 直接使う境界: [[boundaries/company|人と組織]]、[[boundaries/approval|承認]]、[[boundaries/attachment|添付]]、[[boundaries/messaging|通知]]。
 - 直接使われる境界: 無い。

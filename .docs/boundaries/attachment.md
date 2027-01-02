@@ -2,7 +2,7 @@
 name: 添付
 slug: attachment
 kind: 汎用
-contexts: system/attachment
+contexts: attachment/attachment
 status: 目標
 ---
 
@@ -19,9 +19,9 @@ status: 目標
 
 - [[features/system/audit|監査と証跡]]（必須）
 
-## 今のコード
+## コード
 
-集約は `system/attachment` に分かれている。
+集約は `attachment/attachment` の一つ。
 
 - 直接使う境界: [[boundaries/access|認証と権限]]、[[boundaries/approval|承認]]、[[boundaries/audit|監査]]。
 - 直接使われる境界: 全ての境界から使ってよい。今は13の境界が使う。

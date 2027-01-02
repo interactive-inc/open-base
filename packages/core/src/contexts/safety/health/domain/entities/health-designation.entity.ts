@@ -1,7 +1,7 @@
 import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
 import { sameJson } from "@open-base/core/lib/utils"
 import type { HealthDesignationValue } from "@open-base/core/safety/health/domain/values/health-designation.value"
-import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { ApprovedSubmission } from "@open-base/core/approval/workflow/domain/values/approved-submission.value"
 
 type Transition = Readonly<{
   from: ReadonlyArray<HealthDesignationValue["status"] | null>

@@ -1,4 +1,4 @@
-import type { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
+import type { ReviewSheetEntity } from "@open-base/core/review/review/domain/entities/review-sheet.entity"
 
 /** 評価シートをAPIの応答の形にする。 */
 export function reviewSheetResponse(sheet: ReviewSheetEntity) {

@@ -8,7 +8,7 @@ import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { ReadBudgetVariance } from "@open-base/core/accounting/budget/interface/queries/read-budget-variance"
+import { ReadBudgetVariance } from "@open-base/core/ledger/budget/interface/queries/read-budget-variance"
 
 const params = z.strictObject({ budget: z.uuid().lowercase() })
 const querySchema = z.strictObject({

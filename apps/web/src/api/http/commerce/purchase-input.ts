@@ -1,4 +1,4 @@
-import { PurchaseChangeValue } from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
+import { PurchaseChangeValue } from "@open-base/core/procurement/purchase/domain/values/purchase-change.value"
 import { z } from "zod"
 
 /**

@@ -2,7 +2,7 @@
 name: 車両と運転
 slug: fleet
 kind: 支援
-contexts: asset/vehicle, safety/driving
+contexts: fleet/vehicle, fleet/driving
 status: 目標
 ---
 
@@ -20,9 +20,9 @@ status: 目標
 - [[vehicles|社用車]]（任意）
 - [[safe-driving|安全運転管理者の業務]]（任意）
 
-## 今のコード
+## コード
 
-集約は `asset/vehicle`、`safety/driving` に分かれている。
+集約は `fleet/vehicle`、`fleet/driving`。
 
 - 直接使う境界: 無い。
 - 直接使われる境界: 無い。

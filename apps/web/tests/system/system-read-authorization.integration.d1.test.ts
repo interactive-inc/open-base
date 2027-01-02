@@ -1,10 +1,10 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
+import { AuthorizeSystemRead } from "@open-base/core/access/authorization/interface/queries/authorize-system-read"
+import type { SystemReadAuthentication } from "@open-base/core/access/identity/domain/values/system-read-authentication.value"
 
 const at = new Date("2035-01-01T00:00:00Z")
 

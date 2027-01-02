@@ -1,4 +1,4 @@
-import { ReadPendingHistoryReviews } from "@open-base/core/app/collection/interface/queries/read-pending-history-reviews"
+import { ReadPendingHistoryReviews } from "@open-base/core/collection/collection/interface/queries/read-pending-history-reviews"
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { auditAppFailure } from "@/api/http/app/audit-app-failure"
@@ -7,10 +7,10 @@ import { factory } from "@/api/http/factory"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { collectionAuthorization } from "@/api/http/app/collection-authorization"
-import { AuditNoticeAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-notice.adapter"
+import { AuditNoticeAdapter } from "@open-base/core/collection/collection/infrastructure/adapters/audit-notice.adapter"
 import { historyExceptionInputSchema } from "@/api/http/app/history-exception-input"
-import { RecordHistoryExceptionAction } from "@open-base/core/app/collection/application/record-history-exception-action"
-import { HistoryExceptionRepository } from "@open-base/core/app/collection/infrastructure/repositories/history-exception.repository"
+import { RecordHistoryExceptionAction } from "@open-base/core/collection/collection/application/record-history-exception-action"
+import { HistoryExceptionRepository } from "@open-base/core/collection/collection/infrastructure/repositories/history-exception.repository"
 
 // @authorization permission - 再認証した管理者の発行、未確認の照会、取消、確認と指定本人による一度限りの履歴閲覧を分ける
 export const POST = factory.createHandlers(

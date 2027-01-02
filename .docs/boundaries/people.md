@@ -2,7 +2,7 @@
 name: 育成と交流
 slug: people
 kind: 支援
-contexts: talent/meeting, talent/survey, talent/recognition, talent/development
+contexts: people/meeting, people/survey, people/recognition, people/development
 status: 目標
 ---
 
@@ -22,9 +22,9 @@ status: 目標
 - [[skills-and-training|スキル・資格・研修]]（必須）
 - [[surveys|記名アンケート]]（任意）
 
-## 今のコード
+## コード
 
-集約は `talent/meeting`、`talent/survey`、`talent/recognition`、`talent/development` に分かれている。
+集約は `people/meeting`、`people/survey`、`people/recognition`、`people/development`。
 
 - 直接使う境界: 無い。
 - 直接使われる境界: 無い。

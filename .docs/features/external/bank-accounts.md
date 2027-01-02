@@ -7,7 +7,7 @@ aliases:
   - 銀行口座
   - 支払先の口座
 layer: business
-context: external/bank-account
+context: party/bank-account
 status: 実装済
 decision: 決定
 risk: 中

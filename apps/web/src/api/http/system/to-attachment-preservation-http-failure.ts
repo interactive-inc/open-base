@@ -1,5 +1,5 @@
-import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
-import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
+import { AuthorizationRecheckFailureValue } from "@open-base/core/access/authorization/domain/values/authorization-recheck-failure.value"
+import { SystemAttachmentError } from "@open-base/core/attachment/attachment/domain/errors"
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { SystemHTTPExceptionProps } from "@/api/http/system/errors"
 

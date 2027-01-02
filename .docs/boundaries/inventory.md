@@ -2,7 +2,7 @@
 name: 在庫
 slug: inventory
 kind: 支援
-contexts: commerce/inventory
+contexts: inventory/inventory
 status: 目標
 ---
 
@@ -21,9 +21,9 @@ status: 目標
 
 購買とは互いに識別子だけを指すが、記録どうしの輪ではない。品目は購買を知らず、購買の明細が品目を指し、入庫がその購買を指す。品目の単位、負の在庫、評価の方法は在庫の担当者が決めるので、品目は商品へ移さない。
 
-## 今のコード
+## コード
 
-集約は `commerce/inventory` に分かれている。
+集約は `inventory/inventory` の一つ。
 
 - 直接使う境界: [[boundaries/attachment|添付]]。
 - 直接使われる境界: [[boundaries/profitability|採算]]。

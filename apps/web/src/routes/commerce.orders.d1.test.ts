@@ -1,6 +1,6 @@
 import { deleteRecord } from "@tests/delete-record"
-import { RecordOrder } from "@open-base/core/commerce/order/application/record-order"
-import { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
+import { RecordOrder } from "@open-base/core/sales/order/application/record-order"
+import { OrderRepository } from "@open-base/core/sales/order/infrastructure/repositories/order.repository"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"

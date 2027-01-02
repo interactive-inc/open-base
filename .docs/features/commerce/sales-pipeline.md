@@ -10,7 +10,7 @@ aliases:
   - 商談の関係者
   - パイプライン
 layer: business
-context: commerce/opportunity
+context: sales/opportunity
 status: 実装済
 decision: 決定
 risk: 低

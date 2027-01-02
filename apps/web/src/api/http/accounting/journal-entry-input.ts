@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
+import { EntryChangeValue } from "@open-base/core/ledger/journal/domain/values/entry-change.value"
 
 const code = z.string().regex(/^[0-9A-Za-z][0-9A-Za-z_.-]{0,19}$/)
 const text = z.string().trim().min(1).max(200)

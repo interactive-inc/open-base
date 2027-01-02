@@ -8,7 +8,7 @@ aliases:
   - 判断
   - 委任
 layer: system
-context: system/workflow, company/procedure
+context: approval/workflow, company/procedure
 status: 実装済
 decision: 決定
 risk: 高

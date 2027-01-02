@@ -1,10 +1,10 @@
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { UnavailableError } from "@open-base/core/lib/errors"
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import { PrepareChangeAudit } from "@open-base/core/system/audit/interface/operations/prepare-change-audit"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
+import { SystemAuditEventValue } from "@open-base/core/audit/audit/domain/values/system-audit-event.value"
+import { PrepareChangeAudit } from "@open-base/core/audit/audit/interface/operations/prepare-change-audit"
+import { SystemAuditWriter } from "@open-base/core/audit/audit/interface/operations/system-audit-writer"
 
 export class EmployedActorAuditAdapter {
   constructor(private readonly c: Context) {}

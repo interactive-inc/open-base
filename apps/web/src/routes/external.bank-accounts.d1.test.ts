@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { bankAccountOf } from "@open-base/core/external/bank-account/test/bank-account.test-support"
+import { bankAccountOf } from "@open-base/core/party/bank-account/test/bank-account.test-support"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"

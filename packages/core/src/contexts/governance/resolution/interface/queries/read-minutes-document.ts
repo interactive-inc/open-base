@@ -3,7 +3,7 @@ import {
   resolutionMinutesSignatures as signatures,
 } from "@open-base/core/database/schema/governance/resolution"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ReadLinkedAttachment } from "@open-base/core/system/attachment/interface/queries/read-linked-attachment"
+import { ReadLinkedAttachment } from "@open-base/core/attachment/attachment/interface/queries/read-linked-attachment"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { z } from "zod"

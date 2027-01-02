@@ -7,9 +7,9 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { RecordAffiliationRole } from "@open-base/core/external/affiliation/application/record-affiliation-role"
-import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
-import { AffiliationRoleRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-role.repository"
+import { RecordAffiliationRole } from "@open-base/core/party/affiliation/application/record-affiliation-role"
+import { AffiliationRepository } from "@open-base/core/party/affiliation/infrastructure/repositories/affiliation.repository"
+import { AffiliationRoleRepository } from "@open-base/core/party/affiliation/infrastructure/repositories/affiliation-role.repository"
 
 const params = z.strictObject({ affiliation: z.uuid().lowercase() })
 const querySchema = z

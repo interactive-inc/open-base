@@ -65,7 +65,7 @@ test("公開URLは必ずcontextの名前から始まる", () => {
 test("会社の標準機能として公開する評価にも独立したモデル境界を適用する", () => {
   expect(routeOwner("company.employees.ts")).toBe("company/workforce")
   const owner = routeOwner("talent.reviews.sheets.$sheet.ts")
-  expect(owner).toBe("talent/review")
+  expect(owner).toBe("review/review")
   const file = owner + "/domain/entities/review-sheet.entity.ts"
   expect(
     inspectDependencies(

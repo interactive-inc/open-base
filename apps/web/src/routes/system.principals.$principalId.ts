@@ -1,9 +1,9 @@
 import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-principal.repository"
+import { SystemAuditEventValue } from "@open-base/core/audit/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/audit/audit/domain/values/system-audit-action.value"
+import { StableSystemAuditJsonValue } from "@open-base/core/audit/audit/domain/values/stable-system-audit-json.value"
+import { SystemAuditWriter } from "@open-base/core/audit/audit/interface/operations/system-audit-writer"
+import { SystemPrincipalRepository } from "@open-base/core/access/identity/infrastructure/repositories/system-principal.repository"
 import { authorizeSystemOperation } from "@/api/http/system/authorize-system-operation"
 import {
   SystemForbiddenError,

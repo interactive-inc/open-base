@@ -9,9 +9,9 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { laborRateInputSchema } from "@/api/http/accounting/labor-rate-input"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { RecordLaborRate } from "@open-base/core/accounting/profitability/application/record-labor-rate"
-import { LaborRateRepository } from "@open-base/core/accounting/profitability/infrastructure/repositories/labor-rate.repository"
-import { AreKnownProjects } from "@open-base/core/work/project/interface/queries/are-known-projects"
+import { RecordLaborRate } from "@open-base/core/profitability/profitability/application/record-labor-rate"
+import { LaborRateRepository } from "@open-base/core/profitability/profitability/infrastructure/repositories/labor-rate.repository"
+import { AreKnownProjects } from "@open-base/core/delivery/project/interface/queries/are-known-projects"
 
 const querySchema = catalogQuerySchema.safeExtend({
   project_id: z.uuid().lowercase().optional(),

@@ -18,7 +18,7 @@
 
 ## 見本
 
-`accounting/budget` が見本になる。`BudgetEntity` は利用者が送った版の `BudgetChangeValue` と、記録した人、確定の情報を持つ。状態と合計は版から決まるので持たず、メソッドで返す。`BudgetRepository` だけが保存したJSONの形を知る。
+`ledger/budget` が見本になる。`BudgetEntity` は利用者が送った版の `BudgetChangeValue` と、記録した人、確定の情報を持つ。状態と合計は版から決まるので持たず、メソッドで返す。`BudgetRepository` だけが保存したJSONの形を知る。
 
 ## 影響
 

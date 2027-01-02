@@ -8,8 +8,8 @@ import {
   unique,
   type AnySQLiteColumn,
 } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
-import { systemAttachments } from "@open-base/core/database/schema/system/attachment"
+import { systemAccounts } from "@open-base/core/database/schema/access/identity/system-account"
+import { systemAttachments } from "@open-base/core/database/schema/attachment/attachment"
 
 export const tasks = sqliteTable(
   "tasks",

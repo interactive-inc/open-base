@@ -1,14 +1,14 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { RecordDevelopment } from "@open-base/core/talent/development/application/record-development"
+import { RecordDevelopment } from "@open-base/core/people/development/application/record-development"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { developmentInputSchema } from "@/api/http/talent/development-input"
-import { DevelopmentRepository } from "@open-base/core/talent/development/infrastructure/repositories/development.repository"
+import { DevelopmentRepository } from "@open-base/core/people/development/infrastructure/repositories/development.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 // @authorization permission - 在籍と育成台帳の参照権限を検査する

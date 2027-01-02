@@ -7,7 +7,7 @@ aliases:
   - 相手の審査
   - スクリーニング
 layer: business
-context: external/screening
+context: party/screening
 status: 実装済
 decision: 決定
 risk: 中

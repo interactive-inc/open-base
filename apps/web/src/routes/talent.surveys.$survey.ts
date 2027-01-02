@@ -5,8 +5,8 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { DeleteSurvey } from "@open-base/core/talent/survey/application/delete-survey"
-import { SurveyRepository } from "@open-base/core/talent/survey/infrastructure/repositories/survey.repository"
+import { DeleteSurvey } from "@open-base/core/people/survey/application/delete-survey"
+import { SurveyRepository } from "@open-base/core/people/survey/infrastructure/repositories/survey.repository"
 
 const params = z.strictObject({ survey: z.uuid().lowercase() })
 const query = z.strictObject({

@@ -7,10 +7,10 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { RecordOrganizationNote } from "@open-base/core/external/organization/application/record-organization-note"
-import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
-import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
-import { OrganizationNoteRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-note.repository"
+import { RecordOrganizationNote } from "@open-base/core/party/organization/application/record-organization-note"
+import { OrganizationRepository } from "@open-base/core/party/organization/infrastructure/repositories/organization.repository"
+import { OrganizationDepartmentRepository } from "@open-base/core/party/organization/infrastructure/repositories/organization-department.repository"
+import { OrganizationNoteRepository } from "@open-base/core/party/organization/infrastructure/repositories/organization-note.repository"
 
 const params = z.strictObject({ organization: z.uuid().lowercase() })
 const querySchema = z

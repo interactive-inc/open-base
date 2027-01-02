@@ -3,9 +3,9 @@ import { expect, test } from "vitest"
 import { inspectSchemaReferences } from "./check-table-ownership-isolation"
 
 const owners = new Map([
-  ["orders", "commerce/order"],
-  ["projects", "work/project"],
-  ["current_projects", "work/project"],
+  ["orders", "sales/order"],
+  ["projects", "delivery/project"],
+  ["current_projects", "delivery/project"],
   ["employees", "company/revision"],
 ])
 
@@ -58,10 +58,10 @@ test("割当を守る参照だけを許し、参照先を欠く構成や守り�
     CREATE TRIGGER order_not_allocated BEFORE INSERT ON order_catalog_revisions
       BEGIN SELECT id FROM project_current; END;`)
   const tables = new Map([
-    ["order_catalog_revisions", "commerce/order"],
-    ["contract_catalog_revisions", "commerce/contract"],
-    ["project_revisions", "work/project"],
-    ["project_current", "work/project"],
+    ["order_catalog_revisions", "sales/order"],
+    ["contract_catalog_revisions", "contract/contract"],
+    ["project_revisions", "delivery/project"],
+    ["project_current", "delivery/project"],
   ])
   expect(inspectSchemaReferences(database, tables)).toEqual([])
 
@@ -85,7 +85,7 @@ test("証拠の提出は添付を結ぶ二列だけを更新できる", () => {
       BEGIN UPDATE system_attachments SET status = 'linked', linked_at = 1, erased_at = 2; END;`)
   const tables = new Map([
     ["task_revisions", "work/task"],
-    ["system_attachments", "system/attachment"],
+    ["system_attachments", "attachment/attachment"],
   ])
   const violations = inspectSchemaReferences(database, tables)
   expect(violations).toHaveLength(1)
@@ -102,8 +102,8 @@ test("所属を読む許可は別のビューや会社の別の表には及ば�
   const tables = new Map([
     ["company_units", "company/revision"],
     ["personal", "company/revision"],
-    ["system_group_members", "system/authorization"],
-    ["system_account_role_bindings", "system/authorization"],
+    ["system_group_members", "access/authorization"],
+    ["system_account_role_bindings", "access/authorization"],
   ])
   const violations = inspectSchemaReferences(database, tables)
   expect(violations).toHaveLength(2)

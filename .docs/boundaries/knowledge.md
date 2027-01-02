@@ -25,9 +25,9 @@ status: 目標
 - [[files|記録に付けるファイル]]（必須）
 - [[features/knowledge/knowledge|知識管理]]（必須）
 
-## 今のコード
+## コード
 
-集約は `knowledge/document`、`knowledge/file`、`knowledge/announcement` に分かれている。
+集約は `knowledge/document`、`knowledge/file`、`knowledge/announcement`。
 
 - 直接使う境界: [[boundaries/company|人と組織]]、[[boundaries/attachment|添付]]、[[boundaries/messaging|通知]]。
 - 直接使われる境界: 無い。

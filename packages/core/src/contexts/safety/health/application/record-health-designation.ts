@@ -7,8 +7,8 @@ import {
 import type { HealthDesignationRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-designation.repository"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
+import { ApprovedSubmission } from "@open-base/core/approval/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/approval/workflow/domain/values/submission-evidence.value"
 import { HealthDesignationEntity } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
 import { HealthDesignationValue } from "@open-base/core/safety/health/domain/values/health-designation.value"
 

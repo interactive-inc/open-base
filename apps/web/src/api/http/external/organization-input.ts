@@ -1,6 +1,6 @@
 import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import { z } from "zod"
-import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
+import { OrganizationChangeValue } from "@open-base/core/party/organization/domain/values/organization-change.value"
 import { ExternalLinkValue } from "@open-base/core/lib/validation/external-link.value"
 
 const id = z.uuid().lowercase()

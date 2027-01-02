@@ -4,11 +4,11 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
-import { RecordRecognition } from "@open-base/core/talent/recognition/application/record-recognition"
+import { RecordRecognition } from "@open-base/core/people/recognition/application/record-recognition"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { recognitionInputSchema } from "@/api/http/talent/recognition-input"
-import { RecognitionRepository } from "@open-base/core/talent/recognition/infrastructure/repositories/recognition.repository"
+import { RecognitionRepository } from "@open-base/core/people/recognition/infrastructure/repositories/recognition.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 // @authorization permission - 在籍と称賛台帳の参照権限を検査する

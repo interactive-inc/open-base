@@ -5,7 +5,7 @@ import { businessPeriod } from "@/api/http/accounting/business-period"
 import { factory } from "@/api/http/factory"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { ReadOfferingProfits } from "@open-base/core/accounting/profitability/interface/queries/read-offering-profits"
+import { ReadOfferingProfits } from "@open-base/core/profitability/profitability/interface/queries/read-offering-profits"
 
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 

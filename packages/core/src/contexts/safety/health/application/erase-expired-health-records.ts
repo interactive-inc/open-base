@@ -1,7 +1,7 @@
 import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import type { HealthErasureRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-erasure.repository"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
-import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
+import type { SubmissionEvidence } from "@open-base/core/approval/workflow/domain/values/submission-evidence.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { HealthRetentionValue } from "@open-base/core/safety/health/domain/values/health-retention.value"
 

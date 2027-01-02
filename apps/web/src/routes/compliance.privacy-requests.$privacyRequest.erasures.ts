@@ -9,10 +9,10 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { PrivacyRecordOwnersGateway } from "@/api/http/compliance/privacy-record-owners"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { PrivacyShareholderLinkAdapter } from "@open-base/core/compliance/privacy/infrastructure/adapters/privacy-shareholder-link.adapter"
-import { HandOffPrivacyErasure } from "@open-base/core/compliance/privacy/application/hand-off-privacy-erasure"
-import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
-import { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
+import { PrivacyShareholderLinkAdapter } from "@open-base/core/privacy/privacy/infrastructure/adapters/privacy-shareholder-link.adapter"
+import { HandOffPrivacyErasure } from "@open-base/core/privacy/privacy/application/hand-off-privacy-erasure"
+import { PrivacyRequestRepository } from "@open-base/core/privacy/privacy/infrastructure/repositories/privacy-request.repository"
+import { PrivacyActionRepository } from "@open-base/core/privacy/privacy/infrastructure/repositories/privacy-action.repository"
 
 const params = z.strictObject({ privacyRequest: z.uuid().lowercase() })
 

@@ -2,7 +2,7 @@ import { expect, test } from "vitest"
 import { app } from "@/api/app"
 import { requestChannel } from "@/lib/request-channel"
 import { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
-import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
+import { SystemSecretValue } from "@open-base/core/access/identity/domain/values/system-secret.value"
 import {
   accessEvents,
   contentKeysOf,

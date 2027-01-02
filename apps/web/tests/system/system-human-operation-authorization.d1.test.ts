@@ -2,7 +2,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
+import { AuthorizeHumanOperation } from "@open-base/core/access/authorization/interface/queries/authorize-human-operation"
 
 async function fixture() {
   const database = await createLocalD1Database()

@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { QuotationLineAmountValue } from "@open-base/core/commerce/quotation/domain/values/quotation-line-amount.value"
+import { QuotationLineAmountValue } from "@open-base/core/sales/quotation/domain/values/quotation-line-amount.value"
 
 const text = z.string().trim().min(1).max(200)
 const revision = z.number().int().min(1).max(2147483647)

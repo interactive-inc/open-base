@@ -7,8 +7,8 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { drivingManagerInputSchema } from "@/api/http/safety/driving-manager-input"
-import { RecordDrivingManager } from "@open-base/core/safety/driving/application/record-driving-manager"
-import { DrivingManagerRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-manager.repository"
+import { RecordDrivingManager } from "@open-base/core/fleet/driving/application/record-driving-manager"
+import { DrivingManagerRepository } from "@open-base/core/fleet/driving/infrastructure/repositories/driving-manager.repository"
 
 /** 記録の識別子と従業員で絞る。本文では検索しない。 */
 const querySchema = z

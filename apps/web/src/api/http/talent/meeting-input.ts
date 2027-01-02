@@ -1,4 +1,4 @@
-import { MeetingChangeValue } from "@open-base/core/talent/meeting/domain/values/meeting-change.value"
+import { MeetingChangeValue } from "@open-base/core/people/meeting/domain/values/meeting-change.value"
 import { z } from "zod"
 
 const label = z.string().trim().min(1).max(200)

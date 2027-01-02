@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
+import { OrganizationChangeValue } from "@open-base/core/party/organization/domain/values/organization-change.value"
 
 const id = z.uuid().lowercase()
 

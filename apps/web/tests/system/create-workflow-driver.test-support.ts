@@ -1,10 +1,10 @@
 import { ApplicationSubjectValue } from "@open-base/core/company/procedure/domain/values/application-subject.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { PrepareWorkflowCancellation } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-cancellation"
-import { PrepareWorkflowDecision } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-decision"
-import { PrepareWorkflowStart } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-start"
-import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
-import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
+import { PrepareWorkflowCancellation } from "@open-base/core/approval/workflow/interface/operations/prepare-workflow-cancellation"
+import { PrepareWorkflowDecision } from "@open-base/core/approval/workflow/interface/operations/prepare-workflow-decision"
+import { PrepareWorkflowStart } from "@open-base/core/approval/workflow/interface/operations/prepare-workflow-start"
+import { SaveWorkflowCase } from "@open-base/core/approval/workflow/interface/operations/save-workflow-case"
+import { FindWorkflowCase } from "@open-base/core/approval/workflow/interface/queries/find-workflow-case"
 
 type StartProps = Omit<
   Parameters<PrepareWorkflowStart["execute"]>[0],

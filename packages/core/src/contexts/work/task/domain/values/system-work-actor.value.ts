@@ -1,5 +1,5 @@
 import { WorkItemLifecycleValue } from "@open-base/core/work/task/domain/values/work-item-lifecycle.value"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { z } from "zod"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 

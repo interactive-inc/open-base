@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ScreeningChangeValue } from "@open-base/core/external/screening/domain/values/screening-change.value"
+import { ScreeningChangeValue } from "@open-base/core/party/screening/domain/values/screening-change.value"
 
 const id = z.uuid().lowercase()
 

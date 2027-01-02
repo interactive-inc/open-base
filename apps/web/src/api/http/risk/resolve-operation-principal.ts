@@ -1,4 +1,4 @@
-import { OperationPrincipalValue } from "@open-base/core/system/authorization/domain/values/operation-principal.value"
+import { OperationPrincipalValue } from "@open-base/core/access/authorization/domain/values/operation-principal.value"
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
 import { requestChannel } from "@/lib/request-channel"

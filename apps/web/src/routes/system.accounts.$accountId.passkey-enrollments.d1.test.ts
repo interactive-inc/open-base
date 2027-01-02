@@ -1,4 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { POST } from "@/routes/system.accounts.$accountId.passkey-enrollments"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"

@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { WorkingConditionsValue } from "@open-base/core/talent/recruitment/domain/values/working-conditions.value"
+import { WorkingConditionsValue } from "@open-base/core/recruitment/recruitment/domain/values/working-conditions.value"
 
 const item = z.string().trim().min(1).max(1000)
 

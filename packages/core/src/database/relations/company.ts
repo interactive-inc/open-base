@@ -1,7 +1,7 @@
 import { relations } from "drizzle-orm"
 import { companyAccountProfiles } from "@open-base/core/database/schema/company/profile/profiles"
 import { companyOrganizations } from "@open-base/core/database/schema/company/revision"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
+import { systemAccounts } from "@open-base/core/database/schema/access/identity/system-account"
 
 /**
  * Company が所有する table の Drizzle relations。上流 context の table への関係は、その table を参照できる

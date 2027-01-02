@@ -3,7 +3,7 @@ import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
-import { ReadCashReconciliation } from "@open-base/core/accounting/cash/interface/queries/read-cash-reconciliation"
+import { ReadCashReconciliation } from "@open-base/core/cash/cash/interface/queries/read-cash-reconciliation"
 
 const querySchema = z
   .strictObject({

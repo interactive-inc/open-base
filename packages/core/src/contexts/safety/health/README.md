@@ -32,7 +32,7 @@ HTTPは `/api/safety/health` から使う。どれも人の本人に限り、記
 
 ## 鍵を外す手順
 
-`interface/operations/health-record-reseal` が、古い鍵で暗号化した版を今の鍵で暗号化し直す `reseal` と、鍵の識別子を使う版を数える `count` を公開する。HTTP、CLI、MCPの入口は持たず、合成側が配備を運用する人の本人であることを確かめて呼ぶ。一度に暗号化し直す行の上限、失敗の扱い、表の更新の拒否に狭い例外を設けた理由は、通報と相談の窓口（`compliance/whistleblowing` のREADME）と同じ。
+`interface/operations/health-record-reseal` が、古い鍵で暗号化した版を今の鍵で暗号化し直す `reseal` と、鍵の識別子を使う版を数える `count` を公開する。HTTP、CLI、MCPの入口は持たず、合成側が配備を運用する人の本人であることを確かめて呼ぶ。一度に暗号化し直す行の上限、失敗の扱い、表の更新の拒否に狭い例外を設けた理由は、通報と相談の窓口（`whistleblowing/whistleblowing` のREADME）と同じ。
 
 - 新しい識別子の鍵を `HEALTH_RECORD_KEYS` に足し、古い鍵も残す。
 - `reseal({ fromKeyId, limit })` を、`remaining` が0になり `toKeyId` が null になるまで呼ぶ。

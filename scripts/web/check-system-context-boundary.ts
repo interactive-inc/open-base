@@ -1,4 +1,4 @@
-import { owners, contextsRoot, composed } from "./ownership"
+import { owners, contextsRoot, composed, isPlatform } from "./ownership"
 import { toCoreSourceSpecifier } from "./core-specifier"
 import { globSync } from "node:fs"
 import { existsSync, readFileSync, statSync } from "node:fs"
@@ -8,9 +8,7 @@ import ts from "typescript"
 
 const PROJECT_ROOT = resolve(import.meta.dirname, "../../apps/web")
 const SOURCE_ROOT = resolve(PROJECT_ROOT, "src")
-const systemRoots = owners
-  .filter((name) => name.startsWith("system/"))
-  .map((name) => resolve(contextsRoot, name))
+const systemRoots = owners.filter(isPlatform).map((name) => resolve(contextsRoot, name))
 const CONTEXT_FIRST_LAYERS = [
   "application",
   "permissions.ts",

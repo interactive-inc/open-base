@@ -1,6 +1,6 @@
 import { addMigratedEmployee } from "@tests/company/add-migrated-employee.test-support"
 import { expect, test } from "vitest"
-import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
+import { leadOf } from "@open-base/core/sales/lead/test/lead.test-support"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { registerOpportunityStage } from "@tests/register-opportunity-stage"

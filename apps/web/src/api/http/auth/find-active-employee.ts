@@ -5,8 +5,8 @@ import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/inte
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import { ForbiddenError } from "@open-base/core/lib/errors"
-import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import { PrepareChangeAudit } from "@open-base/core/system/audit/interface/operations/prepare-change-audit"
+import { AuthorizeSystemRead } from "@open-base/core/access/authorization/interface/queries/authorize-system-read"
+import { PrepareChangeAudit } from "@open-base/core/audit/audit/interface/operations/prepare-change-audit"
 
 /**
  * 今日在籍する人の本人のセッションかを、SystemとCompanyで確かめる。`c.var.findActiveEmployee` の標準の実装。権限は

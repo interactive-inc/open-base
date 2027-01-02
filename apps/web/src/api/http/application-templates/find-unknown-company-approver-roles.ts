@@ -1,5 +1,5 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { ReadSystemRoles } from "@open-base/core/system/authorization/interface/queries/read-system-roles"
+import { ReadSystemRoles } from "@open-base/core/access/authorization/interface/queries/read-system-roles"
 
 export async function findUnknownCompanyApproverRoles(
   database: D1Database,

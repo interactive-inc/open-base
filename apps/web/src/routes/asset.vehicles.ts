@@ -8,9 +8,9 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { vehicleInputSchema } from "@/api/http/asset/vehicle-input"
-import { RecordVehicle } from "@open-base/core/asset/vehicle/application/record-vehicle"
-import { CountVehiclesByBase } from "@open-base/core/asset/vehicle/interface/queries/count-vehicles-by-base"
-import { VehicleRepository } from "@open-base/core/asset/vehicle/infrastructure/repositories/vehicle.repository"
+import { RecordVehicle } from "@open-base/core/fleet/vehicle/application/record-vehicle"
+import { CountVehiclesByBase } from "@open-base/core/fleet/vehicle/interface/queries/count-vehicles-by-base"
+import { VehicleRepository } from "@open-base/core/fleet/vehicle/infrastructure/repositories/vehicle.repository"
 
 // @authorization permission - 在籍と社用車の台帳の参照権限を検査する
 export const GET = factory.createHandlers(

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { campaignOf } from "@open-base/core/marketing/campaign/test/campaign.test-support"
+import { campaignOf } from "@open-base/core/sales/campaign/test/campaign.test-support"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { registerOpportunityStage } from "@tests/register-opportunity-stage"

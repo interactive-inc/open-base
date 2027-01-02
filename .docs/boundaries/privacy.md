@@ -2,7 +2,7 @@
 name: 個人情報の請求
 slug: privacy
 kind: 支援
-contexts: compliance/privacy
+contexts: privacy/privacy
 status: 目標
 ---
 
@@ -19,9 +19,9 @@ status: 目標
 
 - [[privacy-requests|個人情報の請求と提供記録]]（必須）
 
-## 今のコード
+## コード
 
-集約は `compliance/privacy` に分かれている。
+集約は `privacy/privacy` の一つ。
 
 - 直接使う境界: [[boundaries/governance|株主と決議]]、[[boundaries/approval|承認]]。
 - 直接使われる境界: 無い。

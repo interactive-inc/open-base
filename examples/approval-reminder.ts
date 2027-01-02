@@ -1,4 +1,4 @@
-import { SequentialApprovalValue } from "@open-base/core/system/workflow/domain/values/sequential-approval.value"
+import { SequentialApprovalValue } from "@open-base/core/approval/workflow/domain/values/sequential-approval.value"
 
 // 未処理の申請について次の担当者への通知を準備する。送信や承認は行わない。
 const row = { decision: null, consumedAt: null, expiresAt: "2026-05-01T00:00:00Z" }

@@ -9,12 +9,12 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { HasPersonRevision } from "@open-base/core/external/person/interface/queries/has-person-revision"
+import { HasPersonRevision } from "@open-base/core/party/person/interface/queries/has-person-revision"
 import { HasInquiryCorrection } from "@open-base/core/support/inquiry/interface/queries/has-inquiry-correction"
 import { privacyActionCommandSchema } from "@/api/http/compliance/privacy-action-command"
-import { RecordPrivacyAction } from "@open-base/core/compliance/privacy/application/record-privacy-action"
-import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
-import { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
+import { RecordPrivacyAction } from "@open-base/core/privacy/privacy/application/record-privacy-action"
+import { PrivacyRequestRepository } from "@open-base/core/privacy/privacy/infrastructure/repositories/privacy-request.repository"
+import { PrivacyActionRepository } from "@open-base/core/privacy/privacy/infrastructure/repositories/privacy-action.repository"
 
 const params = z.strictObject({ privacyRequest: z.uuid().lowercase() })
 const querySchema = z.strictObject({

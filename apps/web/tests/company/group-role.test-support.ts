@@ -1,4 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 
 /** ロールの得方。本人への割り当て、所属の部署、その上の部署、入っているチーム。 */

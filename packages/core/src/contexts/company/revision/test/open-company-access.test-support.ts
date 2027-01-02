@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { PrepareChangeAudit } from "@open-base/core/system/audit/interface/operations/prepare-change-audit"
+import { PrepareChangeAudit } from "@open-base/core/audit/audit/interface/operations/prepare-change-audit"
 
 const actorAccountId = "0190005f-0000-7000-8000-000000000001"
 

@@ -5,9 +5,9 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { IsBankAccountReferencedByPaymentRequests } from "@open-base/core/accounting/payment-request/interface/queries/is-bank-account-referenced-by-payment-requests"
-import { DeleteBankAccount } from "@open-base/core/external/bank-account/application/delete-bank-account"
-import { BankAccountRepository } from "@open-base/core/external/bank-account/infrastructure/repositories/bank-account.repository"
+import { IsBankAccountReferencedByPaymentRequests } from "@open-base/core/procurement/payment-request/interface/queries/is-bank-account-referenced-by-payment-requests"
+import { DeleteBankAccount } from "@open-base/core/party/bank-account/application/delete-bank-account"
+import { BankAccountRepository } from "@open-base/core/party/bank-account/infrastructure/repositories/bank-account.repository"
 
 const params = z.strictObject({ bankAccount: z.uuid().lowercase() })
 const query = z.strictObject({

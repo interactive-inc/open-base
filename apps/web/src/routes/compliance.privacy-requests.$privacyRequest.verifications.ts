@@ -7,9 +7,9 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { RecordPrivacyVerification } from "@open-base/core/compliance/privacy/application/record-privacy-verification"
-import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
-import { PrivacyVerificationRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-verification.repository"
+import { RecordPrivacyVerification } from "@open-base/core/privacy/privacy/application/record-privacy-verification"
+import { PrivacyRequestRepository } from "@open-base/core/privacy/privacy/infrastructure/repositories/privacy-request.repository"
+import { PrivacyVerificationRepository } from "@open-base/core/privacy/privacy/infrastructure/repositories/privacy-verification.repository"
 
 const params = z.strictObject({ privacyRequest: z.uuid().lowercase() })
 const querySchema = z.strictObject({

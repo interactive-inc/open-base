@@ -6,13 +6,13 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { RecordSignature } from "@open-base/core/commerce/signature/application/record-signature"
-import { SignatureRepository } from "@open-base/core/commerce/signature/infrastructure/repositories/signature.repository"
+import { RecordSignature } from "@open-base/core/contract/signature/application/record-signature"
+import { SignatureRepository } from "@open-base/core/contract/signature/infrastructure/repositories/signature.repository"
 import {
   completedAfter,
   sentAfter,
   signatureOf,
-} from "@open-base/core/commerce/signature/test/signature.test-support"
+} from "@open-base/core/contract/signature/test/signature.test-support"
 
 const names = readdirSync(CORE_MIGRATIONS_DIRECTORY)
   .filter((name) => name.endsWith(".sql"))

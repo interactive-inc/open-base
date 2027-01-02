@@ -7,7 +7,7 @@ aliases:
   - 掛け売りの上限
   - 与信の申請
 layer: business
-context: external/credit-limit
+context: party/credit-limit
 status: 実装済
 decision: 決定
 risk: 中

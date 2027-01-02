@@ -9,14 +9,14 @@ import {
 const core = "@open-base" + "/core/"
 const { membership } = readMembership(
   [
-    { path: "sales.md", text: "contexts: commerce/quotation, commerce/order" },
+    { path: "sales.md", text: "contexts: sales/quotation, sales/order" },
     { path: "catalog.md", text: "contexts: catalog/offering" },
   ],
-  ["commerce/quotation", "commerce/order", "catalog/offering"],
+  ["sales/quotation", "sales/order", "catalog/offering"],
 )
 const inspect = (target: string, registered: Record<string, string[]>) =>
   inspectFile(
-    { path: "commerce/order/application/record-order.ts", text: `import "${core}${target}"` },
+    { path: "sales/order/application/record-order.ts", text: `import "${core}${target}"` },
     membership,
     registered,
     new Set(),
@@ -29,19 +29,20 @@ describe("境界の間の依存", () => {
 
   test("集約が二つの境界に属するか、どこにも属さなければ断る", () => {
     const documents = [
-      { path: "a.md", text: "contexts: x/one" },
-      { path: "b.md", text: "contexts: x/one, x/gone" },
+      { path: "a.md", text: "contexts: a/one" },
+      { path: "b.md", text: "contexts: a/one, b/gone" },
     ]
-    expect(readMembership(documents, ["x/one", "x/two"]).errors).toEqual([
-      "x/one が二つの境界に属しています",
-      "b: x/gone という集約はありません",
-      "x/two がどの境界にも属していません",
+    expect(readMembership(documents, ["a/one", "a/two"]).errors).toEqual([
+      "a/one が二つの境界に属しています",
+      "a/one は、境界 b のフォルダにありません",
+      "b: b/gone という集約はありません",
+      "a/two がどの境界にも属していません",
     ])
   })
 
   test("同じ境界の中は自由に使え、外は公開の操作と言葉だけを使える", () => {
     const registered = { catalog: [], sales: ["catalog"] }
-    expect(inspect("commerce/quotation/domain/services/total.service", registered)).toEqual([])
+    expect(inspect("sales/quotation/domain/services/total.service", registered)).toEqual([])
     expect(inspect("catalog/offering/domain/values/price.value", registered)).toEqual([])
     expect(inspect("catalog/offering/interface/queries/read-price", registered)).toEqual([])
     for (const inner of [

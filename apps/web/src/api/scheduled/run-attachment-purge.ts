@@ -1,7 +1,7 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
-import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
-import { PurgeUnlinkedAttachments } from "@open-base/core/system/attachment/application/purge-unlinked-attachments"
+import { AttachmentObjectAdapter } from "@open-base/core/attachment/attachment/infrastructure/adapters/attachment-object.adapter"
+import { AttachmentRepository } from "@open-base/core/attachment/attachment/infrastructure/repositories/attachment.repository"
+import { PurgeUnlinkedAttachments } from "@open-base/core/attachment/attachment/application/purge-unlinked-attachments"
 import type { Bindings } from "@/bindings"
 
 /**

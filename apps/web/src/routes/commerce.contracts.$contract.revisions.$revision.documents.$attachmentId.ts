@@ -5,7 +5,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { SystemAttachmentReadError } from "@/api/http/system/errors"
 import { toAttachmentResponse } from "@/api/http/system/to-attachment-response"
-import { ReadContractDocument } from "@open-base/core/commerce/contract/interface/queries/read-contract-document"
+import { ReadContractDocument } from "@open-base/core/contract/contract/interface/queries/read-contract-document"
 
 const params = z.strictObject({
   contract: z.uuid().lowercase(),

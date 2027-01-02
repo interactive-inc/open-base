@@ -1,10 +1,10 @@
 import { zValidator } from "@hono/zod-validator"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { BindGroupRole } from "@open-base/core/system/authorization/application/bind-group-role"
-import { RevokeGroupRole } from "@open-base/core/system/authorization/application/revoke-group-role"
-import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
-import { GroupRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/group-role-binding.repository"
-import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-catalog.repository"
+import { BindGroupRole } from "@open-base/core/access/authorization/application/bind-group-role"
+import { RevokeGroupRole } from "@open-base/core/access/authorization/application/revoke-group-role"
+import { IamRoleIdValue } from "@open-base/core/access/authorization/domain/values/iam-role-id.value"
+import { GroupRoleBindingRepository } from "@open-base/core/access/authorization/infrastructure/repositories/group-role-binding.repository"
+import { SystemRoleCatalogRepository } from "@open-base/core/access/authorization/infrastructure/repositories/system-role-catalog.repository"
 import { z } from "zod"
 import {
   CompanyAccessDeniedError,

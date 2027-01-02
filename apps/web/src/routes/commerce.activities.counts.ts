@@ -3,7 +3,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ReadActivityCounts } from "@open-base/core/commerce/activity/interface/queries/read-activity-counts"
+import { ReadActivityCounts } from "@open-base/core/sales/activity/interface/queries/read-activity-counts"
 
 const querySchema = z.strictObject({
   from: z.iso.date().optional(),

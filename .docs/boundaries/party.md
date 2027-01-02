@@ -2,7 +2,7 @@
 name: 社外の相手
 slug: party
 kind: 中核
-contexts: external/organization, external/person, external/affiliation, external/contact, external/counterparty, external/bank-account, external/credit-limit, external/screening
+contexts: party/organization, party/person, party/affiliation, party/contact, party/counterparty, party/bank-account, party/credit-limit, party/screening
 status: 目標
 ---
 
@@ -33,9 +33,9 @@ status: 目標
 - [[external-people|社外の人物]]（必須）
 - [[screenings|取引前の確認]]（必須）
 
-## 今のコード
+## コード
 
-集約は `external/organization`、`external/person`、`external/affiliation`、`external/contact`、`external/counterparty`、`external/bank-account`、`external/credit-limit`、`external/screening` に分かれている。
+集約は `party/organization`、`party/person`、`party/affiliation`、`party/contact`、`party/counterparty`、`party/bank-account`、`party/credit-limit`、`party/screening`。
 
 - 直接使う境界: [[boundaries/approval|承認]]。
 - 直接使われる境界: [[boundaries/procurement|購買と支払の依頼]]、[[boundaries/sales|営業]]。

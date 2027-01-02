@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { PayrollResultChangeValue } from "@open-base/core/accounting/payroll/domain/values/payroll-result-change.value"
+import { PayrollResultChangeValue } from "@open-base/core/payroll/payroll/domain/values/payroll-result-change.value"
 
 const yen = z.number().int().min(-1_000_000_000_000).max(1_000_000_000_000)
 const text = z.string().trim().min(1).max(200)

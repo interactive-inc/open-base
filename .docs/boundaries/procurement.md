@@ -2,7 +2,7 @@
 name: 購買と支払の依頼
 slug: procurement
 kind: 中核
-contexts: commerce/purchase, accounting/payment-request
+contexts: procurement/purchase, procurement/payment-request
 status: 目標
 ---
 
@@ -25,9 +25,9 @@ status: 目標
 - [[payment-requests|支払依頼]]（必須）
 - [[purchasing|購買と外注]]（必須）
 
-## 今のコード
+## コード
 
-集約は `commerce/purchase`、`accounting/payment-request` に分かれている。
+集約は `procurement/purchase`、`procurement/payment-request`。
 
 - 直接使う境界: [[boundaries/contract|契約]]、[[boundaries/ledger|帳簿]]、[[boundaries/party|社外の相手]]、[[boundaries/approval|承認]]、[[boundaries/attachment|添付]]。
 - 直接使われる境界: [[boundaries/profitability|採算]]。

@@ -8,13 +8,13 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
-import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
-import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import { IsPartyActive } from "@open-base/core/party/counterparty/interface/queries/is-party-active"
+import { IsKnownPerson } from "@open-base/core/party/person/interface/queries/read-known-person"
+import { IsCustomerVersionCurrent } from "@open-base/core/party/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { contractInputSchema } from "@/api/http/commerce/contract-input"
-import { RecordContract } from "@open-base/core/commerce/contract/application/record-contract"
-import { ContractRepository } from "@open-base/core/commerce/contract/infrastructure/repositories/contract.repository"
+import { RecordContract } from "@open-base/core/contract/contract/application/record-contract"
+import { ContractRepository } from "@open-base/core/contract/contract/infrastructure/repositories/contract.repository"
 
 const querySchema = catalogQuerySchema
   .safeExtend({

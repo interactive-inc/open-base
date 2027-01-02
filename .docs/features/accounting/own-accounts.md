@@ -7,7 +7,7 @@ aliases:
   - 預金の残高
   - 現金出納帳
 layer: business
-context: accounting/cash
+context: cash/cash
 status: 実装済
 decision: 決定
 risk: 中

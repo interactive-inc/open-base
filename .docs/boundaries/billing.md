@@ -2,7 +2,7 @@
 name: 請求と売上
 slug: billing
 kind: 中核
-contexts: accounting/billing, accounting/invoice, accounting/revenue
+contexts: billing/billing, billing/invoice, billing/revenue
 status: 目標
 ---
 
@@ -27,9 +27,9 @@ status: 目標
 - [[invoicing|請求と入金]]（必須）
 - [[revenue-schedules|売上の計上]]（任意）
 
-## 今のコード
+## コード
 
-集約は `accounting/billing`、`accounting/invoice`、`accounting/revenue` に分かれている。
+集約は `billing/billing`、`billing/invoice`、`billing/revenue`。
 
 - 直接使う境界: [[boundaries/delivery|案件]]、[[boundaries/ledger|帳簿]]、[[boundaries/tax|消費税]]、[[boundaries/approval|承認]]。
 - 直接使われる境界: [[boundaries/profitability|採算]]。

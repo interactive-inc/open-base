@@ -5,8 +5,8 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { DeleteBudget } from "@open-base/core/accounting/budget/application/delete-budget"
-import { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
+import { DeleteBudget } from "@open-base/core/ledger/budget/application/delete-budget"
+import { BudgetRepository } from "@open-base/core/ledger/budget/infrastructure/repositories/budget.repository"
 
 const params = z.strictObject({ budget: z.uuid().lowercase() })
 const query = z.strictObject({

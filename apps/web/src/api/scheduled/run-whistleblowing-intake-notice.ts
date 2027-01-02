@@ -2,13 +2,13 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import type { Bindings } from "@/bindings"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { PrepareSystemNotification } from "@open-base/core/system/notification/interface/operations/prepare-system-notification"
+import { PrepareSystemNotification } from "@open-base/core/messaging/notification/interface/operations/prepare-system-notification"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
-import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
-import { WhistleblowingIntakeNoticeAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-intake-notice.adapter"
+import { WhistleblowingDesignationReadAdapter } from "@open-base/core/whistleblowing/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
+import { WhistleblowingIntakeNoticeAdapter } from "@open-base/core/whistleblowing/whistleblowing/infrastructure/adapters/whistleblowing-intake-notice.adapter"
 
 /** さかのぼって知らせる日数。定期起動が止まっていた日の受付も拾う。 */
 const LOOKBACK_DAYS = 7

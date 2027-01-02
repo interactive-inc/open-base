@@ -2,7 +2,7 @@
 name: 現場の台帳
 slug: collection
 kind: 汎用
-contexts: app/collection
+contexts: collection/collection
 status: 目標
 ---
 
@@ -19,9 +19,9 @@ status: 目標
 
 - [[connected-apps|現場アプリ]]（必須）
 
-## 今のコード
+## コード
 
-集約は `app/collection` に分かれている。
+集約は `collection/collection` の一つ。
 
 - 直接使う境界: [[boundaries/company|人と組織]]、[[boundaries/access|認証と権限]]、[[boundaries/audit|監査]]。
 - 直接使われる境界: 無い。

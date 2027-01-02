@@ -10,7 +10,7 @@ aliases:
   - 月額契約
   - 電子契約
 layer: business
-context: commerce/contract
+context: contract/contract
 status: 実装済
 decision: 決定
 risk: 高

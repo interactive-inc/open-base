@@ -5,8 +5,8 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { DeletePlanReport } from "@open-base/core/work/plan/application/delete-plan-report"
-import { PlanReportRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-report.repository"
+import { DeletePlanReport } from "@open-base/core/delivery/plan/application/delete-plan-report"
+import { PlanReportRepository } from "@open-base/core/delivery/plan/infrastructure/repositories/plan-report.repository"
 
 const params = z.strictObject({ report: z.uuid().lowercase() })
 const query = z.strictObject({

@@ -1,6 +1,6 @@
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import type { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
-import type { OperationPrincipalValue } from "@open-base/core/system/authorization/domain/values/operation-principal.value"
+import type { OperationPrincipalValue } from "@open-base/core/access/authorization/domain/values/operation-principal.value"
 import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import type { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
@@ -8,9 +8,9 @@ import type { RevisionPort } from "@open-base/core/lib/d1/revision-port"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import type { schema } from "@open-base/core/database/schema"
-import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
+import type { SystemRequestAudit } from "@open-base/core/access/identity/domain/values/system-request-audit.value"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
+import type { SystemReadAuthentication } from "@open-base/core/access/identity/domain/values/system-read-authentication.value"
 
 /** Workers のバインディング（wrangler の vars / secrets / D1）。 */
 export type Bindings = {

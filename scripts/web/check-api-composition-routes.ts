@@ -1,13 +1,13 @@
 import { readFile as readLocalFile } from "node:fs/promises"
-import { domains } from "./ownership"
+import { domains, httpAreas } from "./ownership"
 import { toCoreSourceSpecifier } from "./core-specifier"
 import { globSync } from "node:fs"
 import { basename, dirname, resolve } from "node:path"
 import { z } from "zod"
 
 const PROJECT_ROOT = resolve(import.meta.dirname, "../../apps/web")
-const AREAS = domains.join("|")
-/** 参照先の分類。分類の一覧は所有者の表と同じものを使う。 */
+const AREAS = [...new Set<string>([...domains, ...httpAreas])].join("|")
+/** 参照先の境界か、HTTPの部品の分類。一覧は所有者の表と同じものを使う。 */
 export const IMPORTED_CONTEXT = new RegExp(`^@\\/(?:contexts\\/|api\\/http\\/)?(${AREAS})\\/`)
 export const CONTEXT_INFRASTRUCTURE = new RegExp(
   `^(?:@\\/contexts\\/(?:${AREAS})\\/[^/]+\\/infrastructure\\/|@system\\/infrastructure\\/)`,

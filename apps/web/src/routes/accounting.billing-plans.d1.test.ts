@@ -3,7 +3,7 @@ import {
   billed,
   billingLineOf,
   billingPlanOf,
-} from "@open-base/core/accounting/billing/test/billing-plan.test-support"
+} from "@open-base/core/billing/billing/test/billing-plan.test-support"
 import { saleRecords } from "@tests/accounting/sale-records"
 import { employedApiFixture } from "@tests/employed-api"
 import { grantPermissions } from "@tests/grant-permissions"

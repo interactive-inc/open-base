@@ -3,19 +3,19 @@
   "groups": [
     {
       "routePrefix": "attendance.totals",
-      "participants": ["attendance", "company", "governance"],
+      "participants": ["attendance", "company", "regulation"],
       "routes": ["attendance.totals"],
       "reason": "勤務実績と勤務予定の月計に、従業員の名前と部署、照合を求めたときは勤務日ごとの協定の版を付けて返す"
     },
     {
       "routePrefix": "company.account-directory",
-      "participants": ["company", "system"],
+      "participants": ["access", "company"],
       "routes": ["company.account-directory"],
       "reason": "System Account・IdentityとCompany従業員プロフィールをアカウントディレクトリwireへ合成する"
     },
     {
       "routePrefix": "company.application-requests",
-      "participants": ["accounting", "company", "system"],
+      "participants": ["access", "accounting", "approval", "company"],
       "routes": [
         "company.application-requests",
         "company.application-requests.$applicationRequest",
@@ -32,7 +32,7 @@
     },
     {
       "routePrefix": "company.application-templates",
-      "participants": ["company", "system"],
+      "participants": ["approval", "company"],
       "routes": [
         "company.application-templates",
         "company.application-templates.$code",
@@ -42,7 +42,7 @@
     },
     {
       "routePrefix": "company.approval-delegations",
-      "participants": ["company", "system"],
+      "participants": ["approval", "company"],
       "routes": [
         "company.approval-delegations",
         "company.approval-delegations.$approvalDelegation"
@@ -51,37 +51,37 @@
     },
     {
       "routePrefix": "company.audit-event-exports",
-      "participants": ["company", "system"],
+      "participants": ["audit", "company"],
       "routes": ["company.audit-event-exports"],
       "reason": "System監査イベントとCompany可視範囲・CSV表現を監査出力wireへ合成する"
     },
     {
       "routePrefix": "company.audit-events",
-      "participants": ["company", "system"],
+      "participants": ["audit", "company"],
       "routes": ["company.audit-events", "company.audit-events.$eventId"],
       "reason": "System監査イベントとCompany可視範囲・表示情報を監査閲覧wireへ合成する"
     },
     {
       "routePrefix": "company.current-profile",
-      "participants": ["company", "system"],
+      "participants": ["access", "company"],
       "routes": ["company.current-profile"],
       "reason": "System SessionとCompany従業員情報を現在利用者の表示profileへ合成する"
     },
     {
       "routePrefix": "company.dashboard",
-      "participants": ["company", "system"],
+      "participants": ["approval", "company"],
       "routes": ["company.dashboard", "company.dashboard.management"],
       "reason": "System workflowとCompany・評価・Surveyの集計を製品ダッシュボードへ合成する"
     },
     {
       "routePrefix": "company.employee-lifecycle.offboarding",
-      "participants": ["asset", "company", "system"],
+      "participants": ["access", "approval", "asset", "company"],
       "routes": ["company.employee-lifecycle.offboarding"],
       "reason": "人事状態、アカウントとロール、代理承認、貸与中の備品と未回収の割当を退職時の点検にまとめる"
     },
     {
       "routePrefix": "company.employee-registrations",
-      "participants": ["company", "system"],
+      "participants": ["access", "company"],
       "routes": ["company.employee-registrations"],
       "reason": "Company従業員・入社発令とSystem Account・Identity・Roleを一つの登録transactionへ合成する"
     },
@@ -93,19 +93,19 @@
     },
     {
       "routePrefix": "company.inbox",
-      "participants": ["company", "system"],
+      "participants": ["access", "company"],
       "routes": ["company.inbox.counts"],
       "reason": "SystemとCompanyの参照情報をAPI応答へ合成する"
     },
     {
       "routePrefix": "company.notifications",
-      "participants": ["company", "system"],
+      "participants": ["company", "messaging"],
       "routes": ["company.notifications"],
       "reason": "System通知配送とCompany宛先資格・製品payloadを通知送信wireへ合成する"
     },
     {
       "routePrefix": "company.personal-data-erasure-requests",
-      "participants": ["company", "system"],
+      "participants": ["access", "approval", "company"],
       "routes": [
         "company.personal-data-erasure-requests",
         "company.personal-data-erasure-requests.$personalDataErasureRequest.execute"
@@ -114,13 +114,13 @@
     },
     {
       "routePrefix": "company.personnel-action-requests",
-      "participants": ["company", "system"],
+      "participants": ["approval", "company"],
       "routes": ["company.personnel-action-requests"],
       "reason": "Company人事変更申請とSystem判断手続を同じtransactionへ合成する"
     },
     {
       "routePrefix": "system.permission-definitions",
-      "participants": ["company", "system"],
+      "participants": ["access", "company", "system"],
       "routes": ["system.permission-definitions"],
       "reason": "System権限とCompany権限を権限カタログへ合成する"
     }

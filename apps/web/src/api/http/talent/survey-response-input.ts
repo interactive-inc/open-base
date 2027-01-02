@@ -1,4 +1,4 @@
-import { ResponseChangeValue } from "@open-base/core/talent/survey/domain/values/response-change.value"
+import { ResponseChangeValue } from "@open-base/core/people/survey/domain/values/response-change.value"
 import { z } from "zod"
 
 /** 調査への回答を変える依頼。 */

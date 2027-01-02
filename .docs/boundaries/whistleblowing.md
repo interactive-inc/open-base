@@ -2,7 +2,7 @@
 name: 通報
 slug: whistleblowing
 kind: 支援
-contexts: compliance/whistleblowing
+contexts: whistleblowing/whistleblowing
 status: 目標
 ---
 
@@ -19,9 +19,9 @@ status: 目標
 
 - [[features/compliance/whistleblowing|通報と相談の窓口]]
 
-## 今のコード
+## コード
 
-集約は `compliance/whistleblowing` に分かれている。
+集約は `whistleblowing/whistleblowing` の一つ。
 
 - 直接使う境界: [[boundaries/company|人と組織]]、[[boundaries/approval|承認]]、[[boundaries/attachment|添付]]。
 - 直接使われる境界: 無い。

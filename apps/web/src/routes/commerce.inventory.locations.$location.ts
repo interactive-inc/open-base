@@ -5,8 +5,8 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { DeleteInventoryLocation } from "@open-base/core/commerce/inventory/application/delete-inventory-location"
-import { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
+import { DeleteInventoryLocation } from "@open-base/core/inventory/inventory/application/delete-inventory-location"
+import { InventoryLocationRepository } from "@open-base/core/inventory/inventory/infrastructure/repositories/inventory-location.repository"
 
 const params = z.strictObject({ location: z.uuid().lowercase() })
 const query = z.strictObject({

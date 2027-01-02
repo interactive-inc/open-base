@@ -19,7 +19,7 @@ import {
   UnavailableError,
   UnexpectedError,
 } from "@open-base/core/lib/errors"
-import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
+import { AttachmentErasureRequestValue } from "@open-base/core/attachment/attachment/domain/values/attachment-erasure-request.value"
 import { completeCompanyApprovedPersonnelActionRequest } from "@/api/http/company/complete-company-approved-personnel-action-request"
 import { executeSystemApplicationErasure } from "@/api/http/application-requests/execute-system-application-erasure"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"

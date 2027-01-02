@@ -1,11 +1,11 @@
-import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
+import { RequireActiveAccount } from "@open-base/core/access/identity/interface/queries/require-active-account"
 import type { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
-import { PublishSystemProcedure } from "@open-base/core/system/workflow/application/publish-system-procedure"
-import type { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
-import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
-import { ProcedureInputSchemaValue } from "@open-base/core/system/workflow/domain/values/procedure-input-schema.value"
+import { PublishSystemProcedure } from "@open-base/core/approval/workflow/application/publish-system-procedure"
+import type { ProcedureDefinitionEntity } from "@open-base/core/approval/workflow/domain/entities/procedure-definition.entity"
+import { SystemProcedureRepository } from "@open-base/core/approval/workflow/infrastructure/repositories/system-procedure.repository"
+import { ProcedureInputSchemaValue } from "@open-base/core/approval/workflow/domain/values/procedure-input-schema.value"
 import { UnprocessableError } from "@open-base/core/lib/errors"
 
 export async function publishSystemProcedure(

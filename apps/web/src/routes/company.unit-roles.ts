@@ -1,6 +1,6 @@
 import { zValidator } from "@hono/zod-validator"
 import { ReadUnits } from "@open-base/core/company/organization/interface/queries/read-units"
-import { ReadGroupRoleBindings } from "@open-base/core/system/authorization/interface/queries/read-group-role-bindings"
+import { ReadGroupRoleBindings } from "@open-base/core/access/authorization/interface/queries/read-group-role-bindings"
 import { z } from "zod"
 import {
   CompanyAccessDeniedError,

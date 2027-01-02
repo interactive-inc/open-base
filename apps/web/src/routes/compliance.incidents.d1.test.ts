@@ -3,7 +3,7 @@ import { expect, test } from "vitest"
 import { attachFile } from "@tests/attach-file"
 import { employedApiFixture } from "@tests/employed-api"
 import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
-import { suspend } from "@open-base/core/system/notification/test/notification.test-support"
+import { suspend } from "@open-base/core/messaging/notification/test/notification.test-support"
 import { requestChannel } from "@/lib/request-channel"
 
 const root = "compliance/incidents"

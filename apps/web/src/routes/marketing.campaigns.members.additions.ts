@@ -9,10 +9,10 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { AddCampaignMembers } from "@open-base/core/marketing/campaign/application/add-campaign-members"
-import { CampaignMemberRepository } from "@open-base/core/marketing/campaign/infrastructure/repositories/campaign-member.repository"
-import { CampaignRepository } from "@open-base/core/marketing/campaign/infrastructure/repositories/campaign.repository"
-import { ReadLeadRefusals } from "@open-base/core/marketing/lead/interface/queries/read-lead-refusals"
+import { AddCampaignMembers } from "@open-base/core/sales/campaign/application/add-campaign-members"
+import { CampaignMemberRepository } from "@open-base/core/sales/campaign/infrastructure/repositories/campaign-member.repository"
+import { CampaignRepository } from "@open-base/core/sales/campaign/infrastructure/repositories/campaign.repository"
+import { ReadLeadRefusals } from "@open-base/core/sales/lead/interface/queries/read-lead-refusals"
 
 // @authorization permission - 在籍とキャンペーンの参照と変更の権限を検査し、足す相手の種類ごとにその台帳の参照権限も求める。足した数、もう居た数、足さなかった数だけを返し、誰が断っているかは返さない
 export const POST = factory.createHandlers(

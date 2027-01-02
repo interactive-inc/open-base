@@ -5,9 +5,9 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { DeleteInventoryItem } from "@open-base/core/commerce/inventory/application/delete-inventory-item"
-import { IsInventoryItemReferencedByPurchases } from "@open-base/core/commerce/purchase/interface/queries/is-inventory-item-referenced-by-purchases"
-import { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
+import { DeleteInventoryItem } from "@open-base/core/inventory/inventory/application/delete-inventory-item"
+import { IsInventoryItemReferencedByPurchases } from "@open-base/core/procurement/purchase/interface/queries/is-inventory-item-referenced-by-purchases"
+import { InventoryItemRepository } from "@open-base/core/inventory/inventory/infrastructure/repositories/inventory-item.repository"
 
 const params = z.strictObject({ item: z.uuid().lowercase() })
 const query = z.strictObject({

@@ -3,7 +3,7 @@ import { CompanyProcedureQuorumValue } from "@open-base/core/company/procedure/d
 import { CompanyProcedureWorkflowValue } from "@open-base/core/company/procedure/domain/values/company-procedure-workflow.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { UndecidableWorkflowStepError } from "@open-base/core/company/procedure/domain/errors"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/approval/workflow/domain/values/canonical-system-json.value"
 import { z } from "zod"
 
 const codeSchema = z

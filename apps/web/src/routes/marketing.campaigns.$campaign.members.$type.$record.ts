@@ -5,8 +5,8 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { RemoveCampaignMember } from "@open-base/core/marketing/campaign/application/remove-campaign-member"
-import { CampaignMemberRepository } from "@open-base/core/marketing/campaign/infrastructure/repositories/campaign-member.repository"
+import { RemoveCampaignMember } from "@open-base/core/sales/campaign/application/remove-campaign-member"
+import { CampaignMemberRepository } from "@open-base/core/sales/campaign/infrastructure/repositories/campaign-member.repository"
 
 const params = z.strictObject({
   campaign: z.uuid().lowercase(),

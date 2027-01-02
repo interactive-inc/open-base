@@ -6,7 +6,7 @@ aliases:
   - 称賛
   - サンクス
 layer: business
-context: talent/recognition
+context: people/recognition
 status: 実装済
 decision: 決定
 risk: 低

@@ -1,6 +1,6 @@
-import { SystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/system-account-provisioning"
-import { ReadSystemRoles } from "@open-base/core/system/authorization/interface/queries/read-system-roles"
-import { ReadSystemIdentityByEmail } from "@open-base/core/system/identity/interface/queries/read-system-identity-by-email"
+import { SystemAccountProvisioning } from "@open-base/core/access/authorization/interface/operations/system-account-provisioning"
+import { ReadSystemRoles } from "@open-base/core/access/authorization/interface/queries/read-system-roles"
+import { ReadSystemIdentityByEmail } from "@open-base/core/access/identity/interface/queries/read-system-identity-by-email"
 import { inArray } from "drizzle-orm"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
@@ -10,11 +10,11 @@ import { ReadCompanyResources } from "@open-base/core/company/revision/interface
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { companyExternalIdentitySources as sources } from "@open-base/core/database/schema/company/profile/profiles"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { CheckActorAccountCoverage } from "@open-base/core/system/authorization/interface/queries/check-actor-account-coverage"
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { ReadSystemPrincipal } from "@open-base/core/system/identity/interface/queries/read-system-principal"
-import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
-import { SystemProvisionedIdentities } from "@open-base/core/system/identity/interface/queries/system-provisioned-identities"
+import { CheckActorAccountCoverage } from "@open-base/core/access/authorization/interface/queries/check-actor-account-coverage"
+import type { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import { ReadSystemPrincipal } from "@open-base/core/access/identity/interface/queries/read-system-principal"
+import { SystemAccountDirectory } from "@open-base/core/access/identity/interface/queries/system-account-directory"
+import { SystemProvisionedIdentities } from "@open-base/core/access/identity/interface/queries/system-provisioned-identities"
 
 type Props = Readonly<{
   command: ExternalIdentityImportEntity

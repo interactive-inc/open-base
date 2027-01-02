@@ -1,15 +1,15 @@
 import { relations } from "drizzle-orm"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
+import { systemAccounts } from "@open-base/core/database/schema/access/identity/system-account"
 import {
   systemIdentityBindings,
   systemIdentityProfiles,
   systemPasswordCredentials,
-} from "@open-base/core/database/schema/system/identity/system-core"
+} from "@open-base/core/database/schema/access/identity/system-core"
 import {
   systemIamRolePermissions,
   systemIamRoles,
   systemRoleBindings,
-} from "@open-base/core/database/schema/system/authorization/roles"
+} from "@open-base/core/database/schema/access/authorization/roles"
 
 export const systemAccountsRelations = relations(systemAccounts, (helpers) => ({
   identities: helpers.many(systemIdentityBindings),

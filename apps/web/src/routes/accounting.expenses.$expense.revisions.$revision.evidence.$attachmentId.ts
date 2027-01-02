@@ -7,7 +7,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { SystemAttachmentReadError } from "@/api/http/system/errors"
 import { toAttachmentResponse } from "@/api/http/system/to-attachment-response"
-import { ReadExpenseEvidence } from "@open-base/core/accounting/expense/interface/queries/read-expense-evidence"
+import { ReadExpenseEvidence } from "@open-base/core/expense/expense/interface/queries/read-expense-evidence"
 
 const params = z.strictObject({
   expense: z.uuid().lowercase(),

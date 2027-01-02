@@ -2,7 +2,7 @@
 name: 案件
 slug: delivery
 kind: 中核
-contexts: work/project, work/plan
+contexts: delivery/project, delivery/plan
 status: 目標
 ---
 
@@ -25,9 +25,9 @@ status: 目標
 - [[client-project|クライアント案件]]（任意）
 - [[project-plans|工程と依存]]（任意）
 
-## 今のコード
+## コード
 
-集約は `work/project`、`work/plan` に分かれている。
+集約は `delivery/project`、`delivery/plan`。
 
 - 直接使う境界: 無い。
 - 直接使われる境界: [[boundaries/billing|請求と売上]]、[[boundaries/profitability|採算]]。

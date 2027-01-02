@@ -1,7 +1,7 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { ReadAccountTokenVersion } from "@open-base/core/system/identity/interface/queries/read-account-token-version"
-import { ReadOidcSignInAccount } from "@open-base/core/system/identity/interface/queries/read-oidc-sign-in-account"
+import { ReadAccountTokenVersion } from "@open-base/core/access/identity/interface/queries/read-account-token-version"
+import { ReadOidcSignInAccount } from "@open-base/core/access/identity/interface/queries/read-oidc-sign-in-account"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { describe, expect, test } from "vitest"
 

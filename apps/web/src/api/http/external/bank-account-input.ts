@@ -1,6 +1,6 @@
 import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import { z } from "zod"
-import { BankAccountChangeValue } from "@open-base/core/external/bank-account/domain/values/bank-account-change.value"
+import { BankAccountChangeValue } from "@open-base/core/party/bank-account/domain/values/bank-account-change.value"
 
 const id = z.uuid().lowercase()
 const text = z.string().trim().min(1).max(200)

@@ -2,7 +2,7 @@ import { expect, test } from "vitest"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { grantPermissions } from "@tests/grant-permissions"
-import { labelOf, reportOf } from "@open-base/core/support/feedback/test/feedback.test-support"
+import { labelOf, reportOf } from "@open-base/core/feedback/feedback/test/feedback.test-support"
 
 const root = "support/feedback"
 const own = ["feedback:read", "feedback:write"]

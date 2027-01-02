@@ -13,9 +13,9 @@ import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { revenueScheduleInputSchema } from "@/api/http/accounting/revenue-schedule-input"
 import { isSaleBasisUsable } from "@/api/http/accounting/is-sale-basis-usable"
 import { readSameSales } from "@/api/http/accounting/read-same-sales"
-import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
-import { RecordRevenueSchedule } from "@open-base/core/accounting/revenue/application/record-revenue-schedule"
-import { RevenueScheduleRepository } from "@open-base/core/accounting/revenue/infrastructure/repositories/revenue-schedule.repository"
+import { IsCustomerVersionCurrent } from "@open-base/core/party/counterparty/interface/queries/is-customer-version-current"
+import { RecordRevenueSchedule } from "@open-base/core/billing/revenue/application/record-revenue-schedule"
+import { RevenueScheduleRepository } from "@open-base/core/billing/revenue/infrastructure/repositories/revenue-schedule.repository"
 
 const accountCode = z.string().regex(/^[0-9A-Za-z][0-9A-Za-z_.-]{0,19}$/)
 const journalAccounts = z

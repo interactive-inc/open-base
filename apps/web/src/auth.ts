@@ -1,7 +1,7 @@
 import { isEnabledAuthPath } from "./api/http/auth/auth-path-policy.ts"
 import { requiresCurrentSession } from "./api/http/auth/requires-current-session.ts"
 import { syncPasswordCredential } from "./api/http/auth/sync-password-credential.ts"
-import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
+import { PasswordHashValue } from "@open-base/core/access/identity/domain/values/password-hash.value"
 import { passkey } from "@better-auth/passkey"
 import { bearer, deviceAuthorization } from "better-auth/plugins"
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api"
@@ -237,7 +237,7 @@ export default function authOptions({
           resolveUser: async ({ context }) => {
             const { createContext } = await import("@open-base/core/lib/database/create-context")
             const { ReadPasskeyEnrollment } =
-              await import("@open-base/core/system/identity/interface/queries/read-passkey-enrollment")
+              await import("@open-base/core/access/identity/interface/queries/read-passkey-enrollment")
             const enrollment = await new ReadPasskeyEnrollment(createContext(database())).execute({
               token: context ?? "",
               now: new Date(),
@@ -309,9 +309,9 @@ function readDatabase(env: Record<string, unknown>): D1Database {
 async function passwordAccounts(database: D1Database) {
   const execution = await import("@open-base/core/lib/database/create-context")
   const credentialsModule =
-    await import("@open-base/core/system/identity/infrastructure/adapters/system-password-credential.adapter")
+    await import("@open-base/core/access/identity/infrastructure/adapters/system-password-credential.adapter")
   const query =
-    await import("@open-base/core/system/identity/interface/queries/find-password-sign-in-account")
+    await import("@open-base/core/access/identity/interface/queries/find-password-sign-in-account")
   const c = execution.createContext(database)
   const credentials = new credentialsModule.SystemPasswordCredentialAdapter(c)
   return new query.FindPasswordSignInAccount(c, credentials)
@@ -323,16 +323,16 @@ async function accountTokenVersion(
 ) {
   const { createContext } = await import("@open-base/core/lib/database/create-context")
   const { ReadAccountTokenVersion } =
-    await import("@open-base/core/system/identity/interface/queries/read-account-token-version")
+    await import("@open-base/core/access/identity/interface/queries/read-account-token-version")
   return await new ReadAccountTokenVersion(createContext(database)).execute(input)
 }
 
 async function passkeyEnrollmentCompletion(database: D1Database) {
   const { createContext } = await import("@open-base/core/lib/database/create-context")
   const { CompletePasskeyEnrollment } =
-    await import("@open-base/core/system/identity/application/complete-passkey-enrollment")
+    await import("@open-base/core/access/identity/application/complete-passkey-enrollment")
   const { SystemPasskeyEnrollmentAdapter } =
-    await import("@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter")
+    await import("@open-base/core/access/identity/infrastructure/adapters/system-passkey-enrollment.adapter")
   const c = createContext(database)
   return new CompletePasskeyEnrollment(c, {
     enrollments: new SystemPasskeyEnrollmentAdapter(c),

@@ -9,7 +9,7 @@ aliases:
   - 第三者提供の記録
   - 保有個人データ
 layer: business
-context: compliance/privacy
+context: privacy/privacy
 status: 実装済
 decision: 決定
 risk: 重大

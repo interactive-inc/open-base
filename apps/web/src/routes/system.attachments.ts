@@ -1,10 +1,10 @@
 /** /attachments */
-import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
-import { AttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-content.adapter"
-import { AttachmentInspectionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-inspection.adapter"
-import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
-import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
-import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
+import { AuthorizationRecheckFailureValue } from "@open-base/core/access/authorization/domain/values/authorization-recheck-failure.value"
+import { AttachmentContentAdapter } from "@open-base/core/attachment/attachment/infrastructure/adapters/attachment-content.adapter"
+import { AttachmentInspectionAdapter } from "@open-base/core/attachment/attachment/infrastructure/adapters/attachment-inspection.adapter"
+import { AttachmentRepository } from "@open-base/core/attachment/attachment/infrastructure/repositories/attachment.repository"
+import { StoreAttachment } from "@open-base/core/attachment/attachment/application/store-attachment"
+import { SystemAttachmentError } from "@open-base/core/attachment/attachment/domain/errors"
 import {
   SystemAttachmentInternalError,
   SystemAttachmentLengthRequiredError,

@@ -10,9 +10,9 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { readRequestSubmission } from "@/api/http/read-request-submission"
-import { RecordCreditLimit } from "@open-base/core/external/credit-limit/application/record-credit-limit"
-import { CreditLimitRepository } from "@open-base/core/external/credit-limit/infrastructure/repositories/credit-limit.repository"
-import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import { RecordCreditLimit } from "@open-base/core/party/credit-limit/application/record-credit-limit"
+import { CreditLimitRepository } from "@open-base/core/party/credit-limit/infrastructure/repositories/credit-limit.repository"
+import { IsCustomerVersionCurrent } from "@open-base/core/party/counterparty/interface/queries/is-customer-version-current"
 
 const querySchema = catalogQuerySchema
   .safeExtend({

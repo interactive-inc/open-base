@@ -4,7 +4,7 @@ import { requestChannel } from "@/lib/request-channel"
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
 import { HTTPException } from "hono/http-exception"
-import { AuthorizeCollectionAccess } from "@open-base/core/app/collection/interface/queries/authorize-collection-access"
+import { AuthorizeCollectionAccess } from "@open-base/core/collection/collection/interface/queries/authorize-collection-access"
 
 export function collectionAuthorization(
   c: Context<HonoEnv>,

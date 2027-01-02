@@ -1,18 +1,18 @@
 /** /system/accounts/:accountId/password-credentials */
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import { SystemAuditEventValue } from "@open-base/core/audit/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/audit/audit/domain/values/system-audit-action.value"
 import {
   SystemForbiddenError,
   SystemPasswordCredentialNotFoundError,
   SystemPasswordInvalidError,
   SystemPasswordUnavailableError,
 } from "@/api/http/system/errors"
-import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/system-password.value"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
-import { SystemPasswordResetAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-password-reset.adapter"
+import { SystemPasswordValue } from "@open-base/core/access/identity/domain/values/system-password.value"
+import { StableSystemAuditJsonValue } from "@open-base/core/audit/audit/domain/values/stable-system-audit-json.value"
+import { SystemAuditWriter } from "@open-base/core/audit/audit/interface/operations/system-audit-writer"
+import { PasswordHashValue } from "@open-base/core/access/identity/domain/values/password-hash.value"
+import { SystemPasswordResetAdapter } from "@open-base/core/access/identity/infrastructure/adapters/system-password-reset.adapter"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"

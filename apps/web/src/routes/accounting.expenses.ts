@@ -11,13 +11,13 @@ import { readCostAllocations } from "@/api/http/accounting/read-cost-allocations
 import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { parseExpenseTaxPeriodStart } from "@/api/http/accounting/parse-expense-tax-period-start"
 import { readExpenseJournal } from "@/api/http/accounting/read-expense-journal"
-import { ExpenseTaxAdapter } from "@open-base/core/accounting/expense/infrastructure/adapters/expense-tax.adapter"
-import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
-import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import { ExpenseTaxAdapter } from "@open-base/core/expense/expense/infrastructure/adapters/expense-tax.adapter"
+import { IsCustomerVersionCurrent } from "@open-base/core/party/counterparty/interface/queries/is-customer-version-current"
+import { IsPartyActive } from "@open-base/core/party/counterparty/interface/queries/is-party-active"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { expenseInputSchema } from "@/api/http/accounting/expense-input"
-import { RecordExpense } from "@open-base/core/accounting/expense/application/record-expense"
-import { ExpenseRepository } from "@open-base/core/accounting/expense/infrastructure/repositories/expense.repository"
+import { RecordExpense } from "@open-base/core/expense/expense/application/record-expense"
+import { ExpenseRepository } from "@open-base/core/expense/expense/infrastructure/repositories/expense.repository"
 
 const minor = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional()
 const querySchema = catalogQuerySchema

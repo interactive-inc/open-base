@@ -15,12 +15,12 @@ import {
   UnexpectedError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/system-decision-target.value"
-import { PrepareWorkflowDecision } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-decision"
-import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
-import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
+import type { InvalidSystemWorkflowError } from "@open-base/core/approval/workflow/domain/errors"
+import { SystemDecisionTargetValue } from "@open-base/core/approval/workflow/domain/values/system-decision-target.value"
+import { PrepareWorkflowDecision } from "@open-base/core/approval/workflow/interface/operations/prepare-workflow-decision"
+import { FindWorkflowCase } from "@open-base/core/approval/workflow/interface/queries/find-workflow-case"
+import { SystemProposals } from "@open-base/core/approval/workflow/interface/queries/system-proposals"
 
 type WorkflowCase = Exclude<Awaited<ReturnType<FindWorkflowCase["execute"]>>, Error | null>
 

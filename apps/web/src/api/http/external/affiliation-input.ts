@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
+import { AffiliationChangeValue } from "@open-base/core/party/affiliation/domain/values/affiliation-change.value"
 
 const id = z.uuid().lowercase()
 

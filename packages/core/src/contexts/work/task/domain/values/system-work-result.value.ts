@@ -1,4 +1,4 @@
-import { AttachmentOrderValue } from "@open-base/core/system/attachment/domain/values/attachment-order.value"
+import { AttachmentOrderValue } from "@open-base/core/attachment/attachment/domain/values/attachment-order.value"
 import { z } from "zod"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkActorValue } from "@open-base/core/work/task/domain/values/system-work-actor.value"

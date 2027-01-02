@@ -8,9 +8,9 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { incidentCalendar } from "@/api/http/compliance/incident-calendar"
-import { AppendIncidentEntry } from "@open-base/core/compliance/incident/application/append-incident-entry"
-import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
-import { IncidentEntryRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-entry.repository"
+import { AppendIncidentEntry } from "@open-base/core/incident/incident/application/append-incident-entry"
+import { IncidentRepository } from "@open-base/core/incident/incident/infrastructure/repositories/incident.repository"
+import { IncidentEntryRepository } from "@open-base/core/incident/incident/infrastructure/repositories/incident-entry.repository"
 
 const params = z.strictObject({ incident: z.uuid().lowercase() })
 const querySchema = z.strictObject({

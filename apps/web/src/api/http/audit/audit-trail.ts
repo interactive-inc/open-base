@@ -1,7 +1,7 @@
 import { CompanyAuditEvents } from "@open-base/core/company/audit/interface/operations/company-audit-events"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import { CompanyAuditEventValue } from "@open-base/core/company/audit/domain/values/company-audit-event.value"
-import type { SystemJsonValue } from "@open-base/core/system/audit/domain/values/system-json-value.value"
+import type { SystemJsonValue } from "@open-base/core/audit/audit/domain/values/system-json-value.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
 import type { AuditEventFiltersValue } from "@open-base/core/company/audit/domain/values/audit-event-filters.value"

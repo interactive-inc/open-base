@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
-import { systemIdentityBindings } from "@open-base/core/database/schema/system/identity/system-core"
-import { systemMachineCredentials } from "@open-base/core/database/schema/system/identity/system-principal"
+import { systemAccounts } from "@open-base/core/database/schema/access/identity/system-account"
+import { systemIdentityBindings } from "@open-base/core/database/schema/access/identity/system-core"
+import { systemMachineCredentials } from "@open-base/core/database/schema/access/identity/system-principal"
 import { companyOrganizations } from "@open-base/core/database/schema/company/revision"
 
 /** Company内でAccountを表示するときのプロフィール。認証主体のSystem Accountへ表示名を持たせない。 */

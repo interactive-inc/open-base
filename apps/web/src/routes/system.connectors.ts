@@ -1,12 +1,12 @@
 /** /system/connectors */
 import { SystemOperationGuard } from "@/api/http/system/system-operation-guard"
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
-import { CreateSystemConnector } from "@open-base/core/system/integration/application/create-system-connector"
-import { SystemConnectorEntity } from "@open-base/core/system/integration/domain/entities/system-connector.entity"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemConnectorRepository } from "@open-base/core/system/integration/infrastructure/repositories/system-connector.repository"
+import { SystemAuditEventValue } from "@open-base/core/audit/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/audit/audit/domain/values/system-audit-action.value"
+import { CreateSystemConnector } from "@open-base/core/access/integration/application/create-system-connector"
+import { SystemConnectorEntity } from "@open-base/core/access/integration/domain/entities/system-connector.entity"
+import { StableSystemAuditJsonValue } from "@open-base/core/audit/audit/domain/values/stable-system-audit-json.value"
+import { SystemAuditWriter } from "@open-base/core/audit/audit/interface/operations/system-audit-writer"
+import { SystemConnectorRepository } from "@open-base/core/access/integration/infrastructure/repositories/system-connector.repository"
 import { authorizeSystemOperation } from "@/api/http/system/authorize-system-operation"
 import {
   SystemForbiddenError,

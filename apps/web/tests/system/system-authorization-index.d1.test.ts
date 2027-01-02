@@ -1,8 +1,8 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-authorization.adapter"
+import { SystemD1AuthorizationAdapter } from "@open-base/core/access/authorization/infrastructure/adapters/system-authorization.adapter"
 
 const accountId = new AccountIdValue({ value: "a7cecc94-7329-4e80-823b-025b441a0c21" }).value
 const emptyAccountId = new AccountIdValue({ value: "285eb0d4-4786-472e-94cf-c90aab826e20" }).value

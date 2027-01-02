@@ -9,7 +9,7 @@ aliases:
   - 外注
   - 業務委託
 layer: business
-context: commerce/purchase
+context: procurement/purchase
 status: 実装済
 decision: 決定
 risk: 高

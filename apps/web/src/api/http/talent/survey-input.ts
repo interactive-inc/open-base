@@ -1,4 +1,4 @@
-import { SurveyChangeValue } from "@open-base/core/talent/survey/domain/values/survey-change.value"
+import { SurveyChangeValue } from "@open-base/core/people/survey/domain/values/survey-change.value"
 import { z } from "zod"
 
 const label = z.string().trim().min(1).max(200)

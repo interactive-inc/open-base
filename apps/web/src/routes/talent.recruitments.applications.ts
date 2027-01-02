@@ -9,9 +9,9 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { recruitmentApplicationInputSchema } from "@/api/http/talent/recruitment-application-input"
-import { RecordApplication } from "@open-base/core/talent/recruitment/application/record-application"
-import { ApplicationRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/application.repository"
-import { PostingRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/posting.repository"
+import { RecordApplication } from "@open-base/core/recruitment/recruitment/application/record-application"
+import { ApplicationRepository } from "@open-base/core/recruitment/recruitment/infrastructure/repositories/application.repository"
+import { PostingRepository } from "@open-base/core/recruitment/recruitment/infrastructure/repositories/posting.repository"
 
 // @authorization permission - 在籍と採用の参照権限を検査し、応募が属する求人で選考に関わる人の応募だけを、閲覧を監査に記録してから返す
 export const GET = factory.createHandlers(

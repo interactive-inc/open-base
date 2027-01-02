@@ -1,5 +1,5 @@
 import { ForbiddenError } from "@open-base/core/lib/errors"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
 import { databaseMiddleware } from "@/api/database-middleware"
 import { describe, expect, test } from "vitest"

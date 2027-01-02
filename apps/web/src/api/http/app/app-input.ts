@@ -2,8 +2,8 @@ import { z } from "zod"
 import { appKeySchema } from "@/api/http/app/app-key.schema"
 import { applicationIdSchema } from "@/api/http/app/application-id.schema"
 import { recordIdSchema } from "@/api/http/app/record-id.schema"
-import { AppDefinitionValue } from "@open-base/core/app/collection/domain/values/app-definition.value"
-import { CollectionDefinitionValue } from "@open-base/core/app/collection/domain/values/collection-definition.value"
+import { AppDefinitionValue } from "@open-base/core/collection/collection/domain/values/app-definition.value"
+import { CollectionDefinitionValue } from "@open-base/core/collection/collection/domain/values/collection-definition.value"
 
 const label = z.string().trim().min(1).max(100)
 

@@ -1,4 +1,4 @@
-import { SYSTEM_PERMISSION_KEYS } from "@open-base/core/system/authorization/permissions"
+import { SYSTEM_PERMISSION_KEYS } from "@open-base/core/access/authorization/permissions"
 
 type PermissionEntry = {
   key: (typeof SYSTEM_PERMISSION_KEYS)[number]

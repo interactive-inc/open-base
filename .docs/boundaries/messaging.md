@@ -2,7 +2,7 @@
 name: 通知
 slug: messaging
 kind: 汎用
-contexts: system/notification, system/delivery
+contexts: messaging/notification, messaging/delivery
 status: 目標
 ---
 
@@ -19,9 +19,9 @@ status: 目標
 
 - [[notifications-and-integrations|通知と外部連携]]（必須）
 
-## 今のコード
+## コード
 
-集約は `system/notification`、`system/delivery` に分かれている。
+集約は `messaging/notification`、`messaging/delivery`。
 
 - 直接使う境界: [[boundaries/access|認証と権限]]。
 - 直接使われる境界: 全ての境界から使ってよい。今は3の境界が使う。

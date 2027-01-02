@@ -1,4 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { SystemWorkItemHttpError } from "@/api/http/work/errors"
@@ -6,7 +6,7 @@ import { requireWorkAccess } from "@/api/http/work/require-work-access"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
+import { SystemSecretValue } from "@open-base/core/access/identity/domain/values/system-secret.value"
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 
 /** 他のcontextと製品migrationを使わず、作業の権限・監査・証拠を検証する。 */

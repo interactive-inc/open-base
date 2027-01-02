@@ -1,5 +1,5 @@
 import type { ScheduleChangeValue } from "@open-base/core/attendance/schedule/domain/values/schedule-change.value"
-import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { ApprovedSubmission } from "@open-base/core/approval/workflow/domain/values/approved-submission.value"
 import { calendarDate } from "@open-base/core/lib/utils"
 
 type Props = Readonly<{

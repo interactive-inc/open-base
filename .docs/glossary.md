@@ -172,19 +172,19 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ### 取引先の口座 - BankAccountEntity
 
-取引先に払うときの振込先の一件。銀行、支店、種類、番号、名義とその読みを持ち、番号を変えると前の番号が理由とともに履歴に残る。送金はしない。`external/bank-account`。[[features/external/bank-accounts|取引先の口座]]
+取引先に払うときの振込先の一件。銀行、支店、種類、番号、名義とその読みを持ち、番号を変えると前の番号が理由とともに履歴に残る。送金はしない。`party/bank-account`。[[features/external/bank-accounts|取引先の口座]]
 
 ### 与信の限度額 - CreditLimitEntity
 
-取引先に掛けで売ってよいと会社が決めた額の、一回の決定。通貨、額、効く日、見直す日、根拠を持ち、申請した人と異なる人の承認を受けて効く。額を改めるときは新しい決定を作る。信用調査はしない。`external/credit-limit`。[[features/external/credit-limits|与信の限度額]]
+取引先に掛けで売ってよいと会社が決めた額の、一回の決定。通貨、額、効く日、見直す日、根拠を持ち、申請した人と異なる人の承認を受けて効く。額を改めるときは新しい決定を作る。信用調査はしない。`party/credit-limit`。[[features/external/credit-limits|与信の限度額]]
 
 ### 取引前の確認 - ScreeningEntity
 
-取引を始める前に、社外の組織か人物を人が確かめたことの一件。依頼、結果（懸念の有無）、取り消しのどれかの状態を持ち、結果には確かめた日、方法、いつまで有効かを付ける。確かめ直すときは新しい確認を作る。取引してよいかは表さない。`external/screening`。[[features/external/screenings|取引前の確認]]
+取引を始める前に、社外の組織か人物を人が確かめたことの一件。依頼、結果（懸念の有無）、取り消しのどれかの状態を持ち、結果には確かめた日、方法、いつまで有効かを付ける。確かめ直すときは新しい確認を作る。取引してよいかは表さない。`party/screening`。[[features/external/screenings|取引前の確認]]
 
 ### 社外の連絡先 - ContactEntity
 
-社外の人物、所属、組織、部署が持つメールアドレス、電話番号、FAXの番号、住所の一件。用途と有効期間を持ち、メールアドレスにはメールが届かなかった日も残す。旧い社外担当者を人物、所属、連絡先に分けたもの。`external/contact`。[[features/external/contacts|社外の連絡先]]
+社外の人物、所属、組織、部署が持つメールアドレス、電話番号、FAXの番号、住所の一件。用途と有効期間を持ち、メールアドレスにはメールが届かなかった日も残す。旧い社外担当者を人物、所属、連絡先に分けたもの。`party/contact`。[[features/external/contacts|社外の連絡先]]
 
 ### 宣伝のメールの同意と拒否 - MarketingEmail
 
@@ -200,7 +200,7 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ### 社外の組織 - OrganizationEntity
 
-自社の外の法人や団体。取引が無くても持てる。名称と読み、別名、法人番号、外部リンク、状態と、自社が調べた相手の仕事と規模（業種、従業員数、資本金、売上高、決算の月など）、代表者の名前を持つ。自社が把握した情報で、社内の組織とは別に持つ。`external/organization`。[[features/external/external-organizations|社外の組織]]
+自社の外の法人や団体。取引が無くても持てる。名称と読み、別名、法人番号、外部リンク、状態と、自社が調べた相手の仕事と規模（業種、従業員数、資本金、売上高、決算の月など）、代表者の名前を持つ。自社が把握した情報で、社内の組織とは別に持つ。`party/organization`。[[features/external/external-organizations|社外の組織]]
 
 ### 法人番号 - CorporateNumber
 
@@ -220,7 +220,7 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ### 社外の人物 - PersonEntity
 
-自社の外の人。氏名と読み、別名、外部リンク、状態を持ち、同名でも統合しない。社内の人（Person）とは別の記録。`external/person`。[[features/external/external-people|社外の人物]]
+自社の外の人。氏名と読み、別名、外部リンク、状態を持ち、同名でも統合しない。社内の人（Person）とは別の記録。`party/person`。[[features/external/external-people|社外の人物]]
 
 ### 外部リンク - ExternalLink
 
@@ -232,7 +232,7 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ### 社外の所属 - AffiliationEntity
 
-社外の人物が社外の組織に、任意で部署を添えて、どの役職でいつからいつまでいたか。部署を登録していなければ、部署の名前をそのまま残せる。兼任はできるが、同じ人物、組織、部署の期間は重ねない。社内の所属（Assignment）とは別の記録。`external/affiliation`。[[features/external/external-affiliations|社外の所属]]
+社外の人物が社外の組織に、任意で部署を添えて、どの役職でいつからいつまでいたか。部署を登録していなければ、部署の名前をそのまま残せる。兼任はできるが、同じ人物、組織、部署の期間は重ねない。社内の所属（Assignment）とは別の記録。`party/affiliation`。[[features/external/external-affiliations|社外の所属]]
 
 ### 決裁の流れでの役割 - AffiliationRole
 
@@ -256,19 +256,19 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ### リード - LeadEntity
 
-まだ取引の話になっていない相手の一件。会社名か氏名しか分からないことがあり、確かめた相手は社外の組織と人物に入れる。一件の売り込みを追う商談とは別に持つ。`marketing/lead`。[[features/marketing/leads|リード]]
+まだ取引の話になっていない相手の一件。会社名か氏名しか分からないことがあり、確かめた相手は社外の組織と人物に入れる。一件の売り込みを追う商談とは別に持つ。`sales/lead`。[[features/marketing/leads|リード]]
 
 ### 取引開始 - ConvertLead
 
-リードの相手を、社外の組織、人物、所属、連絡先、取引先として記録し、頼まれれば商談も作り、最後にリードを取引を始めた状態（`converted`）にする操作。途中で止まっても、同じ要求をもう一度送れば続きから終わる。`marketing/lead`。[[features/marketing/leads|リード]]
+リードの相手を、社外の組織、人物、所属、連絡先、取引先として記録し、頼まれれば商談も作り、最後にリードを取引を始めた状態（`converted`）にする操作。途中で止まっても、同じ要求をもう一度送れば続きから終わる。`sales/lead`。[[features/marketing/leads|リード]]
 
 ### キャンペーン - CampaignEntity
 
-多くの相手にまとめて声を掛ける企画の一件。電話、メール、FAX、催しなどの手段を一つ持ち、ほかのキャンペーンを親にして束ねられる。`marketing/campaign`。[[features/marketing/campaigns|キャンペーン]]
+多くの相手にまとめて声を掛ける企画の一件。電話、メール、FAX、催しなどの手段を一つ持ち、ほかのキャンペーンを親にして束ねられる。`sales/campaign`。[[features/marketing/campaigns|キャンペーン]]
 
 ### 名簿 - CampaignMemberEntity
 
-一つのキャンペーンで声を掛ける相手の並び。一人ごとに、リードか社外の人物を指し、進み具合、反応のあった日、担当を持つ。氏名と連絡先は持たない。`marketing/campaign`。[[features/marketing/campaigns|キャンペーン]]
+一つのキャンペーンで声を掛ける相手の並び。一人ごとに、リードか社外の人物を指し、進み具合、反応のあった日、担当を持つ。氏名と連絡先は持たない。`sales/campaign`。[[features/marketing/campaigns|キャンペーン]]
 
 ### 商談 - Opportunity
 
@@ -322,7 +322,7 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ### 署名の記録 - SignatureEntity
 
-外の署名の製品か紙で署名する書類の一件。準備、送付、締結、取り消しのどれかの状態と、宛先、送った原本、外の書類の ID、署名を頼む期限、署名した日、返ってきた書類を持つ。送った後は宛先と原本と期限を変えない。署名が有効なことは表さない。`commerce/signature`。[[features/commerce/signatures|署名の記録]]
+外の署名の製品か紙で署名する書類の一件。準備、送付、締結、取り消しのどれかの状態と、宛先、送った原本、外の書類の ID、署名を頼む期限、署名した日、返ってきた書類を持つ。送った後は宛先と原本と期限を変えない。署名が有効なことは表さない。`contract/signature`。[[features/commerce/signatures|署名の記録]]
 
 ## 購買と支払の依頼
 
@@ -332,7 +332,7 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ### 支払依頼 - PaymentRequestEntity
 
-届いた請求書を払ってよいかの承認を取る、一件の記録。相手、税込の額、期日、払い方、証憑を持ち、出した人と異なる人の承認を受けて承認済みになる。送金はせず、払った事実は購買か仕訳に残す。`accounting/payment-request`。[[features/accounting/payment-requests|支払依頼]]
+届いた請求書を払ってよいかの承認を取る、一件の記録。相手、税込の額、期日、払い方、証憑を持ち、出した人と異なる人の承認を受けて承認済みになる。送金はせず、払った事実は購買か仕訳に残す。`procurement/payment-request`。[[features/accounting/payment-requests|支払依頼]]
 
 ## 在庫
 
@@ -388,11 +388,11 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ### 請求の予定 - BillingPlanEntity
 
-一つの取引について、いつ、いくら請求するかを、番号の付いた回に分けて持つ記録。回は請求前、請求済み、取り消しのどれかで、請求済みの回は、請求した日と請求書の番号を持つ。元の受注、案件、契約を一つだけ指すか、どれも指さない。請求書は作らない。`accounting/billing`。[[features/accounting/billing-plans|請求の予定]]
+一つの取引について、いつ、いくら請求するかを、番号の付いた回に分けて持つ記録。回は請求前、請求済み、取り消しのどれかで、請求済みの回は、請求した日と請求書の番号を持つ。元の受注、案件、契約を一つだけ指すか、どれも指さない。請求書は作らない。`billing/billing`。[[features/accounting/billing-plans|請求の予定]]
 
 ### 売上の計上 - RevenueScheduleEntity
 
-一つの取引の売上を、月ごとの行に分けて持つ記録。月は予定か計上済みのどちらかで、計上済みの月は、計上した日を持つ。元の受注の明細、案件、契約を一つだけ指すか、どれも指さない。仕訳の計上とは別で、帳簿の額は変わらない。`accounting/revenue`。[[features/accounting/revenue-schedules|売上の計上]]
+一つの取引の売上を、月ごとの行に分けて持つ記録。月は予定か計上済みのどちらかで、計上済みの月は、計上した日を持つ。元の受注の明細、案件、契約を一つだけ指すか、どれも指さない。仕訳の計上とは別で、帳簿の額は変わらない。`billing/revenue`。[[features/accounting/revenue-schedules|売上の計上]]
 
 ### 請求書 - Invoice
 
@@ -476,35 +476,35 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ### 給与の結果 - PayrollResultEntity
 
-外の仕組みが計算した、一人の一回の支払の支給、控除、差引の額と、労働日数と時間。基盤は計算しない。`accounting/payroll`。[[features/accounting/payroll-results|給与の結果]]
+外の仕組みが計算した、一人の一回の支払の支給、控除、差引の額と、労働日数と時間。基盤は計算しない。`payroll/payroll`。[[features/accounting/payroll-results|給与の結果]]
 
 ## 資金
 
 ### 自社の口座 - CashAccountEntity
 
-自社がお金を置く所。銀行の口座のほか、手元の現金と電子マネーを含む。番号は下4桁だけを持つ。取引先の口座（BankAccountEntity）とは別の記録。`accounting/cash`。[[features/accounting/own-accounts|自社の口座と資金の見通し]]
+自社がお金を置く所。銀行の口座のほか、手元の現金と電子マネーを含む。番号は下4桁だけを持つ。取引先の口座（BankAccountEntity）とは別の記録。`cash/cash`。[[features/accounting/own-accounts|自社の口座と資金の見通し]]
 
 ### 残高 - CashBalanceEntity
 
-人が、ある口座の、ある日の終わりの額を確かめた事実。今の銀行の残高でも、帳簿の預金の残高でもない。`accounting/cash`。[[features/accounting/own-accounts|自社の口座と資金の見通し]]
+人が、ある口座の、ある日の終わりの額を確かめた事実。今の銀行の残高でも、帳簿の預金の残高でもない。`cash/cash`。[[features/accounting/own-accounts|自社の口座と資金の見通し]]
 
 ### 入出金 - CashMovementEntity
 
-口座のお金が動いた事実。送金を頼むものではない。請求書への入金の消し込み（InvoicePaymentEntity）と、購買の支払の記録とは別に、口座の側から見て書く。`accounting/cash`。[[features/accounting/own-accounts|自社の口座と資金の見通し]]
+口座のお金が動いた事実。送金を頼むものではない。請求書への入金の消し込み（InvoicePaymentEntity）と、購買の支払の記録とは別に、口座の側から見て書く。`cash/cash`。[[features/accounting/own-accounts|自社の口座と資金の見通し]]
 
 ### 見通し - ForecastCashService
 
-最後の残高に、請求と支払依頼の期日と額を足し引きした計算。読むたびに求め、保存しない。`accounting/cash`。[[features/accounting/own-accounts|自社の口座と資金の見通し]]
+最後の残高に、請求と支払依頼の期日と額を足し引きした計算。読むたびに求め、保存しない。`cash/cash`。[[features/accounting/own-accounts|自社の口座と資金の見通し]]
 
 ## 採算
 
 ### 採算 - ProjectProfitService、OfferingProfitService
 
-案件か商品の、売上から費用を引いた額。受注、売上の計上、購買、経費、工数、在庫の記録から読むたびに計算し、保存しない。仕訳の損益とは別の、管理のための数。`accounting/profitability`。[[features/accounting/project-profits|案件と商品の採算]]
+案件か商品の、売上から費用を引いた額。受注、売上の計上、購買、経費、工数、在庫の記録から読むたびに計算し、保存しない。仕訳の損益とは別の、管理のための数。`profitability/profitability`。[[features/accounting/project-profits|案件と商品の採算]]
 
 ### 時間単価 - LaborRateEntity
 
-工数を原価に直す一時間の額。会社に共通か一つの案件の標準で、効く日を持つ。従業員の給与の額ではない。`accounting/profitability`。[[features/accounting/project-profits|案件と商品の採算]]
+工数を原価に直す一時間の額。会社に共通か一つの案件の標準で、効く日を持つ。従業員の給与の額ではない。`profitability/profitability`。[[features/accounting/project-profits|案件と商品の採算]]
 
 ## 勤怠
 
@@ -652,7 +652,7 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ### 事故 - IncidentEntity
 
-情報の漏えい、滅失、毀損、不正なアクセス、誤送信などの事故の版。発見した日時と発見者は最初の版から変えず、影響を受けた記録は識別子と版の参照だけで持つ。報告の期限は発見した日時から数える。`compliance/incident`。[[features/compliance/incidents|事故と漏えいの記録]]
+情報の漏えい、滅失、毀損、不正なアクセス、誤送信などの事故の版。発見した日時と発見者は最初の版から変えず、影響を受けた記録は識別子と版の参照だけで持つ。報告の期限は発見した日時から数える。`incident/incident`。[[features/compliance/incidents|事故と漏えいの記録]]
 
 ### 事故の経過 - IncidentEntryEntity
 
@@ -674,7 +674,7 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ### 個人情報の請求 - PrivacyRequestEntity
 
-本人か代理人からの、開示、訂正、利用停止、消去、第三者提供の停止、第三者提供の記録の開示の請求。種類、請求者、代理人、受け付けた日時は最初の版から変えず、状態を版で進める。一部に応じると断るは人の判断として承認を経て記録する。`compliance/privacy`。[[features/compliance/privacy-requests|個人情報の請求と提供記録]]
+本人か代理人からの、開示、訂正、利用停止、消去、第三者提供の停止、第三者提供の記録の開示の請求。種類、請求者、代理人、受け付けた日時は最初の版から変えず、状態を版で進める。一部に応じると断るは人の判断として承認を経て記録する。`privacy/privacy`。[[features/compliance/privacy-requests|個人情報の請求と提供記録]]
 
 ### 本人確認 - PrivacyVerificationEntity
 
@@ -696,7 +696,7 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ### 通報と相談 - WhistleblowingReportEntity
 
-公益通報とハラスメントの相談。匿名か記名かを通報者が選び、受け付けた日、確認の番号のハッシュ、中身だけを持ち、送った人のアカウント、セッション、IPアドレスを持たない。中身は受け付けたまま変えない。`compliance/whistleblowing`。[[features/compliance/whistleblowing|通報と相談の窓口]]
+公益通報とハラスメントの相談。匿名か記名かを通報者が選び、受け付けた日、確認の番号のハッシュ、中身だけを持ち、送った人のアカウント、セッション、IPアドレスを持たない。中身は受け付けたまま変えない。`whistleblowing/whistleblowing`。[[features/compliance/whistleblowing|通報と相談の窓口]]
 
 ### 確認の番号 - FollowUpCodeValue
 
@@ -744,7 +744,7 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ### 安全運転管理者 - DrivingManagerEntity
 
-道路交通法74条の3で自動車の使用の本拠ごとに選任する人。副安全運転管理者も同じ記録で役割を分けて持つ。従業員、使用の本拠、選任と解任の日、公安委員会への届出の日と参照を版で持ち、要件と選任が要る台数は判定しない。`safety/driving`。[[features/safety/safe-driving|安全運転管理者の業務]]
+道路交通法74条の3で自動車の使用の本拠ごとに選任する人。副安全運転管理者も同じ記録で役割を分けて持つ。従業員、使用の本拠、選任と解任の日、公安委員会への届出の日と参照を版で持ち、要件と選任が要る台数は判定しない。`fleet/driving`。[[features/safety/safe-driving|安全運転管理者の業務]]
 
 ### 酒気帯びの有無の確認 - AlcoholCheckEntity
 
@@ -760,7 +760,7 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ### 社用車 - VehicleEntity
 
-会社が使う自動車と二輪の車両の台帳の版。登録番号、種類、乗車定員、使用の本拠、所有かリースかと契約の参照、自動車検査証と保険の満了の日を持ち、満了の日が過ぎているかは判定しない。`asset/vehicle`。[[features/asset/vehicles|社用車]]
+会社が使う自動車と二輪の車両の台帳の版。登録番号、種類、乗車定員、使用の本拠、所有かリースかと契約の参照、自動車検査証と保険の満了の日を持ち、満了の日が過ぎているかは判定しない。`fleet/vehicle`。[[features/asset/vehicles|社用車]]
 
 ## 備品と利用権
 
@@ -810,7 +810,7 @@ FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを�
 
 ### 使う人の報告 - FeedbackEntity
 
-この基盤を使う人が出す、不具合、要望、調べごと。題、本文、報告した人は最初の版から変えず、種類、状態、ラベルを版で進める。報告した本人と、管理する人にだけ見える。社外の人から受けるものは問い合わせで、別の記録になる。`support/feedback`。[[features/support/feedback|使う人の報告]]
+この基盤を使う人が出す、不具合、要望、調べごと。題、本文、報告した人は最初の版から変えず、種類、状態、ラベルを版で進める。報告した本人と、管理する人にだけ見える。社外の人から受けるものは問い合わせで、別の記録になる。`feedback/feedback`。[[features/support/feedback|使う人の報告]]
 
 ### 報告への返信 - FeedbackReplyEntity
 

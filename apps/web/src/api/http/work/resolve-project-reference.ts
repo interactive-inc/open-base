@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { RequireOutboundConnector } from "@open-base/core/system/integration/interface/queries/require-outbound-connector"
-import { ProjectReferenceSourceValue } from "@open-base/core/work/project/domain/values/project-reference-source.value"
+import { RequireOutboundConnector } from "@open-base/core/access/integration/interface/queries/require-outbound-connector"
+import { ProjectReferenceSourceValue } from "@open-base/core/delivery/project/domain/values/project-reference-source.value"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import type { Bindings } from "@/bindings"

@@ -5,7 +5,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { SystemAttachmentReadError } from "@/api/http/system/errors"
 import { toAttachmentResponse } from "@/api/http/system/to-attachment-response"
-import { ReadRegulationDocument } from "@open-base/core/governance/regulation/interface/queries/read-regulation-document"
+import { ReadRegulationDocument } from "@open-base/core/regulation/regulation/interface/queries/read-regulation-document"
 
 const params = z.strictObject({
   regulation: z.uuid().lowercase(),

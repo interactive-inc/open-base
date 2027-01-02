@@ -6,10 +6,10 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
-import { OpportunityStageRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity-stage.repository"
-import { ReadForecastOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/read-forecast-opportunities"
-import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
+import { OpportunityRepository } from "@open-base/core/sales/opportunity/infrastructure/repositories/opportunity.repository"
+import { OpportunityStageRepository } from "@open-base/core/sales/opportunity/infrastructure/repositories/opportunity-stage.repository"
+import { ReadForecastOpportunities } from "@open-base/core/sales/opportunity/interface/queries/read-forecast-opportunities"
+import { TargetSnapshotRepository } from "@open-base/core/sales/target/infrastructure/repositories/target-snapshot.repository"
 
 const directory = CORE_MIGRATIONS_DIRECTORY
 const names = readdirSync(directory)

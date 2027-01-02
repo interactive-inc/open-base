@@ -1,4 +1,4 @@
-import { CheckEquipmentRelease } from "@open-base/core/accounting/fixed-asset/interface/queries/check-equipment-release"
+import { CheckEquipmentRelease } from "@open-base/core/ledger/fixed-asset/interface/queries/check-equipment-release"
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { IsFacilityReferencedByBookings } from "@open-base/core/asset/booking/interface/queries/is-facility-referenced-by-bookings"

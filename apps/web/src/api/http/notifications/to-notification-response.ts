@@ -1,4 +1,4 @@
-import type { InboxNotification } from "@open-base/core/system/notification/interface/queries/inbox-notification"
+import type { InboxNotification } from "@open-base/core/messaging/notification/interface/queries/inbox-notification"
 
 /** 受信箱の一件の応答。一覧と一件の取得で同じ形を返す。 */
 export function toNotificationResponse(notification: InboxNotification) {

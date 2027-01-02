@@ -5,7 +5,7 @@ import {
   UnexpectedError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
-import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
+import { AttachmentErasureError } from "@open-base/core/attachment/attachment/application/errors"
 
 export function toErasureApplicationError(error: AttachmentErasureError): ApplicationError {
   switch (error.code) {

@@ -1,6 +1,6 @@
 import { regulationDocumentSchema } from "@/api/http/governance/regulation-document.schema"
 import { z } from "zod"
-import { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
+import { RegulationChangeValue } from "@open-base/core/regulation/regulation/domain/values/regulation-change.value"
 
 /** 規程と協定の種類。 */
 const regulationKindSchema = z.enum(["work_rules", "rule", "overtime_agreement", "agreement"])

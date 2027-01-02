@@ -4,9 +4,9 @@ import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { isFeatureReadable } from "@/api/http/features/is-feature-readable"
-import { ReadCampaignOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/read-campaign-opportunities"
-import { CampaignBranchesSql } from "@open-base/core/marketing/campaign/interface/queries/campaign-branches-sql"
-import { ReadCampaignSummaries } from "@open-base/core/marketing/campaign/interface/queries/read-campaign-summaries"
+import { ReadCampaignOpportunities } from "@open-base/core/sales/opportunity/interface/queries/read-campaign-opportunities"
+import { CampaignBranchesSql } from "@open-base/core/sales/campaign/interface/queries/campaign-branches-sql"
+import { ReadCampaignSummaries } from "@open-base/core/sales/campaign/interface/queries/read-campaign-summaries"
 
 const id = z.uuid().lowercase()
 

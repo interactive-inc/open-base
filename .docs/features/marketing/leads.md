@@ -6,7 +6,7 @@ aliases:
   - 見込み先
   - 営業先
 layer: business
-context: marketing/lead
+context: sales/lead
 status: 実装済
 decision: 決定
 risk: 中

@@ -8,8 +8,8 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { recruitmentPostingInputSchema } from "@/api/http/talent/recruitment-posting-input"
-import { RecordPosting } from "@open-base/core/talent/recruitment/application/record-posting"
-import { PostingRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/posting.repository"
+import { RecordPosting } from "@open-base/core/recruitment/recruitment/application/record-posting"
+import { PostingRepository } from "@open-base/core/recruitment/recruitment/infrastructure/repositories/posting.repository"
 
 // @authorization permission - 在籍と採用の参照権限を検査する。求人は候補者の個人情報を持たない
 export const GET = factory.createHandlers(

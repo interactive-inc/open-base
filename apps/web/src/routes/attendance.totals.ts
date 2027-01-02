@@ -1,4 +1,4 @@
-import { ReadOvertimeAgreementCoverage } from "@open-base/core/governance/regulation/interface/queries/read-overtime-agreement-coverage"
+import { ReadOvertimeAgreementCoverage } from "@open-base/core/regulation/regulation/interface/queries/read-overtime-agreement-coverage"
 import { chunksOf } from "@open-base/core/lib/utils"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { ReadAttendanceLeaves } from "@open-base/core/attendance/leave/interface/queries/read-attendance-leaves"

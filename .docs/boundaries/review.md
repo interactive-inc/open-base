@@ -2,7 +2,7 @@
 name: 評価
 slug: review
 kind: 支援
-contexts: talent/review
+contexts: review/review
 status: 目標
 ---
 
@@ -19,9 +19,9 @@ status: 目標
 
 - [[performance-review|目標管理と評価]]（任意）
 
-## 今のコード
+## コード
 
-集約は `talent/review` に分かれている。
+集約は `review/review` の一つ。
 
 - 直接使う境界: [[boundaries/company|人と組織]]、[[boundaries/access|認証と権限]]、[[boundaries/approval|承認]]。
 - 直接使われる境界: 無い。

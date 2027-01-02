@@ -7,11 +7,11 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { regulationAcknowledgmentCommandSchema } from "@/api/http/governance/regulation-acknowledgment.schema"
-import { ReadRegulationCoverage } from "@open-base/core/governance/regulation/interface/queries/read-regulation-coverage"
-import { AcknowledgeRegulation } from "@open-base/core/governance/regulation/application/acknowledge-regulation"
-import { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
-import { RegulationEventRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-event.repository"
-import { RegulationAcknowledgmentRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-acknowledgment.repository"
+import { ReadRegulationCoverage } from "@open-base/core/regulation/regulation/interface/queries/read-regulation-coverage"
+import { AcknowledgeRegulation } from "@open-base/core/regulation/regulation/application/acknowledge-regulation"
+import { RegulationRepository } from "@open-base/core/regulation/regulation/infrastructure/repositories/regulation.repository"
+import { RegulationEventRepository } from "@open-base/core/regulation/regulation/infrastructure/repositories/regulation-event.repository"
+import { RegulationAcknowledgmentRepository } from "@open-base/core/regulation/regulation/infrastructure/repositories/regulation-acknowledgment.repository"
 
 const params = z.strictObject({ regulation: z.uuid().lowercase() })
 

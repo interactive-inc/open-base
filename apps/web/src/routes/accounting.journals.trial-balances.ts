@@ -5,7 +5,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { JournalBookAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-book.adapter"
+import { JournalBookAdapter } from "@open-base/core/ledger/journal/infrastructure/adapters/journal-book.adapter"
 
 const querySchema = z
   .strictObject({
