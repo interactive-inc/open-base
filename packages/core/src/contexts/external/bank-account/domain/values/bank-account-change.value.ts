@@ -1,3 +1,4 @@
+import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import { sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
@@ -15,6 +16,7 @@ type Props = Readonly<{
   holder_name_kana?: string | null | undefined
   status: "active" | "closed"
   reason: string
+  verification?: z.infer<typeof sourceVerificationSchema> | undefined
 }>
 
 const id = z.uuid().lowercase()
@@ -42,6 +44,8 @@ const schema = z.strictObject({
   status: z.enum(["active", "closed"]),
   /** 番号や名義を変えた理由。履歴に並べて読むので、1000字まで。 */
   reason: z.string().trim().min(1).max(1000),
+  /** この版の内容を、何で、いつ確かめたか。 */
+  verification: sourceVerificationSchema.optional(),
 })
 
 /**
@@ -64,6 +68,7 @@ export class BankAccountChangeValue {
   readonly holder_name_kana
   readonly status
   readonly reason
+  readonly verification
 
   constructor(props: Props) {
     const value = schema.parse(props)
@@ -81,6 +86,7 @@ export class BankAccountChangeValue {
     this.holder_name_kana = value.holder_name_kana
     this.status = value.status
     this.reason = value.reason
+    this.verification = value.verification
     Object.freeze(this)
   }
 
@@ -113,6 +119,7 @@ export class BankAccountChangeValue {
           : this.holder_name_kana) ?? null,
       status: this.status,
       reason: this.reason,
+      verification: this.verification,
     })
   }
 

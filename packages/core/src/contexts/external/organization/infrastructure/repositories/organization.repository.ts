@@ -1,3 +1,4 @@
+import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, ne, or, sql, type SQL } from "drizzle-orm"
@@ -36,6 +37,7 @@ const rowSchema = z.strictObject({
   annual_revenue_yen: z.number().nullable().optional(),
   fiscal_year_end_month: z.number().nullable().optional(),
   reason: z.string().optional(),
+  verification: sourceVerificationSchema.optional(),
 })
 
 const storage = { table: organizations, target: null, head: heads }
@@ -98,6 +100,7 @@ export class OrganizationRepository {
       representative_name: row.representative_name ?? null,
       annual_revenue_yen: row.annual_revenue_yen ?? null,
       fiscal_year_end_month: row.fiscal_year_end_month ?? null,
+      verification: row.verification ?? null,
     }))
   }
 
@@ -282,6 +285,7 @@ export class OrganizationRepository {
       annual_revenue_yen: organization.version.annual_revenue_yen,
       fiscal_year_end_month: organization.version.fiscal_year_end_month,
       reason: organization.version.reason,
+      verification: organization.version.verification,
     }
   }
 

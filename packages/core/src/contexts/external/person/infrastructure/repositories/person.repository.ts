@@ -1,3 +1,4 @@
+import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, sql } from "drizzle-orm"
@@ -25,6 +26,7 @@ const rowSchema = z.strictObject({
   aliases: z.array(z.string()).optional(),
   links: z.array(z.strictObject({ kind: z.string(), id: z.string() })).optional(),
   reason: z.string().optional(),
+  verification: sourceVerificationSchema.optional(),
 })
 
 const storage = { table: people, target: "person", head: heads }
@@ -36,8 +38,8 @@ export class PersonRepository {
    * 検索語は氏名、読み、別名に一致させる。識別子を並べると、そのどれかの人物だけを、外部リンクを渡すと、最新の版がその
    * 外部リンクを持つ人物だけを返す。読んだ識別子と版だけを監査に残し、氏名、検索語、外部リンクは残さない。
    */
-  list(query: CatalogQuery & Readonly<{ link?: Readonly<{ kind: string; id: string }> }>) {
-    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+  async list(query: CatalogQuery & Readonly<{ link?: Readonly<{ kind: string; id: string }> }>) {
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         scope: and(
@@ -52,6 +54,9 @@ export class PersonRepository {
       },
       query,
     )
+
+    // 確かめていない版は null で返す。
+    return rows.map((row) => ({ ...row, verification: row.verification ?? null }))
   }
 
   async load(id: string, key: string) {
@@ -155,6 +160,7 @@ export class PersonRepository {
       aliases: person.version.aliases,
       links: person.version.links,
       reason: person.version.reason,
+      verification: person.version.verification,
     }
   }
 

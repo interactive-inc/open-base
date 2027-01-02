@@ -1,3 +1,4 @@
+import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import { z } from "zod"
 import { ExternalLinkValue } from "@open-base/core/lib/validation/external-link.value"
 
@@ -40,4 +41,6 @@ export const personInputSchema = z.strictObject({
   links: links.optional(),
   status: z.enum(["active", "inactive"]),
   reason,
+  /** この版の内容を、何で、いつ確かめたか。省くと確かめていない版になる。前の版からは引き継がない。 */
+  verification: sourceVerificationSchema.optional(),
 })

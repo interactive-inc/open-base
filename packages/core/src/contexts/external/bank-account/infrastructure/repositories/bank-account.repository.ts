@@ -1,3 +1,4 @@
+import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, sql, type SQL } from "drizzle-orm"
@@ -25,6 +26,7 @@ const rowSchema = z.strictObject({
   holder_name_kana: z.string().nullable().default(null),
   status: z.enum(["active", "closed"]),
   reason: z.string(),
+  verification: sourceVerificationSchema.optional(),
 })
 
 const storage = { table: accounts, target: "bank_account" }
@@ -43,7 +45,7 @@ export class BankAccountRepository {
 
   /**
    * 口座の版を識別子の順に一覧する。検索語は名義とその読みと銀行の名前の一部に一致させる。読んだ識別子と版だけを監査に残し、
-   * 番号、名義、検索語は残さない。前の版に無い名義の読みは null で返す。
+   * 番号、名義、検索語は残さない。前の版に無い名義の読みと、確かめていない版の `verification` は null で返す。
    */
   async list(query: BankAccountQuery) {
     const rows = await this.c.var.revisions.read<z.input<typeof rowSchema>>(
@@ -63,7 +65,11 @@ export class BankAccountRepository {
       query,
     )
 
-    return rows.map((row) => ({ ...row, holder_name_kana: row.holder_name_kana ?? null }))
+    return rows.map((row) => ({
+      ...row,
+      holder_name_kana: row.holder_name_kana ?? null,
+      verification: row.verification ?? null,
+    }))
   }
 
   /** 同じ冪等キーで記録した版と、最新の版を読む。 */
@@ -131,6 +137,7 @@ export class BankAccountRepository {
       holder_name_kana: account.version.holder_name_kana ?? null,
       status: account.version.status,
       reason: account.version.reason,
+      verification: account.version.verification,
     }
   }
 

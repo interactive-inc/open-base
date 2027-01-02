@@ -20,6 +20,8 @@ type Props = Readonly<{
   scheduled_end_on: string | null
   ended_on: string | null
   end_reason: CompanyOfficerAttributesValue["endReason"]
+  /** 登記で確かめた日。確かめていなければ null。 */
+  registry_checked_on: string | null
 }>
 
 /** ある日に有効な、役員等の任期の一つの版。会社版は読んだ側が添える。 */
@@ -39,6 +41,7 @@ export class OfficerTermValue {
   readonly scheduled_end_on: Props["scheduled_end_on"]
   readonly ended_on: Props["ended_on"]
   readonly end_reason: Props["end_reason"]
+  readonly registry_checked_on: Props["registry_checked_on"]
 
   private constructor(props: Props) {
     this.officer_id = props.officer_id
@@ -56,6 +59,7 @@ export class OfficerTermValue {
     this.scheduled_end_on = props.scheduled_end_on
     this.ended_on = props.ended_on
     this.end_reason = props.end_reason
+    this.registry_checked_on = props.registry_checked_on
     Object.freeze(this)
   }
 
@@ -99,6 +103,7 @@ export class OfficerTermValue {
       scheduled_end_on: attributes.scheduledEndOn,
       ended_on: attributes.endedOn,
       end_reason: attributes.endReason,
+      registry_checked_on: attributes.registryCheckedOn ?? null,
     })
   }
 

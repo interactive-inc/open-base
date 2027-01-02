@@ -1,3 +1,4 @@
+import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { licenseRevisions } from "@open-base/core/database/schema/asset/license"
@@ -25,14 +26,15 @@ const rowSchema = z.strictObject({
   action: z.enum(["register", "amend", "end"]),
   status: z.enum(["active", "ended"]),
   reason: z.string().optional(),
+  verification: sourceVerificationSchema.optional(),
 })
 
 export class LicenseRepository {
   constructor(private readonly c: Context) {}
 
   /** `renews_by` を指定すると、その日までに更新日が来る、終了していない契約の最新版だけを返す。 */
-  list(query: CatalogQuery & { renews_by?: string }) {
-    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+  async list(query: CatalogQuery & { renews_by?: string }) {
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -44,6 +46,9 @@ export class LicenseRepository {
       },
       query,
     )
+
+    // 確かめていない版は null で返す。
+    return rows.map((row) => ({ ...row, verification: row.verification ?? null }))
   }
 
   async load(id: string, key: string) {
@@ -84,6 +89,7 @@ export class LicenseRepository {
       action: license.version.action,
       status: license.status,
       reason: license.version.reason,
+      verification: license.version.verification,
     }
   }
 

@@ -1,3 +1,4 @@
+import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, sql } from "drizzle-orm"
 import { vehicleRevisions as vehicles } from "@open-base/core/database/schema/asset/vehicle"
@@ -25,6 +26,7 @@ const rowSchema = z.strictObject({
   status: z.enum(["in_service", "out_of_service", "disposed"]),
   effective_on: z.string(),
   reason: z.string().nullable().default(null),
+  verification: sourceVerificationSchema.optional(),
 })
 
 /** 社用車の台帳の版。 */
@@ -32,7 +34,7 @@ export class VehicleRepository {
   constructor(private readonly c: Context) {}
 
   /** 最新の版か、一つの車両のすべての版を一覧する。名前か登録番号で検索できる。 */
-  list(
+  async list(
     query: Readonly<{
       id?: string
       search?: string
@@ -43,7 +45,7 @@ export class VehicleRepository {
       limit: number
     }>,
   ) {
-    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         scope: this.scope(query),
@@ -52,6 +54,9 @@ export class VehicleRepository {
       },
       query,
     )
+
+    // 確かめていない版は null で返す。
+    return rows.map((row) => ({ ...row, verification: row.verification ?? null }))
   }
 
   private scope(query: Readonly<{ home_base?: string; expires_by?: string }>) {
@@ -114,6 +119,7 @@ export class VehicleRepository {
       status: vehicle.version.status,
       effective_on: vehicle.version.effective_on,
       reason: vehicle.version.reason,
+      verification: vehicle.version.verification,
     }
   }
 

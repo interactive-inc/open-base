@@ -1,3 +1,4 @@
+import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -16,6 +17,7 @@ type Props = Readonly<{
   status: "in_service" | "out_of_service" | "disposed"
   effective_on: string
   reason: string | null
+  verification?: z.infer<typeof sourceVerificationSchema> | undefined
 }>
 
 /**
@@ -53,6 +55,8 @@ export class VehicleChangeValue {
       effective_on: z.iso.date(),
       /** 理由。省ける。書いたときは版に残す。 */
       reason: z.string().trim().min(1).max(1000).nullable().default(null),
+      /** この版の内容を、何で、いつ確かめたか。 */
+      verification: sourceVerificationSchema.optional(),
     })
     .refine((value) => value.holding === "owned" || value.holding_reference !== null, {
       message: "holding reference required",
@@ -74,6 +78,7 @@ export class VehicleChangeValue {
   readonly status
   readonly effective_on
   readonly reason
+  readonly verification
 
   constructor(props: Props) {
     const change = VehicleChangeValue.schema.parse(props)
@@ -93,6 +98,7 @@ export class VehicleChangeValue {
     this.status = change.status
     this.effective_on = change.effective_on
     this.reason = change.reason
+    this.verification = change.verification
     Object.freeze(this)
   }
 

@@ -25,6 +25,12 @@ type Props = Readonly<{
   status: "in_service" | "out_of_service" | "disposed"
   effective_on: string
   reason: string | null
+  verification?:
+    | {
+        evidence: "registry" | "document" | "self_reported" | "website" | "business_card" | "other"
+        checked_on: string
+      }
+    | undefined
   key: string
   context: Readonly<{ today: string }>
 }>
@@ -58,6 +64,7 @@ export class RecordVehicle {
       status: props.status,
       effective_on: props.effective_on,
       reason: props.reason,
+      verification: props.verification,
     })
 
     const loaded = await this.deps.vehicleRepository.load(props.id, props.key)
@@ -78,6 +85,10 @@ export class RecordVehicle {
 
     if (vehicle instanceof ApplicationError) {
       return vehicle
+    }
+
+    if (command.verification && command.verification.checked_on > props.context.today) {
+      return new ConflictError("vehicle_checked_in_future")
     }
 
     return this.deps.vehicleRepository.save(vehicle, props.key)

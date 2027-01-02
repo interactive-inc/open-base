@@ -56,6 +56,7 @@ test("別の組織が使っていない法人番号を持つ版を足す", async
     await new RecordOrganization(unitContext, context).execute({
       ...organizationOf(),
       key: "key",
+      today: "2026-07-18",
     }),
   ).toEqual({
     id: organizationOf().id,
@@ -72,6 +73,7 @@ test("別の組織が使う法人番号は持てない", async () => {
   ).execute({
     ...organizationOf(),
     key: "key",
+    today: "2026-07-18",
   })
   expect(organizationCorporateNumberTaken).toBeInstanceOf(ConflictError)
   expect(organizationCorporateNumberTaken).toMatchObject({
@@ -85,12 +87,14 @@ test("法人番号を変えない版と法人番号の無い版は確かめ直�
   await new RecordOrganization(unitContext, context).execute({
     ...organizationOf({ expected_revision: 1, name: "Renamed" }),
     key: "key",
+    today: "2026-07-18",
   })
   expect(saved).toHaveLength(1)
   const empty = fake({ taken: true })
   await new RecordOrganization(unitContext, empty.context).execute({
     ...organizationOf({ corporate_number: null }),
     key: "key",
+    today: "2026-07-18",
   })
   expect(empty.saved).toHaveLength(1)
 })
@@ -103,6 +107,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     await new RecordOrganization(unitContext, context).execute({
       ...organizationOf(),
       key: "key",
+      today: "2026-07-18",
     }),
   ).toEqual({
     id: organizationOf().id,
@@ -111,6 +116,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   const idempotencyKeyReused = await new RecordOrganization(unitContext, context).execute({
     ...organizationOf({ name: "Other" }),
     key: "key",
+    today: "2026-07-18",
   })
   expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
   expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
@@ -131,6 +137,7 @@ test("版を足さなかった登録に使った冪等キーでは、版を足�
   const idempotencyKeyReused = await new RecordOrganization(unitContext, context).execute({
     ...organizationOf({ expected_revision: 1, name: "Renamed" }),
     key: "key",
+    today: "2026-07-18",
   })
   expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
   expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
@@ -142,6 +149,7 @@ test("読んだ版と違う版の上には足さない", async () => {
   const organizationRevisionConflict = await new RecordOrganization(unitContext, context).execute({
     ...organizationOf(),
     key: "key",
+    today: "2026-07-18",
   })
   expect(organizationRevisionConflict).toBeInstanceOf(ConflictError)
   expect(organizationRevisionConflict).toMatchObject({ code: "organization_revision_conflict" })
@@ -154,6 +162,7 @@ test("別の組織の最新の版が持つ外部リンクは持てず、前の�
   const organizationLinkTaken = await new RecordOrganization(unitContext, taken.context).execute({
     ...organizationOf({ links: [link] }),
     key: "key",
+    today: "2026-07-18",
   })
   expect(organizationLinkTaken).toBeInstanceOf(ConflictError)
   expect(organizationLinkTaken).toMatchObject({ code: "organization_link_taken" })
@@ -162,6 +171,7 @@ test("別の組織の最新の版が持つ外部リンクは持てず、前の�
   await new RecordOrganization(unitContext, own.context).execute({
     ...organizationOf({ expected_revision: 1, name: "Renamed" }),
     key: "key",
+    today: "2026-07-18",
   })
   expect(own.saved[0]?.version.links).toEqual([link])
 })
@@ -174,6 +184,7 @@ test("外部リンクを省いた再送は、保存した版が引き継いだ�
     await new RecordOrganization(unitContext, context).execute({
       ...organizationOf(),
       key: "key",
+      today: "2026-07-18",
     }),
   ).toEqual({
     id: organizationOf().id,
@@ -182,6 +193,7 @@ test("外部リンクを省いた再送は、保存した版が引き継いだ�
   const idempotencyKeyReused = await new RecordOrganization(unitContext, context).execute({
     ...organizationOf({ links: [] }),
     key: "key",
+    today: "2026-07-18",
   })
   expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
   expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })

@@ -1,3 +1,4 @@
+import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import { z } from "zod"
 import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
 import { ExternalLinkValue } from "@open-base/core/lib/validation/external-link.value"
@@ -68,4 +69,6 @@ export const organizationInputSchema = z.strictObject({
   /** 決算の月。 */
   fiscal_year_end_month: z.number().int().min(1).max(12).nullable().optional(),
   reason,
+  /** この版の内容を、何で、いつ確かめたか。省くと確かめていない版になる。前の版からは引き継がない。 */
+  verification: sourceVerificationSchema.optional(),
 })

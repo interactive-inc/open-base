@@ -1,3 +1,4 @@
+import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import { ExternalLinkValue } from "@open-base/core/lib/validation/external-link.value"
 import { sameJson } from "@open-base/core/lib/utils"
 import type { PersonRegistrationValue } from "@open-base/core/external/person/domain/values/person-registration.value"
@@ -13,6 +14,7 @@ type Props = Readonly<{
   aliases?: string[] | undefined
   links?: { kind: string; id: string }[] | undefined
   reason?: string | undefined
+  verification?: z.infer<typeof sourceVerificationSchema> | undefined
 }>
 
 const id = z.uuid().lowercase()
@@ -57,6 +59,8 @@ const schema = z.strictObject({
   links: links.optional(),
   status: z.enum(["active", "inactive"]),
   reason,
+  /** この版の内容を、何で、いつ確かめたか。 */
+  verification: sourceVerificationSchema.optional(),
 })
 
 /**
@@ -74,6 +78,7 @@ export class PersonChangeValue {
   readonly aliases
   readonly links
   readonly reason
+  readonly verification
 
   constructor(props: Props) {
     const value = schema.parse(props)
@@ -86,6 +91,7 @@ export class PersonChangeValue {
     this.aliases = value.aliases
     this.links = value.links
     this.reason = value.reason
+    this.verification = value.verification
 
     Object.freeze(this)
   }
@@ -111,6 +117,7 @@ export class PersonChangeValue {
       aliases: this.aliases ?? previous?.aliases ?? [],
       links: this.links ?? previous?.links ?? [],
       reason: this.reason,
+      verification: this.verification,
     })
   }
 

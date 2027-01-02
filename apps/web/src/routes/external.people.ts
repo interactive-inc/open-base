@@ -52,6 +52,7 @@ export const POST = factory.createHandlers(
     const result = await recordPerson.execute({
       ...command,
       key: key.data,
+      today: c.var.businessDateOf(actor.now.toISOString()),
       internalEmails: await readInternalEmails(c, actor, command.links ?? []),
     })
     if (result instanceof ApplicationError) {

@@ -19,7 +19,15 @@ type Props = Readonly<{
   aliases?: string[] | undefined
   links?: { kind: string; id: string }[] | undefined
   reason?: string | undefined
+  verification?:
+    | {
+        evidence: "registry" | "document" | "self_reported" | "website" | "business_card" | "other"
+        checked_on: string
+      }
+    | undefined
   key: string
+  /** 会社の今日。確かめた日が今日より後の版を断る。 */
+  today: string
   /** `links` のメールアドレスのうち、自社の従業員かアカウントのもの。入口が確かめ、小文字で渡す。 */
   internalEmails: readonly string[]
 }>
@@ -48,6 +56,7 @@ export class RecordPerson {
       aliases: props.aliases,
       links: props.links,
       reason: props.reason,
+      verification: props.verification,
     })
 
     const loaded = await this.deps.peopleRepository.load(props.id, props.key)
@@ -66,6 +75,10 @@ export class RecordPerson {
 
     if (person instanceof ApplicationError) {
       return person
+    }
+
+    if (command.verification && command.verification.checked_on > props.today) {
+      return new ConflictError("person_checked_in_future")
     }
 
     if (person.claimedEmails(loaded.latest).some((email) => props.internalEmails.includes(email))) {

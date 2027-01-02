@@ -32,7 +32,7 @@ function record(state: { latest?: Fields; replay?: Fields; hasSame?: boolean } =
   return {
     saved,
     execute: (fields: Fields, isCounterpartyKnown = false) =>
-      useCase.execute({ ...fields, key: "key", isCounterpartyKnown }),
+      useCase.execute({ ...fields, key: "key", today: "2026-07-18", isCounterpartyKnown }),
   }
 }
 

@@ -1,3 +1,4 @@
+import { sourceVerificationSchema } from "@open-base/core/lib/validation/source-verification.schema"
 import { z } from "zod"
 
 const text = (max: number) => z.string().trim().min(1).max(max)
@@ -28,6 +29,8 @@ export const vehicleInputSchema = z
     effective_on: z.iso.date(),
     /** 理由。省ける。書いたときは版に残す。 */
     reason: text(1000).nullable().default(null),
+    /** この版の内容を、何で、いつ確かめたか。省くと確かめていない版になる。前の版からは引き継がない。 */
+    verification: sourceVerificationSchema.optional(),
   })
   .refine((value) => value.holding === "owned" || value.holding_reference !== null, {
     message: "holding reference required",

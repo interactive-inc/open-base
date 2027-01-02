@@ -155,6 +155,31 @@ async function setup() {
 }
 
 describe("/company/officers", () => {
+  test("keeps the day the term was checked against the registry only on the version that was checked", async () => {
+    const f = await setup()
+    const checked = officer({}, { registryCheckedOn: "2026-07-10" })
+    expect((await f.send({ reason: "Checked the registry", resources: [checked] })).status).toBe(
+      201,
+    )
+    expect((await f.list("")).body.resources).toMatchObject([
+      { attributes: { registryCheckedOn: "2026-07-10" } },
+    ])
+    const officers = await new ReadCompanyOfficers(
+      createContext(f.database, () => new Date("2026-12-20T00:00:00Z")),
+    ).execute({ organizationId, effectiveOn: CalendarDateValue.restore("2026-08-01") })
+    expect(officers instanceof Error ? officers : [...officers.values()]).toMatchObject([
+      { registry_checked_on: "2026-07-10" },
+    ])
+    expect(
+      (
+        await f.send({
+          reason: "Invalid day",
+          resources: [officer({ id: "officer:other" }, { registryCheckedOn: "soon" })],
+        })
+      ).status,
+    ).toBe(400)
+  })
+
   test("registers an outside director who is not an employee and replays the same key", async () => {
     const f = await setup()
     const before = await f.revision()

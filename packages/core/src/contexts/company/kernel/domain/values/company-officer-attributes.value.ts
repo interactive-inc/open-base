@@ -29,6 +29,8 @@ type Props = Readonly<{
   /** 退任の理由。任期満了、辞任、解任、死亡、その他。 */
   endReason: "term-expired" | "resigned" | "dismissed" | "deceased" | "other" | null
   endResolutionId: string | null
+  /** 任期の内容を登記で確かめた日。省いた版は、確かめていない。 */
+  registryCheckedOn?: string | undefined
 }>
 
 /**
@@ -75,6 +77,7 @@ export class CompanyOfficerAttributesValue {
       endedOn: CompanyOfficerAttributesValue.date.nullable(),
       endReason: z.enum(["term-expired", "resigned", "dismissed", "deceased", "other"]).nullable(),
       endResolutionId: CompanyOfficerAttributesValue.identifier.nullable(),
+      registryCheckedOn: CompanyOfficerAttributesValue.date.optional(),
     })
     .strict()
 
@@ -91,6 +94,7 @@ export class CompanyOfficerAttributesValue {
   readonly endedOn
   readonly endReason
   readonly endResolutionId
+  readonly registryCheckedOn
 
   private constructor(props: Props) {
     this.kind = props.kind
@@ -106,6 +110,7 @@ export class CompanyOfficerAttributesValue {
     this.endedOn = props.endedOn
     this.endReason = props.endReason
     this.endResolutionId = props.endResolutionId
+    this.registryCheckedOn = props.registryCheckedOn
     Object.freeze(this)
   }
 
