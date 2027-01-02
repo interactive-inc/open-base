@@ -4,6 +4,9 @@
 
 ## 未リリース
 
+## v2027.01.03 - 2027-01-03
+
+- 前版 `v2027.01.01.4` から共通構成を更新する場合は、`0159` から `0178` までの移行を順に適用する。目標管理と評価を使う場合や、機能を `all` で有効にしている場合は、更新前に下記の設定変更を確認する。
 - 購買の契約内承認省略は、契約の改定、取消、同時発注を含めて累計で判断する。支払依頼から購買の実績を、売上の月別集計から仕訳の収益を照合できる。署名記録に取引日、金額、取引先による検索を加えた。
 - 案件の担当者を指定して、工数や関連する記録も含めて公開範囲を絞れる。指定のない既存案件の公開範囲は変わらない。責任者が退職した後も再認証した管理者が引き継げる。
 - 在庫の引当、出荷指示、出荷、解除を記録し、ロット、有効期限、製造番号ごとに残数を確認できる。既存の入出庫は番号なしで扱う。
@@ -14,19 +17,19 @@
 - 外の仕組みが計算した給与の結果を受け取れる（機能キー `payroll`、権限 `payroll:read`・`payroll:read_own`・`payroll:write`）。計算と支払はしない。
 - 文書を、責務、会社の地図、境界、範囲の判断を軸に組み直した。何を実装し、何を実装しないかは[範囲の判断](.docs/scope/index.md)に一件ずつ理由と見直す条件を書き、各機能には必須と任意の区分、点数、持つ理由と使わない方がよい場合を書いた。
 - 責務の線を[四つの問い](.docs/decisions/055-four-questions-for-scope.md)で決め、全ての機能と範囲の判断に当てた。通報と相談の窓口の区分を任意から必須に直した。初めの有効・無効は変わらない。
-- Coreのフォルダを[38の境界](.docs/boundaries/index.md)で分け直した。`@open-base/core/accounting/invoice/...` は `@open-base/core/billing/invoice/...`、`@open-base/core/system/identity/...` は `@open-base/core/access/identity/...` になる（[一覧](.docs/contexts.md)）。前の経路も今までどおり使える。表、HTTPの経路、権限と機能のキー、MCPの名前は変わらず、データの移行も要らない。
+- Coreのフォルダを[38の境界](.docs/boundaries/index.md)で分け直した。`@open-base/core/accounting/invoice/...` は `@open-base/core/billing/invoice/...`、`@open-base/core/system/identity/...` は `@open-base/core/access/identity/...` になる（[一覧](.docs/contexts.md)）。フォルダの再編だけで移動したファイルは前の経路も使える。この再編に伴う表、HTTPの経路、権限と機能のキー、MCPの名前の変更やデータ移行はない。
 - 目標管理と評価を初めは無効にした。使い続ける導入先は `ENABLED_OPT_IN_APPS` に `review` を足す。`DISABLED_DEFAULT_APPS` は効かなくなった。
 - `ENABLED_OPT_IN_APPS=all` は、漏れたら取り消せない記録を持つ業務（`health`、`committee`、`accident`、`payroll`、`cash`、`bank-account`、`screening`、`whistleblowing`）を有効にしなくなった。使い続ける導入先は `all,health` のように名前を並べる。
 - MCPの `tools/list` は今の名前だけを返す。非推奨の旧名は一覧に出ないが、呼び出しは今までどおり受ける。一覧に無い名前を呼べないクライアントは、[今の名前](apps/web/src/mcp/deprecated-tool-names.ts)へ移す。
 - Coreから `chat/conversations` を外した。メッセージの入力の検査は導入先が持つ。
 - `AuthorizeCollectionAccess` は `companyBusinessDate` の代わりに、入口が求めた会社の日付 `businessDate` を受け取る。
 - 範囲の判断を確かめる `lint:scope` と、境界の間の依存を確かめる検査を `check` に加えた。
-- 請求書は請求の予定を、ファイルは案件を、Coreの中で直接使わなくなった。Coreを直接呼ぶ導入先は、`RecordInvoice` に `billing`（予定を使わなければ空の配列）、ファイルを記録、付ける、消す、読む操作に `hiddenProjectIds`（本人に見せない案件を選ぶ問い合わせ）を渡す。`BuildIdentityAttachment` と `AuthorizeIdentityAttachment` の経路は `system/attachment` から `system/identity` に変わった。HTTP、MCP、表は変わらない。
+- 請求書は請求の予定を、ファイルは案件を、Coreの中で直接使わなくなった。Coreを直接呼ぶ導入先は、`RecordInvoice` に `billing`（予定を使わなければ空の配列）、ファイルを記録、付ける、消す、読む操作に `hiddenProjectIds`（本人に見せない案件を選ぶ問い合わせ）を渡す。`BuildIdentityAttachment` と `AuthorizeIdentityAttachment` の経路は `system/attachment` から `access/identity` に変わった。互換経路の `system/identity` も使える。HTTP、MCP、表は変わらない。
 - 外が正本の記録（取引先の口座、社外の組織と人物、社用車、ソフトウェアの契約）の版に、何でいつ確かめたかを `verification` として残せる。役員等の任期は、登記で確かめた日を `registryCheckedOn` に残す。どれも省け、前の記録は確かめていないものとして読む。表の変更は要らない。Coreを直接呼ぶ導入先は、`RecordBankAccount`、`RecordOrganization`、`RecordPerson`、`RecordLicense` に会社の今日を `today` で渡す。
 - 自社の口座、確かめた残高、入出金を記録し、残高の照合と資金の見通しを読める（機能キー `cash`、権限 `cash:read`・`cash:write`）。初めは無効で、`all` でも有効にならない。送金と銀行への接続は持たない。`0178` の移行が必要。[38番目の境界](.docs/boundaries/cash.md)として足した。
 - 在庫の評価に、期間に出庫した数量と原価 `issued` を加えた。
 - DBの大きさを毎時測って運用監視に残し、`DATABASE_SIZE_WARNING_BYTES`（既定は80億）に達したら警告する。
-- 案件、採算、給与の結果には、次の項目の `0174` に続けて `0175` から `0177` の移行が必要。`0175` は計上済みの仕訳の明細を一度書き直し、購買、受注、経費の最新の版から集計用の表を作る。明細が多いDBでは、利用の少ない時間に流す。案件は前の記録に推測で付けない。
+- 案件、採算、給与の結果には、`0174` に続けて `0175` から `0177` の移行が必要。`0175` は計上済みの仕訳の明細を一度書き直し、購買、受注、経費の最新の版から集計用の表を作る。明細が多いDBでは、利用の少ない時間に流す。案件は前の記録に推測で付けない。
 - Coreを直接呼ぶ利用側は、`RecordPurchase`、`RecordExpense`、`RecordJournalEntry`、`RecordInventoryMovement` に増えた確認の答えを渡す。`DeleteInventoryItem` には `isReferenced` を渡し、`DeleteClientProject` の `isReferenced` には購買、経費、仕訳、時間単価の答えも含める。
 - Coreを直接呼ぶ利用側は、`ReplyToFeedback` と `ChangeFeedback` に、報告した人への通知を組み立てる `prepareNotice` を渡す。共通構成と同じ通知は `FeedbackNotificationAdapter` で作り、知らせない導入先は空の配列を返す。従業員の付いていない利用者の処理から案件を読めない問題を直した。導入の前に済んだ発注を取り込むときは、`PurchaseEntity` に `isPriorOrder` を渡すと契約の残額を確かめない。HTTP、MCP、表は変わらない。
 - [一年間の取引と人事の試験](.docs/business-year.md)と[復旧後の照合](.docs/recovery.md)を追加した。更新には `0159` から `0162` の移行が必要。過去の署名に取引条件の記録がない場合は未登録として扱う。
