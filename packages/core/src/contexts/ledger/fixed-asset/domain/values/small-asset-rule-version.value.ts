@@ -11,7 +11,7 @@ type Props = Readonly<{
   basis: string
   sources: readonly string[]
   reviewed: string
-  /** false なら、値か日付を条文で確かめていない。 */
+  /** false なら、値か日付を、条文か公的な一次資料で確かめていない。 */
   confirmed: boolean
 }>
 
@@ -33,14 +33,15 @@ export class SmallAssetRuleVersionValue {
       lump_sum_below_yen: 200000,
       excludes_non_core_lending: false,
       basis:
-        "法人税法施行令133条（10万円未満）と133条の2（20万円未満の一括償却資産）。終わりの日は令和4年政令137号附則9条で、施行日（2022年4月1日）前の取得は従前の例による。平成10年政令105号附則1条・2条と自治体の法人向け申告案内に従い、1998年4月1日以後開始の事業年度から適用。改正政令本文による旧条文との突合は未了",
+        "法人税法施行令133条（10万円未満）と133条の2（20万円未満の一括償却資産）。終わりの日は令和4年政令137号附則9条で、施行日（2022年4月1日）前の取得は従前の例による。始まりは平成10年政令105号附則1条・2条で、1998年4月1日以後に開始する事業年度から適用。10万円未満への引下げと20万円未満の一括償却は平成10年度税制改正の要綱（1998年1月9日閣議決定）で、10万円未満を1998年4月からの事業年度に当てることは最高裁判所平成20年9月16日判決でも確かめた。改正政令の本文は読めていない",
       sources: [
         SmallAssetRuleVersionValue.order,
         SmallAssetRuleVersionValue.answer,
-        "https://www.city.osaka.lg.jp/zaisei/page/0000385226.html",
+        "https://dl.ndl.go.jp/pid/3515892",
+        "https://www.nta.go.jp/about/organization/ntc/soshoshiryo/kazei/2008/pdf/11032.pdf",
       ],
-      reviewed: "2027-01-01",
-      confirmed: false,
+      reviewed: "2027-01-02",
+      confirmed: true,
     }),
     new SmallAssetRuleVersionValue({
       id: "2022-04-01",

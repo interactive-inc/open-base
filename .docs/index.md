@@ -88,6 +88,7 @@
 
 動かして確かめる。
 
+- [[adopter-responsibilities|導入先が用意するもの]]。基盤が持たず、公開前に決めること。
 - [[setup|管理者と会社の初期化]]、[[deployment|業務の設定と導入先での配備]]、[[service-binding|別のWorkerからの利用]]。
 - [[operational-acceptance|業務の受入条件]]、[[business-year|小さな会社の一年]]、[[recovery|隔離環境での復旧検証]]。
 - [実装と検品の記録](implementation-review.md)、[法令対応と完成条件の調査](readiness-review.md)、[勤怠の記録と法令の照合](attendance-compliance.md)、[機能ごとの残作業と受入例](feature-readiness.md)。調べた版に限る記録。

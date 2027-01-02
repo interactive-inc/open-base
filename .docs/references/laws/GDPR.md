@@ -45,7 +45,7 @@ features:
   - contracts
   - purchasing
 next_change: 2027-12-02
-reviewed: 2026-12-19
+reviewed: 2027-01-02
 ---
 
 # GDPR
@@ -64,7 +64,7 @@ EU の個人データの規則（Regulation (EU) 2016/679）。日本の会社�
 
 ## 改正の予定
 
-- EU AI 規則で雇用の分野の AI（採用、評価）は高リスクにあたる。適用が2027年12月2日に延びたと報じられているが、EU の官報では確かめていない。
+- EU AI 規則で雇用の分野の AI（採用、評価）は高リスクにあたる。規則 (EU) 2026/1744 が適用を2027年12月2日に延ばした。製品の安全の法令に関わる高リスクの AI は2028年8月2日から。
 
 ## 基盤と導入先の分担
 
@@ -73,9 +73,10 @@ EU の個人データの規則（Regulation (EU) 2016/679）。日本の会社�
 
 ## 懸念と未確認
 
-- EU AI 規則の延期の規則番号は確かめていない。
+- EU AI 規則にあたるか、どの義務を負うかは、EU で使うかと AI の使い方で変わり、導入先が確かめる。
 
 ## 出典
 
 - 日EU間・日英間のデータ越境移転 https://www.ppc.go.jp/enforcement/cooperation/cooperation/sougoninshou/
+- 規則 (EU) 2026/1744 https://eur-lex.europa.eu/eli/reg/2026/1744/oj
 - 補完的ルール https://www.ppc.go.jp/files/pdf/Supplementary_Rules.pdf

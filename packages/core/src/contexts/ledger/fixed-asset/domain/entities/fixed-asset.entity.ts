@@ -144,9 +144,7 @@ export class FixedAssetEntity {
       return "acquisition_fiscal_year_required"
     }
 
-    return SmallAssetRuleVersionValue.on(this.version.acquired_on)?.confirmed
-      ? null
-      : "historical_rule_unconfirmed"
+    return null
   }
 
   get revision() {
