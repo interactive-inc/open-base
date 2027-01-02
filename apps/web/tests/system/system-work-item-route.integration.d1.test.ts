@@ -1,3 +1,4 @@
+import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 import { HTTPException } from "hono/http-exception"
 import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
 import { AccountIdValue } from "@open-base/core/access/identity/domain/values/account-id.value"
@@ -189,6 +190,34 @@ async function fixture() {
   }
   return { ...f, bucket, headers, request, post, operation, create, submit, command }
 }
+
+test("同じ命令が照会の間に保存されても、遅れた再送は競合にせず保存済みの版を返す", async () => {
+  const f = await fixture()
+  const findCurrent = SystemWorkItemRepository.prototype.findCurrent
+  /** 遅れた方が今の版を読む直前に、先の要求を保存し終える。 */
+  const race = async (send: () => Response | Promise<Response>) => {
+    const first: number[] = []
+    const spy = vi
+      .spyOn(SystemWorkItemRepository.prototype, "findCurrent")
+      .mockImplementationOnce(async function (this: SystemWorkItemRepository, ...input) {
+        first.push((await send()).status)
+        return findCurrent.apply(this, input)
+      })
+    try {
+      const late = await send()
+      return [...first, late.status]
+    } finally {
+      spy.mockRestore()
+    }
+  }
+  expect(await race(() => f.post("/work/tasks", f.command))).toEqual([201, 200])
+  const accept = f.operation(1)
+  expect(
+    await race(() =>
+      f.post(`/work/tasks/${f.command.id}/accept`, accept, "caf47224-b967-45fd-85b2-8d67e7bdd8c9"),
+    ),
+  ).toEqual([201, 200])
+})
 
 test("APIは同時再送を一件に集約し、別の内容・別のactor・旧版を拒否する", async () => {
   const f = await fixture()

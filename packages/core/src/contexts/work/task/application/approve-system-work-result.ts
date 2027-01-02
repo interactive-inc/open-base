@@ -39,6 +39,16 @@ export class ApproveSystemWorkResult {
       return new SystemWorkItemError("forbidden")
     }
 
+    // 同じ命令が照会の間に保存されても見落とさないように、今の版を命令より先に読む。
+    const before = await this.deps.systemWorkItemRepository.findCurrent(
+      props.authorization,
+      props.id,
+    )
+
+    if (before instanceof Error) {
+      return before
+    }
+
     const existing = await this.deps.systemWorkItemRepository.findCommand(
       props.authorization,
       props.commandId,
@@ -52,15 +62,6 @@ export class ApproveSystemWorkResult {
       return (await existing.matches(command, props.authorization.actor))
         ? { workItem: existing, replayed: true }
         : new SystemWorkItemError("conflict")
-    }
-
-    const before = await this.deps.systemWorkItemRepository.findCurrent(
-      props.authorization,
-      props.id,
-    )
-
-    if (before instanceof Error) {
-      return before
     }
 
     if (before === null) {
