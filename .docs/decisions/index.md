@@ -56,3 +56,4 @@
 - [[decisions/053-three-natures-of-data|データの性質を、システム、台帳、出来事で見分ける]]（提案）
 - [[decisions/054-bounded-contexts|境界づけられたコンテキストを決め直す]]（採用）
 - [[decisions/055-four-questions-for-scope|責務の線を、四つの問いで引く]]
+- [[decisions/056-shared-work-rules|自動化した業務の応答と結果を分けて記録する]]

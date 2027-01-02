@@ -57,3 +57,61 @@ test("不正な設定や桁あふれで期限を延ばさない", () => {
   ).toThrow(RangeError)
   expect(Object.isFrozen(policy)).toBe(true)
 })
+
+test("送信元の時計のずれを引き継がず、次の予定の上限と下限を守る", () => {
+  const receivedAt = new Date("2026-03-01T00:00:00Z")
+  const sentAt = new Date("2026-03-03T00:00:00Z")
+  const schedule = (ms: number) =>
+    policy
+      .scheduledAt({
+        sentAt,
+        receivedAt,
+        nextReportAt: new Date(sentAt.getTime() + ms),
+        maximumDelayMs: 60000,
+      })
+      .getTime() - receivedAt.getTime()
+  expect([schedule(-1), schedule(5000), schedule(90000), schedule(NaN)]).toEqual([
+    0, 5000, 60000, 0,
+  ])
+})
+
+test("停止した割当、古い端末、ほかの所有者の報告を採用しない", () => {
+  const assignment = {
+    ownerAccountId: "a",
+    reporterAccountId: "a",
+    assignedHostId: "h",
+    hostId: "h",
+    running: true,
+  }
+  expect(AgentHeartbeatPolicyValue.rejection(assignment)).toBeNull()
+  expect(AgentHeartbeatPolicyValue.rejection({ ...assignment, reporterAccountId: "b" })).toBe(
+    "forbidden",
+  )
+  expect(AgentHeartbeatPolicyValue.rejection({ ...assignment, running: false })).toBe("not_running")
+  expect(AgentHeartbeatPolicyValue.rejection({ ...assignment, assignedHostId: null })).toBe(
+    "host_mismatch",
+  )
+  const current = { hostId: "h", lastHeartbeatAt: "2027-01-01T00:00:02.000Z", isAlive: true }
+  const instances = [
+    { ...current, lastHeartbeatAt: "2027-01-01T00:00:01.000Z" },
+    { ...current, lastHeartbeatAt: "2027-01-01T00:00:03.000Z", hostId: "previous" },
+    current,
+    { ...current, lastHeartbeatAt: "2027-01-01T00:00:04.000Z", isAlive: false },
+  ]
+  expect(AgentHeartbeatPolicyValue.active({ instances, hostId: "h", running: true })).toBe(current)
+  expect(AgentHeartbeatPolicyValue.active({ instances, hostId: "h", running: false })).toBeNull()
+  const latest = { hostId: "h", succeeded: true, revision: "r" }
+  expect(AgentHeartbeatPolicyValue.isApplied({ hostId: "h", expectedRevision: "r", latest })).toBe(
+    true,
+  )
+  expect(
+    AgentHeartbeatPolicyValue.isApplied({ hostId: "new", expectedRevision: "r", latest }),
+  ).toBe(false)
+  expect(
+    AgentHeartbeatPolicyValue.isApplied({
+      hostId: "h",
+      expectedRevision: "r",
+      latest: { ...latest, succeeded: false },
+    }),
+  ).toBe(false)
+})

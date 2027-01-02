@@ -3,7 +3,7 @@ name: 不正アクセスの分析、通知、遮断
 slug: security-monitoring
 kind: 方針
 status: 持たない
-basis: 保守者の委任によりClaudeが決定
+basis: 保守者の委任によりAIが決定
 decided: 2027-01-03
 keep: 合わない
 common: はい

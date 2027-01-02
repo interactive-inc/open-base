@@ -8,6 +8,7 @@ type Props = Readonly<{
   description: string
   tags: string[]
   agent_id: string | null
+  monitor?: Readonly<{ host_id: string; interval_seconds: number; config_revision: string | null }>
   owner_employee_id: string
   external_app_id: string | null
   document_reference: string | null
@@ -31,6 +32,13 @@ const schema = z
     description: z.string().trim().max(500),
     tags: z.array(label).max(20),
     agent_id: z.uuid().nullable(),
+    monitor: z
+      .strictObject({
+        host_id: z.uuid().lowercase(),
+        interval_seconds: z.number().int().min(1).max(3600),
+        config_revision: z.uuid().lowercase().nullable(),
+      })
+      .optional(),
     owner_employee_id: z.string().regex(/^\S{1,128}$/),
     external_app_id: label.nullable(),
     document_reference: z.string().trim().min(1).max(500).nullable(),
@@ -39,6 +47,7 @@ const schema = z
     reason: z.string().trim().min(1).max(500),
   })
   .refine((value) => value.expected_revision !== 0 || value.status === "active")
+  .refine((value) => value.monitor === undefined || value.agent_id !== null)
   .refine((value) => value.external_app_id === null || value.agent_id !== null)
 
 /** 繰り返す業務の定義の一つの版。機械が行う業務では、担当するエージェントを決める。 */
@@ -49,6 +58,7 @@ export class RoutineDefinitionValue {
   readonly description
   readonly tags
   readonly agent_id
+  readonly monitor
   readonly owner_employee_id
   readonly external_app_id
   readonly document_reference
@@ -65,6 +75,7 @@ export class RoutineDefinitionValue {
     this.description = value.description
     this.tags = value.tags
     this.agent_id = value.agent_id
+    this.monitor = value.monitor && Object.freeze(value.monitor)
     this.owner_employee_id = value.owner_employee_id
     this.external_app_id = value.external_app_id
     this.document_reference = value.document_reference

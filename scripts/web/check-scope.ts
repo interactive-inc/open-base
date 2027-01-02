@@ -18,7 +18,7 @@ const ROOT = resolve(import.meta.dirname, "../..")
 const CORE = resolve(ROOT, "packages/core/src")
 const SCORES = ["universal", "use", "value", "replaceable", "leak", "audit", "upkeep", "source"]
 const STATUSES = ["持つ", "持たない", "候補"]
-const BASES = ["保守者の決定", "採用した判断", "保守者の委任によりClaudeが決定", "提案"]
+const BASES = ["保守者の決定", "採用した判断", "保守者の委任によりAIが決定", "提案"]
 
 /** 四つの問いの答え。割れるは、保守者が残すと決めた実装済みの機能だけに使う。 */
 const ANSWERS: Record<string, string[]> = {

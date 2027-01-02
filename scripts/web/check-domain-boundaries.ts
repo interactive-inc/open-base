@@ -219,6 +219,7 @@ const statements: Record<string, readonly string[]> = {
   ],
   "company/profile": ["database/statements/company/revision"],
   "access/authorization": ["database/statements/access/identity"],
+  "work/routine": ["database/statements/access/identity/agent-heartbeat"],
 }
 const owners = Object.keys(dependencies)
 const publicDomain = /^domain\/(?:errors$|(?:values|services)\/)/

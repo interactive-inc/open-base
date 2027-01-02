@@ -91,3 +91,7 @@ reviewed: 2026-12-19
 `list_work_items` で `inbox=true` を指定すると、依頼中と作業中は担当者、成果の確認待ちは責任者、引き継ぎ中は受取人に絞る。完了と中止を除き、管理者にもほかの人の作業を混ぜない。HTTPでは `GET /api/work/tasks?inbox=true`。続きは同じ条件に `after` を付ける。
 
 `get_my_workday` は申請の判断待ち、作業の受信箱、未読通知の件数を本人の資格で順に読む。操作を確定する前に対象の最新の版を確認する。[毎日の確認](../../small-company.md)も参照。
+
+## 導入先から使う計算と操作
+
+同じ作業を複数の実行者が取り合う場合は、Core の `WorkLeaseValue` で取得、延長、解除を判定できる。保存する側が世代の一致を確かめる。[[decisions/056-shared-work-rules|責務の分け方]]。

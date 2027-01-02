@@ -24,8 +24,8 @@ leak: 2
 audit: 1
 upkeep: 1
 source: 1
-tables: 2
-operations: 7
+tables: 3
+operations: 10
 enablement: opt-in
 feature_key: routine
 permissions:
@@ -61,6 +61,18 @@ reviewed: 2026-12-19
 - 同じ業務を二つの定義で記録したときは、一方の定義を他方に置き換える。実行履歴を全て移す先の利用中の定義の最新の版へ移し、元の定義を消す。各実行が報告した定義と版は残る。
 - エージェントが機械用の資格情報で実行結果を追記する。人も自分のセッションから記録できる。
 - 業務、エージェント、日時、対象で実行履歴を検索する。顧客や案件などの対象と成果物は、種類と識別子の組で結びつける。
+- 業務ごとに担当のエージェントから最後に受けた生存報告と、設定の反映状況を確認する。訂正を反映した実行の件数も読める。
+
+## 生存報告と実行結果の確認
+
+使う場合は移行 `0179` を適用し、`routine` を有効にする。定義の登録や改訂で担当の `agent_id` と `monitor` を指定する。端末の識別子 `host_id` は UUID、報告間隔 `interval_seconds` は一秒から一時間、期待する設定の版 `config_revision` は UUID か、照合しない場合は `null` にする。改訂で `monitor` を省くと生存報告の対象から外れる。
+
+- `POST /api/work/routines/heartbeats` と `report_agent_heartbeat` は、担当の機械資格と `routine:record` を求める。MCP では入力を `report` に入れる。現在の `definition_id`、`definition_revision` と `host_id` を指定する。端末の識別子は本人確認に使わない。
+- 起動ごとに新しい UUID を `instance_id` にし、正の整数 `sequence` を増やす。状態 `state` は `starting`、`ready`、`degraded`、`stopped` のいずれか、反映した設定の版 `applied_revision` は UUID か不明なら `null`。最新の番号と内容を再送しても期限は延びない。古い番号、同じ番号で異なる内容、停止後の更新は競合になる。
+- `GET /api/work/routines/heartbeats` と `list_agent_heartbeats` は有効な最新版の起動ごとの応答を返す。`slug` で絞り、`limit` と `offset` で続きが読める。未報告の `is_alive` は `null`。停止した時点か、受領時刻に報告間隔と五分の猶予を加えた期限に達した時点で `false` になる。`config_applied` は設定の版の一致を示す。定義を改訂しても前の版の応答を引き継がない。削除や置き換えで元の定義の応答は消える。
+- `GET /api/work/routines/statistics` と `get_work_run_statistics` は、開始時刻が `since` 以上、`until` 未満の結果を業務、報告者、エージェント別に数える。両端はミリ秒まで指定した UTC の日時とする。`slug` は省略できる。訂正の末尾が複数あれば受領日時が最も新しいものを採り、同時なら識別子の降順で先のものを採る。期間の判定は訂正後に行う。
+
+両方の照会に `routine:read` が要る。応答を実行の許可や成功の証明に使わない。[[decisions/056-shared-work-rules|判断の理由]]。
 
 ## 業務の規則
 

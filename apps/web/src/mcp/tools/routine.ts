@@ -1,3 +1,6 @@
+import { heartbeatInput } from "@/api/http/work/routine-heartbeat-input"
+import { heartbeatQuery } from "@/api/http/work/routine-heartbeat-query"
+import { statisticsQuery } from "@/api/http/work/routine-statistics-query"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { apiRequest } from "@/mcp/lib/api-request"
@@ -12,6 +15,49 @@ const workSlug = z
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 
 export function registerRoutineTools(server: McpServer) {
+  server.tool(
+    "report_agent_heartbeat",
+    "Report the current assigned agent instance with explicit user intent using its machine credential. Use a new instance ID for each start and increase sequence with every new observation. Retry the same observation unchanged.",
+    { report: heartbeatInput },
+    async ({ report }) => ({
+      content: [
+        {
+          type: "text" as const,
+          text: JSON.stringify(
+            await apiRequest("/work/routines/heartbeats", { method: "POST", json: report }),
+          ),
+        },
+      ],
+    }),
+  )
+  server.tool(
+    "list_agent_heartbeats",
+    "List monitored work definitions, their owner, latest response per instance and applied configuration. A missing response is unknown. Liveness does not grant permission to execute work.",
+    heartbeatQuery.shape,
+    { readOnlyHint: true, destructiveHint: false },
+    async (query) => ({
+      content: [
+        {
+          type: "text" as const,
+          text: JSON.stringify(await apiRequest("/work/routines/heartbeats", { query })),
+        },
+      ],
+    }),
+  )
+  server.tool(
+    "get_work_run_statistics",
+    "Count succeeded, failed and review-required work runs by reporter and definition after corrections. Specify the inclusive start and exclusive end in UTC with milliseconds.",
+    statisticsQuery.shape,
+    { readOnlyHint: true, destructiveHint: false },
+    async (query) => ({
+      content: [
+        {
+          type: "text" as const,
+          text: JSON.stringify(await apiRequest("/work/routines/statistics", { query })),
+        },
+      ],
+    }),
+  )
   server.tool(
     "record_work_run",
     "Report a work execution through the current account. Mark AI assistance and the trigger as reported facts. Reuse the same execution ID for retries.",

@@ -15,6 +15,7 @@ type Props = Readonly<{
   description: string
   tags: string[]
   agent_id: string | null
+  monitor?: Readonly<{ host_id: string; interval_seconds: number; config_revision: string | null }>
   owner_employee_id: string
   external_app_id: string | null
   document_reference: string | null
@@ -42,6 +43,7 @@ export class RecordRoutineDefinition {
       description: props.description,
       tags: props.tags,
       agent_id: props.agent_id,
+      monitor: props.monitor,
       owner_employee_id: props.owner_employee_id,
       external_app_id: props.external_app_id,
       document_reference: props.document_reference,

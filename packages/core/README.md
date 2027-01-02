@@ -47,11 +47,39 @@ for (const number of parts.missing(receipts)) {
 
 端末と各エージェントを個別に評価します。実行者の本人確認、権限の検査、仕事を受けられる状態かの確認は呼び出し側で行います。
 
+導入先に起動の台帳がある場合、`scheduledAt` は端末が指定した次回までの時間を上限内に収め、受信側の時計に移します。静的な `rejection` は報告者、稼働の指定、割当端末を照合し、`active` はその端末で応答のある最新の起動を選びます。`isApplied` は同じ端末で目的の版の適用に成功したときだけ真になります。
+
+`@open-base/core/database/statements/access/identity/agent-heartbeat` の `agentHeartbeats.conflict` は、同じ起動の所有者を変えず、保存順が逆転したときに状態と追加列を一緒に守る更新条件を返します。受信時刻には同じ精度の UTC の値を使います。停止の扱いや連番の照合には `condition` を渡します。
+
+既存の台帳がない場合は、定型業務の定義に `monitor` を設定できます。移行 `0179` で追加する表は起動ごとの最後の報告を持ちます。定義の識別子と版、機械の資格、担当、端末を保存時にも確かめます。
+
+### 作業の二重着手を防ぎ、実績を集計する
+
+`@open-base/core/work/task/domain/values/work-lease.value` の `WorkLeaseValue.claim` に、担当者、作業と依存先の状態、現在の実行枠と読んだ世代、新しい世代、期間を渡します。取得できなければ `null` が返ります。保存時にも読んだ世代を照合してください。解除には取得したときの世代を `release` に渡します。一致しないと元の実行枠が残ります。
+
+`@open-base/core/work/routine/domain/services/work-statistics.service` の `WorkStatisticsService` の `count()` は、閲覧できる実績だけを受け取り、人による実行、AI、代理、不明を区別します。実行時点の区分と、必要な主体を引ける `accountOf` を渡します。集計前の訂正の解決と対象期間の絞り込みは実績を持つ側で行います。
+
 ### 権限の変更を事前に点検する
 
 `@open-base/core/company/procedure/domain/services/company-permission-check.service` の `CompanyPermissionCheckService` に、同じ時点の部署、配下を含む対象者、役職、ロールと有効な任命を渡します。`targets` と `mandates` は起点の部署ごと、`roles` は検査で指定する ID ごとの対応表です。`hasPermission` は各人の権限が不明なら `null` を返します。`allows` は本人への付与を除いた組み合わせについて、実際の付与と同じ規則で可否を判定します。`current` と任意の `proposed` は、付与できるロールを承認なしで割り当てられるか判定します。判定は全て、渡す前にまとめて読んだ事実を使います。
 
 `evaluate(check)` に識別子、版、開始・終了時刻、使用中かどうかと `PermissionExpectation` を指定します。期待値は承認を省略する設定、部署の非公開設定、権限の有無、管理者の最低人数、付与結果の5種類です。結果は一致、不一致、未確認、対象外を区別します。変更を止める条件、保存してよい情報、検査自体の実行権限は導入先で管理します。検査はロールや権限を変更しません。
+
+`@open-base/core/company/procedure/domain/values/permission-check-summary.value` の `PermissionCheckSummaryValue` に規則と比較結果を渡します。`blocking` は変更で不一致が増えた停止対象の規則、`applied()` は変更を採用した場合の結果、`findings` は現在の不一致と未確認の件数を返します。古い版や期限を越えた検査は未確認です。
+
+### 一斉通知の宛先を確定する
+
+`@open-base/core/messaging/notification/interface/operations/broadcast-system-message` の `BroadcastSystemMessage` に一斉通知を許可した送信者の実行環境を渡します。`execute` に `audience`（`humans`、`agents`、`all`）、`title`、`body`、`idempotencyKey`、`readDirectory` を指定します。同じ送信者とキーでの再送は、初回の宛先を使います。
+
+`readDirectory` では対象の人のアカウント ID の集合 `eligibleHumanIds`、有効なアカウントと所有者の一覧 `activeAccounts`（`id`、`kind`、`owner`）、保存時に同じ名簿を再確認する文 `guard` を返します。対象の人（`human`）と、その人が直接所有する AI（`ai`）に限ります。名簿が変わったら `broadcast_audience_changed` でバッチを止めてください。外への配送は導入先が担います。
+
+### 案件の予定工数を比較する
+
+`@open-base/core/delivery/project/domain/values/project-role-budget.value` の `ProjectRoleBudgetValue` に役割 `workType` ごとの予定分数 `plannedMinutes` を渡すと、`totalMinutes` で合計、`compare` で実績との差が分かります。新規入力には正の整数を使います。保存済みのゼロを読み戻すときだけ `source: "stored"` を使います。
+
+### レポートの共有範囲を決める
+
+`@open-base/core/collection/collection/domain/values/report-definition.value` の `ReportDefinitionValue` は、集計条件の所有者と版から、閲覧、編集、改訂の可否を判定します。同じ階層の `report-access.value` の `ReportAccessValue.scopeFor` に実行者の権限と在籍情報を渡し、項目の権限が足りなければ実行を断ります。本人だけに絞る場合は、集計前の検索にその条件を入れます。
 
 ### 受信したレポートを検査する
 

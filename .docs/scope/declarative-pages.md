@@ -3,7 +3,7 @@ name: 画面の定義を基盤に持つこと
 slug: declarative-pages
 kind: データ
 status: 持たない
-basis: 保守者の委任によりClaudeが決定
+basis: 保守者の委任によりAIが決定
 decided: 2027-01-02
 keep: 合わない
 common: はい

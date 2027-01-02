@@ -446,20 +446,22 @@ const route375: RouteModuleLoader = () => import("@/routes/work.routines.definit
 const route374: RouteModuleLoader = () => import("@/routes/work.routines.definitions.$slug")
 const route373: RouteModuleLoader = () =>
   import("@/routes/work.routines.definitions.$slug.replacement")
-const route377: RouteModuleLoader = () => import("@/routes/work.routines.runs")
-const route376: RouteModuleLoader = () => import("@/routes/work.routines.runs.$run")
-const route389: RouteModuleLoader = () => import("@/routes/work.tasks")
-const route388: RouteModuleLoader = () => import("@/routes/work.tasks.$task")
-const route378: RouteModuleLoader = () => import("@/routes/work.tasks.$task.accept")
-const route379: RouteModuleLoader = () => import("@/routes/work.tasks.$task.approve")
-const route380: RouteModuleLoader = () => import("@/routes/work.tasks.$task.cancel")
-const route381: RouteModuleLoader = () => import("@/routes/work.tasks.$task.evidence.$attachmentId")
-const route384: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers")
-const route382: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.accept")
-const route383: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.decline")
-const route385: RouteModuleLoader = () => import("@/routes/work.tasks.$task.history")
-const route386: RouteModuleLoader = () => import("@/routes/work.tasks.$task.results")
-const route387: RouteModuleLoader = () => import("@/routes/work.tasks.$task.return")
+const route376: RouteModuleLoader = () => import("@/routes/work.routines.heartbeats")
+const route378: RouteModuleLoader = () => import("@/routes/work.routines.runs")
+const route377: RouteModuleLoader = () => import("@/routes/work.routines.runs.$run")
+const route379: RouteModuleLoader = () => import("@/routes/work.routines.statistics")
+const route391: RouteModuleLoader = () => import("@/routes/work.tasks")
+const route390: RouteModuleLoader = () => import("@/routes/work.tasks.$task")
+const route380: RouteModuleLoader = () => import("@/routes/work.tasks.$task.accept")
+const route381: RouteModuleLoader = () => import("@/routes/work.tasks.$task.approve")
+const route382: RouteModuleLoader = () => import("@/routes/work.tasks.$task.cancel")
+const route383: RouteModuleLoader = () => import("@/routes/work.tasks.$task.evidence.$attachmentId")
+const route386: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers")
+const route384: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.accept")
+const route385: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.decline")
+const route387: RouteModuleLoader = () => import("@/routes/work.tasks.$task.history")
+const route388: RouteModuleLoader = () => import("@/routes/work.tasks.$task.results")
+const route389: RouteModuleLoader = () => import("@/routes/work.tasks.$task.return")
 
 const ROUTES: ReadonlyArray<readonly [RouteMethod, string, RouteModuleLoader]> = [
   ["GET", "/accounting/billing-plans", route0],
@@ -1029,23 +1031,26 @@ const ROUTES: ReadonlyArray<readonly [RouteMethod, string, RouteModuleLoader]> =
   ["POST", "/work/routines/definitions", route375],
   ["DELETE", "/work/routines/definitions/:slug", route374],
   ["POST", "/work/routines/definitions/:slug/replacement", route373],
-  ["GET", "/work/routines/runs", route377],
-  ["POST", "/work/routines/runs", route377],
-  ["DELETE", "/work/routines/runs/:run", route376],
-  ["GET", "/work/tasks", route389],
-  ["POST", "/work/tasks", route389],
-  ["GET", "/work/tasks/:task", route388],
-  ["DELETE", "/work/tasks/:task", route388],
-  ["POST", "/work/tasks/:task/accept", route378],
-  ["POST", "/work/tasks/:task/approve", route379],
-  ["POST", "/work/tasks/:task/cancel", route380],
-  ["GET", "/work/tasks/:task/evidence/:attachmentId", route381],
-  ["POST", "/work/tasks/:task/handovers", route384],
-  ["POST", "/work/tasks/:task/handovers/accept", route382],
-  ["POST", "/work/tasks/:task/handovers/decline", route383],
-  ["GET", "/work/tasks/:task/history", route385],
-  ["POST", "/work/tasks/:task/results", route386],
-  ["POST", "/work/tasks/:task/return", route387],
+  ["GET", "/work/routines/heartbeats", route376],
+  ["POST", "/work/routines/heartbeats", route376],
+  ["GET", "/work/routines/runs", route378],
+  ["POST", "/work/routines/runs", route378],
+  ["DELETE", "/work/routines/runs/:run", route377],
+  ["GET", "/work/routines/statistics", route379],
+  ["GET", "/work/tasks", route391],
+  ["POST", "/work/tasks", route391],
+  ["GET", "/work/tasks/:task", route390],
+  ["DELETE", "/work/tasks/:task", route390],
+  ["POST", "/work/tasks/:task/accept", route380],
+  ["POST", "/work/tasks/:task/approve", route381],
+  ["POST", "/work/tasks/:task/cancel", route382],
+  ["GET", "/work/tasks/:task/evidence/:attachmentId", route383],
+  ["POST", "/work/tasks/:task/handovers", route386],
+  ["POST", "/work/tasks/:task/handovers/accept", route384],
+  ["POST", "/work/tasks/:task/handovers/decline", route385],
+  ["GET", "/work/tasks/:task/history", route387],
+  ["POST", "/work/tasks/:task/results", route388],
+  ["POST", "/work/tasks/:task/return", route389],
 ]
 
 export function createRuntimeApp() {

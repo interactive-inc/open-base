@@ -380,20 +380,22 @@ import * as route371 from "@/routes/work.projects.handovers"
 import * as route375 from "@/routes/work.routines.definitions"
 import * as route374 from "@/routes/work.routines.definitions.$slug"
 import * as route373 from "@/routes/work.routines.definitions.$slug.replacement"
-import * as route377 from "@/routes/work.routines.runs"
-import * as route376 from "@/routes/work.routines.runs.$run"
-import * as route389 from "@/routes/work.tasks"
-import * as route388 from "@/routes/work.tasks.$task"
-import * as route378 from "@/routes/work.tasks.$task.accept"
-import * as route379 from "@/routes/work.tasks.$task.approve"
-import * as route380 from "@/routes/work.tasks.$task.cancel"
-import * as route381 from "@/routes/work.tasks.$task.evidence.$attachmentId"
-import * as route384 from "@/routes/work.tasks.$task.handovers"
-import * as route382 from "@/routes/work.tasks.$task.handovers.accept"
-import * as route383 from "@/routes/work.tasks.$task.handovers.decline"
-import * as route385 from "@/routes/work.tasks.$task.history"
-import * as route386 from "@/routes/work.tasks.$task.results"
-import * as route387 from "@/routes/work.tasks.$task.return"
+import * as route376 from "@/routes/work.routines.heartbeats"
+import * as route378 from "@/routes/work.routines.runs"
+import * as route377 from "@/routes/work.routines.runs.$run"
+import * as route379 from "@/routes/work.routines.statistics"
+import * as route391 from "@/routes/work.tasks"
+import * as route390 from "@/routes/work.tasks.$task"
+import * as route380 from "@/routes/work.tasks.$task.accept"
+import * as route381 from "@/routes/work.tasks.$task.approve"
+import * as route382 from "@/routes/work.tasks.$task.cancel"
+import * as route383 from "@/routes/work.tasks.$task.evidence.$attachmentId"
+import * as route386 from "@/routes/work.tasks.$task.handovers"
+import * as route384 from "@/routes/work.tasks.$task.handovers.accept"
+import * as route385 from "@/routes/work.tasks.$task.handovers.decline"
+import * as route387 from "@/routes/work.tasks.$task.history"
+import * as route388 from "@/routes/work.tasks.$task.results"
+import * as route389 from "@/routes/work.tasks.$task.return"
 
 const routePart0 = createRouteApp()
   .get("/accounting/billing-plans", ...route0.GET)
@@ -1046,24 +1048,28 @@ const routePart36 = createRouteApp()
   .post("/work/routines/definitions", ...route375.POST)
   .delete("/work/routines/definitions/:slug", ...route374.DELETE)
   .post("/work/routines/definitions/:slug/replacement", ...route373.POST)
-  .get("/work/routines/runs", ...route377.GET)
-  .post("/work/routines/runs", ...route377.POST)
-  .delete("/work/routines/runs/:run", ...route376.DELETE)
-  .get("/work/tasks", ...route389.GET)
-  .post("/work/tasks", ...route389.POST)
-  .get("/work/tasks/:task", ...route388.GET)
-  .delete("/work/tasks/:task", ...route388.DELETE)
-  .post("/work/tasks/:task/accept", ...route378.POST)
-  .post("/work/tasks/:task/approve", ...route379.POST)
-  .post("/work/tasks/:task/cancel", ...route380.POST)
-  .get("/work/tasks/:task/evidence/:attachmentId", ...route381.GET)
-  .post("/work/tasks/:task/handovers", ...route384.POST)
-  .post("/work/tasks/:task/handovers/accept", ...route382.POST)
-  .post("/work/tasks/:task/handovers/decline", ...route383.POST)
-  .get("/work/tasks/:task/history", ...route385.GET)
-  .post("/work/tasks/:task/results", ...route386.POST)
+  .get("/work/routines/heartbeats", ...route376.GET)
+  .post("/work/routines/heartbeats", ...route376.POST)
+  .get("/work/routines/runs", ...route378.GET)
+  .post("/work/routines/runs", ...route378.POST)
+  .delete("/work/routines/runs/:run", ...route377.DELETE)
+  .get("/work/routines/statistics", ...route379.GET)
+  .get("/work/tasks", ...route391.GET)
+  .post("/work/tasks", ...route391.POST)
+  .get("/work/tasks/:task", ...route390.GET)
+  .delete("/work/tasks/:task", ...route390.DELETE)
+  .post("/work/tasks/:task/accept", ...route380.POST)
+  .post("/work/tasks/:task/approve", ...route381.POST)
+  .post("/work/tasks/:task/cancel", ...route382.POST)
+  .get("/work/tasks/:task/evidence/:attachmentId", ...route383.GET)
+  .post("/work/tasks/:task/handovers", ...route386.POST)
+  .post("/work/tasks/:task/handovers/accept", ...route384.POST)
 
-const routePart37 = createRouteApp().post("/work/tasks/:task/return", ...route387.POST)
+const routePart37 = createRouteApp()
+  .post("/work/tasks/:task/handovers/decline", ...route385.POST)
+  .get("/work/tasks/:task/history", ...route387.GET)
+  .post("/work/tasks/:task/results", ...route388.POST)
+  .post("/work/tasks/:task/return", ...route389.POST)
 
 export const app = createAppBase()
   .route("/", routePart0)
