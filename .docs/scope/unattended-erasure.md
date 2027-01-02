@@ -3,8 +3,12 @@ name: 人の確認の無い自動の消去
 slug: unattended-erasure
 kind: 方針
 status: 持たない
-basis: 提案
-decided: 未定
+basis: 保守者の委任によりClaudeが決定
+decided: 2027-01-02
+keep: 合わない
+common: はい
+truth: 基盤
+stopped_by: 残すか
 source_doc: features/compliance/privacy-requests
 ---
 

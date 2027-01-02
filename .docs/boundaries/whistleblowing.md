@@ -17,7 +17,7 @@ status: 目標
 
 ## 機能
 
-- [[features/compliance/whistleblowing|通報と相談の窓口]]（任意）
+- [[features/compliance/whistleblowing|通報と相談の窓口]]
 
 ## 今のコード
 

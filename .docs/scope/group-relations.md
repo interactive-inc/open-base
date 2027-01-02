@@ -2,9 +2,13 @@
 name: 出資や企業グループの関係
 slug: group-relations
 kind: データ
-status: 候補
-basis: 提案
-decided: 未定
+status: 持たない
+basis: 保守者の委任によりClaudeが決定
+decided: 2027-01-02
+keep: 事実
+common: はい
+truth: 外
+stopped_by: 正本はどこか
 universal: 2
 use: 1
 value: 2
@@ -14,7 +18,6 @@ risk: 低
 audit: 1
 upkeep: 1
 source: 4
-recommend: 入れない
 source_doc: decisions/006-party-identity-and-relationship
 ---
 
@@ -22,7 +25,7 @@ source_doc: decisions/006-party-identity-and-relationship
 
 ## 理由
 
-今は親会社と会員の関係だけで足りている。出資の割合は外の資料でしか分からず、古くなりやすい。
+出資の割合は外の資料でしか分からない。基盤の中に、その数字を読んで照らすものが無いので、写しを持たない。親会社と会員の関係は既にある。
 
 ## 見直す条件
 

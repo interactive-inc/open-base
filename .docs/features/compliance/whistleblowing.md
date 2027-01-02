@@ -12,9 +12,12 @@ context: compliance/whistleblowing
 status: 実装済
 decision: 要相談
 risk: 重大
-tier: 任意
+tier: 必須
 nature: 出来事
-universal: 2
+keep: 事実
+common: はい
+truth: 基盤
+universal: 3
 use: 2
 value: 4
 replaceable: 3

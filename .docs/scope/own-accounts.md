@@ -5,6 +5,10 @@ kind: データ
 status: 持つ
 basis: 保守者の決定
 decided: 2027-01-02
+keep: 事実
+common: はい
+truth: 外
+stopped_by: 無い
 universal: 4
 use: 4
 value: 4

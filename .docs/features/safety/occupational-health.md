@@ -18,6 +18,9 @@ decision: 要相談
 risk: 重大
 tier: 必須
 nature: 出来事
+keep: 事実
+common: はい
+truth: 外
 universal: 3
 use: 2
 value: 4

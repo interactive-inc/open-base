@@ -3,8 +3,12 @@ name: 署名の実施と外の事実の証明
 slug: outside-verification
 kind: 方針
 status: 持たない
-basis: 提案
-decided: 未定
+basis: 保守者の委任によりClaudeが決定
+decided: 2027-01-02
+keep: 合わない
+common: はい
+truth: 外
+stopped_by: 残すか
 source_doc: decisions/044-product-independent-interfaces
 ---
 
@@ -12,7 +16,7 @@ source_doc: decisions/044-product-independent-interfaces
 
 ## 理由
 
-署名が本人のものか、口座や資格が実在するかは、外の仕組みが答えを持つ。基盤が確かめたことにすると、無い保証を与える。誰が何で確かめたかを残す。
+証明は外の仕組みだけができる。基盤が確かめたことにすると、無い保証を与える。誰が、いつ、何で確かめたかは事実なので残す。
 
 ## 見直す条件
 

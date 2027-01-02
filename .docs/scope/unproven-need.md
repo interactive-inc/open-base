@@ -5,6 +5,10 @@ kind: 方針
 status: 持たない
 basis: 保守者の決定
 decided: 2027-01-02
+keep: 事実
+common: はい
+truth: 基盤
+stopped_by: 無いと困るか
 source_doc: decisions/019-no-one-time-migration-or-unused-foundation
 ---
 

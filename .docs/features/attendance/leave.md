@@ -13,6 +13,9 @@ decision: 決定
 risk: 中
 tier: 必須
 nature: 台帳と出来事
+keep: 事実
+common: はい
+truth: 会社が選ぶ
 universal: 3
 use: 3
 value: 4

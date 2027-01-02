@@ -13,6 +13,9 @@ decision: 決定
 risk: 中
 tier: 必須
 nature: 出来事
+keep: 事実
+common: はい
+truth: 外
 universal: 3
 use: 2
 value: 3

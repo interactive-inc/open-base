@@ -2,9 +2,13 @@
 name: 社外向けの受付フォームと公開ページ
 slug: public-intake-form
 kind: データ
-status: 候補
-basis: 提案
-decided: 未定
+status: 持たない
+basis: 保守者の委任によりClaudeが決定
+decided: 2027-01-02
+keep: 合わない
+common: はい
+truth: 基盤
+stopped_by: 残すか
 universal: 2
 use: 3
 value: 2
@@ -14,7 +18,6 @@ risk: 中
 audit: 2
 upkeep: 2
 source: 1
-recommend: 入れない
 source_doc: index
 ---
 
@@ -22,7 +25,7 @@ source_doc: index
 
 ## 理由
 
-前から候補に載っていた。ページを見せることは画面と出力なので、基盤の外で作る。受け取った内容は、今ある[[features/support/inquiries|問い合わせ]]やリードに記録できる。
+ページを見せることは画面と出力で、残す事実ではない。受け取った内容は、今ある[[features/support/inquiries|問い合わせ]]や[[leads|リード]]に残せる。
 
 ## 見直す条件
 

@@ -2,9 +2,13 @@
 name: 使う人の報告への返事の知らせと、報告どうしの結び付け
 slug: feedback-notice
 kind: データ
-status: 候補
-basis: 提案
-decided: 未定
+status: 持たない
+basis: 保守者の委任によりClaudeが決定
+decided: 2027-01-02
+keep: 合わない
+common: はい
+truth: 基盤
+stopped_by: 残すか
 universal: 2
 use: 2
 value: 2
@@ -14,7 +18,6 @@ risk: 中
 audit: 1
 upkeep: 1
 source: 1
-recommend: 入れない
 source_doc: features/support/feedback
 ---
 
@@ -22,7 +25,7 @@ source_doc: features/support/feedback
 
 ## 理由
 
-一覧で返事に気付ける。課題の管理に育てるなら、専用の製品が向く。
+報告そのものが、会社の事実ではなく使っている道具への意見なので、広げない。返事は一覧で気付ける。
 
 ## 見直す条件
 

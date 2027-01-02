@@ -5,6 +5,10 @@ kind: 方針
 status: 持たない
 basis: 採用した判断
 decided: 2026-12-31
+keep: 合わない
+common: はい
+truth: 基盤
+stopped_by: 残すか
 source_doc: references/laws/公益通報者保護法
 ---
 

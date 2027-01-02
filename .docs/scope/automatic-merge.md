@@ -5,6 +5,10 @@ kind: 方針
 status: 持たない
 basis: 採用した判断
 decided: 2026-12-31
+keep: 合わない
+common: はい
+truth: 基盤
+stopped_by: 残すか
 source_doc: decisions/011-external-links
 ---
 

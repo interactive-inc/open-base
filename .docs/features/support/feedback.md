@@ -14,6 +14,9 @@ decision: 決定
 risk: 中
 tier: 任意
 nature: 出来事
+keep: 割れる
+common: はい
+truth: 基盤
 universal: 2
 use: 2
 value: 2

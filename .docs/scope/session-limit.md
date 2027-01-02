@@ -5,6 +5,10 @@ kind: 方針
 status: 持たない
 basis: 採用した判断
 decided: 2026-12-31
+keep: 仕組み
+common: はい
+truth: 基盤
+stopped_by: 無い
 source_doc: features/system/ai-authority
 ---
 

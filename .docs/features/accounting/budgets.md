@@ -13,6 +13,9 @@ decision: 要相談
 risk: 中
 tier: 必須
 nature: 台帳と出来事
+keep: 事実
+common: はい
+truth: 基盤
 universal: 3
 use: 3
 value: 3

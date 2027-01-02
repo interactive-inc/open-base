@@ -13,6 +13,9 @@ decision: 決定
 risk: 中
 tier: 必須
 nature: システム
+keep: 仕組み
+common: はい
+truth: 基盤
 universal: 3
 use: 2
 value: 3

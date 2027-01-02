@@ -14,6 +14,9 @@ decision: 決定
 risk: 中
 tier: 任意
 nature: 計算
+keep: 計算
+common: はい
+truth: 基盤
 universal: 2
 use: 3
 value: 3

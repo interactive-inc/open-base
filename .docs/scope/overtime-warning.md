@@ -5,6 +5,10 @@ kind: データ
 status: 候補
 basis: 提案
 decided: 未定
+keep: 計算
+common: はい
+truth: 基盤
+stopped_by: 無い
 universal: 3
 use: 3
 value: 4

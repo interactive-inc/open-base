@@ -18,6 +18,9 @@ decision: 決定
 risk: 高
 tier: 必須
 nature: 台帳
+keep: 事実
+common: はい
+truth: 外
 universal: 4
 use: 2
 value: 3

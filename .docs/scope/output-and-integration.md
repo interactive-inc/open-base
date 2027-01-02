@@ -5,6 +5,10 @@ kind: 方針
 status: 持たない
 basis: 保守者の決定
 decided: 2027-01-02
+keep: 合わない
+common: はい
+truth: 外
+stopped_by: 残すか
 source_doc: decisions/044-product-independent-interfaces
 ---
 

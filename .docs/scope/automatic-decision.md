@@ -3,8 +3,12 @@ name: 人の処遇と取引の自動の決定
 slug: automatic-decision
 kind: 方針
 status: 持たない
-basis: 提案
-decided: 未定
+basis: 保守者の委任によりClaudeが決定
+decided: 2027-01-02
+keep: 合わない
+common: はい
+truth: 基盤
+stopped_by: 残すか
 source_doc: features/system/risk-levels
 ---
 

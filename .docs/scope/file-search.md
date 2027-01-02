@@ -2,9 +2,13 @@
 name: ファイルの中身の検索、空のフォルダー、外へ渡すURL
 slug: file-search
 kind: データ
-status: 候補
-basis: 提案
-decided: 未定
+status: 持たない
+basis: 保守者の委任によりClaudeが決定
+decided: 2027-01-02
+keep: 合わない
+common: はい
+truth: 基盤
+stopped_by: 残すか
 universal: 4
 use: 2
 value: 2
@@ -14,7 +18,6 @@ risk: 中
 audit: 3
 upkeep: 3
 source: 1
-recommend: 入れない
 source_doc: features/knowledge/files
 ---
 
@@ -22,7 +25,7 @@ source_doc: features/knowledge/files
 
 ## 理由
 
-文字の抽出は形式ごとの変換で、外へ渡すURLは発信になる。置き場の製品で代わりが利く。
+文字の抽出は形式ごとの変換、外へ渡すURLは発信、空のフォルダーは置き場の見せ方で、どれも残す事実ではない。
 
 ## 見直す条件
 

@@ -5,6 +5,10 @@ kind: 方針
 status: 持たない
 basis: 採用した判断
 decided: 2026-12-31
+keep: 事実
+common: いいえ
+truth: 基盤
+stopped_by: 共通か
 source_doc: decisions/031-leads-before-opportunities
 ---
 

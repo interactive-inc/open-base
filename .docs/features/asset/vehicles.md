@@ -15,6 +15,9 @@ decision: 要相談
 risk: 低
 tier: 任意
 nature: 台帳
+keep: 事実
+common: はい
+truth: 外
 universal: 2
 use: 2
 value: 2

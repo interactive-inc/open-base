@@ -2,9 +2,13 @@
 name: 従業員に払う口座
 slug: employee-bank-accounts
 kind: データ
-status: 候補
-basis: 提案
-decided: 未定
+status: 持たない
+basis: 保守者の委任によりClaudeが決定
+decided: 2027-01-02
+keep: 事実
+common: はい
+truth: 外
+stopped_by: 正本はどこか
 universal: 3
 use: 2
 value: 2
@@ -14,7 +18,6 @@ risk: 高
 audit: 4
 upkeep: 1
 source: 2
-recommend: 入れない
 source_doc: features/external/bank-accounts
 ---
 
@@ -22,7 +25,7 @@ source_doc: features/external/bank-accounts
 
 ## 理由
 
-給与と精算の振込は外の製品が行い、そこに口座がある。基盤に写しても、読む場面が無いまま漏えいの影響が増える。
+給与と精算の振込は外の製品が行い、正本の口座もそこにある。基盤の中に、照らす相手も読む場面も無いので、写しを持たない。
 
 ## 見直す条件
 

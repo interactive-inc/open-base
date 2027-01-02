@@ -5,6 +5,10 @@ kind: 方針
 status: 持つ
 basis: 採用した判断
 decided: 2026-12-31
+keep: 事実
+common: はい
+truth: ほかの記録
+stopped_by: 正本はどこか
 source_doc: contexts
 ---
 

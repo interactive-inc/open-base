@@ -17,6 +17,9 @@ decision: 要相談
 risk: 高
 tier: 任意
 nature: 出来事
+keep: 事実
+common: はい
+truth: 基盤
 universal: 2
 use: 4
 value: 4
