@@ -4,6 +4,8 @@ import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalo
 import { and, sql } from "drizzle-orm"
 import { z } from "zod"
 import {
+  drivingDetectorMaintenanceRevisions as maintenances,
+  drivingDetectorRevisions as detectors,
   drivingLogRevisions as records,
   drivingAlcoholCheckRevisions as checks,
 } from "@open-base/core/database/schema/safety/driving"
@@ -19,6 +21,8 @@ const rowSchema = z.strictObject({
   expected_revision: z.number(),
   driver_employee_id: z.string(),
   vehicle_id: z.string(),
+  vehicle_revision: z.number().int().positive().nullable().optional(),
+  duty: z.strictObject({ from: z.string(), to: z.string() }).optional(),
   started_at: z.string(),
   ended_at: z.string(),
   distance_km: z.number().nullable(),
@@ -52,6 +56,16 @@ export class DrivingLogRepository {
         ? sql`json_extract(current.snapshot_json, '$.started_at')`
         : sql`json_extract(current.snapshot_json, '$.ended_at')`
 
+    const checked = sql`json_extract(${checks.snapshotJson}, '$.checked_at')`
+    const checkedDay = sql`substr(${checked},1,10)`
+    const detector = sql`json_extract(${checks.snapshotJson}, '$.detector.detector_id')`
+    const performed = sql`json_extract(${maintenances.snapshotJson}, '$.performed_on')`
+
+    const ordered =
+      query.missingCheck === "before"
+        ? sql`julianday(${checked}) <= julianday(${date})`
+        : sql`julianday(${checked}) >= julianday(${date})`
+
     const driver = sql`json_extract(current.snapshot_json, '$.driver_employee_id')`
     const vehicle = sql`json_extract(current.snapshot_json, '$.vehicle_id')`
 
@@ -69,7 +83,25 @@ export class DrivingLogRepository {
             AND json_extract(${checks.snapshotJson}, '$.vehicle_id')=${vehicle}
             AND json_extract(${checks.snapshotJson}, '$.phase')=${query.missingCheck}
             AND json_extract(${checks.snapshotJson}, '$.status')='recorded'
-            AND substr(json_extract(${checks.snapshotJson}, '$.checked_at'),1,10)=substr(${date},1,10)
+            AND ${ordered}
+            AND CASE WHEN json_type(current.snapshot_json, '$.duty') = 'object' THEN
+                julianday(${checked}) BETWEEN julianday(json_extract(current.snapshot_json, '$.duty.from'))
+                  AND julianday(json_extract(current.snapshot_json, '$.duty.to'))
+              ELSE ${checkedDay}=substr(${date},1,10) END
+            AND EXISTS (
+              SELECT 1 FROM ${detectors}
+              WHERE ${detectors.recordId}=${detector}
+                AND ${isLatestCatalogRevision({ table: detectors }, detectors)}
+                AND (json_extract(${detectors.snapshotJson}, '$.status')='in_use'
+                  OR julianday(${detectors.recordedAt}) > julianday(${checked}))
+            )
+            AND (SELECT json_extract(${maintenances.snapshotJson}, '$.result') FROM ${maintenances}
+              WHERE json_extract(${maintenances.snapshotJson}, '$.detector_id')=${detector}
+                AND ${performed}<=${checkedDay}
+                AND json_extract(${maintenances.snapshotJson}, '$.status')='recorded'
+                AND ${isLatestCatalogRevision({ table: maintenances }, maintenances)}
+              ORDER BY ${performed} DESC, json_extract(${maintenances.snapshotJson}, '$.result') ASC
+              LIMIT 1)='working'
             AND ${isLatestCatalogRevision({ table: checks }, checks)}
         )`
             : undefined,
@@ -106,12 +138,18 @@ export class DrivingLogRepository {
     return row ? this.restore(row.snapshot_json) : null
   }
 
-  save(record: DrivingLogEntity, key: string) {
+  save(
+    record: DrivingLogEntity,
+    key: string,
+    basis?: Readonly<{ revision: number | null; guard: D1PreparedStatement }> | null,
+  ) {
     const command = {
       id: record.id,
       expected_revision: record.baseRevision,
       driver_employee_id: record.driverEmployeeId,
       vehicle_id: record.vehicleId,
+      vehicle_revision: basis?.revision,
+      duty: record.duty,
       started_at: record.startedAt,
       ended_at: record.endedAt,
       distance_km: record.distanceKm,
@@ -121,13 +159,25 @@ export class DrivingLogRepository {
       reason: record.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key })
+    return this.c.var.revisions.save(storage, {
+      command,
+      key,
+      references: basis ? [basis.guard] : [],
+      same: (prior) =>
+        Promise.resolve(
+          this.restore(prior.snapshot_json).isSameAs(
+            new DrivingLogChangeValue(omitKeys(command, ["vehicle_revision"])),
+          ),
+        ),
+    })
   }
 
   /** 保存した版を読み戻す。 */
   private restore(snapshotJson: string) {
     return DrivingLogEntity.from(
-      new DrivingLogChangeValue(rowSchema.parse(JSON.parse(snapshotJson))),
+      new DrivingLogChangeValue(
+        omitKeys(rowSchema.parse(JSON.parse(snapshotJson)), ["vehicle_revision"]),
+      ),
     )
   }
 }

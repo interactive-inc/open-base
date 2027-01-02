@@ -83,6 +83,21 @@ export class CampaignMemberRepository {
     return rows.map((row) => listedSchema.parse(row))
   }
 
+  /** 送信前の照合。読み直したときも実施中の同じ手段・名簿の版であるかを確かめる。 */
+  prepareEmailCheck(key: Key, revision: number, today: string) {
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT c.revision FROM ${members} member
+      JOIN ${campaigns} c ON c.record_id=member.campaign_id
+      WHERE ${this.matches(key)} AND member.revision=${revision} AND member.status<>'done'
+        AND c.revision=(SELECT max(revision) FROM ${campaigns} WHERE record_id=c.record_id)
+        AND json_extract(c.snapshot_json,'$.status')='active'
+        AND json_extract(c.snapshot_json,'$.channel')='email'
+        AND coalesce(json_extract(c.snapshot_json,'$.starts_on')<=${today},1)
+        AND coalesce(json_extract(c.snapshot_json,'$.ends_on')>=${today},1)`,
+    )
+  }
+
   /** 名簿の一人の今の行と、それが同じ人の同じ冪等キーの依頼で保存したものかを読む。 */
   async load(key: Key, idempotencyKey: string) {
     const rows = await this.read(

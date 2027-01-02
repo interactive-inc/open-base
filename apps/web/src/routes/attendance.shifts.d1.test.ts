@@ -289,3 +289,271 @@ test("勤務日を4桁の年で表せない日時は400で断り、表せる最�
   expect((await call(route, last)).status).toBe(200)
   expect((await call(route, { ...last, expected_revision: 1, action: "cancel" })).status).toBe(200)
 })
+
+test("未退勤の訂正中も翌日の打刻を一度だけ保存し、重複を解消してから締める", async () => {
+  const { call, fixture } = await employedApiFixture(
+    "/",
+    "shift,schedule",
+    ["shift:read", "shift:write", "schedule:read", "shift:read:all", "schedule:read:all"],
+    0,
+  )
+  const first = crypto.randomUUID()
+  const second = crypto.randomUUID()
+  const start = "2099-01-31T00:00:00.000Z"
+  const next = "2099-02-01T00:00:00.000Z"
+  const later = "2099-02-01T02:00:00.000Z"
+  const save = async (
+    id: string,
+    revision: number,
+    action: string,
+    now: string,
+    extra: object = {},
+    status = 200,
+    key = crypto.randomUUID(),
+  ) => {
+    const response = await call(
+      path,
+      { id, expected_revision: revision, reason: "Record", action, ...extra },
+      key,
+      undefined,
+      procedure,
+      undefined,
+      now,
+    )
+    expect(response.status, await response.clone().text()).toBe(status)
+  }
+  const get = async (route: string) => {
+    const response = await call(route, undefined, undefined, undefined, undefined, undefined, later)
+    expect(response.status, await response.clone().text()).toBe(200)
+    return response.json()
+  }
+  const monthly = () => get("attendance/totals?from=2099-01&to=2099-02")
+  const correct = {
+    correction: { starts_at: start, ends_at: "2099-01-31T08:00:00.000Z", breaks: [] },
+  }
+  await save(first, 0, "clock_in", start)
+  await save(first, 1, "correct", "2099-01-31T23:55:00.000Z", correct)
+  await save(second, 0, "clock_in", next, {}, 200, second)
+  await save(crypto.randomUUID(), 0, "clock_in", next, {}, 409)
+  await save(first, 2, "withdraw", next)
+  await save(first, 3, "clock_out", later, {}, 409)
+  await save(second, 1, "break_start", "2099-02-01T00:30:00.000Z")
+  await save(second, 2, "break_end", "2099-02-01T00:45:00.000Z")
+  await save(second, 3, "clock_out", "2099-02-01T01:00:00.000Z")
+  await save(second, 4, "close", later)
+  await save(first, 3, "correct", later, correct)
+  expect(await monthly()).toMatchObject({
+    data: [
+      {
+        month: "2099-02",
+        worked_ms: 0,
+        overlap_count: 1,
+        health_issues: expect.arrayContaining(["held", "pending"]),
+        health_over_80h: null,
+        health_excess_ms: null,
+        health_recorded: null,
+        health_closed: null,
+        close_waiting_count: 1,
+        shifts: [{ held: true }],
+      },
+      {
+        month: "2099-01",
+        missing_count: 1,
+        correction_waiting_count: 1,
+        health_over_80h: null,
+        health_complete: false,
+        health_issues: expect.arrayContaining(["missing_punch", "pending"]),
+      },
+    ],
+  })
+  // 判断時に本人と承認者が再サインインする。
+  fixture.at.setTime(Date.parse(later))
+  const { submit, approve } = await prepareReview(
+    fixture,
+    (...args) => {
+      args[6] = later
+      return call(...args)
+    },
+    "attendance_review",
+  )
+  const approval = async (id: string) => {
+    const record = (await get(path + "?id=" + id)) as {
+      data: { approval_payload: Record<string, unknown> }[]
+    }
+    const decision = await submit(record.data[0]!.approval_payload)
+    await approve(decision, 1)
+    await approve(decision, 2)
+    return { application_number: decision.id }
+  }
+  const close = await approval(second)
+  await save(second, 5, "apply", later, close, 409)
+  await save(first, 4, "apply", later, await approval(first))
+  await save(second, 5, "apply", later, close)
+  await save(second, 0, "clock_in", later, {}, 200, second)
+  expect(await get(path + "?id=" + second + "&history=true")).toMatchObject({
+    data: [
+      { status: "closed", starts_at: next, worked_ms: 2700000 },
+      { status: "recorded" },
+      { status: "recorded" },
+      { status: "working" },
+      { status: "break" },
+      { status: "working", starts_at: next },
+    ],
+  })
+  await save(first, 5, "correct", later, {
+    correction: { ...correct.correction, ends_at: "2099-02-01T00:01:00.000Z" },
+  })
+  await save(first, 6, "apply", later, await approval(first), 409)
+  expect(await monthly()).toMatchObject({
+    data: [
+      { worked_ms: 2700000, overlap_count: 0, close_waiting_count: 0 },
+      {
+        worked_ms: 28800000,
+        correction_waiting_count: 1,
+        unclosed_count: 0,
+        shifts: [{ id: first, revision: 6 }],
+      },
+    ],
+  })
+  await save(first, 6, "withdraw", later)
+  await save(first, 7, "void", later)
+  expect(await monthly()).toMatchObject({ data: [{}, { void_waiting_count: 1 }] })
+  await save(first, 8, "apply", later, await approval(first))
+  expect(await monthly()).toMatchObject({ data: [{ worked_ms: 2700000, overlap_count: 0 }] })
+})
+
+test("開始済み予定の移動や取消は無打刻を消さず、本人と理由、前後の時刻を含む承認に限り反映できる", async () => {
+  const { call, fixture, person } = await employedApiFixture(
+    "/",
+    "shift,schedule,leave",
+    ["schedule:read", "schedule:write", "schedule:read:all", "shift:read", "shift:read:all"],
+    0,
+  )
+  const { submit, approve } = await prepareReview(fixture, call, "attendance_review")
+  const schedules = "attendance/schedules"
+  const plan = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    action: "plan",
+    starts_at: "2099-01-05T00:00:00.000Z",
+    ends_at: "2099-01-05T08:00:00.000Z",
+    reason: "Initial",
+  }
+  expect((await call(schedules, plan)).status).toBe(200)
+  const now = "2099-01-07T00:00:00.000Z"
+  const save = (record: unknown, key = crypto.randomUUID()) =>
+    call(schedules, record, key, undefined, procedure, person, now)
+  const moved = {
+    ...plan,
+    expected_revision: 1,
+    starts_at: "2099-02-05T00:00:00.000Z",
+    ends_at: "2099-02-05T08:00:00.000Z",
+    reason: "Wrong month",
+  }
+  const cancel = { ...plan, expected_revision: 1, action: "cancel" }
+  for (const change of [moved, cancel]) {
+    expect((await save(change)).status).toBe(409)
+  }
+  const preview = await save({ ...moved, preview_correction: true })
+  expect(preview.status).toBe(200)
+  const { approval_payload: payload } = (await preview.json()) as {
+    approval_payload: { attendance_record: string }
+  }
+  expect(JSON.parse(payload.attendance_record)).toMatchObject({
+    employee_id: person.employeeId,
+    revision: 1,
+    previous_starts_at: plan.starts_at,
+    starts_at: moved.starts_at,
+    reason: moved.reason,
+  })
+  const decision = await submit(payload)
+  const confirmed = { ...moved, application_number: decision.id }
+  expect((await save(confirmed)).status).toBe(409)
+  await approve(decision, 1)
+  await approve(decision, 2)
+  expect((await save({ ...confirmed, reason: "Changed" })).status).toBe(409)
+  expect((await save({ ...cancel, application_number: decision.id })).status).toBe(409)
+  const total = await call(
+    "attendance/totals?from=2099-01&to=2099-01",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    person,
+    now,
+  )
+  expect(await total.json()).toMatchObject({ data: [{ missing_dates: ["2099-01-05"] }] })
+  const key = crypto.randomUUID()
+  expect((await save(confirmed, key)).status).toBe(200)
+  expect((await save(confirmed, key)).status).toBe(200)
+  expect((await save({ ...plan, expected_revision: 2 })).status).toBe(409)
+  expect((await save({ ...moved, action: "cancel", expected_revision: 2 })).status).toBe(409)
+  expect(
+    (await save({ ...moved, expected_revision: 2, starts_at: "2099-02-05T01:00:00.000Z" })).status,
+  ).toBe(409)
+  expect((await save({ ...plan, id: crypto.randomUUID() })).status).toBe(409)
+  const history = await call(schedules + "?id=" + plan.id + "&history=true")
+  expect(await history.json()).toMatchObject({
+    data: [
+      { revision: 2, employee_id: person.employeeId, command: confirmed },
+      { revision: 1, command: plan },
+    ],
+  })
+})
+
+test("承認済みの取消は再送しても一度だけで、全員参照権限では他人の予定を訂正できない", async () => {
+  const { call, fixture, person, db, role } = await employedApiFixture(
+    "/",
+    "shift,schedule",
+    ["schedule:read", "schedule:write", "schedule:read:all"],
+    0,
+  )
+  const { submit, approve } = await prepareReview(fixture, call, "attendance_review")
+  const other = fixture.people[1]!
+  await db
+    .prepare("INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES(?,?,?,0)")
+    .bind(crypto.randomUUID(), other.accountId, role)
+    .run()
+  const schedule = "attendance/schedules"
+  const plan = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    action: "plan",
+    starts_at: "2099-01-05T00:00:00.000Z",
+    ends_at: "2099-01-05T08:00:00.000Z",
+    reason: "Initial",
+  }
+  expect((await call(schedule, plan)).status).toBe(200)
+  const save = (record: unknown, as = person, key = crypto.randomUUID()) =>
+    call(schedule, record, key, undefined, procedure, as, "2099-01-07T00:00:00.000Z")
+  const cancel = { ...plan, expected_revision: 1, action: "cancel", reason: "Incorrect date" }
+  const preview = { ...cancel, preview_correction: true }
+  expect((await save(preview, other)).status).toBe(409)
+  const body = (await (await save(preview)).json()) as { approval_payload: Record<string, unknown> }
+  const decision = await submit(body.approval_payload)
+  await approve(decision, 1)
+  await approve(decision, 2)
+  const approved = { ...cancel, application_number: decision.id }
+  expect((await save(approved, other)).status).toBe(409)
+  const key = crypto.randomUUID()
+  expect((await save(approved, person, key)).status).toBe(200)
+  expect((await save(approved, person, key)).status).toBe(200)
+  expect(
+    (
+      await save({
+        ...plan,
+        expected_revision: 2,
+        starts_at: "2099-02-05T00:00:00.000Z",
+        ends_at: "2099-02-05T08:00:00.000Z",
+      })
+    ).status,
+  ).toBe(409)
+  expect((await save({ ...plan, id: crypto.randomUUID() })).status).toBe(409)
+  const history = await call(schedule + "?id=" + plan.id + "&history=true")
+  expect(await history.json()).toMatchObject({
+    data: [
+      { status: "cancelled", revision: 2 },
+      { status: "planned", revision: 1 },
+    ],
+  })
+})

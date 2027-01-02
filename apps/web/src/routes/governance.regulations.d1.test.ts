@@ -1,3 +1,8 @@
+import { readFileSync, readdirSync } from "node:fs"
+import { join } from "node:path"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
+import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
@@ -8,6 +13,7 @@ import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kerne
 import { insertPendingAttachment } from "@tests/system/insert-pending-attachment.test-support"
 import { insertPendingAttachments } from "@tests/system/insert-pending-attachments.test-support"
 import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
+import { ReadOvertimeAgreementCoverage } from "@open-base/core/governance/regulation/interface/queries/read-overtime-agreement-coverage"
 import { ReadEffectiveRegulations } from "@open-base/core/governance/regulation/interface/queries/read-effective-regulations"
 
 const root = "governance/regulations"
@@ -24,8 +30,14 @@ const addDays = (day: string, days: number) => {
   return value.toISOString().slice(0, 10)
 }
 
-async function setup(features = "regulation", permissions = everything) {
-  const api = await employedApiFixture("/", features, permissions, 0)
+async function setup(features = "regulation", permissions = everything, database?: D1Database) {
+  const api = await employedApiFixture(
+    "/",
+    features,
+    permissions,
+    0,
+    database ? { DB: database } : {},
+  )
   const { db, fixture, call } = api
   const today = new ResolveCompanyBusinessDateService().resolve({
     now: fixture.context.env.NOW!,
@@ -361,6 +373,7 @@ test("周知の記録の無い版は有効な版として渡さず、取り消�
 test("届出と意見の聴取の事実を記録し、協定の更新の担当者には期間の中だけ知らせる", async () => {
   const { save, establish, event, today, employee, notified, read, person } = await setup()
   for (const owner of [
+    "employee-missing",
     crypto.randomUUID(),
     "00000000-0000-0000-0000-000000000000",
     "ffffffff-ffff-ffff-ffff-ffffffffffff",
@@ -612,4 +625,197 @@ test("周知を記録した有効な規程が100件を超えても一覧を返�
       .filter((item) => item.acknowledged_at !== null)
       .map((item) => item.regulation_id),
   ).toEqual([draft.id])
+})
+
+test("勤務日ごとの協定の版を選び、届出・本人周知の不足と取消を検出する", async () => {
+  const { db, today, person, employee, save, establish, event } = await setup()
+  const draft = agreement(today, person.employeeId)
+  expect((await save(draft)).status).toBe(200)
+  expect((await establish(draft, 1)).status).toBe(200)
+  const amendment = {
+    ...draft,
+    expected_revision: 2,
+    effective_from: addDays(today, 1),
+    effective_until: addDays(today, 100),
+    amendment_summary: "Renew",
+  }
+  expect((await save(amendment)).status).toBe(200)
+  expect((await establish(amendment, 3)).status).toBe(200)
+  const filing = await event(draft.id, {
+    kind: "filed",
+    revision: 2,
+    occurred_on: today,
+    note: null,
+  })
+  expect(filing.status).toBe(200)
+  expect(
+    (
+      await event(draft.id, {
+        kind: "notified",
+        revision: 2,
+        occurred_on: today,
+        method: "delivery",
+        target_employee_ids: [person.employeeId],
+        note: null,
+      })
+    ).status,
+  ).toBe(200)
+  const query = new ReadOvertimeAgreementCoverage(createContext(db))
+  const read = async () =>
+    query.read(
+      (
+        await query
+          .prepare({ from: today.slice(0, 7), to: amendment.effective_from.slice(0, 7) })
+          .all()
+      ).results,
+    )
+  const check = await read()
+  expect(check(person.employeeId, today)).toMatchObject({
+    status: "matched",
+    candidates: [{ revision: 2, limits: draft.limits, missing: [] }],
+  })
+  expect(check(employee.employeeId, today)).toMatchObject({
+    status: "review",
+    candidates: [{ missing: ["employee_notice"] }],
+  })
+  expect(check(person.employeeId, amendment.effective_from)).toMatchObject({
+    status: "review",
+    candidates: [{ revision: 4, missing: ["filing", "employee_notice"] }],
+  })
+  expect(
+    (
+      await event(draft.id, {
+        kind: "retracted",
+        event_id: ((await filing.json()) as Json).id,
+        note: "Correction",
+      })
+    ).status,
+  ).toBe(200)
+  expect((await read())(person.employeeId, today)).toMatchObject({
+    status: "review",
+    candidates: [{ missing: ["filing"] }],
+  })
+})
+
+test("従業員IDの移行で規程の原本・周知と取消の順・確認・通知・監査を保ち、短いIDも記録できる", async () => {
+  const name = "0172_regulation_employees.sql"
+  const source = (file: string) => readFileSync(join(CORE_MIGRATIONS_DIRECTORY, file), "utf8")
+  const schema = readdirSync(CORE_MIGRATIONS_DIRECTORY)
+    .filter((file) => file.endsWith(".sql") && file < name)
+    .sort()
+    .map(source)
+    .join("\n")
+  const db = await createLocalD1Database({ schema })
+  const { save, establish, event, employee, send, today, person, fixture } = await setup(
+    "regulation",
+    everything,
+    db,
+  )
+  const upload = async (name: string) => {
+    const document = {
+      attachment_id: crypto.randomUUID(),
+      file_name: name,
+      sha256: "a".repeat(64),
+      content_type: "application/pdf",
+      byte_size: 100,
+    }
+    await insertPendingAttachment(db, {
+      id: document.attachment_id,
+      ownerAccountId: person.accountId,
+      fileName: name,
+      plaintextSha256: document.sha256,
+      at: fixture.at,
+    })
+    return document
+  }
+  const draft = agreement(today, employee.employeeId, {
+    documents: [await upload("agreement.pdf")],
+  })
+  expect((await save(draft)).status).toBe(200)
+  expect((await establish(draft, 1)).status).toBe(200)
+  const filing = {
+    kind: "filed",
+    revision: 2,
+    occurred_on: today,
+    note: null,
+    document: await upload("filing.pdf"),
+  }
+  expect((await event(draft.id, filing)).status).toBe(200)
+  const notice = {
+    kind: "notified",
+    revision: 2,
+    method: "electronic",
+    target_employee_ids: [employee.employeeId],
+    occurred_on: today,
+    note: null,
+  }
+  const first = await event(draft.id, notice)
+  expect(first.status).toBe(200)
+  expect(
+    (
+      await event(draft.id, {
+        kind: "retracted",
+        event_id: ((await first.json()) as Json).id,
+        note: "Wrong recipient",
+      })
+    ).status,
+  ).toBe(200)
+  expect((await event(draft.id, notice)).status).toBe(200)
+  expect((await event(draft.id, { kind: "reminded", revision: 2, note: null })).status).toBe(200)
+  const ack = `${root}/${draft.id}/acknowledgments`
+  expect((await send(ack, { revision: 2 }, { as: employee })).status).toBe(200)
+  const snapshot = async () =>
+    Promise.all(
+      [
+        "SELECT * FROM regulation_revisions ORDER BY record_id,revision",
+        "SELECT rowid,* FROM regulation_events ORDER BY rowid",
+        "SELECT * FROM regulation_acknowledgments ORDER BY employee_id",
+        "SELECT * FROM system_audit_events ORDER BY rowid",
+        "SELECT * FROM system_attachments ORDER BY id",
+        "SELECT * FROM system_notification_deliveries ORDER BY rowid",
+        "SELECT type,name FROM sqlite_master WHERE name LIKE 'regulation_%' ORDER BY name",
+      ].map(async (query) => (await db.prepare(query).all()).results),
+    )
+  const original = await snapshot()
+  await execSql(db, source(name))
+  expect(await snapshot()).toEqual(original)
+  expect((await send(ack, { revision: 2 }, { as: employee })).status).toBe(200)
+  const id = crypto.randomUUID()
+  const target = "EMP-007"
+  const copy = (revision: number) =>
+    db
+      .prepare(`INSERT INTO regulation_revisions
+    SELECT ?1,revision,actor_account_id,request_id,?2,recorded_at,
+    json_set(snapshot_json,'$.id',?1,'$.renewal.owner_employee_id',?3)
+    FROM regulation_revisions WHERE record_id=?4 AND revision=?5`)
+      .bind(id, crypto.randomUUID(), target, draft.id, revision)
+  await db.batch([copy(1), copy(2)])
+  const reminder = (owner: string) =>
+    db
+      .prepare(`INSERT INTO regulation_events
+    SELECT ?1,?2,revision,kind,occurred_on,method,note,?3,retracts_id,actor_account_id,request_id,?4,recorded_at,target_employee_ids_json,document_json
+    FROM regulation_events WHERE kind='reminded' AND regulation_id=?5`)
+      .bind(crypto.randomUUID(), id, owner, crypto.randomUUID(), draft.id)
+      .run()
+  await reminder(target)
+  await expect(reminder("different-owner")).rejects.toThrow(/renewal/)
+  const confirm = (employeeId: string) =>
+    db
+      .prepare("INSERT INTO regulation_acknowledgments VALUES(?,2,?,?,?,?,?)")
+      .bind(id, employeeId, person.accountId, crypto.randomUUID(), crypto.randomUUID(), today)
+      .run()
+  await expect(confirm(target)).rejects.toThrow(/regulation_acknowledgment_rejected/)
+  await db
+    .prepare(`INSERT INTO regulation_events
+    SELECT ?1,?2,revision,kind,occurred_on,method,note,employee_id,retracts_id,actor_account_id,request_id,?3,recorded_at,json_array(?4),document_json
+    FROM regulation_events WHERE kind='notified' AND regulation_id=?5 LIMIT 1`)
+    .bind(crypto.randomUUID(), id, crypto.randomUUID(), target, draft.id)
+    .run()
+  await confirm(target)
+  await expect(confirm(target)).rejects.toThrow()
+  await expect(confirm("")).rejects.toThrow()
+  await expect(db.prepare("DELETE FROM regulation_events").run()).rejects.toThrow(
+    /catalog_revision_retained/,
+  )
+  expect((await db.prepare("PRAGMA foreign_key_check").all()).results).toEqual([])
 })

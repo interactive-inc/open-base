@@ -32,7 +32,8 @@ export const announcementCases: ToolCase[] = [
   },
   {
     tool: "list_announcement_acknowledgments",
-    args: { id },
+    args: { id, include_newcomers: true },
+    query: { include_newcomers: "true" },
     method: "GET",
     path: `/knowledge/announcements/${id}/acknowledgments`,
   },

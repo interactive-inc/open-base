@@ -54,6 +54,11 @@ test("複数資料の閲覧条件を本文、検索、履歴と検証に適用�
     id: crypto.randomUUID(),
     content: { ...base, readers: [reader.employeeId, outsider.employeeId] },
   }
+  const sample = "１２３４－５６７８－９０１８"
+  const rejected = await call(path, { ...draft, content: { ...base, body: sample } })
+  expect(rejected.status).toBe(400)
+  expect(await rejected.text()).not.toContain(sample)
+  expect(await read(person, "id=" + draft.id)).toEqual([])
   for (const item of [draft, second]) {
     expect((await call(path, item)).status).toBe(200)
     expect(await read(reader, "id=" + item.id)).toEqual([])

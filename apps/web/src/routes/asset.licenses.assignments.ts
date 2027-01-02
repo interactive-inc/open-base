@@ -15,7 +15,10 @@ import { LicenseAssignmentRepository } from "@open-base/core/asset/license/infra
 const querySchema = catalogQuerySchema
   .safeExtend({
     license_id: z.uuid().lowercase().optional(),
-    employee_id: z.uuid().lowercase().optional(),
+    employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .optional(),
     active: z
       .enum(["true", "false"])
       .default("false")

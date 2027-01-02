@@ -17,6 +17,7 @@ permissions:
   - announcement:read
   - announcement:acknowledge
   - announcement:write
+  - employee:read
 settings:
   - COMPANY_TIME_ZONE
 laws:
@@ -47,6 +48,8 @@ reviewed: 2026-12-21
 - 取り下げた告知と終了日を過ぎた告知は変更しない。掲載中でない告知、最新でない版、対象者でない人の確認は受け付けない。
 - 告知の版、確認、知らせた記録は追記で足し、データベースのtriggerも上書きを拒否する。版の理由は省ける。
 - 告知の削除は読んだ最新の版を前提にし、確認と知らせた記録を同じバッチで消す。告知、確認、知らせた記録のログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。届いた通知は受け取った人に残る。同じ再送の鍵の書き込みは一度だけ記録し、同じ人の同じ本文の版の確認は一つにする。
+- 入社や異動の後は管理者が `list_announcements` で掲載済み告知のIDを探し、`list_announcement_acknowledgments`（確認一覧のGET）で `include_newcomers=true` を指定する。この指定に限り `employee:read` も必要。当日（`as_of`）に同じ条件で選ばれ、元の対象者にいない従業員を `newcomer_employee_ids` に返す。個人指定なら空になる。
+- 別の告知で既に周知している人を除き、`save_announcement` で200人ずつ個人指定の告知を起案し掲載する。元の確認数は変えない。規程の場合は[[regulations|規程と労使協定]]でも対象版の周知（`record_regulation_event`）と本人の確認（`acknowledge_regulation`）を記録する。告知の確認では代用できない。
 - 告知を管理する権限（`announcement:write`）が無い人は、自分が対象者の掲載中の告知だけを読む。対象の指定、対象者の一覧、作成者を返さない。
 
 ## 法令と保守

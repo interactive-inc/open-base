@@ -12,6 +12,7 @@ type Props = Readonly<{
   expected_revision: number
   /** 酒気帯びの確認か運転の日誌のどれかの版が車両を指しているか。指す側は上の業務なので、入口が読んで渡す。 */
   isReferenced: boolean
+  drivingGuard?: Parameters<VehicleRepository["delete"]>[1]
 }>
 
 /**
@@ -47,7 +48,7 @@ export class DeleteVehicle {
       return new ConflictError("vehicle_referenced")
     }
 
-    const result = await this.deps.vehicleRepository.delete(command)
+    const result = await this.deps.vehicleRepository.delete(command, props.drivingGuard)
 
     if (result instanceof NotFoundError) {
       return new NotFoundError("vehicle_not_found", undefined, { cause: result })

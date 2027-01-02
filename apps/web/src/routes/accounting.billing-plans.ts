@@ -14,11 +14,14 @@ import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/
 import { RecordBillingPlan } from "@open-base/core/accounting/billing/application/record-billing-plan"
 import { BillingPlanRepository } from "@open-base/core/accounting/billing/infrastructure/repositories/billing-plan.repository"
 
-const querySchema = catalogQuerySchema.safeExtend({
-  counterparty_id: z.uuid().lowercase().optional(),
-  basis_id: z.uuid().lowercase().optional(),
-  billing_by: z.iso.date().optional(),
-})
+const querySchema = catalogQuerySchema
+  .safeExtend({
+    counterparty_id: z.uuid().lowercase().optional(),
+    basis_id: z.uuid().lowercase().optional(),
+    billing_by: z.iso.date().optional(),
+    view: z.literal("unbilled").optional(),
+  })
+  .refine((query) => !query.history || !query.view)
 
 // @authorization permission - 在籍と請求の予定の参照権限を検査し、相手、元の記録、請求する日で絞り、読んだ識別子と版だけを監査に残す
 export const GET = factory.createHandlers(
@@ -28,7 +31,10 @@ export const GET = factory.createHandlers(
     const actor = await c.var.requireEmployedActor("billing:read")
     const query = c.req.valid("query")
     const billingPlanRepository = new BillingPlanRepository(withRevisionAccess(c, actor))
-    const data = await billingPlanRepository.list(query)
+    const data =
+      query.view === "unbilled"
+        ? await billingPlanRepository.unbilled(query)
+        : await billingPlanRepository.list(query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,

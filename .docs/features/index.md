@@ -2,7 +2,11 @@
 
 登録した全75機能。実装済75、一部0、未着手0。[[risk-levels|危険度]]は機能の中で最も高い操作の段階を示す。
 
+導入時の確認には[法令対応と完成条件の調査](../readiness-review.md)、[勤怠の照合](../attendance-compliance.md)、[機能ごとの残作業と受入例](../feature-readiness.md)を使う。調査結果は対象の版に限る。調査後の結果は[実装と検品の記録](../implementation-review.md)を参照。
+
 分類は[[decisions/004-domain-taxonomy-and-naming|分類と名前の規則]]に従い、会社の価値の流れの順に並べる。括弧の中は分類の名前。一つの機能に複数の[[contexts|所有者]]が関わる。個々の「実装済」は記載した範囲を指す。[[decisions/044-product-independent-interfaces|基盤と導入先の分担]]に従い、業務の記録、計算、権限と履歴を数える。帳票の描画、PDF 生成、製品別の変換や送信は含めない。[[company-operations|目的別の案内]]と[[business-year|業務をつなぐ例]]と[[operational-acceptance|業務の受入条件]]も参照。
+
+`permissions` にはロールに設定する権限名を書く。会社の業務では[会社内部の資格への対応](../../apps/web/src/api/http/company/to-company-actor-grants.ts)を適用する。[機能文書の検査](../../scripts/web/feature-catalog.test.ts)は一覧、機能の有効化と権限、法令からの逆引きを照合する。
 
 ## 基盤
 
@@ -152,7 +156,7 @@
 
 - [[whistleblowing|通報と相談の窓口]] (whistleblowing) — 実装済、危険度重大。公益通報とハラスメントの相談を受け付け、通報者を特定させる情報を担当者以外から分けて記録する。
 - [[incidents|事故と漏えいの記録]] (incidents) — 実装済、危険度高。情報の漏えいなどの事故の影響、対応、報告と通知の期限を記録する。
-- [[privacy-requests|個人情報の請求と提供記録]] (privacy-requests) — 実装済、危険度高。開示、訂正、利用停止の請求への対応と、個人データの第三者提供と受領の記録を持つ。
+- [[privacy-requests|個人情報の請求と提供記録]] (privacy-requests) — 実装済、危険度重大。開示、訂正、利用停止の請求への対応と、個人データの第三者提供と受領の記録を持つ。
 
 ## 支える
 

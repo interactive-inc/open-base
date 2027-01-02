@@ -38,7 +38,7 @@ export class MinutesRepository {
   history(meetingId: string) {
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       { ...storage, predicate: () => sql`0` },
-      { id: meetingId, history: true, offset: 0, limit: 100 },
+      { id: meetingId, history: true, offset: 0, limit: Number.MAX_SAFE_INTEGER },
     )
   }
 

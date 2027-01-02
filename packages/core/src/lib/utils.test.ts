@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest"
 import {
+  findTwelveDigits,
+  hasTwelveDigits,
   addMonths,
   monthIntervalAt,
   lastDayOfMonth,
@@ -14,6 +16,22 @@ import {
   sameJson,
   splitPage,
 } from "@open-base/core/lib/utils"
+
+test("候補を正規化し、先頭を採用できなければ次の候補も調べる", () => {
+  expect(findTwelveDigits("例 １２３４－５６７８－９０１８")).toBe("123456789018")
+  expect(findTwelveDigits("0000 1234 5678 9018", (digits) => digits.startsWith("1234"))).toBe(
+    "123456789018",
+  )
+  expect(findTwelveDigits("1234567890180")).toBeNull()
+})
+
+test("自由記述で全角、改行、不可視の区切りも拾い、連続した法人番号や別々の欄を一つの番号にしない", () => {
+  expect(hasTwelveDigits("例 １２３４－５６７８－９０１８")).toBe(true)
+  expect(hasTwelveDigits("1234\n5678 9018")).toBe(true)
+  expect(hasTwelveDigits("1234\u200b56789018")).toBe(true)
+  expect(hasTwelveDigits("1234567890180", "１２３４５６７８９０１８０")).toBe(false)
+  expect(hasTwelveDigits(null, "1234", "5678", undefined, "9018")).toBe(false)
+})
 
 describe("chunksOf", () => {
   test("空、上限の前後、ちょうどの倍数、端数と重複を保ち、入力とは別の配列を返す", () => {

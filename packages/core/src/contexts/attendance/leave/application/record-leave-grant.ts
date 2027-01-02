@@ -15,6 +15,11 @@ type Props = Readonly<{
   granted_on: string
   expires_on: string
   carryover: Readonly<{ limit: number; expires_on: string }> | null
+  annual_basis?: Readonly<{
+    kind: "statutory" | "additional"
+    base_date: string
+    hourly?: Readonly<{ hours_per_day: number; allocated_hours: number; agreement: string }>
+  }>
   policy_version: string
   reference: string
   key: string

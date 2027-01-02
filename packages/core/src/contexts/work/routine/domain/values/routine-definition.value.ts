@@ -1,3 +1,4 @@
+import { hasTwelveDigits } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -30,7 +31,7 @@ const schema = z
     description: z.string().trim().max(500),
     tags: z.array(label).max(20),
     agent_id: z.uuid().nullable(),
-    owner_employee_id: z.uuid(),
+    owner_employee_id: z.string().regex(/^\S{1,128}$/),
     external_app_id: label.nullable(),
     document_reference: z.string().trim().min(1).max(500).nullable(),
     execution_note: z.string().trim().max(500),
@@ -76,5 +77,19 @@ export class RoutineDefinitionValue {
   /** この版を足した後の版の番号。 */
   get revision() {
     return this.expected_revision + 1
+  }
+
+  /** 保存する自由記述を検査する。過去の版は読み出して訂正・消去できるよう、復元時には適用しない。 */
+  static acceptsText(this: void, props: Props) {
+    return !hasTwelveDigits(
+      props.slug,
+      props.name,
+      props.description,
+      ...props.tags,
+      props.external_app_id,
+      props.document_reference,
+      props.execution_note,
+      props.reason,
+    )
   }
 }

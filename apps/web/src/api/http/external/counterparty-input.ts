@@ -44,3 +44,4 @@ export const counterpartyInputSchema = z
     reason: z.string().trim().min(1).max(3000).optional(),
   })
   .refine(CustomerChangeValue.isSubjectOfPartyType, "subject does not match party type")
+  .refine(CustomerChangeValue.acceptsText, "individual_number_detected")

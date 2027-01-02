@@ -49,7 +49,12 @@ const rowSchema = z.strictObject({
   termination_notice_days: z.number().nullable(),
   pricing: z.discriminatedUnion("method", [
     z.strictObject({ method: z.literal("none") }),
-    z.strictObject({ method: z.literal("fixed"), currency: z.string(), amount_minor: z.number() }),
+    z.strictObject({
+      method: z.literal("fixed"),
+      currency: z.string(),
+      amount_minor: z.number(),
+      limit_orders: z.boolean().optional(),
+    }),
     z.strictObject({
       method: z.literal("recurring"),
       currency: z.string(),

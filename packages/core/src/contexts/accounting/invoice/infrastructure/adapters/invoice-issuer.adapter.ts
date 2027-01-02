@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { InvoiceEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
-import { IsTaxProfileVersionCurrent } from "@open-base/core/accounting/tax/interface/queries/is-tax-profile-version-current"
+import { TaxRegistrations } from "@open-base/core/accounting/tax/interface/operations/tax-registrations"
 
 type Props = Readonly<{ invoice: InvoiceEntity }>
 
@@ -18,9 +18,18 @@ export class InvoiceIssuerAdapter {
       return true
     }
 
-    return new IsTaxProfileVersionCurrent(this.c).execute({
-      id: props.invoice.taxing.issuer.profile.id,
-      revision: props.invoice.taxing.issuer.profile.revision,
-    })
+    const current = await new TaxRegistrations(this.c).issuerOn(
+      props.invoice.version.issued_on,
+      props.invoice.version.lines.map((line) => line.tax.taxed_on),
+    )
+
+    return (
+      !!current &&
+      current.coversTransactions &&
+      (current.registration_number !== null || current.exemptWithoutRegistrations) &&
+      current.registration_number === props.invoice.taxing.issuer.registration_number &&
+      current.profile.id === props.invoice.taxing.issuer.profile.id &&
+      current.profile.revision === props.invoice.taxing.issuer.profile.revision
+    )
   }
 }

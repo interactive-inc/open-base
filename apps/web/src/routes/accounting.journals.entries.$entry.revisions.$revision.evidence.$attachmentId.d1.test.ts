@@ -1,3 +1,4 @@
+import { startLocalD1 } from "@tests/system/start-local-d1.test-support"
 import { createAttachmentStorage } from "@tests/attachment-storage"
 import { employedApiFixture } from "@tests/employed-api"
 import { grantPermissions } from "@tests/grant-permissions"
@@ -30,12 +31,22 @@ const line = (side: "debit" | "credit", code: string) => ({
 
 test("仕訳を読める人は、版が指す証憑を取り出せ、版が指さない証憑は無いのと同じに答える", async () => {
   const storage = createAttachmentStorage()
-  const { call, db, fixture, person } = await employedApiFixture(
+  const local = await startLocalD1({ migrated: ["original", "restored"] })
+  const directory = { ...storage.env, DB: await local.database("original") }
+  const { call, db, fixture, person, subjectOf } = await employedApiFixture(
     "/",
-    "journal,tax",
-    ["journal:read", "journal:write", "journal:chart", "tax:read"],
+    "journal,tax,counterparty,organization",
+    [
+      "journal:read",
+      "journal:write",
+      "journal:chart",
+      "tax:read",
+      "counterparty:read",
+      "counterparty:write",
+      "organization:read",
+    ],
     0,
-    storage.env,
+    directory,
   )
   const [, reader, other] = fixture.people as [typeof person, typeof person, typeof person]
   await grantPermissions(db, reader.accountId, ["journal:read"])
@@ -53,6 +64,15 @@ test("仕訳を読める人は、版が指す証憑を取り出せ、版が指�
   for (const item of [account("100", "asset"), account("400", "revenue")]) {
     await send("accounts", item)
   }
+  const customer = {
+    id: crypto.randomUUID(),
+    name: "Example Customer",
+    status: "active",
+    relationships: [{ role: "customer", starts_on: null, ends_on: null }],
+    expected_revision: 0,
+    reason: "Register",
+  }
+  expect((await call("external/counterparties", await subjectOf(customer))).status).toBe(200)
   const receipt = await upload("%PDF-1.7 receipt")
   const added = await upload("%PDF-1.7 added receipt")
   const entry = {
@@ -60,7 +80,7 @@ test("仕訳を読める人は、版が指す証憑を取り出せ、版が指�
     expected_revision: 0,
     entry_date: "2027-04-10",
     description: "Sale of services",
-    counterparty: null,
+    counterparty: { id: customer.id, name: customer.name, revision: 1 },
     lines: [line("debit", "100"), line("credit", "400")],
     tax: null,
     source: null,
@@ -77,6 +97,26 @@ test("仕訳を読める人は、版が指す証憑を取り出せ、版が指�
     evidence: [receipt, added],
     change: { type: "revised" },
     reason: "Add a receipt",
+  })
+  await local.snapshot("original", "restored")
+  const copy = createAttachmentStorage()
+  for (const key of storage.bucket.keys()) {
+    await copy.bucket.put(key, storage.bucket.storedBytes(key)!.slice())
+  }
+  directory.DB = await local.database("restored")
+  directory.ATTACHMENTS = copy.env.ATTACHMENTS
+  const found = await call(
+    `${root}/entries?from=2027-04-01&to=2028-03-31&min_amount=1000&max_amount=1000&counterparty_id=${customer.id}`,
+  )
+  expect(await found.json()).toMatchObject({
+    data: [{ id: entry.id, revision: 2, evidence: [receipt, added] }],
+  })
+  const history = await call(`${root}/entries?id=${entry.id}&history=true`)
+  expect(await history.json()).toMatchObject({
+    data: [
+      { revision: 2, evidence: [receipt, added] },
+      { revision: 1, evidence: [receipt] },
+    ],
   })
   const open = (revision: number, attachmentId: string, as = reader, id = entry.id) =>
     call(
@@ -103,11 +143,9 @@ test("仕訳を読める人は、版が指す証憑を取り出せ、版が指�
     })
   }
   expect(
-    await db
-      .prepare(
-        "SELECT actor_account_id,target_type,target_id,json_extract(metadata_json,'$.revision') AS revision,json_extract(metadata_json,'$.attachmentId') AS attachment_id FROM system_audit_events WHERE action='journal_entry.evidence.read'",
-      )
-      .all(),
+    await directory.DB.prepare(
+      "SELECT actor_account_id,target_type,target_id,json_extract(metadata_json,'$.revision') AS revision,json_extract(metadata_json,'$.attachmentId') AS attachment_id FROM system_audit_events WHERE action='journal_entry.evidence.read'",
+    ).all(),
   ).toMatchObject({
     results: [
       {
@@ -119,4 +157,6 @@ test("仕訳を読める人は、版が指す証憑を取り出せ、版が指�
       },
     ],
   })
+  expect(await (await open(1, receipt.attachment_id)).text()).toBe("%PDF-1.7 receipt")
+  await local.dispose()
 })

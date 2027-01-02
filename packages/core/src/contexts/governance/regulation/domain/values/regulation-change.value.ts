@@ -73,7 +73,7 @@ export class RegulationChangeValue {
 
   /** 協定の更新の担当者。有効期間の終わりの何日前から知らせるかを持つ。担当者はCompanyの従業員。 */
   private static readonly renewalSchema = z.strictObject({
-    owner_employee_id: RegulationChangeValue.idSchema,
+    owner_employee_id: z.string().regex(/^\S{1,128}$/),
     notice_days: z.number().int().min(0).max(365),
   })
 

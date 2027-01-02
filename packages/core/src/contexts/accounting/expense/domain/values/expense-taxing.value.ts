@@ -48,7 +48,7 @@ type Props = Readonly<{
     reason: "registered" | "unregistered" | "records_missing" | "not_taxable"
     portions: { inclusive_minor: number; ratio: Ratio }[]
   }[]
-  tax_period: { starts_on: string; prior_inclusive_minor: number } | null
+  tax_period: { year_starts_on?: string; starts_on: string; prior_inclusive_minor: number } | null
 }>
 
 /** 下書きと訂正の版で、消費税の公開操作で求めた支払先の登録、税額、控除の割合。承認の後の版はそのまま引き継ぐ。 */
@@ -158,11 +158,12 @@ export class ExpenseTaxingValue {
     tax: ExpenseTaxingValue.tax,
     deductions: z.array(ExpenseTaxingValue.deduction).max(20),
     /**
-     * 登録の無い相手からの仕入の上限を数えた課税期間。`prior_inclusive_minor` は、この課税期間に同じ
-     * 取引先へ立て替えた他の経費の税込の合計。取引先を指さない経費は0円で数える。
+     * 登録の無い相手からの仕入の上限を数えた課税期間。`prior_inclusive_minor` は、同じ年または事業年度に同じ
+     * 取引先へ立て替えた他の対象仕入の税込の合計。取引先を指さない経費は0円で数える。
      */
     tax_period: z
       .strictObject({
+        year_starts_on: ExpenseTaxingValue.date.optional(),
         starts_on: ExpenseTaxingValue.date,
         prior_inclusive_minor: ExpenseTaxingValue.minor,
       })
@@ -182,6 +183,43 @@ export class ExpenseTaxingValue {
     this.deductions = fields.deductions
     this.tax_period = fields.tax_period
     Object.freeze(this)
+  }
+
+  /** 上限の金額は課税期間の初日で選び、合算は短縮しても年または事業年度の初日から行う。 */
+  static period(spentOn: string, monthDay: string | null, months = "12") {
+    if (!monthDay || !["1", "3", "12"].includes(months)) {
+      return null
+    }
+
+    const year = Number(spentOn.slice(0, 4)) - Number(monthDay > spentOn.slice(5))
+    const annual = `${year}-${monthDay}`
+
+    if (months === "12") {
+      return { starts_on: annual }
+    }
+
+    // 短縮は毎月同じ日付が存在する場合だけ扱う。
+    if (Number(monthDay.slice(3)) > 28) {
+      return null
+    }
+
+    let start = annual
+
+    for (let offset = Number(months); offset < 12; offset += Number(months)) {
+      const month = Number(monthDay.slice(0, 2)) - 1 + offset
+
+      const next = new Date(Date.UTC(year, month, Number(monthDay.slice(3))))
+        .toISOString()
+        .slice(0, 10)
+
+      if (next > spentOn) {
+        break
+      }
+
+      start = next
+    }
+
+    return { year_starts_on: annual, starts_on: start }
   }
 
   /** 計算の結果を確かめて組み立てる。形が合わなければ、経費の記載と照合できないものとして断る。 */

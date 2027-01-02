@@ -46,6 +46,13 @@ test("持ち主と手段の種類は最初の版から変えず、取り消し�
       ...next,
       channel: { type: "email", address: "other@example.com" },
     }),
+  ).toMatchObject({ code: "contact_marketing_address_fixed" })
+  expect(
+    change(contactOf(), {
+      ...next,
+      marketing_email: null,
+      channel: { type: "email", address: "other@example.com" },
+    }),
   ).toBeInstanceOf(ContactEntity)
   const voided = { ...next, status: "voided" as const }
   const contactVoided = change(voided, { ...first, expected_revision: 2 })

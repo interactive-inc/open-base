@@ -189,9 +189,9 @@ test("取引を始めていた最後の版は、始めていない間の訂正�
 
 test("一覧と同じ条件に当たる全てのリードの、対象外と、最新の版の電話、FAX、メールの印だけを返す", async () => {
   const { context, save } = await setup()
-  const refusals = async (filter: Parameters<ReadLeadRefusals["execute"]>[0]) =>
+  const refusals = async (filter: Omit<Parameters<ReadLeadRefusals["execute"]>[0], "on">) =>
     new Map(
-      (await new ReadLeadRefusals(context).execute(filter)).map((lead) => [
+      (await new ReadLeadRefusals(context).execute({ ...filter, on: "2027-04-02" })).map((lead) => [
         lead.id,
         [lead.is_excluded, lead.refuses_calls, lead.refuses_fax, lead.cannot_receive_email],
       ]),
@@ -283,7 +283,7 @@ test("断った相手を同じ番号かアドレスで入れ直したリード�
   }
 
   issued.length = 0
-  const read = await leads.refusals({ ids: [...expected.keys()] })
+  const read = await leads.refusals({ ids: [...expected.keys()] }, "2027-04-02")
   expect(
     new Map(
       read.map((one) => [one.id, [one.refuses_calls, one.refuses_fax, one.cannot_receive_email]]),
@@ -292,7 +292,7 @@ test("断った相手を同じ番号かアドレスで入れ直したリード�
 
   const plan = await db
     .prepare(`EXPLAIN QUERY PLAN ${issued[0]}`)
-    .bind("[]")
+    .bind("2027-04-02", "[]", "2027-04-02")
     .all<{ detail: string }>()
   const steps = plan.results.map((step) => step.detail)
   for (const index of ["lead_phone", "lead_mobile_phone", "lead_fax", "lead_email"]) {
@@ -333,8 +333,8 @@ test("同じ番号かアドレスを持つどれかのリードの最新の版�
 
   await save({ email: "a@example.com", ...refusedOn("2027-04-01") })
   await save({ email: "A@Example.com", ...refusedOn("2027-04-02") })
-  expect(await leads.latestEmailRefusal("a@example.com")).toEqual(event("2027-04-02"))
-  expect(await leads.latestEmailRefusal("b@example.com")).toBeNull()
+  expect(await leads.latestEmailRefusal("a@example.com", "2027-04-03")).toEqual(event("2027-04-02"))
+  expect(await leads.latestEmailRefusal("b@example.com", "2027-04-03")).toBeNull()
 
   // 同じ日の同意では拒否が残り、後の日の同意は、別のリードが受けたものでも拒否を終わらせる。
   for (const [on, refusal] of [
@@ -345,7 +345,10 @@ test("同じ番号かアドレスを持つどれかのリードの最新の版�
       email: "a@example.com",
       marketing_email: { consent: event(on), refusal: null },
     })
-    expect(await leads.latestEmailRefusal("a@example.com")).toEqual(refusal)
+    expect(await leads.latestEmailRefusal("a@example.com", "2027-04-02")).toEqual(
+      event("2027-04-02"),
+    )
+    expect(await leads.latestEmailRefusal("a@example.com", "2027-04-03")).toEqual(refusal)
   }
 })
 
@@ -394,9 +397,9 @@ test("どの絞り方も索引で引き、続きを読む一覧は並べ直さ�
   for (const [query] of [...ordered, ...exact]) {
     await leads.list({ ...page, ...query })
   }
-  await leads.refusals({ ids: [id] })
+  await leads.refusals({ ids: [id] }, "2027-04-02")
   await leads.latestCallRefusal("0300000000")
-  await leads.latestEmailRefusal("you@example.com")
+  await leads.latestEmailRefusal("you@example.com", "2027-04-03")
   await leads.isSurvivor(id)
   await new IsPartyReferencedByLeads(context).execute({ type: "organization", id })
   await new IsPartyReferencedByLeads(context).execute({ type: "person", id })

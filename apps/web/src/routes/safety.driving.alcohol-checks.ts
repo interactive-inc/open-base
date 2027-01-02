@@ -19,7 +19,10 @@ import { AlcoholCheckRepository } from "@open-base/core/safety/driving/infrastru
 const querySchema = z
   .strictObject({
     id: z.uuid().lowercase().optional(),
-    driver_employee_id: z.uuid().lowercase().optional(),
+    driver_employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .optional(),
     retention_ended_before: z.iso.date().optional(),
     history: z
       .enum(["true", "false"])

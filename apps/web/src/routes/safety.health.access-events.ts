@@ -7,7 +7,10 @@ import { requireHealthHandler } from "@/api/http/safety/require-health-handler"
 import { HealthAccessEventRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
 
 const querySchema = z.strictObject({
-  employee_id: z.uuid().lowercase().optional(),
+  employee_id: z
+    .string()
+    .regex(/^\S{1,128}$/)
+    .optional(),
   offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })

@@ -20,7 +20,7 @@ export const privacyErasureCommandSchema = z.strictObject({
   target: z.discriminatedUnion("type", [
     z.strictObject({
       type: z.literal("employee"),
-      employee_id: id,
+      employee_id: z.string().regex(/^\S{1,128}$/),
       template_code: text(100),
     }),
     z.strictObject({

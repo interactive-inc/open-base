@@ -285,7 +285,14 @@ test("発注の前、取り消した、支払を記録した、相手の違う�
     application_number: await approve(await submit(request.id)),
     reason: "Approved",
   }
-  await purchase({ status: "accepted", payment: { amount_minor: 110000 } }, id, 2)
+  await purchase(
+    {
+      status: "accepted",
+      payment: { amount_minor: 110000, method: "bank_transfer", paid_on: "2027-05-01" },
+    },
+    id,
+    2,
+  )
   expect(await save(approved)).toMatchObject(unavailable)
   expect(await list(`purchase_id=${id}`)).toMatchObject([{ id: request.id, status: "draft" }])
 })
@@ -321,6 +328,10 @@ test("口座は、その取引先の使用中の最新の版だけを指せ、�
     }),
   ).toMatchObject(unavailable)
 
+  expect(await f.list("id=" + settled.id)).toMatchObject([
+    { bank_account_review: "review", bank_account: { id: account.id, revision: 1 } },
+  ])
+  expect(await f.list("id=" + request.id)).toMatchObject([{ bank_account_review: "review" }])
   // 番号が変わった後も、承認した依頼は、承認したときの番号を本文にして取り消せる。
   const voiding = await submit(settled.id)
   expect(
@@ -489,6 +500,33 @@ test("監査には識別子と版だけを残し、残せなければ依頼を�
   expect(
     await db.prepare("SELECT count(*) AS count FROM payment_request_revisions").first("count"),
   ).toBe(1)
+})
+
+test("承認前の支払予定から購買の期日と累計の不足額を確認する", async () => {
+  const { requestOf, save, purchase, payee, list } = await paymentRequestApi()
+  const id = await purchase({ notice: { payment_due_on: "2027-10-31" } })
+  const request = {
+    ...(await requestOf({ payee, purchase_ids: [id] })),
+    amount_minor: 110000,
+    due_on: "2027-10-30",
+    installments: [
+      { due_on: "2027-10-30", amount_minor: 60000 },
+      { due_on: "2027-11-30", amount_minor: 50000 },
+    ],
+  }
+  expect(await save(request)).toMatchObject({ status: 200 })
+  expect(await list("id=" + request.id)).toMatchObject([
+    {
+      schedule_review: {
+        status: "review",
+        reason: "deadline_shortfall",
+        deadlines: [
+          { due_on: "2027-10-31", purchases: [{ id, revision: 1 }], shortfall_minor: 50000 },
+        ],
+      },
+    },
+  ])
+  expect((await list("history=true&id=" + request.id))[0]).not.toHaveProperty("schedule_review")
 })
 
 test("分割の支払依頼は各回の期日と金額も承認し、二回目の期日でも絞れる", async () => {

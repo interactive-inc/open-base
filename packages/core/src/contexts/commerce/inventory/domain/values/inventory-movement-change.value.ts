@@ -32,6 +32,7 @@ type Props = Readonly<
         location_id: string
         order_id: string | null
         lines: {
+          order_line?: number
           item_id: string
           quantity: number
           unit: string
@@ -185,7 +186,10 @@ const schema = z
       kind: z.literal("issue"),
       location_id: id,
       order_id: id.nullable(),
-      lines: oneLinePerItem(quantityLineSchema, 1),
+      lines: oneLinePerItem(
+        quantityLineSchema.extend({ order_line: z.number().int().positive().optional() }),
+        1,
+      ),
     }),
     z.strictObject({
       ...movementBase,
@@ -204,6 +208,13 @@ const schema = z
       lines: oneLinePerItem(adjustmentLineSchema, 1),
     }),
   ])
+  .refine(
+    (movement) =>
+      movement.kind !== "issue" ||
+      !!movement.order_id ||
+      movement.lines.every((line) => line.order_line === undefined),
+    "order_line requires order_id",
+  )
   .refine(
     (movement) =>
       movement.kind !== "transfer" || movement.from_location_id !== movement.to_location_id,

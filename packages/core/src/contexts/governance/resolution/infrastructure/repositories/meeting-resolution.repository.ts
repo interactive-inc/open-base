@@ -37,7 +37,7 @@ export class MeetingResolutionRepository {
         predicate: () => sql`0`,
         scope: sql`json_extract(current.snapshot_json, '$.meeting_id') = ${meetingId}`,
       },
-      { history: true, offset: 0, limit: LIMIT },
+      { history: true, offset: 0, limit: Number.MAX_SAFE_INTEGER },
     )
   }
 

@@ -20,6 +20,11 @@ async function setup(
   return api
 }
 
+const expectRefusal = async (response: Response, status: number, code: string) => {
+  expect(response.status).toBe(status)
+  expect(await response.text()).toContain(code)
+}
+
 const supplier = {
   id: crypto.randomUUID(),
   name: "Example Supplier",
@@ -74,6 +79,28 @@ const notice = {
   pending: [],
   delivery: "electronic",
   notified_on: "2026-06-01",
+}
+
+const freelanceScale = {
+  ...request.scale,
+  self_capital_yen: 1_000_000,
+  self_employees: 0,
+  supplier_capital_yen: null,
+  supplier_employees: 0,
+  freelance: {
+    self: {
+      form: "corporation",
+      officers: 2,
+      uses_employees: false,
+      evidence_revision: "registry-v1",
+    },
+    supplier: {
+      form: "individual",
+      officers: 0,
+      uses_employees: false,
+      evidence_revision: "declaration-v1",
+    },
+  },
 }
 
 const contract = {
@@ -176,6 +203,114 @@ test("依頼は機能、購買と取引先の権限、仕入先の役割と版�
   expect((await call(path, withContract)).status).toBe(403)
   const saved = await (await call(path + "?id=" + request.id)).json()
   expect(saved).toMatchObject({ data: [{ id: request.id, revision: 1, status: "requested" }] })
+})
+
+test("自社調査の人数が変わっても発注先の申告値と申告日を再現できる", async () => {
+  const { call, fixture, subjectOf } = await setup(["counterparty:read", "organization:write"])
+  const organization = {
+    id: supplier.id,
+    expected_revision: 0,
+    name: supplier.name,
+    aliases: [],
+    corporate_number: null,
+    status: "active",
+    employee_count: 30,
+    reason: "Register",
+  }
+  expect((await call("external/organizations", organization)).status).toBe(200)
+  expect((await call("external/counterparties", await subjectOf(supplier))).status).toBe(200)
+  const review = await prepareReview(fixture, call, "purchase_review")
+  const scale = { ...request.scale, supplier_employees: 100 }
+  const draft = { ...request, scale }
+  expect((await call(path, draft)).status).toBe(200)
+  const [saved] = await listed(call, "?id=" + draft.id)
+  const application = await review.submit(saved!.approval_payload!)
+  await review.approve(application, 1)
+  await review.approve(application, 2)
+  const order = {
+    ...draft,
+    expected_revision: 1,
+    status: "ordered",
+    notice,
+    change: { type: "ordered", application_number: application.id },
+  }
+  expect((await call(path, order, undefined, undefined, procedure)).status).toBe(200)
+  expect(
+    (
+      await call("external/organizations", {
+        ...organization,
+        expected_revision: 1,
+        employee_count: 50,
+      })
+    ).status,
+  ).toBe(200)
+  expect(await listed(call, "?id=" + draft.id)).toMatchObject([
+    { status: "ordered", scale, revision: 2 },
+  ])
+})
+
+test("発注時と訂正時に無雇用法人の役員数を検査し、当時の申告と規則を残す", async () => {
+  const { call, fixture, subjectOf } = await setup()
+  expect((await call("external/counterparties", await subjectOf(supplier))).status).toBe(200)
+  const review = await prepareReview(fixture, call, "purchase_review")
+  const draft = { ...request, kind: "service" }
+  const key = crypto.randomUUID()
+  expect((await call(path, draft, key)).status).toBe(200)
+  const [saved] = await listed(call, "?id=" + draft.id)
+  const application = await review.submit(saved!.approval_payload!)
+  await review.approve(application, 1)
+  await review.approve(application, 2)
+  const order = {
+    ...draft,
+    expected_revision: 1,
+    scale: freelanceScale,
+    status: "ordered",
+    change: { type: "ordered", application_number: application.id },
+    notice: { ...notice, payment_due_on: "2026-08-28" },
+  }
+  const save = (body: unknown) => call(path, body, undefined, undefined, procedure)
+  await expectRefusal(
+    await save({ ...order, notice: { ...notice, delivery_place: null } }),
+    409,
+    "purchase_notice_incomplete",
+  )
+  await expectRefusal(
+    await save({ ...order, notice: { ...notice, payment_due_on: "2026-09-30" } }),
+    409,
+    "purchase_payment_due_exceeds_limit",
+  )
+  expect((await save(order)).status).toBe(200)
+  expect(await (await call(path, draft, key)).json()).toEqual({ id: draft.id, revision: 1 })
+  const correction = {
+    ...order,
+    expected_revision: 2,
+    change: { type: "corrected" },
+    reason: "Correct count",
+    notice: { ...notice, payment_due_on: "2026-08-29" },
+  }
+  await expectRefusal(await save(correction), 409, "purchase_payment_due_exceeds_limit")
+  const solo = {
+    ...freelanceScale,
+    freelance: {
+      ...freelanceScale.freelance,
+      self: { ...freelanceScale.freelance.self, officers: 1, evidence_revision: "registry-v2" },
+    },
+  }
+  expect((await save({ ...correction, scale: solo })).status).toBe(200)
+  await expectRefusal(
+    await save({ ...correction, expected_revision: 3 }),
+    409,
+    "purchase_payment_due_exceeds_limit",
+  )
+  expect(await listed(call, "?id=" + draft.id + "&history=true")).toMatchObject([
+    { scale: solo, rule: { freelance_act: true, payment_limit_days: null } },
+    {
+      scale: freelanceScale,
+      rule: { freelance_act: true, payment_limit_days: 60 },
+      approval: { application_number: application.id },
+    },
+    { status: "requested" },
+  ])
 })
 
 test("承認を受けた依頼の版だけを発注にし、承認の後に依頼を変えたら発注できない", async () => {
@@ -514,10 +649,6 @@ test("承認を省く設定があるときだけ、契約で決めた額の中�
     ["counterparty:read", "contract:read", "contract:write"],
     settings,
   )
-  const expectRefusal = async (response: Response, status: number, code: string) => {
-    expect(response.status).toBe(status)
-    expect(await response.text()).toContain(code)
-  }
   const roles = ["supplier", "customer"].map((role) => ({ role, starts_on: null, ends_on: null }))
   const registered = await subjectOf({ ...supplier, relationships: roles })
   expect((await call("external/counterparties", registered)).status).toBe(200)
@@ -602,6 +733,15 @@ test("承認を省く設定があるときだけ、契約で決めた額の中�
     await call(path, numbered, undefined, undefined, procedure),
     409,
     "purchase_approval_invalid",
+  )
+  await expectRefusal(
+    await call(path, {
+      ...order,
+      scale: freelanceScale,
+      notice: { ...notice, payment_due_on: "2026-08-29" },
+    }),
+    409,
+    "purchase_payment_due_exceeds_limit",
   )
   // 承認を省いても、購買の権限と、支払期日の上限は変わらない。
   const outsider = fixture.people[1]!

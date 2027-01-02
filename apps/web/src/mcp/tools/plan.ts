@@ -75,7 +75,10 @@ export function registerPlanTools(server: McpServer) {
       ...page,
       project_id: z.uuid().lowercase().optional(),
       phase_id: z.uuid().lowercase().optional(),
-      reporter_id: z.uuid().lowercase().optional(),
+      reporter_id: z
+        .string()
+        .regex(/^\S{1,128}$/)
+        .optional(),
       from: z.iso.date().optional(),
       to: z.iso.date().optional(),
     },

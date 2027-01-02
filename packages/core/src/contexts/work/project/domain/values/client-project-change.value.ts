@@ -76,10 +76,10 @@ const schema = z.discriminatedUnion("kind", [
           revision: z.number().int().min(1).max(2147483647),
         })
         .optional(),
-      owner_employee_id: id,
+      owner_employee_id: z.string().regex(/^\S{1,128}$/),
       /** 省略・null は従来の公開。配列は責任者と列挙した担当者だけ。空の配列は責任者だけ。 */
       member_employee_ids: z
-        .array(id)
+        .array(z.string().regex(/^\S{1,128}$/))
         .max(100)
         .refine((ids) => new Set(ids).size === ids.length, "duplicate project member")
         .nullable()

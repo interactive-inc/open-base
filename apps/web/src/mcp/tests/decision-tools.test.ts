@@ -34,6 +34,7 @@ test("MCP does not record decisions and returns the decision page URL", async ()
     const sheetId = crypto.randomUUID()
     for (const [kind, id, url] of [
       ["application", "12", `${origin}/decisions/applications/12`],
+      ["work_item", sheetId, `${origin}/decisions/tasks/${sheetId}`],
       ["review_sheet", sheetId, `${origin}/decisions/reviews/${sheetId}`],
     ] as const) {
       const result = await client.callTool({ name: "get_decision_url", arguments: { kind, id } })
@@ -41,7 +42,21 @@ test("MCP does not record decisions and returns the decision page URL", async ()
       const content = result.content as Array<{ type: string; text: string }>
       expect(JSON.parse(content[0]?.text ?? "{}")).toMatchObject({ url })
     }
+    for (const name of ["approve_work_item", "return_work_item", "tasks_approve", "tasks_return"]) {
+      const tool = tools.find((entry) => entry.name === name)
+      expect(tool?.annotations?.readOnlyHint).toBe(true)
+      expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual(
+        name.startsWith("tasks_") ? [] : ["id"],
+      )
+      const result = await client.callTool({ name, arguments: { id: sheetId } })
+      expect(result.isError).not.toBe(true)
+      const content = result.content as Array<{ type: string; text: string }>
+      expect(JSON.parse(content[0]?.text ?? "{}")).toMatchObject({
+        url: `${origin}/decisions/tasks/${sheetId}`,
+      })
+    }
     for (const [kind, id] of [
+      ["work_item", "../1"],
       ["application", "../1"],
       ["application", sheetId],
       ["review_sheet", "12"],

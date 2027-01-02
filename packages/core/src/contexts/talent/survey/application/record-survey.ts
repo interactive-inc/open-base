@@ -1,4 +1,4 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { UnprocessableError, ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { SurveyRepository } from "@open-base/core/talent/survey/infrastructure/repositories/survey.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SurveyChangeValue } from "@open-base/core/talent/survey/domain/values/survey-change.value"
@@ -50,6 +50,10 @@ export class RecordSurvey {
       return loaded.replay.version.equals(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
+    if (!SurveyChangeValue.acceptsText(command)) {
+      return new UnprocessableError("individual_number_detected")
     }
 
     if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {

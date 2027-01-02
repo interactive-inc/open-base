@@ -42,8 +42,8 @@ const schema = z.strictObject({
   id,
   expected_revision: revision,
   phase: z.enum(ALCOHOL_CHECK_PHASES),
-  driver_employee_id: id,
-  checker_employee_id: id,
+  driver_employee_id: z.string().regex(/^\S{1,128}$/),
+  checker_employee_id: z.string().regex(/^\S{1,128}$/),
   vehicle_id: id,
   checked_at: instant,
   observation: z.strictObject({

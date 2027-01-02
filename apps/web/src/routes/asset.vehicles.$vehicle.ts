@@ -32,6 +32,7 @@ export const DELETE = factory.createHandlers(
       id,
       expected_revision,
       isReferenced: await new IsVehicleReferencedByDriving(context).execute({ vehicleId: id }),
+      drivingGuard: new IsVehicleReferencedByDriving(context).guard({ vehicleId: id }),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

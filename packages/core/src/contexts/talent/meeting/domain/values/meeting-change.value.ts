@@ -1,4 +1,4 @@
-import { sameJson } from "@open-base/core/lib/utils"
+import { hasTwelveDigits, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -23,7 +23,7 @@ const schema = z
     /** 理由。省ける。書いたときは版に残す。 */
     reason: z.string().trim().min(1).max(500).optional(),
     name: label,
-    partner_id: z.uuid().lowercase(),
+    partner_id: z.string().regex(/^\S{1,128}$/),
     action: z.enum(["schedule", "reschedule", "record", "amend", "cancel"]),
     starts_at: z.iso.datetime({ precision: 3 }),
     ends_at: z.iso.datetime({ precision: 3 }),
@@ -82,5 +82,10 @@ export class MeetingChangeValue {
     }
 
     return this.action === "record" || this.action === "amend" ? "recorded" : "scheduled"
+  }
+
+  /** 保存する自由記述を検査する。過去の版は読み出して訂正・消去できるよう、復元時には適用しない。 */
+  static acceptsText(this: void, props: Props) {
+    return !hasTwelveDigits(props.name, props.notes, props.reason)
   }
 }

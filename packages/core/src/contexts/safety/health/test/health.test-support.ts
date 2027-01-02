@@ -141,6 +141,7 @@ export function interviewOf(patch: Partial<HealthInterview> = {}): HealthIntervi
     working_time: {
       period_from: "2027-03-01",
       period_to: "2027-03-31",
+      record_revisions: [1],
       record_ids: ["f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1"],
     },
     result: documentOf("b"),
@@ -179,6 +180,12 @@ export function resultOf(patch: Partial<StressCheckResult> = {}): StressCheckRes
     employee_id: worker,
     consent: { obtained_on: "2027-03-05", method: "electronic", evidence: documentOf("c") },
     received_on: "2027-03-06",
+    stress_timeline: {
+      conducted_at: "2027-02-05T11:00:00.000+09:00",
+      result_notified_at: "2027-03-05T09:00:00.000+09:00",
+      obtained_at: "2027-03-05T11:00:00.000+09:00",
+      received_at: "2027-03-06T11:00:00.000+09:00",
+    },
     result: documentOf("d"),
     ...patch,
   }

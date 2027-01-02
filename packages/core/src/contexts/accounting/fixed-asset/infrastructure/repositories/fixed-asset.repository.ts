@@ -45,6 +45,7 @@ const contentSchema = z.strictObject({
     })
     .nullable(),
   /** あたらない資産は持たない。 */
+  acquisition_fiscal_year: yearSchema.optional(),
   non_core_lending: z.literal(true).optional(),
 })
 
@@ -218,7 +219,7 @@ export class FixedAssetRepository {
 
       const asset = this.restore({ ...snapshot, expected_revision: row.revision - 1 })
 
-      return { ...row, approval_payload: asset.approvalPayload }
+      return { ...row, rule_review: asset.ruleReview, approval_payload: asset.approvalPayload }
     })
   }
 
@@ -344,17 +345,24 @@ export class FixedAssetRepository {
         OR json_extract(a.snapshot_json, '$.disposal.on') >= ${date}
       )`
 
+    // 旧基準と重なる可能性がある版と、賦課期日に処分した版は自動で除外しない。
+    const excludes = sql`json_extract(a.snapshot_json, '$.method') IN ('lump_sum', 'immediate')
+       AND (json_extract(a.snapshot_json, '$.acquired_on') >= '1999-04-01'
+           OR json_extract(a.snapshot_json, '$.acquisition_fiscal_year.starts_on') IS NOT NULL)
+       AND NOT (json_extract(a.snapshot_json, '$.status') != 'in_service'
+           AND json_extract(a.snapshot_json, '$.disposal.on') = ${date})`
+
     const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
       toD1Statement(
         this.c.env.DB,
         sql`SELECT a.snapshot_json AS snapshot_json FROM ${assets} a
-          WHERE ${held} AND json_extract(a.snapshot_json, '$.method') NOT IN ('lump_sum', 'immediate')
+          WHERE ${held} AND NOT (${excludes})
           ORDER BY json_extract(a.snapshot_json, '$.location.municipality'), a.record_id LIMIT ${limit}`,
       ),
       toD1Statement(
         this.c.env.DB,
         sql`SELECT json_extract(a.snapshot_json, '$.method') AS method, count(*) AS count FROM ${assets} a
-          WHERE ${held} AND json_extract(a.snapshot_json, '$.method') IN ('lump_sum', 'immediate')
+          WHERE ${held} AND (${excludes})
           GROUP BY json_extract(a.snapshot_json, '$.method')`,
       ),
       ...this.c.var.revisions.access.guards,
@@ -478,6 +486,7 @@ export class FixedAssetRepository {
       ...(asset.version.equipment ? { equipment: asset.version.equipment } : {}),
       location: asset.version.location,
       opening: asset.version.opening,
+      acquisition_fiscal_year: asset.version.acquisition_fiscal_year,
       id: asset.version.id,
       expected_revision: asset.version.expected_revision,
       correction: asset.version.correction,
@@ -525,6 +534,7 @@ export class FixedAssetRepository {
         equipment: row.equipment,
         location: row.location,
         opening: row.opening,
+        acquisition_fiscal_year: row.acquisition_fiscal_year,
         id: row.id,
         expected_revision: row.expected_revision,
         correction: row.correction,

@@ -434,6 +434,10 @@ describe("操作の入口の危険度の統制", () => {
     ).toBe(403)
     env.AUTONOMOUS_WRITE_SCOPES = JSON.stringify([rule])
     expect((await send(path, { principal: "agent", channel: "mcp" })).status).toBe(200)
+    env.AUTONOMOUS_WRITE_SCOPES = JSON.stringify([
+      { ...rule, expires_at: new Date(now.getTime() - 1).toISOString() },
+    ])
+    expect((await send(path, { principal: "agent", channel: "mcp" })).status).toBe(403)
     env.AUTONOMOUS_WRITE_SCOPES = "[]"
     expect((await send(path, { principal: "agent" })).status).toBe(403)
     expect((await send(path, { principal: "human" })).status).toBe(200)
@@ -442,6 +446,7 @@ describe("操作の入口の危険度の統制", () => {
       { phase: "denied", reason_code: "agent_scope_required" },
       { phase: "authorized" },
       { phase: "completed" },
+      { phase: "denied", reason_code: "agent_scope_required" },
       { phase: "denied" },
     ])
   })

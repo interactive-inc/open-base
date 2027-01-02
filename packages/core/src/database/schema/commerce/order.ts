@@ -6,6 +6,7 @@ import {
   primaryKey,
   unique,
   uniqueIndex,
+  index,
 } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
@@ -23,6 +24,9 @@ export const orderCatalogRevisions = sqliteTable(
     snapshotJson: text("snapshot_json").notNull(),
   },
   (t) => [
+    index("order_contract")
+      .on(sql`json_extract(${t.snapshotJson}, '$.contract.id')`)
+      .where(sql`${t.revision}=1`),
     uniqueIndex("order_quotation_once")
       .on(sql`json_extract(${t.snapshotJson}, '$.quotation_id')`)
       .where(sql`${t.revision} = 1`),

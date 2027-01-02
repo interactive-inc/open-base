@@ -258,4 +258,18 @@ test("在籍する従業員と閉じていないアカウントのメールア�
   expect(await employed(fixture.at.toISOString().slice(0, 10))).toBe(1)
   expect(await employed("2000-01-01")).toBe(0)
   expect(await internal(["you@example.com", "closed@example.com"])).toBe(false)
+
+  const linked = { ...record, id: crypto.randomUUID(), links: [mail] }
+  expect((await send("people", linked)).status).toBe(200)
+  await account(mail.id, false, false)
+  expect((await send("people", { ...linked, expected_revision: 1, links: [] })).status).toBe(200)
+  expect((await send("people?link_kind=email&link_id=you@example.com")).body).toMatchObject({
+    data: [],
+  })
+  expect((await send(`people?id=${linked.id}&history=true`)).body).toMatchObject({
+    data: [
+      { id: linked.id, revision: 2, links: [] },
+      { id: linked.id, revision: 1, links: [mail] },
+    ],
+  })
 })

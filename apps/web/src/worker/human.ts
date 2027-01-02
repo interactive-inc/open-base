@@ -76,6 +76,50 @@ async function start(){
  await api("/auth/device/"+action,{userCode})
  done(action==="approve"?"承認しました":"拒否しました")
  })
+ }else if(path.startsWith("/decisions/tasks/")){
+ const id=path.split("/").pop()
+ if(!/^[0-9a-f-]{36}$/i.test(id))throw Error()
+ const url="/work/tasks/"+id
+ add("h1","作業成果の確認")
+ button("再サインイン",()=>location.assign("/sign-in?next="+encodeURIComponent(path)))
+ const {workItem:item}=await api(url)
+ add("h2",item.title+"（第"+item.revision+"版）")
+ add("p",item.instructions)
+ add("h3","完了条件")
+ add("p",item.acceptanceCriteria)
+ if(item.state!=="review_pending"||!item.result){add("p","判断待ちの成果はありません。");return}
+ const result=item.result
+ add("h3","提出された成果")
+ add("p",result.summary)
+ add("p","提出日時　"+result.submittedAt)
+ add("p","提出者　"+result.submittedBy.accountId)
+ for(const evidence of result.evidence){
+ const link=add("a","添付資料を確認　"+evidence.attachmentId)
+ link.href="/api"+url+"/evidence/"+encodeURIComponent(evidence.attachmentId)
+ link.download=""
+ add("p","SHA-256　"+evidence.sha256)
+ }
+ const reason=input("判断理由")
+ const keys=new Map()
+ let saving=false
+ for(const [action,label] of [["approve","承認"],["return","差し戻し"]]){
+ button(label,async()=>{
+ if(saving)return
+ const text=reason.value.trim()
+ if(!text||text.length>1000){out.textContent="判断理由を1〜1000文字で記入してください。";return}
+ if(!confirm("第"+item.revision+"版の成果を"+label+"しますか？"))return
+ const key=JSON.stringify([action,text])
+ if(!keys.has(key))keys.set(key,crypto.randomUUID())
+ const body={commandId:keys.get(key),expectedRevision:item.revision,reason:text,resultId:result.id,resultDigest:result.digest}
+ saving=true
+ try{
+ const grant=await api("/system/step-up-grants",{method:"session"})
+ await api(url+"/"+action,body,{"x-system-step-up":grant.step_up_token})
+ done(label+"を記録しました")
+ }catch{out.textContent="記録を確認できません。再サインインして最新の成果と判断状況を確認してください。"}
+ finally{saving=false}
+ })
+ }
  }else{
  const review=path.startsWith("/decisions/reviews/")
  const id=path.split("/").pop()

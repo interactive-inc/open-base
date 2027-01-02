@@ -13,6 +13,7 @@ type FeatureKey =
   | "contract"
   | "journal"
   | "lead"
+  | "leave"
   | "tax"
   | "counterparty"
   | "equipment"
@@ -26,6 +27,7 @@ type FeatureKey =
   | "project"
   | "purchase"
   | "quotation"
+  | "regulation"
   | "shareholder"
   | "vehicle"
 

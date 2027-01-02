@@ -16,6 +16,7 @@ type Props = Readonly<{
   name: string
   starts_on: string
   ends_on: string
+  target_employee_ids?: string[] | undefined
   goal_workflow: unknown
   evaluation_workflow: unknown
   evaluation_policy?: unknown
@@ -35,6 +36,7 @@ export class CreateReviewCycle {
       name: props.name,
       startsOn: props.starts_on,
       endsOn: props.ends_on,
+      targetEmployeeIds: props.target_employee_ids,
       evaluationPolicy: props.evaluation_policy,
       goalsProcedureKey: `review_${props.id.replaceAll("-", "")}_goals`,
       evaluationProcedureKey: `review_${props.id.replaceAll("-", "")}_evaluation`,

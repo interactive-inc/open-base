@@ -1,3 +1,4 @@
+import { IsPartyCleared } from "@open-base/core/external/screening/interface/queries/is-party-cleared"
 import { screeningInputSchema } from "@/api/http/external/screening-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
@@ -40,10 +41,21 @@ export const GET = factory.createHandlers(
   async (c) => {
     const actor = await c.var.requireEmployedActor("screening:read")
     const query = c.req.valid("query")
-    const screeningRepository = new ScreeningRepository(withRevisionAccess(c, actor))
+    const context = withRevisionAccess(c, actor)
+    const screeningRepository = new ScreeningRepository(context)
+    const id = query.organization_id ?? query.person_id
+    const clearance =
+      id && !query.history
+        ? await new IsPartyCleared(context).review({
+            id,
+            type: query.organization_id ? "organization" : "person",
+            on: c.var.businessDateOf(actor.now.toISOString()),
+          })
+        : undefined
     const data = await screeningRepository.list(query)
     return c.json({
       data,
+      clearance,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
     })
   },

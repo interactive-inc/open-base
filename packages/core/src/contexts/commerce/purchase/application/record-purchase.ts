@@ -42,6 +42,20 @@ type Props = Readonly<{
   total_minor: number
   scale: {
     self_capital_yen: number | null
+    freelance?: {
+      self: {
+        form: "individual" | "corporation"
+        officers: number
+        uses_employees: boolean
+        evidence_revision: string
+      }
+      supplier: {
+        form: "individual" | "corporation"
+        officers: number
+        uses_employees: boolean
+        evidence_revision: string
+      }
+    }
     self_employees: number | null
     supplier_capital_yen: number | null
     supplier_employees: number | null

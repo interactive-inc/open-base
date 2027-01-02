@@ -53,7 +53,7 @@ const COMMITTEE_SEATS = [
  * か（17条4項）。推薦の割合が足りるかは判定しない。
  */
 const committeeMemberSchema = z.strictObject({
-  employee_id: id,
+  employee_id: z.string().regex(/^\S{1,128}$/),
   seat: z.enum(COMMITTEE_SEATS),
   recommended: z.boolean(),
 })

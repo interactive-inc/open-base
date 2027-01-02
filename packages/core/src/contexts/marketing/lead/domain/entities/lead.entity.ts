@@ -82,6 +82,13 @@ export class LeadEntity {
     }
 
     if (
+      (this.version.marketing_email?.consent || this.version.marketing_email?.refusal) &&
+      this.version.email?.toLowerCase() !== command.email?.toLowerCase()
+    ) {
+      return new ConflictError("lead_marketing_address_fixed")
+    }
+
+    if (
       !this.isKept(this.version.marketing_email?.consent, command.marketing_email?.consent) ||
       !this.isKept(this.version.marketing_email?.refusal, command.marketing_email?.refusal)
     ) {

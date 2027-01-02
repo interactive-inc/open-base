@@ -219,3 +219,20 @@ test("会社の目標は担当で絞らず、担当者の目標はその従業�
     ]),
   ).toEqual({ organizationUnitIds: [unit, "section"] })
 })
+
+test("担当者、責任者、閲覧者の移行IDは大小文字を区別する", () => {
+  const fields = {
+    ...register,
+    scope: { kind: "employee" as const, employee_id: "Member:1" },
+    owner_id: "Owner:1",
+    visibility: { viewer_ids: ["Viewer:1"] },
+  }
+  const goal = new TargetEntity({ version: new TargetChangeValue(fields), createdBy: "Creator:1" })
+  for (const id of ["Member:1", "Owner:1", "Viewer:1", "Creator:1"]) {
+    expect(goal.isVisibleTo(id)).toBe(true)
+    expect(goal.isVisibleTo(id.toLowerCase())).toBe(false)
+  }
+  expect(goal.isManagedBy("Viewer:1")).toBe(false)
+  expect(() => new TargetChangeValue({ ...fields, owner_id: "bad id" })).toThrow()
+  expect(() => new TargetChangeValue({ ...fields, id: "bad-id" })).toThrow()
+})

@@ -17,7 +17,7 @@ const resolveHealthHandlerService = new ResolveHealthHandlerService()
  */
 export async function requireHealthHandler(
   c: Context<HonoEnv>,
-  action: "listed" | "read" | "recorded" | "audit_read",
+  action: "listed" | "read" | "recorded" | "audit_read" | "erased",
 ) {
   c.header("Cache-Control", "no-store")
   const session = c.var.session

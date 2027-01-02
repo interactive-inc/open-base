@@ -99,12 +99,15 @@ export class AssetEntity {
       return null
     }
 
+    const newest =
+      command.inspection && (!this.inspection || command.inspection.on >= this.inspection.on)
+
     return new AssetEntity({
       version: command,
       status,
       performedBy: context.employeeId,
-      inspectedAt: command.action === "inspect" ? context.now.toISOString() : this.inspectedAt,
-      inspection: command.inspection ?? this.inspection,
+      inspectedAt: newest ? context.now.toISOString() : this.inspectedAt,
+      inspection: newest ? (command.inspection ?? null) : this.inspection,
     })
   }
 
@@ -133,6 +136,7 @@ export class AssetEntity {
     return (
       this.version.kind === "equipment" &&
       this.status === "available" &&
+      this.inspection?.result !== "missing" &&
       command.holder_id !== null &&
       (command.due_on === null || command.due_on >= today)
     )

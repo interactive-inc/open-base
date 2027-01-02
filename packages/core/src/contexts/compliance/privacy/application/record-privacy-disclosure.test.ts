@@ -39,6 +39,9 @@ function sourcesOf(records: { id: string; revision: number }[] = []) {
       eraseInquiry: async () => {
         throw new Error("unexpected erasure")
       },
+      prepareHealthErasure: async () => {
+        throw new Error("unexpected health erasure")
+      },
       requestEmployeeErasure: async () => {
         throw new Error("unexpected erasure")
       },

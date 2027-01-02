@@ -159,6 +159,19 @@ test("面接指導は申出による根拠で申出の日を、長時間の労�
 
 test("ストレスチェックの個人の結果は同意の記録を必須とし、実施の記録を指し、同意は受け取る前", () => {
   expect(() => change({ ...resultOf(), consent: null } as never)).toThrow()
+  const timeline = resultOf().stress_timeline!
+  for (const result_notified_at of [
+    timeline.obtained_at,
+    "2027-03-05T12:00:00.000+09:00",
+    "2027-01-01T00:00:00.000+09:00",
+  ]) {
+    expect(
+      change(resultOf({ stress_timeline: { ...timeline, result_notified_at } })),
+    ).toMatchObject({ code: "stress_check_sequence_invalid" })
+  }
+  expect(change(resultOf({ stress_timeline: undefined }))).toMatchObject({
+    code: "stress_check_sequence_invalid",
+  })
   expect(change(resultOf(), null, { roundExists: false })).toMatchObject({
     constructor: NotFoundError,
     code: "stress_check_round_not_found",

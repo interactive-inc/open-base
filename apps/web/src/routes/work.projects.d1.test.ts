@@ -1,3 +1,4 @@
+import { addMigratedEmployee } from "@tests/company/add-migrated-employee.test-support"
 import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
 import { endEmployment } from "@tests/company/end-employment.test-support"
 import { test, expect } from "vitest"
@@ -723,80 +724,127 @@ test("責任者は現担当に引き継げる。担当に残っていても退�
   })
 })
 
-test("再認証した管理者は退職した責任者の限定案件だけを、内容を見ずに別の後任へ移管できる", async () => {
-  const { db, project, fixture, call, person, other } = await staffed()
-  const admin = fixture.people[2]!
-  await grantPermissions(db, admin.accountId, ["system:admin", "project:write", "project:read"])
-  await grantPermissions(db, other.accountId, ["project:write"])
-  const restricted = { ...project, member_employee_ids: [person.employeeId] }
-  expect((await call(path, restricted)).status).toBe(200)
-  expect((await call(path, { ...project, id: crypto.randomUUID() })).status).toBe(200)
-  const now = new Date(fixture.context.env.NOW ?? Date.now())
-  const tokens = new Map<string, string>()
-  for (const actor of [admin, other]) {
-    tokens.set(actor.accountId, await seedSystemStepUpGrant({ database: db }, actor.accountId, now))
-  }
-  const send = async (command: object, key = crypto.randomUUID(), as = admin, stepUp = true) => {
-    const headers: Record<string, string> = stepUp
-      ? { "x-system-step-up": tokens.get(as.accountId)! }
-      : {}
-    return call(`${path}/handovers`, command, key, undefined, undefined, as, undefined, headers)
-  }
-  const inspect = { action: "list", owner_employee_id: person.employeeId }
-  const transfer = {
-    ...inspect,
-    action: "transfer",
-    id: project.id,
-    expected_revision: 1,
-    successor_employee_id: other.employeeId,
-    reason: "Assign new owner",
-  }
-  expect((await send(inspect)).status).toBe(403)
-  expect((await send(transfer)).status).toBe(403)
-  await endEmployment(db, person.employeeId)
-  expect((await send(inspect, undefined, admin, false)).status).not.toBe(200)
-  expect((await send(inspect, undefined, other)).status).toBe(403)
-  const available = await send(inspect)
-  expect(available.status, await available.clone().text()).toBe(200)
-  expect(await available.json()).toEqual({ data: [{ id: project.id, revision: 1 }], next: null })
-  expect((await send({ ...transfer, successor_employee_id: admin.employeeId })).status).toBe(403)
-  expect((await send({ ...transfer, successor_employee_id: crypto.randomUUID() })).status).toBe(409)
-  const key = crypto.randomUUID()
-  for (let n = 0; n < 2; n++) {
-    const result = await send(transfer, key)
-    expect(result.status, await result.clone().text()).toBe(200)
-    expect(await result.json()).toEqual({ id: project.id, revision: 2 })
-  }
-  expect((await send(transfer)).status).toBe(409)
-  expect(await (await send(inspect)).json()).toEqual({ data: [], next: null })
-  const read = (as: typeof admin) =>
-    call(
-      `${path}?kind=project&id=${project.id}&history=true`,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      as,
+test.each([false, true])(
+  "再認証した管理者は退職した責任者の限定案件だけを、内容を見ずに別の後任へ移管できる（後任の移行ID %s）",
+  async (migrated) => {
+    const api = await staffed()
+    const { db, project, fixture, call, person } = api
+    const other = migrated ? await addMigratedEmployee(api) : api.other
+    const admin = fixture.people[2]!
+    await grantPermissions(db, admin.accountId, ["system:admin", "project:write", "project:read"])
+    await grantPermissions(db, other.accountId, ["project:write"])
+    const restricted = { ...project, member_employee_ids: [person.employeeId] }
+    expect((await call(path, restricted)).status).toBe(200)
+    expect((await call(path, { ...project, id: crypto.randomUUID() })).status).toBe(200)
+    const now = new Date(fixture.context.env.NOW ?? Date.now())
+    const tokens = new Map<string, string>()
+    for (const actor of [admin, other]) {
+      tokens.set(
+        actor.accountId,
+        await seedSystemStepUpGrant({ database: db }, actor.accountId, now),
+      )
+    }
+    const send = async (command: object, key = crypto.randomUUID(), as = admin, stepUp = true) => {
+      const headers: Record<string, string> = stepUp
+        ? { "x-system-step-up": tokens.get(as.accountId)! }
+        : {}
+      return call(`${path}/handovers`, command, key, undefined, undefined, as, undefined, headers)
+    }
+    const inspect = { action: "list", owner_employee_id: person.employeeId }
+    const transfer = {
+      ...inspect,
+      action: "transfer",
+      id: project.id,
+      expected_revision: 1,
+      successor_employee_id: other.employeeId,
+      reason: "Assign new owner",
+    }
+    expect((await send(inspect)).status).toBe(403)
+    expect((await send(transfer)).status).toBe(403)
+    await endEmployment(db, person.employeeId)
+    expect((await send(inspect, undefined, admin, false)).status).not.toBe(200)
+    expect((await send(inspect, undefined, other)).status).toBe(403)
+    const available = await send(inspect)
+    expect(available.status, await available.clone().text()).toBe(200)
+    expect(await available.json()).toEqual({ data: [{ id: project.id, revision: 1 }], next: null })
+    expect((await send({ ...transfer, successor_employee_id: admin.employeeId })).status).toBe(403)
+    expect((await send({ ...transfer, successor_employee_id: crypto.randomUUID() })).status).toBe(
+      409,
     )
-  expect(await (await read(admin)).json()).toMatchObject({ data: [] })
-  expect(await (await read(other)).json()).toMatchObject({
-    data: [
-      {
-        owner_employee_id: other.employeeId,
-        member_employee_ids: [],
-        handover_from_employee_id: person.employeeId,
-        reason: transfer.reason,
-      },
-      { owner_employee_id: person.employeeId },
-    ],
+    const key = crypto.randomUUID()
+    for (let n = 0; n < 2; n++) {
+      const result = await send(transfer, key)
+      expect(result.status, await result.clone().text()).toBe(200)
+      expect(await result.json()).toEqual({ id: project.id, revision: 2 })
+    }
+    expect((await send(transfer)).status).toBe(409)
+    expect(await (await send(inspect)).json()).toEqual({ data: [], next: null })
+    const read = (as: typeof admin) =>
+      call(
+        `${path}?kind=project&id=${project.id}&history=true`,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        as,
+      )
+    expect(await (await read(admin)).json()).toMatchObject({ data: [] })
+    expect(await (await read(other)).json()).toMatchObject({
+      data: [
+        {
+          owner_employee_id: other.employeeId,
+          member_employee_ids: [],
+          handover_from_employee_id: person.employeeId,
+          reason: transfer.reason,
+        },
+        { owner_employee_id: person.employeeId },
+      ],
+    })
+    expect(
+      (
+        await db
+          .prepare(
+            "SELECT target_id FROM system_audit_events WHERE action = 'project.owner.transferred'",
+          )
+          .all()
+      ).results,
+    ).toEqual([{ target_id: project.id }])
+  },
+)
+
+test("社員名簿の移行IDで限定案件の責任者と担当者を識別し、工数は記録した本人だけが訂正できる", async () => {
+  const api = await staffed()
+  const migrated = await addMigratedEmployee(api)
+  const send = (record: unknown, actor = api.person) =>
+    api.call(path, record, undefined, undefined, undefined, actor)
+  const project = { ...api.project, member_employee_ids: [migrated.employeeId] }
+  expect((await send({ ...project, id: migrated.employeeId })).status).toBe(400)
+  expect((await send({ ...project, owner_employee_id: "EMP 1" })).status).toBe(400)
+  expect(
+    (await send({ ...project, member_employee_ids: [migrated.employeeId.toLowerCase()] })).status,
+  ).toBe(409)
+  expect((await send(project)).status).toBe(200)
+  const effort = effortOf(project.id)
+  expect((await send(effort, migrated)).status).toBe(200)
+  const query = path + "?kind=effort&employee_id=" + encodeURIComponent(migrated.employeeId)
+  expect(await (await api.call(query)).json()).toMatchObject({
+    data: [{ id: effort.id }],
+    scope: "everyone",
   })
+  const correction = { ...effort, expected_revision: 1, minutes: 25 }
+  expect((await send(correction)).status).toBe(409)
+  expect((await send(correction, migrated)).status).toBe(200)
   expect(
     (
-      await db
-        .prepare(
-          "SELECT target_id FROM system_audit_events WHERE action = 'project.owner.transferred'",
-        )
-        .all()
-    ).results,
-  ).toEqual([{ target_id: project.id }])
+      await send({
+        ...project,
+        expected_revision: 1,
+        member_employee_ids: [],
+        owner_employee_id: migrated.employeeId,
+      })
+    ).status,
+  ).toBe(200)
+  expect(await (await api.call(query)).json()).toMatchObject({ data: [] })
+  expect((await send(effortOf(project.id))).status).toBe(409)
+  expect((await send(effortOf(project.id), migrated)).status).toBe(200)
 })

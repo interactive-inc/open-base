@@ -29,7 +29,11 @@ export class ScheduleChangeValue {
     })
     .refine(
       (c) =>
-        c.ends_at > c.starts_at && (c.action === "apply") === (c.application_number !== undefined),
+        c.ends_at > c.starts_at &&
+        (c.action === "apply"
+          ? c.application_number !== undefined
+          : c.application_number === undefined ||
+            (c.expected_revision > 0 && (c.action === "plan" || c.action === "cancel"))),
     )
 
   readonly id

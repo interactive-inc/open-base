@@ -283,6 +283,92 @@ test("前の段階で判断した人を外す段階でも、判断できる評�
   expect((await fixture.call(1, `/talent/reviews/sheets/${id}`)).status).toBe(403)
 })
 
+test("期間管理者は評価本文を見ず、未作成者を含む目標提出率を読める", async () => {
+  const fixture = await reviewHttpFixture()
+  const cycle = await fixture.createCycle({ id: crypto.randomUUID(), ends_on: "2099-12-31" })
+  const sheet = await fixture.createSheet(0, {
+    id: crypto.randomUUID(),
+    cycle_id: cycle.id,
+    goals: [fixture.goal],
+  })
+  const path = `/talent/reviews/cycles/${cycle.id}?progress=true`
+  await permissions(fixture, 3, ["review:read"])
+  expect((await fixture.call(3, path)).status).toBe(403)
+  await permissions(fixture, 3, ["review:manage"])
+  expect((await fixture.call(3, `/talent/reviews/sheets/${sheet.id}`)).status).toBe(403)
+  const before = await fixture.call(3, path)
+  expect(before.status, await before.clone().text()).toBe(200)
+  const stats = (await before.json()) as { target_count: number }
+  expect(stats.target_count).toBeGreaterThan(1)
+  expect(stats).toMatchObject({
+    created_count: 1,
+    not_created_count: stats.target_count - 1,
+    goals: { submitted: 0, percent: 0 },
+  })
+  await fixture.change(
+    0,
+    { operation: "submit_goals", expected_revision: 1, reason: "提出" },
+    crypto.randomUUID(),
+    sheet.id,
+  )
+  const after = await (await fixture.call(3, path)).json()
+  expect(after).toMatchObject({
+    goals: { submitted: 1, percent: Math.round(10000 / stats.target_count) / 100 },
+    evaluation: { submitted: 0 },
+  })
+  expect(JSON.stringify(after)).not.toContain(sheet.id)
+  for (const person of fixture.people) {
+    expect(JSON.stringify(after)).not.toContain(person.employeeId)
+  }
+})
+
+test("対象を固定した期間は承認後に名簿を差し替えられず、対象外の評価票は受け付けない", async () => {
+  const f = await reviewHttpFixture()
+  const id = crypto.randomUUID()
+  const save = (ids: string[]) =>
+    f.call(0, "/talent/reviews/cycles", {
+      method: "POST",
+      headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
+      body: JSON.stringify({ ...f.cycleInput, id, target_employee_ids: ids, reason: "対象を設定" }),
+    })
+  const created = await save([f.people[0]!.employeeId])
+  expect(created.status, await created.text()).toBe(201)
+  const sheet = await f.createSheet(0, { id: crypto.randomUUID(), cycle_id: id, goals: [f.goal] })
+  await f.change(
+    0,
+    { operation: "submit_goals", expected_revision: 1, reason: "提出" },
+    crypto.randomUUID(),
+    sheet.id,
+  )
+  for (const actor of [1, 2]) {
+    await f.change(
+      actor,
+      {
+        operation: "decide",
+        action: "approve",
+        target: await f.target(sheet.id),
+        expected_revision: actor + 1,
+        reason: "確認",
+      },
+      crypto.randomUUID(),
+      sheet.id,
+    )
+  }
+  expect((await save([f.people[1]!.employeeId])).status).toBe(409)
+  await expect(
+    f.createSheet(1, { id: crypto.randomUUID(), cycle_id: id, goals: [f.goal] }),
+  ).rejects.toMatchObject({ code: "outside_review_roster" })
+  const path = `/talent/reviews/cycles/${id}?progress=true`
+  expect((await f.call(0, path + "&target_employee_ids=OTHER")).status).toBe(400)
+  expect(await (await f.call(0, path)).json()).toMatchObject({
+    target_count: 1,
+    created_count: 1,
+    roster_basis: "fixed",
+    roster_on: null,
+    goals: { submitted: 1, percent: 100 },
+  })
+})
+
 test("本人・評価者・無関係な利用者・全社閲覧者・管理者の閲覧範囲を分ける", async () => {
   const fixture = await reviewHttpFixture()
   const localKeys = REVIEW_PERMISSION_KEYS.filter((key) => key !== "review:read:all")

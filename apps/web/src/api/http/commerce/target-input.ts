@@ -26,7 +26,7 @@ const yenSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 const scopeSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("company") }),
   z.strictObject({ kind: z.literal("organization"), organization_id: id }),
-  z.strictObject({ kind: z.literal("employee"), employee_id: id }),
+  z.strictObject({ kind: z.literal("employee"), employee_id: z.string().regex(/^\S{1,128}$/) }),
 ])
 
 /** 結び付ける会社目標の版。目標の公開操作で、保存と同じバッチで閲覧できる有効な目標かを確かめる。 */
@@ -37,7 +37,10 @@ const objectiveSchema = z.strictObject({
 
 /** 閲覧の範囲。登録した人、責任者、担当者の目標の本人は常に閲覧できる。既定は明示の閲覧者が無い、最も狭い範囲。 */
 const visibilitySchema = z.strictObject({
-  viewer_ids: z.array(id).max(MAX_TARGET_VIEWERS).refine(unique, "duplicate viewer"),
+  viewer_ids: z
+    .array(z.string().regex(/^\S{1,128}$/))
+    .max(MAX_TARGET_VIEWERS)
+    .refine(unique, "duplicate viewer"),
 })
 
 const fieldsSchema = z.strictObject({
@@ -51,7 +54,7 @@ const fieldsSchema = z.strictObject({
   /** 期間の受注額の目標。円の整数。 */
   amount_yen: yenSchema,
   /** 責任者の従業員。 */
-  owner_id: id,
+  owner_id: z.string().regex(/^\S{1,128}$/),
   objective: objectiveSchema.nullable().default(null),
   visibility: visibilitySchema.default({ viewer_ids: [] }),
   action: z.enum(["register", "amend", "cancel"]),

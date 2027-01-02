@@ -178,3 +178,27 @@ export function monthIntervalAt(anchor: string, day: string, duration: 1 | 3 | 1
     next: start + duration > left ? null : addMonths(anchor, start + duration),
   }
 }
+
+/** 全角を含む数字を4桁ずつ3組探す。13桁以上の連続した番号から一部を切り出さない。 */
+export function findTwelveDigits(
+  text: string,
+  accepts?: (digits: string) => boolean,
+): string | null {
+  const normalized = text
+    .replace(/[０-９]/gu, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0))
+    .replace(/[\u2010-\u2015\u2212\uff0d]/gu, "-")
+    .replace(/[\u200b-\u200d\ufeff]/gu, "")
+  // 4組以上のときは、検査用数字が合わなかった並びの途中からも調べる。
+  for (const match of normalized.matchAll(/(?<!\d)(?=(\d{4})[\s-]?(\d{4})[\s-]?(\d{4})(?!\d))/gu)) {
+    const digits = match.slice(1).join("")
+    if (!accepts || accepts(digits)) {
+      return digits
+    }
+  }
+  return null
+}
+
+/** 各項目を別々に調べる。空欄や隣接する項目を連結して数字を作らない。 */
+export function hasTwelveDigits(...fields: readonly (string | null | undefined)[]) {
+  return fields.some((text) => text != null && findTwelveDigits(text) !== null)
+}

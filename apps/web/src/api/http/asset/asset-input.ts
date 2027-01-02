@@ -20,7 +20,10 @@ export const assetInputSchema = z
       "restore",
       "retire",
     ]),
-    holder_id: z.uuid().lowercase().nullable(),
+    holder_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .nullable(),
     /** 貸与（lend）で返す日。会社の今日以降。返す日を決めない貸与と、ほかの版では null。 */
     due_on: z.iso.date().nullable(),
     /** 点検（inspect）で確かめた日と結果。現物があった（present）、壊れていた（damaged）、無かった（missing）。 */

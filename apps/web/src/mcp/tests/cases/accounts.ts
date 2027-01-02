@@ -13,6 +13,16 @@ const link = {
   attributes: { accountId: ids.a, employeeId: "employee-1" },
 }
 
+const pending = { status: "pending", completed_on: null, reference: null }
+const recovery = {
+  employee_id: "employee-1",
+  expected_revision: 0,
+  target: { employment_id: "period-1", employment_revision: 2, ends_on: "2026-10-01" },
+  owner_employee_id: "employee-2",
+  checks: { external_access: pending, property: pending, handover: pending, other: pending },
+  reason: "Begin review",
+}
+
 export const accountCases: ReadonlyArray<ToolCase> = [
   {
     tool: "get_employee_offboarding",
@@ -20,6 +30,14 @@ export const accountCases: ReadonlyArray<ToolCase> = [
     method: "GET",
     path: "/company/employee-lifecycle/offboarding",
     query: { employee_id: "employee-1" },
+  },
+  {
+    tool: "save_employee_offboarding",
+    args: { idempotency_key: ids.a, record: recovery },
+    method: "POST",
+    path: "/company/employee-lifecycle/offboarding",
+    body: recovery,
+    headers: { "idempotency-key": ids.a },
   },
   { tool: "list_accounts", args: {}, method: "GET", path: "/system/accounts" },
   { tool: "get_account", args: { account_id: ids.a }, method: "GET", path: account },

@@ -82,9 +82,23 @@ test("スキルと資格の自己記録、研修の修了、訂正は本人だ�
     action: "enroll",
   }
   expect(await save("development", training)).toBe(200)
-  const completed = { ...training, action: "complete", expected_revision: 1 }
+  expect(
+    await save("development", {
+      ...training,
+      action: "amend",
+      expected_revision: 1,
+      on: "2025-12-10",
+    }),
+  ).toBe(200)
+  const completed = { ...training, action: "complete", expected_revision: 2, on: "2025-12-11" }
   expect(await save("development", completed)).toBe(409)
   expect(await save("development", { ...completed, evidence: "Completed" })).toBe(200)
+  const amendment = { ...completed, expected_revision: 3, action: "amend", evidence: "Completed" }
+  expect(await save("development", { ...amendment, on: "2025-12-09" })).toBe(409)
+  expect(await save("development", { ...amendment, on: "2025-12-10" })).toBe(200)
+  expect(await save("development", { ...amendment, expected_revision: 4, on: "2025-12-09" })).toBe(
+    409,
+  )
   expect(await read("development?search=completed")).toMatchObject([
     { id: training.id, status: "completed" },
   ])
@@ -102,12 +116,19 @@ test("面談記録は当事者だけが閲覧し、作成者だけが訂正す�
     ends_at: "2025-01-01T10:00:00.000Z",
   }
   expect(await save("meetings", { ...meeting, partner_id: people[0]!.employeeId })).toBe(409)
+  const sample = "１２３４－５６７８－９０１８"
+  expect(await save("meetings", { ...meeting, notes: sample })).toBe(400)
+  expect(await read("meetings")).toEqual([])
   expect(await save("meetings", meeting)).toBe(200)
   expect(await read("meetings", 1)).toMatchObject([{ command: { notes: "Shared" } }])
   expect(await read("meetings?search=" + meeting.partner_id)).toMatchObject([{ id: meeting.id }])
   expect(await read("meetings?search=" + people[2]!.employeeId)).toEqual([])
   expect(await read("meetings?id=" + meeting.id + "&history=true", 2)).toEqual([])
   const change = { ...meeting, action: "amend", expected_revision: 1, notes: "Edited" }
+  expect(await save("meetings", { ...change, reason: sample })).toBe(400)
+  expect(await read("meetings?id=" + meeting.id + "&history=true")).toMatchObject([
+    { command: { notes: "Shared" } },
+  ])
   expect(await save("meetings", change, 1)).toBe(409)
   expect(await save("meetings", { ...change, partner_id: people[2]!.employeeId })).toBe(409)
   expect(await save("meetings", change)).toBe(200)

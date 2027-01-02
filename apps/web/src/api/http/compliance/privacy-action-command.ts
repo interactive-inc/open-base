@@ -26,7 +26,7 @@ const privacyCorrectionTargetSchema = z.discriminatedUnion("type", [
   }),
   z.strictObject({
     type: z.literal("employee"),
-    employee_id: id,
+    employee_id: z.string().regex(/^\S{1,128}$/),
     revision: z.number().int().positive(),
   }),
   z.strictObject({

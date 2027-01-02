@@ -15,6 +15,84 @@ type Purchase = Readonly<{
 
 /** 承認額に対する残りと、各期日までに実際に払った累計を照合する。実績を特定の回に割り当てたことにはしない。 */
 export class PaymentReconciliationService {
+  /** 期日の早い発注から順に、同じ支払予定額を二重に充てないよう累計で比べる。 */
+  plan(request: PaymentRequestChangeValue, purchases: ReadonlyMap<string, Purchase>) {
+    const groups = new Map<string, Purchase[]>()
+    let required = 0
+
+    for (const id of request.purchase_ids) {
+      const purchase = purchases.get(id)
+
+      if (
+        !purchase ||
+        purchase.counterparty_id !== request.payee.counterparty?.id ||
+        purchase.status === "cancelled" ||
+        purchase.status === "requested" ||
+        purchase.payments.length
+      ) {
+        return { status: "review", reason: "purchase_unavailable", purchase_id: id } as const
+      }
+
+      if (purchase.currency !== request.currency) {
+        return { status: "review", reason: "currency_mismatch", purchase_id: id } as const
+      }
+
+      if (!purchase.due_on) {
+        return { status: "review", reason: "deadline_unknown", purchase_id: id } as const
+      }
+
+      const group = groups.get(purchase.due_on) ?? []
+
+      group.push(purchase)
+      groups.set(purchase.due_on, group)
+    }
+
+    const schedule = request.installments ?? [
+      { due_on: request.due_on, amount_minor: request.amount_minor },
+    ]
+
+    const deadlines = []
+    let scheduled = 0
+    let index = 0
+
+    for (const due of [...groups.keys()].sort()) {
+      const orders = groups.get(due)!
+
+      for (const order of orders) {
+        required += order.total_minor
+      }
+
+      if (!Number.isSafeInteger(required)) {
+        return { status: "review", reason: "amount_overflow" } as const
+      }
+
+      while (index < schedule.length && schedule[index]!.due_on <= due) {
+        scheduled += schedule[index]!.amount_minor
+        index++
+      }
+
+      deadlines.push({
+        due_on: due,
+        purchases: orders.map((order) => ({
+          id: order.id,
+          revision: order.revision,
+          ordered_minor: order.total_minor,
+        })),
+        required_minor: required,
+        scheduled_minor: scheduled,
+        shortfall_minor: Math.max(0, required - scheduled),
+      })
+    }
+
+    const reason = deadlines.some((item) => item.shortfall_minor > 0)
+      ? "deadline_shortfall"
+      : required !== request.amount_minor
+        ? "amount_mismatch"
+        : null
+
+    return { status: reason ? "review" : "covered", reason, deadlines }
+  }
+
   compare(
     request: PaymentRequestChangeValue,
     purchases: ReadonlyMap<string, Purchase>,

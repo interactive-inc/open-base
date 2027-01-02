@@ -1,11 +1,11 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { UnprocessableError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { routineDefinitions, routineRuns } from "@open-base/core/database/schema/work/routine"
 import type { RoutineAccess } from "@open-base/core/work/routine/infrastructure/repositories/routine-access"
 import type { RoutineDefinitionValue } from "@open-base/core/work/routine/domain/values/routine-definition.value"
-import type { RoutineRunValue } from "@open-base/core/work/routine/domain/values/routine-run.value"
+import { RoutineRunValue } from "@open-base/core/work/routine/domain/values/routine-run.value"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -114,6 +114,10 @@ export class WorkExecutionRepository {
   }
 
   async record(access: RoutineAccess, input: RoutineRunValue) {
+    if (!RoutineRunValue.acceptsText(input)) {
+      return new UnprocessableError("individual_number_detected")
+    }
+
     const db = this.c.env.DB
     const snapshot = JSON.stringify(this.toRunRow(input))
     const account = access.accountId

@@ -16,7 +16,7 @@ const recordSchema = z.strictObject({
   expected_revision: revision,
   inquiry_id: id,
   raised_on: date,
-  raised_by_employee_id: id,
+  raised_by_employee_id: z.string().regex(/^\S{1,128}$/),
   action: z.enum(["flagged", "escalated"]),
   escalated_to: z.string().min(3).max(100).nullable(),
   reason: z.string().nullable(),

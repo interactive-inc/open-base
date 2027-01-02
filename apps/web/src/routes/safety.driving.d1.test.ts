@@ -1,3 +1,9 @@
+import { readFileSync, readdirSync } from "node:fs"
+import { join } from "node:path"
+import { addMigratedEmployee } from "@tests/company/add-migrated-employee.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
+import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 
@@ -8,8 +14,15 @@ const checks = `${root}/alcohol-checks`
 
 async function setup(
   permissions: string[] = ["vehicle:read", "vehicle:write", "driving:read", "driving:write"],
+  database?: D1Database,
 ) {
-  const api = await employedApiFixture("/", "vehicle,driving", permissions, 0)
+  const api = await employedApiFixture(
+    "/",
+    "vehicle,driving",
+    permissions,
+    0,
+    database ? { DB: database } : {},
+  )
   const now = new Date(api.fixture.context.env.NOW)
   /** 会社の今日。会社の時刻は日本時間。 */
   const today = new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10)
@@ -42,8 +55,8 @@ async function setup(
 }
 
 /** 車両と検知器を登録し、確認の本文を作る関数を返す。 */
-async function prepared(permissions?: string[]) {
-  const api = await setup(permissions)
+async function prepared(permissions?: string[], database?: D1Database) {
+  const api = await setup(permissions, database)
   const vehicle = {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -200,14 +213,31 @@ test("検知器の点検と運転の日誌を記録し、検知器と車両で�
       },
     )
   }
+  expect(
+    await save("asset/vehicles", {
+      ...vehicle,
+      expected_revision: 1,
+      status: "out_of_service",
+      effective_on: "2020-05-02",
+    }),
+  ).toMatchObject({ status: 200 })
+  expect(
+    await save("asset/vehicles", {
+      ...vehicle,
+      expected_revision: 2,
+      effective_on: "2020-05-03",
+      voluntary_insurance_expires_on: "2030-01-01",
+    }),
+  ).toMatchObject({ status: 200 })
   expect((await list(`${root}/logs?vehicle_id=${vehicle.id}`)).data).toMatchObject([
-    { id: log.id, distance_km: 12.5 },
+    { id: log.id, distance_km: 12.5, vehicle_revision: 1 },
   ])
   expect((await list(`${root}/detectors?home_base=Branch`)).data).toEqual([])
 })
 
 test("確認の無い日誌は本人の分に絞り、前後を区別し、確認の取消を反映する", async () => {
-  const { save, list, call, grant, vehicle, driver, reader, checkOf, today } = await prepared()
+  const { save, list, call, grant, vehicle, driver, reader, checkOf, today, detector } =
+    await prepared()
   const path = `${root}/logs`
   const log = {
     id: crypto.randomUUID(),
@@ -229,8 +259,42 @@ test("確認の無い日誌は本人の分に絞り、前後を区別し、確�
   await grant("driving:read:all").run()
   expect((await save(checks, checkOf(reader))).status).toBe(200)
   expect(await missing("before")).toMatchObject([{ id: log.id }])
+  const inspect = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    detector_id: detector.id,
+    performed_on: "2020-04-30",
+    performer_employee_id: driver,
+    kind: "operation_check",
+    result: "working",
+    note: null,
+    recorded_on: today,
+    status: "recorded",
+    reason: null,
+  }
   const check = checkOf(driver)
   expect((await save(checks, check)).status).toBe(200)
+  expect(await missing("before")).toHaveLength(1)
+  expect((await save(root + "/maintenances", inspect)).status).toBe(200)
+  expect(await missing("before")).toEqual([])
+  const failed = {
+    ...inspect,
+    id: crypto.randomUUID(),
+    performed_on: "2020-05-01",
+    result: "not_working",
+  }
+  expect((await save(root + "/maintenances", failed)).status).toBe(200)
+  expect(await missing("before")).toHaveLength(1)
+  expect(
+    (
+      await save(root + "/maintenances", {
+        ...failed,
+        expected_revision: 1,
+        status: "voided",
+        reason: "誤記",
+      })
+    ).status,
+  ).toBe(200)
   expect(await missing("before")).toEqual([])
   expect(await missing("after")).toHaveLength(1)
   expect(
@@ -239,7 +303,29 @@ test("確認の無い日誌は本人の分に絞り、前後を区別し、確�
   ).toBe(200)
   expect(await missing("before")).toHaveLength(1)
   expect(
-    (await save(path, { ...log, expected_revision: 1, status: "voided", reason: "訂正" })).status,
+    (await save(checks, checkOf(driver, { checked_at: "2020-05-01T12:00:00+09:00" }))).status,
+  ).toBe(200)
+  expect(await missing("before")).toHaveLength(1)
+  expect(
+    (
+      await save(
+        checks,
+        checkOf(driver, { checked_at: "2020-05-01T08:00:00+09:00", phase: "after" }),
+      )
+    ).status,
+  ).toBe(200)
+  expect(await missing("after")).toHaveLength(1)
+  expect(
+    (await save(checks, checkOf(driver, { checked_at: "2020-04-30T23:50:00+09:00" }))).status,
+  ).toBe(200)
+  expect(await missing("before")).toHaveLength(1)
+  const duty = { from: "2020-04-30T23:30:00+09:00", to: "2020-05-01T10:30:00+09:00" }
+  expect(
+    (await save(path, { ...log, duty, expected_revision: 1, reason: "業務期間" })).status,
+  ).toBe(200)
+  expect(await missing("before")).toEqual([])
+  expect(
+    (await save(path, { ...log, expected_revision: 2, status: "voided", reason: "訂正" })).status,
   ).toBe(200)
   expect(await missing("after")).toEqual([])
 })
@@ -434,4 +520,75 @@ test("保存末日は確認日ではなく最新の記録日から求め、過�
   ])
   await grant("driving:read:all").run()
   expect((await list(before(today))).data).toHaveLength(2)
+})
+
+test("従業員IDの移行前の確認と日誌を版ごと保ち、移行後も本人の確認だけを開示する", async () => {
+  const name = "0171_employee_ids_driving_targets.sql"
+  const read = (file: string) => readFileSync(join(CORE_MIGRATIONS_DIRECTORY, file), "utf8")
+  const schema = readdirSync(CORE_MIGRATIONS_DIRECTORY)
+    .filter((file) => file.endsWith(".sql") && file < name)
+    .sort()
+    .map(read)
+    .join("\n")
+  const db = await createLocalD1Database({ schema })
+  const api = await prepared(undefined, db)
+  const key = crypto.randomUUID()
+  const old = api.checkOf(api.reader)
+  const log = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    driver_employee_id: api.reader,
+    vehicle_id: api.vehicle.id,
+    started_at: "2020-05-01T09:00:00+09:00",
+    ended_at: "2020-05-01T10:00:00+09:00",
+    distance_km: 12.5,
+    note: null,
+    recorded_on: api.today,
+    status: "recorded",
+    reason: null,
+  }
+  const logs = root + "/logs"
+  expect(await api.save(checks, old, key)).toMatchObject({ status: 200 })
+  expect(await api.save(logs, log)).toMatchObject({ status: 200 })
+  expect(
+    await api.save(logs, { ...log, expected_revision: 1, reason: "Correction", distance_km: 13 }),
+  ).toMatchObject({ status: 200 })
+  const rows = async () =>
+    db
+      .prepare(
+        "SELECT * FROM driving_alcohol_check_revisions UNION ALL SELECT * FROM driving_log_revisions ORDER BY record_id,revision",
+      )
+      .all()
+  const before = (await rows()).results
+  expect(before).toHaveLength(3)
+  await execSql(db, read(name))
+  expect((await rows()).results).toEqual(before)
+  expect(await api.save(checks, old, key)).toMatchObject({ status: 200 })
+  expect((await api.list(logs + "?history=true&id=" + log.id)).data).toHaveLength(2)
+  for (const table of ["driving_log_revisions", "driving_alcohol_check_revisions"]) {
+    await expect(db.prepare("DELETE FROM " + table).run()).rejects.toThrow(
+      /catalog_revision_retained/,
+    )
+    await expect(db.prepare("UPDATE " + table + " SET revision=revision").run()).rejects.toThrow(
+      /catalog_revision_immutable/,
+    )
+  }
+  const migrated = await addMigratedEmployee(api)
+  const employee = migrated.employeeId
+  const check = api.checkOf(employee)
+  expect(await api.save(checks, check)).toMatchObject({ status: 200 })
+  expect(
+    await api.save(logs, { ...log, id: crypto.randomUUID(), driver_employee_id: employee }),
+  ).toMatchObject({ status: 200 })
+  const filtered = checks + "?driver_employee_id=" + encodeURIComponent(employee)
+  expect((await api.call(filtered)).status).toBe(403)
+  const mine = await api.call(filtered, undefined, undefined, undefined, undefined, migrated)
+  expect(await mine.json()).toMatchObject({
+    data: [{ driver_employee_id: employee, id: check.id }],
+  })
+  expect(
+    await api.save(checks, api.checkOf(api.reader, { checker_employee_id: employee })),
+  ).toMatchObject({ status: 200 })
+  expect(await api.save(checks, api.checkOf(employee.toLowerCase()))).toMatchObject({ status: 404 })
+  expect(await api.save(checks, api.checkOf("bad id"))).toMatchObject({ status: 400 })
 })

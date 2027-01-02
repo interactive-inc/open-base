@@ -23,6 +23,7 @@ const pricing = z.discriminatedUnion("method", [
     method: z.literal("fixed"),
     currency,
     amount_minor: money,
+    limit_orders: z.boolean().optional(),
   }),
   z.strictObject({
     method: z.literal("recurring"),

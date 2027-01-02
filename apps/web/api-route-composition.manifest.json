@@ -3,9 +3,9 @@
   "groups": [
     {
       "routePrefix": "attendance.totals",
-      "participants": ["attendance", "company"],
+      "participants": ["attendance", "company", "governance"],
       "routes": ["attendance.totals"],
-      "reason": "勤務実績と勤務予定の月ごとの合計に、Companyの従業員の名前と部署を付けて一つのwireへ合成する"
+      "reason": "勤務実績と勤務予定の月計に、従業員の名前と部署、照合を求めたときは勤務日ごとの協定の版を付けて返す"
     },
     {
       "routePrefix": "company.account-directory",

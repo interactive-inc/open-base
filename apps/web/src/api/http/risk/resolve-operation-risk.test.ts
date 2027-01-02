@@ -6,6 +6,22 @@ const entries = operationRiskCatalog["POST /accounting/journals/entries"]
 const periods = operationRiskCatalog["POST /accounting/journals/periods"]
 
 describe("resolveOperationRisk", () => {
+  test("開始済みの予定を変更・取消する承認を、承認案の照会と区別する", () => {
+    const schedule = operationRiskCatalog["POST /attendance/schedules"]
+    for (const action of ["plan", "cancel"]) {
+      expect(
+        resolveOperationRisk(schedule, "POST", { action, application_number: 2 }),
+      ).toMatchObject({ level: "high", approval: true })
+      expect(
+        resolveOperationRisk(schedule, "POST", { action, preview_correction: true }),
+      ).toMatchObject({ level: "medium", approval: false })
+    }
+    expect(resolveOperationRisk(schedule, "POST", { action: "apply" })).toMatchObject({
+      level: "high",
+      approval: true,
+    })
+  })
+
   test("契約の承認を使う変更だけを高にし、未設定の操作と承認案の照会を変えない", () => {
     const contract = operationRiskCatalog["POST /commerce/contracts"]
     for (const status of ["active", "terminated", "voided"]) {

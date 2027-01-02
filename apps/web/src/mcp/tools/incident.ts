@@ -92,8 +92,12 @@ export function registerIncidentTools(server: McpServer) {
   )
   server.tool(
     "list_data_incident_deadlines",
-    "List open data incidents with unmet deadlines whose last day falls within the given number of days from today (default 3), whatever the reportability judgment, with the computed deadlines. Reads record the IDs and revisions in the audit.",
-    { within_days: z.number().int().min(0).max(90).optional(), ...range },
+    "List open data incidents with unmet deadlines whose last day falls within the given number of days from today (default 3), whatever the reportability judgment, with the computed deadlines. Set needs_assignment=true for cases with no active assignee and account link. If next is assign_employee, review the incident, assign an active employee with the current revision, then send the reminder. Follow next_offset even after an empty page. Reads record the IDs and revisions in the audit.",
+    {
+      needs_assignment: z.boolean().optional(),
+      within_days: z.number().int().min(0).max(90).optional(),
+      ...range,
+    },
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/compliance/incident-deadlines", { query })),
   )

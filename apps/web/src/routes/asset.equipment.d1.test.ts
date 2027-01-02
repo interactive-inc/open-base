@@ -1,3 +1,4 @@
+import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
 import { test, expect } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
@@ -386,7 +387,18 @@ test("点検で確かめた日と結果を残し、現物の無い備品を、�
   ).toBe(200)
   expect((await send(check(kept, 2, missing))).status).toBe(200)
   expect(await found("missing")).toEqual(["UNIT-1", "UNIT-3"])
-  expect((await send(check(kept, 3, present))).status).toBe(200)
+  const oldKey = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect((await send(check(kept, 3, present), undefined, oldKey)).status).toBe(200)
+  }
+  expect(await found("missing")).toEqual(["UNIT-1", "UNIT-3"])
+  const lend = { ...kept, action: "lend", expected_revision: 4, holder_id: crypto.randomUUID() }
+  const denied = await send(lend)
+  expect(await denied.text()).toContain("asset_missing")
+  expect(await (await call(path + "?id=" + kept.id)).json()).toMatchObject({
+    data: [{ inspection: missing, recorded_inspection: present }],
+  })
+  expect((await send(check(kept, 4, { ...present, on: missing.on }))).status).toBe(200)
   expect(await found("missing")).toEqual(["UNIT-1"])
   expect(
     (await send({ ...lost, expected_revision: 3, action: "retire", location: "Warehouse" })).status,
@@ -432,5 +444,46 @@ test("日時として読めない施設予約は400で断る", async () => {
       status: "reserved",
     }
     expect((await call("asset/bookings", slot)).status, starts_at).toBe(400)
+  }
+})
+
+test("施設の付替えと停止の保存順を入れ替えても予約を失わない", async () => {
+  const { db, call, fixture } = await deletion()
+  for (const stopFirst of [true, false]) {
+    const a = { ...facilityOf(), tag: stopFirst ? "A1" : "A2" }
+    const b = { ...facilityOf(), tag: stopFirst ? "B1" : "B2" }
+    for (const room of [a, b]) {
+      expect((await call("asset/equipment", room)).status).toBe(200)
+    }
+    const original = {
+      id: crypto.randomUUID(),
+      expected_revision: 0,
+      facility_id: a.id,
+      status: "reserved",
+      starts_at: "2099-01-01T00:00:00.000Z",
+      ends_at: "2099-01-01T01:00:00.000Z",
+    }
+    expect((await call("asset/bookings", original)).status).toBe(200)
+    const transfer = () =>
+      call("asset/bookings", { ...original, expected_revision: 1, facility_id: b.id })
+    const stop = () => call("asset/equipment", { ...b, expected_revision: 1, action: "repair" })
+    fixture.context.env.DB = interruptLocalD1(
+      db,
+      stopFirst
+        ? /insert into "booking_catalog_revisions"/i
+        : /insert into "equipment_catalog_revisions"/i,
+      async () => {
+        expect((await (stopFirst ? stop() : transfer())).status).toBe(200)
+      },
+    )
+    try {
+      const result = await (stopFirst ? transfer() : stop())
+      expect(result.status, await result.clone().text()).toBe(409)
+    } finally {
+      fixture.context.env.DB = db
+    }
+    expect(await (await call("asset/bookings?id=" + original.id)).json()).toMatchObject({
+      data: [{ facility_id: stopFirst ? a.id : b.id, status: "reserved" }],
+    })
   }
 })

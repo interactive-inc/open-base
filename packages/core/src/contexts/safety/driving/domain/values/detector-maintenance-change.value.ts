@@ -40,7 +40,7 @@ const schema = z.strictObject({
   expected_revision: revision,
   detector_id: id,
   performed_on: date,
-  performer_employee_id: id,
+  performer_employee_id: z.string().regex(/^\S{1,128}$/),
   kind: z.enum(DETECTOR_MAINTENANCE_KINDS),
   result: z.enum(["working", "not_working"]),
   note: text(1000).nullable(),

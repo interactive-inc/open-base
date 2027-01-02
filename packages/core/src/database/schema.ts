@@ -63,7 +63,10 @@ import {
   leaveGrantRevisions,
 } from "@open-base/core/database/schema/attendance/leave"
 import { scheduleCatalogRevisions } from "@open-base/core/database/schema/attendance/schedule"
-import { shiftCatalogRevisions } from "@open-base/core/database/schema/attendance/shift"
+import {
+  shiftCatalogRevisions,
+  workingTimeNoticeRevisions,
+} from "@open-base/core/database/schema/attendance/shift"
 import { equipmentCatalogRevisions } from "@open-base/core/database/schema/asset/equipment"
 import { bookingCatalogRevisions } from "@open-base/core/database/schema/asset/booking"
 import {
@@ -405,6 +408,7 @@ export const schema = {
   leaveGrantRevisions,
   scheduleCatalogRevisions,
   shiftCatalogRevisions,
+  workingTimeNoticeRevisions,
   equipmentCatalogRevisions,
   bookingCatalogRevisions,
   licenseRevisions,

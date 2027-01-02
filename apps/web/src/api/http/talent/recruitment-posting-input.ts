@@ -18,7 +18,10 @@ export const recruitmentPostingInputSchema = z
     name: z.string().trim().min(1).max(200),
     conditions: workingConditionsInputSchema,
     stages: z.array(z.string().trim().min(1).max(100)).min(1).max(10),
-    selectors: z.array(z.uuid().lowercase()).min(1).max(50),
+    selectors: z
+      .array(z.string().regex(/^\S{1,128}$/))
+      .min(1)
+      .max(50),
     retention_days: z.number().int().min(1).max(3650),
     status: z.enum(["open", "closed"]),
     change: changeSchema,

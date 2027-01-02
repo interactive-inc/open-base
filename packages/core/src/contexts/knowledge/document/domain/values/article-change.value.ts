@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { omitKeys } from "@open-base/core/lib/utils"
+import { hasTwelveDigits, omitKeys } from "@open-base/core/lib/utils"
 import { ArticleContentValue } from "@open-base/core/knowledge/document/domain/values/article-content.value"
 
 type Props = Readonly<{
@@ -93,5 +93,17 @@ export class ArticleChangeValue {
   /** この版を足した後の版の番号。 */
   get revision() {
     return this.expected_revision + 1
+  }
+
+  /** 保存する自由記述を検査する。過去の版は読み出して訂正・消去できるよう、復元時には適用しない。 */
+  static acceptsText(this: void, props: Props) {
+    return !hasTwelveDigits(
+      props.reason,
+      props.content?.name,
+      props.content?.body,
+      props.content?.attribution,
+      props.content?.subject,
+      ...(props.content?.sources.map((source) => source.locator) ?? []),
+    )
   }
 }

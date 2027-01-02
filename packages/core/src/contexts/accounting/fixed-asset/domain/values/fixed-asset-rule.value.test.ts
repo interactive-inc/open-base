@@ -160,3 +160,22 @@ test("特例の上限は事業年度が1年未満なら月割りにし、記録�
     code: "fixed_asset_rule_unavailable",
   })
 })
+
+test("1998年の切替では取得日だけから事業年度を推定しない", () => {
+  for (const method of ["immediate", "lump_sum"] as const) {
+    const date = "1998-05-01"
+    expect(small(method, 90000, date)).toMatchObject({
+      code: "fixed_asset_acquisition_fiscal_year_required",
+    })
+    expect(
+      small(method, 90000, date, {
+        acquisition_fiscal_year: { starts_on: "1998-01-01", ends_on: "1998-12-31" },
+      }),
+    ).toMatchObject({ code: "fixed_asset_rule_unavailable" })
+    expect(
+      small(method, 90000, date, {
+        acquisition_fiscal_year: { starts_on: "1998-04-01", ends_on: "1999-03-31" },
+      }),
+    ).toMatchObject({ version: "small:1998-04-01" })
+  }
+})

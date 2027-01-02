@@ -1,3 +1,5 @@
+import { HTTPException } from "hono/http-exception"
+import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
@@ -56,7 +58,9 @@ async function fixture() {
     .onError((error, c) =>
       error instanceof SystemHTTPException
         ? c.json({ error: error.code }, error.status)
-        : c.json({ error: "internal" }, 500),
+        : error instanceof HTTPException
+          ? error.getResponse()
+          : c.json({ error: "internal" }, 500),
     )
     .post("/work/tasks", ...CREATE)
     .get("/work/tasks", ...LIST)
@@ -101,14 +105,31 @@ async function fixture() {
         : {}),
     })
   }
-  function request(path: string, init: RequestInit = {}) {
-    return app.request(path, init, {
+  function request(path: string, init: RequestInit = {}, browserAccount?: string) {
+    const env = {
       DB: f.db,
       JWT_SECRET: secret,
       ATTACHMENTS: bucket as unknown as R2Bucket,
       ATTACHMENT_KEKS: createSystemAttachmentTestKekEnvironment(1),
       ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
-    })
+    }
+    if (!browserAccount) {
+      return app.request(path, init, env)
+    }
+    const at = f.clock.now
+    return app.request(
+      path,
+      init,
+      new SystemSignedInSessionChannel({ env }).attach({
+        accountId: browserAccount,
+        sessionId: crypto.randomUUID(),
+        method: "passkey",
+        authenticatedAt: at,
+        createdAt: at,
+        expiresAt: new Date(at.getTime() + 3600000),
+        accountTokenVersion: 0,
+      }),
+    )
   }
   const command = {
     id: crypto.randomUUID(),
@@ -123,11 +144,21 @@ async function fixture() {
     previousRevisionId: null,
   }
   function post(path: string, body: unknown, account = "45712a13-6a79-4dff-b2b0-d518052d6101") {
-    return request(path, {
-      method: "POST",
-      headers: headers.get(account),
-      body: JSON.stringify(body),
-    })
+    const browser = /\/(approve|return)$/.test(path) && f.stepUpTokens.has(account)
+    const selected = new Headers(headers.get(account))
+    if (browser) {
+      selected.delete("authorization")
+      selected.set("sec-fetch-site", "same-origin")
+    }
+    return request(
+      path,
+      {
+        method: "POST",
+        headers: selected,
+        body: JSON.stringify(body),
+      },
+      browser ? account : undefined,
+    )
   }
   function operation(expectedRevision: number, extra: Record<string, unknown> = {}) {
     return { commandId: crypto.randomUUID(), expectedRevision, reason: "確認した", ...extra }
@@ -233,18 +264,45 @@ test("AI成果を独立した人が再認証して確認し、完了後は変更
       )
     ).status,
   ).toBe(403)
-  const plain = { ...f.headers.get("45712a13-6a79-4dff-b2b0-d518052d6101") }
-  delete plain["x-system-step-up"]
+  const account = "45712a13-6a79-4dff-b2b0-d518052d6101"
+  for (const action of ["approve", "return"]) {
+    const denied = await f.request(`/work/tasks/${f.command.id}/${action}`, {
+      method: "POST",
+      headers: { ...f.headers.get(account), "sec-fetch-site": "same-origin" },
+      body: JSON.stringify(approval),
+    })
+    expect(denied.status).toBe(403)
+    expect(await denied.json()).toMatchObject({
+      code: "decision_requires_browser",
+      decision_url: expect.stringContaining("/decisions/tasks/" + f.command.id),
+    })
+  }
+  const plain = new Headers(f.headers.get(account))
+  plain.delete("x-system-step-up")
+  plain.delete("authorization")
+  plain.set("sec-fetch-site", "same-origin")
   expect(
     (
-      await f.request(`/work/tasks/${f.command.id}/approve`, {
-        method: "POST",
-        headers: plain,
-        body: JSON.stringify(approval),
-      })
+      await f.request(
+        `/work/tasks/${f.command.id}/approve`,
+        {
+          method: "POST",
+          headers: plain,
+          body: JSON.stringify(approval),
+        },
+        account,
+      )
     ).status,
   ).toBe(403)
+  const inbox = async (who: string) => {
+    const result = await f.request("/work/tasks?inbox=true", { headers: f.headers.get(who) })
+    expect(result.status).toBe(200)
+    return workListResponseSchema.parse(await result.json()).workItems
+  }
+  expect(await inbox(account)).toMatchObject([{ id: f.command.id, state: "review_pending" }])
+  expect(await inbox(f.command.assigneeAccountId)).toEqual([])
   const response = await f.post(`/work/tasks/${f.command.id}/approve`, approval)
+  expect(await inbox(account)).toEqual([])
   expect(response.status).toBe(201)
   expect(workCommandResponseSchema.parse(await response.json()).workItem.state).toBe("completed")
   expect((await f.post(`/work/tasks/${f.command.id}/approve`, approval)).status).toBe(200)

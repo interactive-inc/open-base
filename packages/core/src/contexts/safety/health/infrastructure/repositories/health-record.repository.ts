@@ -1,3 +1,4 @@
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { ApplicationError, UnavailableError } from "@open-base/core/lib/errors"
 import { SystemAttachmentLinks } from "@open-base/core/system/attachment/interface/operations/system-attachment-links"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -53,6 +54,7 @@ const workingTime = z
     period_from: date,
     period_to: date,
     record_ids: distinct(id, 62).min(1),
+    record_revisions: z.array(z.number().int().positive()).min(1).max(62).optional(),
   })
   .refine((value) => value.period_from <= value.period_to, {
     message: "period reversed",
@@ -70,7 +72,7 @@ const recordBase = {
 const checkup = z.strictObject({
   type: z.literal("checkup"),
   ...recordBase,
-  employee_id: id,
+  employee_id: z.string().regex(/^\S{1,128}$/),
   kind: z.enum([
     "hiring",
     "periodic",
@@ -93,7 +95,7 @@ const checkup = z.strictObject({
 const interview = z.strictObject({
   type: z.literal("interview"),
   ...recordBase,
-  employee_id: id,
+  employee_id: z.string().regex(/^\S{1,128}$/),
   basis: z.enum(["long_hours", "research_development", "high_professional", "stress"]),
   requested_on: date.nullable(),
   working_time_notified_on: date.optional(),
@@ -128,13 +130,21 @@ const stressCheckResult = z.strictObject({
   type: z.literal("stress_check_result"),
   ...recordBase,
   round_id: id,
-  employee_id: id,
+  employee_id: z.string().regex(/^\S{1,128}$/),
   consent: z.strictObject({
     obtained_on: date,
     method: z.enum(["written", "electronic"]),
     evidence: document,
   }),
   received_on: date,
+  stress_timeline: z
+    .strictObject({
+      conducted_at: z.iso.datetime({ offset: true, precision: 3 }),
+      result_notified_at: z.iso.datetime({ offset: true, precision: 3 }),
+      obtained_at: z.iso.datetime({ offset: true, precision: 3 }),
+      received_at: z.iso.datetime({ offset: true, precision: 3 }),
+    })
+    .optional(),
   result: document,
 })
 
@@ -179,6 +189,7 @@ const SEALED = [
   "measure",
   "result_notified_on",
   "working_time_notified_on",
+  "stress_timeline",
 ]
 
 /** 一覧に使う、平文で持つ項目。暗号化した項目を開かずに読む。 */
@@ -408,10 +419,10 @@ export class HealthRecordRepository {
   }
 
   /** 取り消していない実施の記録があるか。 */
-  async hasOpenRound(id: string) {
+  async hasOpenRound(id: string, day?: string) {
     const result = (
       await this.c.env.DB.batch<{ id: string }>([
-        toD1Statement(this.c.env.DB, this.openRound(id)),
+        toD1Statement(this.c.env.DB, this.openRound(id, day)),
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
@@ -419,10 +430,11 @@ export class HealthRecordRepository {
     return (result?.results.length ?? 0) > 0
   }
 
-  private openRound(id: string) {
+  private openRound(id: string, day?: string) {
     return sql`SELECT current.record_id AS id FROM ${records} current
       WHERE current.record_id = ${id}
         AND json_extract(current.snapshot_json, '$.type') = 'stress_check_round'
+        AND ${day ?? null} BETWEEN json_extract(current.snapshot_json,'$.conducted_from') AND json_extract(current.snapshot_json,'$.conducted_to')
         AND json_extract(current.snapshot_json, '$.status') = 'recorded'
         AND current.revision = (SELECT max(latest.revision) FROM ${records} latest
           WHERE latest.record_id = current.record_id)`
@@ -447,7 +459,12 @@ export class HealthRecordRepository {
    * 前の版に無い原本は、記録する担当者の添付として確かめて同じバッチで紐付ける。意見の原本は封筒の中にあるので、
    * 前の版を開いて比べる。
    */
-  async save(record: HealthRecordEntity, key: string, contents: JsonSealer) {
+  async save(
+    record: HealthRecordEntity,
+    key: string,
+    contents: JsonSealer,
+    workingTimeGuard?: D1PreparedStatement,
+  ) {
     const stored = await this.c.var.revisions.snapshot(
       records,
       { id: record.id, revision: record.baseRevision },
@@ -511,7 +528,18 @@ export class HealthRecordRepository {
         {
           command: sealed as { id: string; expected_revision: number },
           key,
-          references,
+          references: [
+            ...references,
+            ...(workingTimeGuard ? [workingTimeGuard] : []),
+            ...(record.details.type === "stress_check_result" && record.status === "recorded"
+              ? [
+                  batchGuard(
+                    this.c.env.DB,
+                    sql`EXISTS (${this.openRound(record.details.round_id, record.details.stress_timeline?.conducted_at.slice(0, 10))})`,
+                  ),
+                ]
+              : []),
+          ],
           same: async (prior) => {
             const opened = await this.open(contents, prior)
 
@@ -519,6 +547,46 @@ export class HealthRecordRepository {
           },
         },
       )
+  }
+
+  /** 消去を申請する記録の全ての版から原本と、最後に追記した時刻だけを抽出する。 */
+  async documentsForErasure(ids: readonly string[], contents: JsonSealer) {
+    const rows = await this.c.env.DB.batch<{
+      snapshot_json: string
+      revision: number
+      recorded_at: string
+    }>([
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT revision,snapshot_json,recorded_at FROM ${records}
+       WHERE record_id IN (SELECT value FROM json_each(${JSON.stringify(ids)})) ORDER BY recorded_at`,
+      ),
+      ...this.c.var.revisions.access.guards,
+    ])
+
+    const documents = new Map<string, string>()
+
+    for (const row of rows[0]?.results ?? []) {
+      const restored = await this.restore(contents, row)
+
+      if (restored instanceof ApplicationError) {
+        return restored
+      }
+
+      for (const document of restored.documents) {
+        if (document) {
+          documents.set(document.attachment_id, document.sha256)
+        }
+      }
+    }
+
+    return {
+      documents: Array.from(documents, (entry) => ({
+        attachment_id: entry[0],
+        sha256: entry[1],
+      })).sort((a, b) => a.attachment_id.localeCompare(b.attachment_id)),
+      submittedAt: rows[0]?.results.at(-1)?.recorded_at,
+    }
   }
 
   /** 保存した版を開いて読み戻す。開けなければ失敗を返す。 */

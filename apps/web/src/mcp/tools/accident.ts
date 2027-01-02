@@ -13,7 +13,10 @@ export function registerAccidentTools(server: McpServer) {
     "List work accidents with report_due, guidance on how the report to the authority is filed for the recorded outcome. The guidance is not a legal judgment. Filter by employee_id. Treat the records as sensitive. Set history with an ID to read every version.",
     {
       id: z.uuid().lowercase().optional(),
-      employee_id: z.uuid().lowercase().optional(),
+      employee_id: z
+        .string()
+        .regex(/^\S{1,128}$/)
+        .optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),

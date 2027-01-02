@@ -353,7 +353,7 @@ test("進み具合を直し、再送を同じ結果で返し、古い番号と�
   const edits = await Promise.all(
     ["done", "pending"].map((status) => edit({ ...change, expected_revision: 2, status })),
   )
-  expect(edits.map((result) => result.status).toSorted()).toEqual([200, 409])
+  expect(edits.map((result) => result.status).toSorted((a, b) => a - b)).toEqual([200, 409])
   expect(await summary(campaign_id)).toMatchObject({ members: 1, responded: 1 })
   expect((await members(`campaign_id=${campaign_id}&status=working`)).data).toEqual([])
 
@@ -395,4 +395,106 @@ test("名簿に居るリードと人物は消さず、キャンペーンを消�
   expect((await members(`member=lead:${lead.id}`)).data).toEqual([])
   expect(await deleteRecord(call, `marketing/leads/${lead.id}`, 1)).toMatchObject({ status: 200 })
   expect(await deleteRecord(call, `external/people/${person.id}`, 1)).toMatchObject({ status: 200 })
+})
+
+test("配信直前に本人の宛先と版を照合し、両台帳の拒否を未来の同意で解除しない", async () => {
+  const api = await setup([
+    ...campaigns,
+    ...counterparts,
+    "contact:read",
+    "contact:write",
+    "organization:read",
+    "affiliation:read",
+  ])
+  const call = (path: string, body?: Json, day = "02") =>
+    api.call(path, body, undefined, undefined, undefined, undefined, `2099-02-${day}T00:00:00.000Z`)
+  const event = (on: string) => ({ on, evidence: { kind: "email" as const, reference: null } })
+  const consent = event("2099-01-31")
+  const initial = { consent, refusal: null }
+  const lead = leadOf({ email: "YOU@example.com", marketing_email: initial })
+  const person = personOf()
+  const contact = contactOf(person.id, {
+    channel: { type: "email", address: "you@example.com" },
+    marketing_email: initial,
+  })
+  const campaign = campaignOf({ channel: "email", status: "active" })
+  const save = async (path: string, body: Json) => expect((await call(path, body)).status).toBe(200)
+  await save("marketing/campaigns", campaign)
+  await save("external/people", person)
+  await save("external/contacts", contact)
+  await save("marketing/leads", lead)
+  const members = [
+    { type: "lead", id: lead.id },
+    { type: "person", id: person.id },
+  ]
+  await save("marketing/campaigns/members/additions", {
+    campaign_id: campaign.id,
+    members,
+    assignee_employee_id: null,
+  })
+  const base = `marketing/campaigns/members?campaign_id=${campaign.id}`
+  const check = async (id: string, revision: number, day = "02", member = `lead:${lead.id}`) => {
+    const response = await call(
+      `${base}&member=${member}&email_record_id=${id}&email_revision=${revision}`,
+      undefined,
+      day,
+    )
+    expect(response.status).toBe(200)
+    const result = (await response.json()) as Page
+    expect(JSON.stringify(result)).not.toMatch(/example.com/i)
+    return result.data[0]
+  }
+  expect((await call(`${base}&email_record_id=${lead.id}`)).status).toBe(400)
+  expect(await check(lead.id, 1)).toMatchObject({
+    email_basis: { id: lead.id, revision: 1, campaign_revision: 1, consent_on: consent.on },
+  })
+  expect(await check(contact.id, 1, "02", `person:${person.id}`)).toMatchObject({
+    is_reachable: true,
+  })
+  expect(await check(contact.id, 1)).toMatchObject({ email_block: "record_unavailable" })
+  const refusal = event("2099-02-01")
+  await save("external/contacts", {
+    ...contact,
+    expected_revision: 1,
+    marketing_email: { consent, refusal },
+  })
+  expect(await check(lead.id, 1)).toMatchObject({
+    is_reachable: false,
+    email_block: "refused_or_undeliverable",
+  })
+  expect(await check(contact.id, 1, "02", `person:${person.id}`)).toMatchObject({
+    is_reachable: false,
+    email_block: "record_unavailable",
+  })
+  const future = { consent: event("2099-02-03"), refusal }
+  for (const [path, record, revision] of [
+    ["external/contacts", contact, 2],
+    ["marketing/leads", lead, 1],
+  ] as const) {
+    await save(path, { ...record, expected_revision: revision, marketing_email: future })
+  }
+  const list = (await (await call(base)).json()) as Page
+  expect(list.data.map((member) => member.is_reachable)).toEqual([false, false])
+  expect(await check(lead.id, 2)).toMatchObject({ email_block: "consent_not_effective" })
+  expect(await check(lead.id, 2, "03")).toMatchObject({ is_reachable: true })
+  expect(
+    (
+      await call("marketing/leads", {
+        ...lead,
+        expected_revision: 2,
+        email: "new@example.com",
+        marketing_email: future,
+      })
+    ).status,
+  ).toBe(409)
+  expect(
+    (
+      await call("external/contacts", {
+        ...contact,
+        expected_revision: 3,
+        channel: { type: "email", address: "new@example.com" },
+        marketing_email: future,
+      })
+    ).status,
+  ).toBe(409)
 })

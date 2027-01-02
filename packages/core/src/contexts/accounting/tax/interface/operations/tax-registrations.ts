@@ -28,17 +28,24 @@ export class TaxRegistrations {
    * 自社がその日に適格請求書を交付できるか。発行者の名称、その日に効力のある登録番号、請求書の
    * 端数処理を返す。登録情報が無ければnull、その日に効力のある登録が無ければ `registration_number` がnull。
    */
-  async issuerOn(on: string) {
+  async issuerOn(on: string, transactionDates: readonly string[] = []) {
     const found = await this.repository.findCurrent("self")
 
     if (!found) {
       return null
     }
 
+    const registration = found.version.registrationOn(on)
+
+    // 同じ版から全明細を検査する。失効後の再登録では同じ番号でも空白期間を含めない。
+    const coversTransactions =
+      !registration || transactionDates.every((date) => registration.isEffectiveOn(date))
+
     return {
+      coversTransactions,
       profile: { id: found.id, revision: found.revision },
       name: found.version.name,
-      registration_number: found.version.registrationOn(on)?.number ?? null,
+      registration_number: registration?.number ?? null,
       exemptWithoutRegistrations:
         found.version.taxable === "exempt" && found.version.registrations.length === 0,
       invoice_rounding: found.version.invoice_rounding,

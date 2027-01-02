@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
+import { employeeRecoveryInput } from "@/api/http/company/employee-recovery-input"
 import { registerApiTool } from "@/mcp/lib/api-tool"
 import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { segment } from "@/mcp/lib/segment"
@@ -33,11 +34,27 @@ export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
     name: "get_employee_offboarding",
     description:
-      "Check employment, access, delegations and returns for one employee. No changes. Unchecked items are not cleared.",
+      "Find the employee with list_ledger_employees, then check access, delegations, property and handover. Only offboarding_complete means both ledgers and manual checks are clear. Use save_employee_offboarding with recovery_target and recovery_revision to record follow-up. Pass next_history_before as history_before for older reviews.",
     annotations: toolAnnotations.readOnly,
-    input: { employee_id: z.string().regex(/^\S{1,128}$/) },
-    request: ({ employee_id }) => ({
-      path: `/company/employee-lifecycle/offboarding?${new URLSearchParams({ employee_id }).toString()}`,
+    input: {
+      employee_id: z.string().regex(/^\S{1,128}$/),
+      history_before: z.number().int().positive().optional(),
+    },
+    request: (query) => ({
+      path: "/company/employee-lifecycle/offboarding",
+      query,
+    }),
+  })
+  registerApiTool(server, {
+    name: "save_employee_offboarding",
+    description: `Record or correct retirement follow-up, including a replacement owner. ${intentNote} Read get_employee_offboarding first. Copy recovery_target into target and recovery_revision into expected_revision. Use an active owner. Check external access including software, property, project and case handover and other duties. Pending needs null completed_on. For done or not_applicable give the verification date and evidence reference or justification. Never include secrets. This neither stops services nor returns assets. Re-read to check completion.`,
+    annotations: toolAnnotations.write,
+    input: { idempotency_key: z.uuid().lowercase(), record: employeeRecoveryInput },
+    request: ({ record, idempotency_key }) => ({
+      path: "/company/employee-lifecycle/offboarding",
+      method: "POST",
+      json: record,
+      idempotencyKey: idempotency_key,
     }),
   })
   registerApiTool(server, {

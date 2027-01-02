@@ -34,7 +34,7 @@ type Props = Readonly<{
   termination_notice_days: number | null
   pricing:
     | { method: "none" }
-    | { method: "fixed"; currency: string; amount_minor: number }
+    | { method: "fixed"; currency: string; amount_minor: number; limit_orders?: boolean }
     | {
         method: "recurring"
         currency: string
@@ -94,6 +94,7 @@ const pricing = z.discriminatedUnion("method", [
     method: z.literal("fixed"),
     currency,
     amount_minor: money,
+    limit_orders: z.boolean().optional(),
   }),
   z.strictObject({
     method: z.literal("recurring"),
@@ -311,7 +312,13 @@ export class ContractChangeValue {
       ends_on: this.ends_on,
       renewal: this.renewal,
       termination_notice_days: this.termination_notice_days,
-      pricing: this.pricing,
+      pricing:
+        this.pricing.method === "fixed" &&
+        this.pricing.limit_orders === undefined &&
+        previous?.pricing.method === "fixed" &&
+        previous.pricing.limit_orders !== undefined
+          ? { ...this.pricing, limit_orders: previous.pricing.limit_orders }
+          : this.pricing,
       pricing_note: this.pricing_note,
       obligations: this.obligations,
       terms: this.terms,
@@ -347,6 +354,9 @@ export class ContractChangeValue {
     }[contract.change.type]
 
     return (
+      (contract.pricing.method !== "fixed" ||
+        !contract.pricing.limit_orders ||
+        contract.counterparty_role === "customer") &&
       (contract.ends_on === null || contract.starts_on <= contract.ends_on) &&
       (contract.renewal.type === "none" || contract.ends_on !== null) &&
       new Set(ids).size === ids.length &&

@@ -55,6 +55,7 @@ const PRIVACY_DATA_CATEGORIES = [
   "inquiry",
   "transaction",
   "provision_record",
+  "health",
   "other",
 ] as const
 
@@ -64,7 +65,7 @@ const PRIVACY_DATA_CATEGORIES = [
  */
 const privacyRequesterSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("person"), person_id: id }),
-  z.strictObject({ type: z.literal("employee"), employee_id: id }),
+  z.strictObject({ type: z.literal("employee"), employee_id: z.string().regex(/^\S{1,128}$/) }),
   z.strictObject({
     type: z.literal("unknown"),
     name: asGiven(200),
@@ -156,6 +157,7 @@ type Props = Readonly<{
       | "inquiry"
       | "transaction"
       | "provision_record"
+      | "health"
     )[]
   }
   received_at: string

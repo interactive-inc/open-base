@@ -142,7 +142,7 @@ export class MeetingRepository {
 
   /** 一つの会議のすべての版を新しい順に、利用者に返す記録と会議の版の組で返す。読んだ版を監査に残す。 */
   async history(id: string) {
-    const rows = await this.list({ id, history: true, offset: 0, limit: 100 })
+    const rows = await this.list({ id, history: true, offset: 0, limit: Number.MAX_SAFE_INTEGER })
 
     return rows.map((row) => {
       const stored = omitKeys(row, [

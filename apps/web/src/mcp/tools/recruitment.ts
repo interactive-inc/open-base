@@ -41,11 +41,12 @@ export function registerRecruitmentTools(server: McpServer) {
   )
   server.tool(
     "list_job_applications",
-    "List candidates and their applications for postings where you are a selector. Every read is audited. Search by candidate ID, posting ID, status or name. For a candidate disclosure, set disclosure_candidate_id alone with optional pagination. This selects only the requested candidate and returns their application history and originally shown posting terms, excluding interview evaluations, notes and unapproved offers. Set response_due_by to find unanswered offers or handover_due_by for accepted offers awaiting handover by start date. Set history with an ID to inspect revisions.",
+    "List candidates and their applications for postings where you are a selector. Every read is audited. Search by candidate ID, posting ID, status or name. For a candidate disclosure, set disclosure_candidate_id alone with optional pagination. This selects only the requested candidate and returns their application history and originally shown posting terms, excluding interview evaluations, notes and unapproved offers. Set response_due_by to find unanswered offers or handover_due_by for accepted offers awaiting handover by start date. Use handover=true after handover with an optional application ID to share only employee ID, dates and agreed terms with HR. Never forward the full application. Set history with an ID to inspect revisions.",
     {
       ...listQuery,
       disclosure_candidate_id: z.uuid().lowercase().optional(),
       response_due_by: z.iso.date().optional(),
+      handover: z.literal("true").optional(),
       handover_due_by: z.iso.date().optional(),
     },
     toolAnnotations.readOnly,

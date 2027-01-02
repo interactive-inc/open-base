@@ -18,7 +18,7 @@ export const committeeMeetingInputSchema = z.strictObject({
   /** 版を記録する会社の今日。 */
   recorded_on: z.iso.date(),
   attendee_employee_ids: z
-    .array(id)
+    .array(z.string().regex(/^\S{1,128}$/))
     .min(1)
     .max(100)
     .refine((values) => new Set(values).size === values.length, "duplicate"),

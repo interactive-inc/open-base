@@ -1,3 +1,5 @@
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { ApplicationError } from "@open-base/core/lib/errors"
@@ -180,8 +182,21 @@ async function setup(features = "journal,budget", permissions = everything) {
       reason: "Approved",
     })
     expect(closed.status).toBe(200)
+    return request
   }
-  return { ...api, send, read, listed, approved, confirm, register, post, close, ledger }
+  return {
+    ...api,
+    send,
+    read,
+    listed,
+    approved,
+    confirm,
+    register,
+    post,
+    close,
+    ledger,
+    journalApproved,
+  }
 }
 
 test("予算は仕訳の機能を前提にし、予算と仕訳の参照の権限を確かめる", async () => {
@@ -446,6 +461,99 @@ test("組織の単位の予算は確定する日の組織の単位の版を固�
     accounts: [expect.objectContaining({ actual_yen: 300 }), expect.anything()],
   })
   expect((await read<{ data: Json[] }>(`${budgets}?scope=organization`)).data).toHaveLength(1)
+})
+
+test("部門再編後に旧部門の月を締め直すと、未承認の補正を使わず訂正後の実績が出る", async () => {
+  const { send, register, confirm, post, close, ledger, journalApproved, read, db, fixture } =
+    await setup()
+  await register()
+  const root = await publishCompanyRoot(db, {
+    actorAccountId: fixture.creator.accountId,
+    recordedAt: fixture.at.getTime(),
+  })
+  const unit = crypto.randomUUID()
+  const department = {
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
+    type: "organization-unit" as const,
+    id: unit,
+    revision: 1,
+    state: "active" as const,
+    effectiveFrom: CalendarDateValue.restore("2020-01-01"),
+    effectiveTo: null,
+    attributes: {
+      organizationUnitId: unit,
+      code: "SALES",
+      officialName: "Sales",
+      kind: "DEPARTMENT",
+      parentOrganizationUnitId: root.organizationUnitId,
+    },
+  }
+  await fixture.write([department])
+  const draft = budget({ scope: { kind: "organization", organization_id: unit } })
+  expect((await send(draft)).status).toBe(200)
+  expect((await confirm(draft, 1)).status).toBe(200)
+  await post({ ...entry("2027-04-10", cash.code, sales.code, 100000), organization_id: unit })
+  const period = await close("2027-04")
+  const variance = () =>
+    read<{ accounts: Json[]; budget: Json }>(budgets + "/" + draft.id + "/variance")
+  expect((await variance()).accounts[0]).toMatchObject({ actual_yen: 100000 })
+  const next = crypto.randomUUID()
+  const date = CalendarDateValue.restore("2027-05-01")
+  await fixture.write([
+    { ...department, revision: 2, effectiveTo: date },
+    {
+      ...department,
+      id: next,
+      effectiveFrom: date,
+      attributes: {
+        ...department.attributes,
+        organizationUnitId: next,
+        code: "NEW",
+        officialName: "New sales",
+      },
+    },
+  ])
+  const change = async (revision: number, action: "reopen" | "close") => {
+    const request = {
+      ...period,
+      status: action === "reopen" ? "closed" : "open",
+      expected_revision: revision,
+      pending: action,
+      change: { type: action + "_requested" },
+      reason: "Correct April",
+    }
+    expect((await ledger("periods", request)).status).toBe(200)
+    const result = await ledger("periods", {
+      ...request,
+      expected_revision: revision + 1,
+      status: action === "reopen" ? "open" : "closed",
+      pending: null,
+      change: {
+        type: action === "reopen" ? "reopened" : "closed",
+        application_number: await journalApproved("periods", period.id),
+      },
+    })
+    expect(result.status, await result.clone().text()).toBe(200)
+  }
+  await change(2, "reopen")
+  await post({ ...entry("2027-04-25", cash.code, sales.code, 20000), organization_id: unit })
+  await change(4, "close")
+  const amendment = await send({ ...draft, expected_revision: 2, lines: [], reason: "Amend" })
+  expect(amendment.status, await amendment.clone().text()).toBe(200)
+  const compared = await variance()
+  expect(compared.budget).toMatchObject({ revision: 2 })
+  expect(compared.accounts[0]).toMatchObject({
+    actual_yen: 120000,
+    budget_yen: 2200000,
+    months: expect.arrayContaining([
+      expect.objectContaining({
+        month: "2027-04",
+        closed: true,
+        budget_yen: 1000000,
+        actual_yen: 120000,
+      }),
+    ]),
+  })
 })
 
 test("予実は確定した版と締めた月の計上した仕訳だけを比べ、使った版と仕訳の範囲と時点を返す", async () => {

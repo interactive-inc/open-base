@@ -54,6 +54,7 @@ export const GET = systemFactory.createHandlers(
     "query",
     z
       .object({
+        inbox: z.enum(["true", "false"]).optional(),
         after: z.uuid().lowercase().optional(),
         limit: z.coerce.number().int().min(1).max(50).default(25),
       })
@@ -64,6 +65,7 @@ export const GET = systemFactory.createHandlers(
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const query = c.req.valid("query")
     const workItems = await systemWorkItemRepository.list(authorization, {
+      inbox: query.inbox === "true",
       after: query.after ?? null,
       limit: query.limit + 1,
     })

@@ -39,6 +39,9 @@ function handOffOf(
           calls.push(`inquiry:${props.actionId}`)
           return outcome
         },
+        prepareHealthErasure: async () => {
+          throw new Error("unexpected health erasure")
+        },
         requestEmployeeErasure: async (props) => {
           calls.push(`employee:${props.actionId}:${props.employeeId}`)
           return outcome

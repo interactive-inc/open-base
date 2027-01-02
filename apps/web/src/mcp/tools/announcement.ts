@@ -43,10 +43,11 @@ export function registerAnnouncementTools(server: McpServer) {
   )
   server.tool(
     "list_announcement_acknowledgments",
-    "Show, for managers, which recipients acknowledged the latest content version of an announcement, which versions each person acknowledged, and the reminders already sent.",
-    { id: z.uuid().lowercase() },
+    "Show, for managers, which recipients acknowledged the latest content version of an announcement, which versions each person acknowledged, and the reminders already sent. Find the ID with list_announcements. With employee read access, include_newcomers returns current matches outside the original audience. Check for prior follow-ups before using save_announcement to draft a separate notice for those employee IDs. For a regulation, separately record the actual notice via record_regulation_event. Each recipient uses acknowledge_regulation after reading the applicable version.",
+    { id: z.uuid().lowercase(), include_newcomers: z.boolean().optional() },
     toolAnnotations.readOnly,
-    async ({ id }) => jsonResult(await apiRequest(path(id, "acknowledgments"))),
+    async ({ id, ...query }) =>
+      jsonResult(await apiRequest(path(id, "acknowledgments"), { query })),
   )
   server.tool(
     "acknowledge_announcement",

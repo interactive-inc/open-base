@@ -45,6 +45,7 @@ export const inventoryItemRevisions = sqliteTable(
 
 /** 入出庫。追記だけで、誤りは逆向きの記録を足して直す。 */
 export const inventoryMovements = sqliteTable("inventory_movements", revisionColumns(), (t) => [
+  index("inventory_issue_order").on(sql`json_extract(${t.snapshotJson}, '$.order_id')`),
   primaryKey({ columns: [t.recordId, t.revision] }),
   unique().on(t.actorAccountId, t.idempotencyKey),
 ])
@@ -96,6 +97,7 @@ export const inventoryDispatchRevisions = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.recordId, t.revision] }),
     unique().on(t.actorAccountId, t.idempotencyKey),
+    index("inventory_dispatch_order").on(sql`json_extract(${t.snapshotJson}, '$.order_id')`),
     index("inventory_dispatch_stock").on(
       sql`json_extract(${t.snapshotJson}, '$.stock.item_id')`,
       sql`json_extract(${t.snapshotJson}, '$.stock.location_id')`,
@@ -131,4 +133,22 @@ export const inventoryStockBalances = sqliteView("inventory_stock_balances", {
   unit: text("unit").notNull(),
   expiresOn: text("expires_on"),
   reserved: integer("reserved").notNull(),
+}).existing()
+
+const claimColumns = () => ({
+  orderId: text("order_id").notNull(),
+  recordId: text("record_id").notNull(),
+  revision: integer("revision").notNull(),
+  kind: text("kind").notNull(),
+})
+export const inventoryOrderClaims = sqliteView("inventory_order_claims", {
+  ...claimColumns(),
+  stock: text("stock").notNull(),
+}).existing()
+export const inventoryOrderLines = sqliteView("inventory_order_lines", {
+  ...claimColumns(),
+  quantity: integer("quantity").notNull(),
+  unit: text("unit").notNull(),
+  lineNumber: integer("line_number"),
+  ordered: integer("ordered"),
 }).existing()

@@ -72,10 +72,10 @@ export const inventoryCases: ToolCase[] = [
   },
   {
     tool: "list_inventory_dispatches",
-    args: { status: "instructed" },
+    args: { status: "instructed", order_id: id, include_order_lines: true },
     method: "GET",
     path: "/commerce/inventory/dispatches",
-    query: { status: "instructed" },
+    query: { status: "instructed", order_id: id, include_order_lines: "true" },
   },
   {
     tool: "save_inventory_dispatch",

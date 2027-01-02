@@ -13,6 +13,7 @@ type Props = Readonly<{
   status: "open" | "closed"
   labelIds: ReadonlyArray<string>
   reporterAccountId: string
+  statusChanged?: boolean
 }>
 
 /**
@@ -27,6 +28,7 @@ export class FeedbackEntity {
   readonly body
   readonly status
   readonly labelIds
+  readonly statusChanged
   readonly reporterAccountId
 
   constructor(props: Props) {
@@ -37,6 +39,7 @@ export class FeedbackEntity {
     this.body = props.body
     this.status = props.status
     this.labelIds = props.labelIds
+    this.statusChanged = props.statusChanged ?? false
     this.reporterAccountId = props.reporterAccountId
     Object.freeze(this)
   }
@@ -61,10 +64,14 @@ export class FeedbackEntity {
   change(command: FeedbackChangeValue) {
     return command.expected_revision === this.revision
       ? new FeedbackEntity({
-          ...this,
+          id: this.id,
+          title: this.title,
+          body: this.body,
+          reporterAccountId: this.reporterAccountId,
           revision: this.revision + 1,
           type: command.type ?? this.type,
           status: command.status ?? this.status,
+          statusChanged: command.status !== undefined && command.status !== this.status,
           labelIds: command.label_ids ?? this.labelIds,
         })
       : new ConflictError("feedback_revision_conflict")

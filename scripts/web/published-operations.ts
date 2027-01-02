@@ -64,10 +64,6 @@ export const publishedOperations: ReadonlyMap<string, string> = new Map([
     "健康の記録の鍵を替えるとき、配備を運用する人が呼ぶ",
   ],
   [
-    "packages/core/src/contexts/safety/health/interface/operations/health-erasure.ts",
-    "保存の期間を過ぎた健康の記録を消す唯一の手段",
-  ],
-  [
     "packages/core/src/contexts/external/screening/interface/queries/is-party-cleared.ts",
     "相手の確認が済むまで取引を進めない導入先が、結果を読めない人の操作で、済んでいるかだけを確かめる",
   ],

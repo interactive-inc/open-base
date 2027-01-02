@@ -1,3 +1,5 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -8,6 +10,10 @@ import { ListDueIncidentDeadlines } from "@open-base/core/compliance/incident/in
 import { IncidentDeadlinesValue } from "@open-base/core/compliance/incident/domain/values/incident-deadlines.value"
 
 const querySchema = z.strictObject({
+  needs_assignment: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((value) => value === "true"),
   within_days: z.coerce.number().int().min(0).max(90).default(3),
   offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -30,8 +36,13 @@ export const GET = factory.createHandlers(
       gdprApplies: calendar.gdprApplies,
       additionalClosedDates: calendar.additionalClosedDates,
       dateOf: calendar.dateOf,
+      today: calendar.today,
+      needsAssignment: !!query.needs_assignment,
       until,
     })
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

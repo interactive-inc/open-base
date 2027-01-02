@@ -76,7 +76,11 @@ const refusalSchema = z.object({
 })
 
 type ContactQuery = CatalogQuery &
-  Readonly<{ owner?: z.infer<typeof rowSchema>["owner"]; value?: string }>
+  Readonly<{
+    owner?: z.infer<typeof rowSchema>["owner"]
+    value?: string
+    applicable?: { on: string; affiliations: SQL }
+  }>
 
 /**
  * 番号の書き方で違う記号。番号を比べるときに除く。長音は保存しても残り、`‐` と `−` は書き方をそろえずに保存した前の版に
@@ -100,7 +104,7 @@ export class ContactRepository {
    * null で返す。
    */
   async list(query: ContactQuery) {
-    const page = omitKeys(query, ["owner", "value"])
+    const page = omitKeys(query, ["owner", "value", "applicable"])
 
     const rows = await this.c.var.revisions.read<z.input<typeof rowSchema>>(
       {
@@ -108,7 +112,9 @@ export class ContactRepository {
         predicate: (search) =>
           sql`instr(lower(coalesce(json_extract(current.snapshot_json, '$.channel.address'), json_extract(current.snapshot_json, '$.channel.number'), '')), lower(${search})) > 0`,
         scope: and(
-          query.owner && this.ownedBy(query.owner),
+          query.owner && query.applicable
+            ? sql`(${this.ownedBy(query.owner)} OR json_extract(current.snapshot_json, '$.owner.affiliation_id') IN (${query.applicable.affiliations})) AND ${ContactRepository.usableOn(sql`current.snapshot_json`, query.applicable.on)}`
+            : query.owner && this.ownedBy(query.owner),
           query.value === undefined ? undefined : this.reaching(query.value),
         ),
       },
@@ -162,7 +168,9 @@ export class ContactRepository {
           HAVING max(CASE wanted.type WHEN 'phone' THEN ${this.at("$.call_refusal.on")} WHEN 'fax' THEN ${this.at("$.fax_refusal.on")} END) IS NOT NULL
             OR max(CASE WHEN ${this.at("$.status")} = 'active' THEN ${this.at("$.undeliverable_on")} END) IS NOT NULL
             OR max(${this.at("$.marketing_email.refusal.on")}) >= coalesce(
-              max(CASE WHEN ${this.at("$.status")} = 'active' THEN ${this.at("$.marketing_email.consent.on")} END), '')
+              max(CASE WHEN ${ContactRepository.usableOn(sql`current.snapshot_json`, query.on)}
+                AND ${this.at("$.marketing_email.consent.on")} <= ${query.on}
+                THEN ${this.at("$.marketing_email.consent.on")} END), '')
         ), judged AS (
           SELECT person_id, type, is_usable, refused.value IS NOT NULL AS is_refused FROM reached LEFT JOIN refused USING (type, value)
         )

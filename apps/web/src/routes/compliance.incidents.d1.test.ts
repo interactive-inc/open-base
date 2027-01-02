@@ -1,3 +1,4 @@
+import { addMigratedEmployee } from "@tests/company/add-migrated-employee.test-support"
 import { expect, test } from "vitest"
 import { attachFile } from "@tests/attach-file"
 import { employedApiFixture } from "@tests/employed-api"
@@ -230,6 +231,23 @@ test("追加の閉庁日は確報だけに適用し、詳細・一覧・通知�
     data: [{ deadlines: { final: { due_on: "2025-05-14" } } }],
   })
   expect(await ok(`${root}/${incident.id}/reminders`, { deadline: "final" })).toMatchObject({
+    due_on: "2025-05-14",
+  })
+  const orphan = await register()
+  const pending = deadlines + "?needs_assignment=true"
+  expect(await ok(pending)).toMatchObject({
+    data: [
+      {
+        id: orphan.id,
+        assignment: "unassigned",
+        next: "assign_employee",
+        deadlines: { final: { due_on: "2025-05-14" } },
+      },
+    ],
+  })
+  await ok(root, orphan.move({ assignee_employee_id: employeeId }))
+  expect(await ok(pending)).toMatchObject({ data: [] })
+  expect(await ok(`${root}/${orphan.id}/reminders`, { deadline: "final" })).toMatchObject({
     due_on: "2025-05-14",
   })
   const broken = await setup(everything, { INCIDENT_CLOSED_DATES: "2025-02-30" })
@@ -630,4 +648,16 @@ test("データベースも版の連番、最初の状態、発見の固定、�
   await expect(
     db.prepare("DELETE FROM incident_revisions WHERE record_id = ?").bind(incident.id).run(),
   ).rejects.toThrow(/catalog_revision_retained/)
+})
+
+test("移行した従業員を事故の担当にして未割当の一覧から外せる", async () => {
+  const api = await setup()
+  const { employeeId } = await addMigratedEmployee(api)
+  const incident = await api.register({ assignee_employee_id: employeeId })
+  expect(await api.ok(deadlines + "?within_days=90&needs_assignment=true")).toMatchObject({
+    data: [],
+  })
+  expect((await api.send(deadlines + "?needs_assignment=false")).status).toBe(200)
+  expect((await api.send(root, incident.move({ assignee_employee_id: "EMP 1" }))).status).toBe(400)
+  await incident.advance({ assignee_employee_id: null })
 })

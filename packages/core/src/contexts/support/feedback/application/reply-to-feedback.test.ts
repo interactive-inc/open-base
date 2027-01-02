@@ -12,7 +12,7 @@ function setup(state: { replay?: Fields; existing?: Fields; isVisible?: boolean 
   const entityOf = (fields?: Fields) => (fields ? new FeedbackReplyEntity(fields) : null)
   const replyToFeedback = new ReplyToFeedback(unitContext, {
     feedbackRepository: repositoryFake(FeedbackRepository, {
-      isVisible: async () => state.isVisible ?? true,
+      visibleReporter: async () => (state.isVisible === false ? null : crypto.randomUUID()),
     }),
     replyRepository: repositoryFake(FeedbackReplyRepository, {
       load: async () => ({ replay: entityOf(state.replay), existing: entityOf(state.existing) }),

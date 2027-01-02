@@ -35,14 +35,27 @@ export class ReadBankAccountVersions {
   }
 
   async execute(props: Props) {
+    return (await this.withReview(props)).map((item) => item.account)
+  }
+
+  /** 承認本文に含める口座の版と、今も使えるかの確認結果を分ける。 */
+  async withReview(props: Props) {
     if (props.versions.length === 0) {
       return []
     }
 
-    const batch = await this.c.env.DB.batch<{ id: string; revision: number; snapshot: string }>([
+    const batch = await this.c.env.DB.batch<{
+      id: string
+      revision: number
+      snapshot: string
+      usable: number
+    }>([
       toD1Statement(
         this.c.env.DB,
-        sql`SELECT DISTINCT ${accounts.recordId} AS id, ${accounts.revision} AS revision, ${accounts.snapshotJson} AS snapshot
+        sql`SELECT DISTINCT ${accounts.recordId} AS id, ${accounts.revision} AS revision, ${accounts.snapshotJson} AS snapshot,
+            (json_extract(${accounts.snapshotJson},'$.status') = 'active' AND
+              ${accounts.revision} = (SELECT max(newer.revision) FROM ${accounts} newer
+                WHERE newer.record_id = ${accounts.recordId})) AS usable
           FROM json_each(${JSON.stringify(props.versions)}) wanted
           JOIN ${accounts} ON ${accounts.recordId} = json_extract(wanted.value, '$.id')
             AND ${accounts.revision} = json_extract(wanted.value, '$.revision')`,
@@ -50,14 +63,19 @@ export class ReadBankAccountVersions {
       ...this.c.var.revisions.access.guards,
     ])
 
-    const found = (batch[0]?.results ?? []).map((row) =>
-      accountSchema.parse({ ...JSON.parse(row.snapshot), id: row.id, revision: row.revision }),
-    )
+    const found = (batch[0]?.results ?? []).map((row) => ({
+      current: row.usable === 1,
+      account: accountSchema.parse({
+        ...JSON.parse(row.snapshot),
+        id: row.id,
+        revision: row.revision,
+      }),
+    }))
 
     if (props.isShown && found.length > 0) {
       await this.c.var.revisions.access.disclose(
         "bank_account",
-        found.map((account) => ({ id: account.id, revision: account.revision })),
+        found.map((item) => ({ id: item.account.id, revision: item.account.revision })),
       )
     }
 

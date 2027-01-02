@@ -33,9 +33,13 @@ export class SmallAssetRuleVersionValue {
       lump_sum_below_yen: 200000,
       excludes_non_core_lending: false,
       basis:
-        "法人税法施行令133条（10万円未満）と133条の2（20万円未満の一括償却資産）。終わりの日は令和4年政令137号附則9条で、施行日（2022年4月1日）前の取得は従前の例による。始まりの日は平成10年政令105号附則1条（1998年4月1日施行）によるが、同附則2条は新しい規定を施行日以後に開始する事業年度から当て、取得日で選ぶこの版と合わない。この改正で133条が変わったことはe-Govの本文で確かめられない",
-      sources: [SmallAssetRuleVersionValue.order, SmallAssetRuleVersionValue.answer],
-      reviewed: "2026-12-20",
+        "法人税法施行令133条（10万円未満）と133条の2（20万円未満の一括償却資産）。終わりの日は令和4年政令137号附則9条で、施行日（2022年4月1日）前の取得は従前の例による。平成10年政令105号附則1条・2条と自治体の法人向け申告案内に従い、1998年4月1日以後開始の事業年度から適用。改正政令本文による旧条文との突合は未了",
+      sources: [
+        SmallAssetRuleVersionValue.order,
+        SmallAssetRuleVersionValue.answer,
+        "https://www.city.osaka.lg.jp/zaisei/page/0000385226.html",
+      ],
+      reviewed: "2027-01-01",
       confirmed: false,
     }),
     new SmallAssetRuleVersionValue({
@@ -76,6 +80,11 @@ export class SmallAssetRuleVersionValue {
     this.reviewed = props.reviewed
     this.confirmed = props.confirmed
     Object.freeze(this)
+  }
+
+  /** 事業年度は最長12か月。旧基準で始まった可能性のある取得だけ、年度の確認を求める。 */
+  static needsFiscalYear(acquiredOn: string) {
+    return acquiredOn >= "1998-04-01" && acquiredOn < "1999-04-01"
   }
 
   /** 取得日に当たる版。最初の版より前は null。 */

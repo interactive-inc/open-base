@@ -157,7 +157,9 @@ const selects = (postingId: SQL, employeeId: string) => sql`EXISTS (
 export class ApplicationRepository {
   constructor(private readonly c: Context) {}
 
-  async list(query: CatalogQuery & { response_due_by?: string; handover_due_by?: string }) {
+  async list(
+    query: CatalogQuery & { response_due_by?: string; handover_due_by?: string; handover?: "true" },
+  ) {
     const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
@@ -166,6 +168,9 @@ export class ApplicationRepository {
         scope: and(
           query.response_due_by
             ? sql`json_extract(current.snapshot_json,'$.status')='offered' AND json_extract(current.snapshot_json,'$.offer.response_due_on')<=${query.response_due_by}`
+            : undefined,
+          query.handover
+            ? sql`json_extract(current.snapshot_json,'$.status')='handed_over'`
             : undefined,
           query.handover_due_by
             ? sql`json_extract(current.snapshot_json,'$.status')='accepted' AND json_extract(current.snapshot_json,'$.offer.starts_on')<=${query.handover_due_by}`
@@ -178,6 +183,30 @@ export class ApplicationRepository {
       },
       query,
     )
+
+    if (query.handover) {
+      return rows.map((row) => {
+        const item = rowSchema.parse({
+          ...omitKeys(row, [
+            "record_id",
+            "revision",
+            "actor_account_id",
+            "recorded_at",
+            "request_id",
+          ]),
+          expected_revision: row.revision - 1,
+        })
+
+        return {
+          id: row.record_id,
+          revision: row.revision,
+          handover: item.handover,
+          starts_on: item.offer?.starts_on,
+          conditions: item.offer?.conditions,
+          responded_on: item.response?.responded_on,
+        }
+      })
+    }
 
     return rows.map((row) => {
       const snapshot = omitKeys(row, [

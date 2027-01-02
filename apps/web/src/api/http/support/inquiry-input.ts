@@ -43,7 +43,7 @@ export const inquiryInputSchema = z.strictObject({
     }),
     z.strictObject({ type: z.literal("organization"), organization_id: id }),
     z.strictObject({ type: z.literal("counterparty"), counterparty_id: id }),
-    z.strictObject({ type: z.literal("employee"), employee_id: id }),
+    z.strictObject({ type: z.literal("employee"), employee_id: z.string().regex(/^\S{1,128}$/) }),
     z
       .strictObject({
         type: z.literal("unknown"),

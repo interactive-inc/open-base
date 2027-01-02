@@ -24,10 +24,41 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator(
     "query",
-    catalogQuerySchema.safeExtend({
-      opportunity_id: z.uuid().lowercase().optional(),
-      number: z.string().trim().min(1).max(200).optional(),
-    }),
+    catalogQuerySchema
+      .safeExtend({
+        customer_id: z.uuid().lowercase().optional(),
+        customer_name: z.string().trim().min(1).max(200).optional(),
+        issued_from: z.iso.date().optional(),
+        issued_to: z.iso.date().optional(),
+        currency: z
+          .string()
+          .regex(/^[A-Z]{3}$/)
+          .optional(),
+        min_amount_minor: z
+          .string()
+          .regex(/^\d+$/)
+          .transform(Number)
+          .pipe(z.number().int().nonnegative())
+          .optional(),
+        max_amount_minor: z
+          .string()
+          .regex(/^\d+$/)
+          .transform(Number)
+          .pipe(z.number().int().nonnegative())
+          .optional(),
+        status: z.enum(["submitted", "withdrawn", "draft"]).optional(),
+        opportunity_id: z.uuid().lowercase().optional(),
+        number: z.string().trim().min(1).max(200).optional(),
+      })
+      .refine((q) => !q.issued_from || !q.issued_to || q.issued_from <= q.issued_to)
+      .refine(
+        (q) =>
+          (q.min_amount_minor === undefined && q.max_amount_minor === undefined) ||
+          Boolean(
+            q.currency &&
+            (q.min_amount_minor ?? 0) <= (q.max_amount_minor ?? Number.MAX_SAFE_INTEGER),
+          ),
+      ),
   ),
   async (c) => {
     const actor = await c.var.requireEmployedActor("quotation:read", "opportunity:read")

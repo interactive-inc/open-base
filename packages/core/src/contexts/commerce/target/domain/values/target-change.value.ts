@@ -43,7 +43,7 @@ const MAX_TARGET_VIEWERS = 50
 const scope = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("company") }),
   z.strictObject({ kind: z.literal("organization"), organization_id: id }),
-  z.strictObject({ kind: z.literal("employee"), employee_id: id }),
+  z.strictObject({ kind: z.literal("employee"), employee_id: z.string().regex(/^\S{1,128}$/) }),
 ])
 
 const schema = z
@@ -58,14 +58,14 @@ const schema = z
     /** 期間の受注額の目標。円の整数。 */
     amount_yen: yen,
     /** 責任者の従業員。 */
-    owner_id: id,
+    owner_id: z.string().regex(/^\S{1,128}$/),
     /** 結び付ける会社目標の版。保存の前に、目標の公開の照会で閲覧できる有効な目標かを確かめる。 */
     objective: z.strictObject({ id, revision }).nullable().default(null),
     /** 閲覧の範囲。登録した人、責任者、担当者の目標の本人は常に閲覧できる。既定は明示の閲覧者が無い、最も狭い範囲。 */
     visibility: z
       .strictObject({
         viewer_ids: z
-          .array(id)
+          .array(z.string().regex(/^\S{1,128}$/))
           .max(MAX_TARGET_VIEWERS)
           .refine((values) => new Set(values).size === values.length, "duplicate viewer"),
       })

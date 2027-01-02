@@ -1,3 +1,4 @@
+import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, sql, type SQL } from "drizzle-orm"
 import { opportunityCatalogRevisions } from "@open-base/core/database/schema/commerce/opportunity"
@@ -84,6 +85,18 @@ export class OpportunityRepository {
       description: row.description ?? null,
       status: row.status ?? "active",
     }))
+  }
+
+  /** 受注を集計中に商談が訂正、取消、削除されていないか、読んだ版で確かめる。 */
+  areCurrent(rows: readonly { id: string; revision: number }[]) {
+    const versions = rows.map((row) => ({ id: row.id, revision: row.revision }))
+
+    return checkCondition(
+      this.c.env.DB,
+      sql`NOT EXISTS(SELECT 1 FROM json_each(${JSON.stringify(versions)}) seen WHERE
+      (SELECT max(revision) FROM ${opportunityCatalogRevisions} WHERE record_id=json_extract(seen.value,'$.id'))
+      IS NOT json_extract(seen.value,'$.revision'))`,
+    )
   }
 
   /** 同じ冪等キーで記録した版と、最新の版を読む。 */

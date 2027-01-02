@@ -1,17 +1,19 @@
 import { UnprocessableError } from "@open-base/core/lib/errors"
 import { PrivateTextValue } from "@open-base/core/support/feedback/domain/values/private-text.value"
 
-type Props = Readonly<{ id: string; feedbackId: string; body: string }>
+type Props = Readonly<{ id: string; feedbackId: string; body: string; reporterAccountId?: string }>
 
 /** 報告への返信の一件。追記だけで、版を足さない。終了した報告にも返信できる。 */
 export class FeedbackReplyEntity {
   readonly id
   readonly feedbackId
+  readonly reporterAccountId
   readonly body
 
   constructor(props: Props) {
     this.id = props.id
     this.feedbackId = props.feedbackId
+    this.reporterAccountId = props.reporterAccountId
     this.body = props.body
     Object.freeze(this)
   }

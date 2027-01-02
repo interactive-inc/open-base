@@ -12,7 +12,7 @@ const root = "/external/screenings"
 export function registerScreeningTools(server: McpServer) {
   server.tool(
     "list_counterparty_screenings",
-    "List checks made on external organizations and people before doing business with them: status (requested, completed or cancelled), result (clear or concern), checked_on, valid_until, method and note. Filter by organization_id or person_id, and by status; status requested lists what is still waiting for a check. There is no text search. The history of one record keeps every earlier result. A result never says whether to do business with the party. Needs screening:read; screening:request alone cannot read results. Reads record the IDs and revisions in the audit, never the party or the result.",
+    "List checks made on external organizations and people before doing business with them: status (requested, completed or cancelled), result (clear or concern), checked_on, valid_until, method and note. Filter by organization_id or person_id, and by status; status requested lists what is still waiting for a check. With either party ID and history off, clearance gives the current status (review or clear), earliest expiry and source revisions for the latest check date across all pages and filters. There is no text search. The history of one record keeps every earlier result. A result never says whether to do business with the party. Needs screening:read; screening:request alone cannot read results. Reads record the IDs and revisions in the audit, never the party or the result.",
     {
       id: z.uuid().lowercase().optional(),
       organization_id: z.uuid().lowercase().optional(),

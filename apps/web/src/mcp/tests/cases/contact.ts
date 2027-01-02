@@ -54,10 +54,10 @@ const address = {
 export const contactCases: ToolCase[] = [
   {
     tool: "list_external_contact_points",
-    args: { person_id: personId, search: "example.com" },
+    args: { person_id: personId, usable_on: "2027-04-01", search: "example.com" },
     method: "GET",
     path: "/external/contacts",
-    query: { person_id: personId, search: "example.com" },
+    query: { person_id: personId, usable_on: "2027-04-01", search: "example.com" },
   },
   {
     tool: "list_external_contact_points",

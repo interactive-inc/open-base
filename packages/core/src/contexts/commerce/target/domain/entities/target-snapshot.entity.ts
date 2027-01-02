@@ -5,7 +5,7 @@ import type { TargetOutlookValue } from "@open-base/core/commerce/target/domain/
 import type { TargetSnapshotRequestValue } from "@open-base/core/commerce/target/domain/values/target-snapshot-request.value"
 
 /** 写しを取った人の従業員。 */
-const takenBySchema = z.uuid()
+const takenBySchema = z.string().regex(/^\S{1,128}$/)
 
 type Props = Readonly<{
   request: TargetSnapshotRequestValue

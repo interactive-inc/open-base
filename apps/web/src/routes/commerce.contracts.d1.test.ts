@@ -443,7 +443,7 @@ test("判断の日の範囲で絞ると、期限を過ぎた契約に埋もれ�
 })
 
 test("担当の従業員で契約を絞り、担当を変えるときだけ在籍を確かめる", async () => {
-  const { subjectOf, call, grant, db, fixture, person } = await setup()
+  const { subjectOf, call, grant, db, fixture, person, upload } = await setup()
   await grant("counterparty:read").run()
   expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   const save = async (body: unknown, now?: string) => {
@@ -457,7 +457,8 @@ test("担当の従業員で契約を絞り、担当を変えるときだけ在�
       }
     ).data.map((item) => item.id)
   const owner = fixture.people[0]!.employeeId
-  const owned = { ...contract, owner_employee_id: owner }
+  const original = await upload("original")
+  const owned = { ...contract, owner_employee_id: owner, documents: [original] }
   expect(await save({ ...owned, owner_employee_id: "employee:1" })).toMatchObject({
     status: 409,
     error: "contract_owner_unavailable",
@@ -497,7 +498,20 @@ test("担当の従業員で契約を絞り、担当を変えるときだけ在�
     change: { type: "renewed", decided_on: "2027-03-02" },
     reason: "Not objected",
   }
-  expect(await save(renewed, dayAfter(20))).toMatchObject({ status: 200, revision: 2 })
+  const renewalKey = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    const response = await call(
+      path,
+      renewed,
+      renewalKey,
+      undefined,
+      undefined,
+      person,
+      dayAfter(20),
+    )
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ revision: 2 })
+  }
   const corrected = { ...other, expected_revision: 1, change: { type: "corrected" } }
   expect(await save({ ...corrected, owner_employee_id: owner }, dayAfter(20))).toMatchObject({
     status: 409,
@@ -512,6 +526,14 @@ test("担当の従業員で契約を絞り、担当を変えるときだけ在�
   ])
   expect(attempts.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
   expect(await ownedBy(owner)).toEqual([])
+  const history = await call(`${path}?id=${contract.id}&history=true`)
+  expect(await history.json()).toMatchObject({
+    data: [
+      { revision: 3, documents: [original] },
+      { revision: 2, documents: [original] },
+      { revision: 1, documents: [original], owner_employee_id: owner },
+    ],
+  })
 })
 
 test("相手の担当は書いた版でだけ権限と記録を確かめ、担当になった人物は、外した後も消せない", async () => {

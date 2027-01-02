@@ -54,7 +54,10 @@ const schema = z
     name: z.string().trim().min(1).max(200),
     description: z.string().trim().max(3000),
     /** 担当者の従業員。 */
-    assignee_id: id.nullable(),
+    assignee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .nullable(),
     /** 予定の開始日。 */
     starts_on: date,
     /** 予定の終了日。 */

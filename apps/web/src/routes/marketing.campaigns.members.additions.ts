@@ -41,6 +41,7 @@ export const POST = factory.createHandlers(
         : (
             await new ReadLeadRefusals(context).execute({
               ...filter,
+              on: today,
               owner_employee_id: unassigned ? null : filter.owner_employee_id,
             })
           ).map((lead) => ({ type: "lead" as const, ...lead }))

@@ -26,11 +26,19 @@ export const announcementInputSchema = z
           .max(20)
           .refine((titles) => new Set(titles).size === titles.length, "duplicate title")
           .optional(),
-        organization_unit_ids: z.array(id).min(1).max(20).refine(unique, "duplicate unit"),
+        organization_unit_ids: z
+          .array(z.string().regex(/^\S{1,128}$/))
+          .min(1)
+          .max(20)
+          .refine(unique, "duplicate unit"),
       }),
       z.strictObject({
         type: z.literal("employees"),
-        employee_ids: z.array(id).min(1).max(200).refine(unique, "duplicate employee"),
+        employee_ids: z
+          .array(z.string().regex(/^\S{1,128}$/))
+          .min(1)
+          .max(200)
+          .refine(unique, "duplicate employee"),
       }),
     ]),
     ends_on: z.iso.date().refine((value) => value >= "1900-01-01", "date out of range"),

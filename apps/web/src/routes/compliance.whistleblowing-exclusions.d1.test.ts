@@ -403,6 +403,30 @@ test("新しい受付の知らせは前の日までの受付だけを、中身�
   }
 })
 
+test("全員が自ら除外を申し出た後でも、別の指定を承認して本人が受諾すれば引き継げる", async () => {
+  const { designee, approverB, submit, designate, ok, db, now } = await setup()
+  const report = await submit()
+  await (await designate(designee)).acknowledge()
+  await ok(exclusions, exclusionOf(report.id, designee, { basis: "self_declared" }), {
+    as: designee,
+    stepUp: true,
+  })
+  const notice = () =>
+    runScheduledWhistleblowingIntakeNotice({
+      env: { DB: db, COMPANY_TIME_ZONE: "Asia/Tokyo", ENABLED_OPT_IN_APPS: "whistleblowing" },
+      clock: () => new Date(now.getTime() + 86400000),
+    })
+  expect(await notice()).toEqual([])
+  const backup = await designate(approverB)
+  expect(await notice()).toEqual([])
+  await backup.acknowledge()
+  expect(await notice()).toEqual([String(approverB.accountId)])
+  expect(await ok(reports, undefined, { as: designee })).toMatchObject({ data: [] })
+  expect(await ok(reports, undefined, { as: approverB })).toMatchObject({
+    data: [{ id: report.id }],
+  })
+})
+
 test("読み書きの間に外されたときは、同じバッチの文が読み書きを取り消す", async () => {
   const fixture = await setup()
   const { ok, submit, designee, approverB, db } = fixture

@@ -83,6 +83,7 @@ const fieldsOf = {
     "whistleblowing_designation_revision",
     "whistleblowing_terms",
   ],
+  health_erasure: ["action_id", "records_hash", "documents_hash"],
   health_review: [
     "health_action",
     "health_designation_id",
@@ -114,6 +115,7 @@ export async function prepareReview(
     | "privacy_review"
     | "whistleblowing_review"
     | "health_review"
+    | "health_erasure"
     | "privacy_erasure",
 ) {
   const employees = await new RevisionFixture({ database: fixture.database }).findMany({

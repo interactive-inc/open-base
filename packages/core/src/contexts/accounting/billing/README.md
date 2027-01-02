@@ -29,3 +29,5 @@
 ## 検証
 
 版の形と回の変え方は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物、一覧の計算、絞り込み、索引の使い方は `infrastructure/repositories` の隣のローカルD1の試験で確かめる。権限、元の記録、同時の最初の登録、会社の日付の境目、監査、再送、同時の訂正、取引先と案件の削除は `apps/web/src/routes/accounting.billing-plans.d1.test.ts`、行のあるDBへの移行は `apps/web/src/api/http/accounting/billing-plans-migration.d1.test.ts` で確かめる。
+
+未請求の回の一覧は最新版に案件の可視範囲を適用し、回の単位で請求日順にページを作る。同じページに同じ予定の回が並ぶときは版の閲覧を一件にまとめる。
