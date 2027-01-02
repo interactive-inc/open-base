@@ -82,6 +82,8 @@ ENABLED_OPT_IN_APPS=organization,counterparty,offering,opportunity,quotation,ord
 
 ## 導入先でサーバーを動かす場合
 
+公開前に[[adopter-responsibilities|導入先が用意するもの]]の担当者と方法を決めます。
+
 以下は導入先が Web も使う場合の例です。Core の一部を組み込むだけなら、その部品に必要な設定と保存先を確認してください。
 
 ### Worker とデータベース

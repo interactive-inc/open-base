@@ -104,6 +104,7 @@
 | [[scope/declarative-pages\|画面の定義を基盤に持つこと]]                  | 残すか       | 保守者の委任によりClaudeが決定 | 2027-01-02 |
 | [[scope/public-intake-form\|社外向けの受付フォームと公開ページ]]         | 残すか       | 保守者の委任によりClaudeが決定 | 2027-01-02 |
 | [[scope/maintenance-records\|保守作業とシステム移行の記録]]              | 正本はどこか | 保守者の委任によりClaudeが決定 | 2027-01-02 |
+| [[scope/security-monitoring\|不正アクセスの分析、通知、遮断]]            | 残すか       | 保守者の委任によりClaudeが決定 | 2027-01-03 |
 
 ## 候補
 

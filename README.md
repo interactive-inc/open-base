@@ -2,6 +2,8 @@
 
 Open Base は、会社の業務アプリを作るためのオープンソースの TypeScript ライブラリです。必要な部品を導入先のアプリに組み込み、従業員と組織の台帳を共有しながら、勤怠・営業・会計などの機能を組み合わせられます。
 
+単体で運用を完結させる製品ではありません。不正アクセスの検知と通知、バックアップ、業務の画面、法令の判断などは導入先で用意します。公開前に[導入先が用意するもの](.docs/adopter-responsibilities.md)を確認してください。
+
 業務の記録や検索には MCP または HTTP API を使います。承認・却下・差し戻しは、担当者がブラウザの専用画面で行います。
 
 ## できること
@@ -62,6 +64,7 @@ vp run test
 
 ## 導入先での接続と運用
 
+- [導入先が用意するもの](.docs/adopter-responsibilities.md)
 - [HTTP API の仕様と旧 URL からの移行](.docs/api-schema.md)
 - [リモート MCP の接続方式](.docs/features/system/connection-profiles.md)
 - [別の Worker からの呼び出し（Service Binding）](.docs/service-binding.md)
